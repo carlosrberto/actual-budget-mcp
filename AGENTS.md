@@ -66,6 +66,10 @@ decision record first:
 - **No real data.** Fixtures, examples and docs use invented budgets,
   people and amounts. Never paste a real budget, account name or
   transaction into the repo.
+- **Requirements stand on their own.** Docs, code, comments, tests and
+  commit messages say what this server must do and why, in terms of
+  Actual's behaviour ("a split child updated without its amount becomes
+  0"), and cite Actual's source and docs as the reference.
 - **Never print a secret** while working: not an env file, not a
   credential, not a token. Check one with a length or a hash.
 - **Plans and decisions.** Work that is designed but not built is a
