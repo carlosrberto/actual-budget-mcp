@@ -3,7 +3,7 @@
 // was renamed after its upload, so each download's sync brings a
 // `prefs` message, and the library writes the new name to the copy's
 // `metadata.json` without awaiting it. A hook loaded into the worker
-// (test/harness/slow-rename-write.mjs) holds that write 1.5 s, so it is
+// (test/harness/slow-rename-write.mjs) holds that write until told, so it is
 // still under way when the read is over.
 
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
@@ -60,11 +60,13 @@ it("is still under way at the end of the read, and changes nothing after it", as
       (await readFile(join(marks, "events"), "utf8"))
         .split("\n")
         .filter(Boolean);
-    // The slowed write began during the read, and had not ended with it.
+    // The held write began during the read, and had not ended with it.
     expect(await events()).toEqual(["started"]);
-    // Longer than the delay and the library's first retries.
+    // Let go now, it would end at once if its worker still ran.
+    await writeFile(join(marks, "release"), "");
+    // Longer than the library's first retries.
     await sleep(4000);
-    expect(await events()).not.toContain("failed");
+    expect(await events()).toEqual(["started"]);
     expect(
       (await readdir(tempRoot)).filter((name) => name.startsWith(COPY_PREFIX)),
     ).toEqual([]);

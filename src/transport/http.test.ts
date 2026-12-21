@@ -5,19 +5,22 @@
 
 import { type IncomingHttpHeaders, request } from "node:http";
 import { connect } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   CLIENT_CAPABILITIES_META_KEY,
   CLIENT_INFO_META_KEY,
   McpServer,
   PROTOCOL_VERSION_META_KEY,
 } from "@modelcontextprotocol/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import type { RequestHeaders } from "../auth/types.js";
-import type { LogEntry } from "../log/index.js";
+import { type LogEntry, silentLog } from "../log/index.js";
 import {
   type Access,
   createHttpHandler,
+  DISCARD_BYTES,
+  DISCARD_MS,
   type HttpDeps,
   type HttpServerHandle,
   MAX_BODY_BYTES,
@@ -424,9 +427,12 @@ describe("the MCP handler", () => {
     async (_what, options, status, code) => {
       const { send, logged } = await mcp();
       expect((await send(options)).status).toBe(status);
-      expect(logged).toEqual([
-        { level: "warn", event: "request", outcome: "failed", code },
-      ]);
+      // Logged once the answer is out, so perhaps just after it arrives.
+      await vi.waitFor(() =>
+        expect(logged).toEqual([
+          { level: "warn", event: "request", outcome: "failed", code },
+        ]),
+      );
     },
   );
 
@@ -453,25 +459,76 @@ describe("the MCP handler", () => {
 });
 
 describe("a refused request's body", () => {
-  it("is read enough for the client to get its answer, however slowly it sends", async () => {
-    const { handle } = await setup({ kind: "unavailable", code: "x" });
-    // Sends half, waits for the answer, then sends the rest.
-    const received = await new Promise<string>((resolve, reject) => {
-      let text = "";
-      const socket = connect(handle.port, "127.0.0.1", () => {
-        socket.write(
-          `POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-Length: 200000\r\n\r\n${"x".repeat(100_000)}`,
-        );
-      });
-      socket.setEncoding("utf8");
-      socket.once("data", () => socket.write("x".repeat(100_000)));
-      socket.on("data", (chunk: string) => {
-        text += chunk;
-      });
-      socket.on("error", reject);
-      socket.on("close", () => resolve(text));
+  /** A refused request that declares `length` bytes and has sent none. */
+  async function refused(
+    length: number,
+    access: Access = { kind: "unavailable", code: "x" },
+    status = 503,
+  ) {
+    const { handle } = await setup(access);
+    const socket = connect(handle.port, "127.0.0.1");
+    let text = "";
+    let closed = false;
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => {
+      text += chunk;
     });
-    expect(received).toMatch(/^HTTP\/1\.1 503 /);
+    // Cut off while sending, a client may see a reset.
+    socket.on("error", () => undefined);
+    const end = new Promise<void>((resolve) => {
+      const done = () => {
+        closed = true;
+        resolve();
+      };
+      socket.once("end", done);
+      socket.once("close", done);
+    });
+    socket.write(
+      `POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-Length: ${length}\r\n\r\n`,
+    );
+    await vi.waitFor(() => expect(text).toContain(`HTTP/1.1 ${status} `));
+    return { socket, end, closed: () => closed };
+  }
+
+  it("is read to its end before the connection closes, the answer sent first", async () => {
+    const { socket, end, closed } = await refused(200_000);
+    socket.write("x".repeat(100_000));
+    await sleep(100);
+    expect(closed()).toBe(false);
+    socket.write("x".repeat(100_000));
+    const began = performance.now();
+    await end;
+    // By the body's end, not the time limit.
+    expect(performance.now() - began).toBeLessThan(DISCARD_MS / 2);
+  });
+
+  it("is read before the connection closes when its size is what is refused", async () => {
+    const handler = createHttpHandler(
+      () => new McpServer({ name: "test", version: "0.0.0" }),
+      silentLog,
+    );
+    const { closed } = await refused(
+      MAX_BODY_BYTES + 1,
+      { kind: "allowed", handler },
+      413,
+    );
+    await sleep(100);
+    expect(closed()).toBe(false);
+  });
+
+  it("is read no further than the limit", async () => {
+    const { socket, end } = await refused(DISCARD_BYTES * 4);
+    const began = performance.now();
+    socket.write("x".repeat(DISCARD_BYTES * 2));
+    await end;
+    expect(performance.now() - began).toBeLessThan(DISCARD_MS / 2);
+  });
+
+  it("is waited for no longer than the limit", async () => {
+    const { end } = await refused(100);
+    const began = performance.now();
+    await end;
+    expect(performance.now() - began).toBeLessThan(DISCARD_MS * 2);
   });
 });
 

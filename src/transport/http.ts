@@ -89,8 +89,8 @@ const KEEP_ALIVE_MS = 65_000;
 const MAX_SUBSCRIPTIONS = 0;
 
 /** How much of a refused request's body is read, and for how long, so the answer arrives. */
-const DISCARD_BYTES = 1024 * 1024;
-const DISCARD_MS = 2000;
+export const DISCARD_BYTES = 1024 * 1024;
+export const DISCARD_MS = 2000;
 
 /** What the SDK's handler refuses a request for, by status, in the log. */
 const HANDLER_CODES: Readonly<Record<number, string>> = {
@@ -125,15 +125,17 @@ export function createHttpHandler(
     // A request a server receives always has both (node:http docs); the
     // types also cover the response a client receives.
     async handle(request, response) {
+      if (Number(request.headers["content-length"]) > MAX_BODY_BYTES) {
+        // The SDK would refuse it too, but close on a client still sending.
+        logRefusal(log, "body-too-large");
+        refuse(request, response, 413, "The request's body is too large.");
+        return;
+      }
       response.once("finish", () => {
         if (response.statusCode >= 400) {
           logRefusal(log, HANDLER_CODES[response.statusCode] ?? "sdk-error");
         }
       });
-      if (Number(request.headers["content-length"]) > MAX_BODY_BYTES) {
-        refuse(request, response, 413, "The request's body is too large.");
-        return;
-      }
       await node(
         request as IncomingMessage & { method: string; url: string },
         response,
@@ -334,24 +336,29 @@ function answerJson(
     ...headers,
   });
   response.write(text);
-  let ended = false;
-  const end = () => {
-    if (ended) return;
-    ended = true;
+  discardBody(request, () => response.end());
+}
+
+/** Reads what is left of a body, within the limits, then calls `done` once. */
+function discardBody(request: IncomingMessage, done: () => void): void {
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
     clearTimeout(timer);
-    response.end();
+    done();
   };
-  const timer = setTimeout(end, DISCARD_MS);
+  const timer = setTimeout(finish, DISCARD_MS);
   if (request.readableEnded || request.destroyed) {
-    end();
+    finish();
     return;
   }
   let discarded = 0;
   request.on("data", (chunk: Buffer) => {
     discarded += chunk.length;
-    if (discarded > DISCARD_BYTES) end();
+    if (discarded > DISCARD_BYTES) finish();
   });
-  request.once("end", end);
-  request.once("close", end);
-  request.once("error", end);
+  // Comes after the body's end as well as after a client gone.
+  request.once("close", finish);
+  request.once("error", finish);
 }
