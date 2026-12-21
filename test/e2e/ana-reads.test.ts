@@ -49,6 +49,22 @@ describe("Ana's accounts", () => {
   });
 });
 
+describe("Ana's totals and format", () => {
+  it("has the sidebar's totals, closed accounts apart", async () => {
+    expect(await reader.accountTotals()).toEqual(ANA_EXPECTED.totals);
+  });
+
+  it("reads how her budget writes amounts from its synced prefs", async () => {
+    expect(await reader.format()).toEqual({
+      currency: { code: "EUR", symbol: "€", decimalPlaces: 2 },
+      numberFormat: "dot-comma",
+      hideFraction: false,
+      symbolPosition: "after",
+      spaceBetweenAmountAndSymbol: true,
+    });
+  });
+});
+
 describe("Ana's transactions", () => {
   it("reads a month of one account with the split's children, not its parent", async () => {
     const rows = await reader.transactions({

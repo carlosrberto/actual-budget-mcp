@@ -17,6 +17,9 @@
 //  14. an uncleared row and a reconciled row (Travel Card);
 //  16. (part) a schedule due today that posts automatically, which
 //      opening the budget must not post (decision 0004).
+// Also the amounts' formatting: Ana's budget is in euros, written
+// "1.234,56 €" (symbol after, a narrow no-break space); Ben's in yen,
+// with no decimals (case 1's no-decimals currency).
 // Also: Ben's budget is end-to-end encrypted, has a row made after the
 // upload (a sync message, not part of the file), and a split whose
 // children don't add up to its parent.
@@ -178,6 +181,12 @@ export const ANA: SeedBudget = {
       payee: "Index Fund Dividend",
     },
   ],
+  prefs: {
+    defaultCurrencyCode: "EUR",
+    numberFormat: "dot-comma",
+    currencySymbolPosition: "after",
+    currencySpaceBetweenAmountAndSymbol: "true",
+  },
   // Due today, posts automatically: opening the budget must not post it.
   dueSchedules: [
     {
@@ -192,6 +201,7 @@ export const ANA: SeedBudget = {
 export const BEN: SeedBudget = {
   name: "Ben Personal",
   encrypted: true,
+  prefs: { defaultCurrencyCode: "JPY" },
   groups: [{ name: "Everyday", categories: [{ key: "food", name: "Food" }] }],
   accounts: [
     {
@@ -281,6 +291,26 @@ export const ANA_EXPECTED = {
     // 320000 - 1999 - 812 - 100 - 4500 - 1500 - 50000 - 12050
     sum: 249039,
   },
+  /**
+   * The sidebar's totals. The only split's children add up to its
+   * parent, so they equal the sums of the balances above.
+   */
+  totals: {
+    // 401040 + 150000 - 4499
+    onBudget: 546541,
+    offBudget: 1102575,
+    // 546541 + 1102575
+    all: 1649116,
+    closed: 0,
+  },
+  /** The balances as Actual's app writes them: euros, "dot-comma", after. */
+  formatted: {
+    "Everyday Checking": "4.010,40\u202F€",
+    "Index Fund Brokerage": "11.025,75\u202F€",
+    "Old Cash Wallet": "0,00\u202F€",
+    "Rainy Day Savings": "1.500,00\u202F€",
+    "Travel Card": "-44,99\u202F€",
+  },
   /** What 8.115 and 1.005 become in Actual, in cents. */
   eight115: 812,
   one005: 100,
@@ -293,6 +323,23 @@ export const BEN_EXPECTED = {
     // 80000 - 4250 - 3000 (the split's parent) - 1250
     { name: "Main Account", offBudget: false, closed: false, balance: 71500 },
   ],
+  /**
+   * The sidebar's totals count split children, not parents: Main
+   * Account's split is -2500 here, -3000 in its balance.
+   */
+  totals: {
+    // 80000 - 4250 - 1000 - 1500 - 1250
+    onBudget: 72000,
+    offBudget: 300000,
+    // 72000 + 300000
+    all: 372000,
+    closed: 0,
+  },
+  /** In yen: hundredths stored, no decimals shown. */
+  formatted: {
+    "Emergency Fund": "¥3,000",
+    "Main Account": "¥715",
+  },
   /** Main Account, October, splits inlined: the children, not -3000. */
   mainOctober: {
     amounts: [-4250, -1500, -1250, -1000],

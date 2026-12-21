@@ -1,0 +1,12 @@
+// The tools the server offers: the one place a new tool is added. Each
+// is its own module, built with defineTool, and knows nothing of its
+// neighbours, MCP or auth.
+
+import { listAccounts } from "./list-accounts.js";
+import type { Tool } from "./types.js";
+
+export const TOOLS: readonly Tool[] = [listAccounts];
+
+export { budgetAccess } from "./budget-access.js";
+export type { BudgetAccess, Tool, ToolContext, ToolHints } from "./types.js";
+export { ToolFailure } from "./types.js";

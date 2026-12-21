@@ -47,6 +47,53 @@ export interface Account {
 }
 
 /**
+ * The account totals Actual's app shows in its sidebar (`bindings.ts`
+ * in its web build, 26.12.0), integer cents. Each one is the app's own
+ * query, which, unlike an account's balance, reads splits inlined: a
+ * split counts as its children. So a total differs from the sum of the
+ * balances by exactly the splits whose children don't add up to their
+ * parent.
+ */
+export interface AccountTotals {
+  /** Every open account ("All accounts"). */
+  readonly all: number;
+  /** Open, on-budget accounts ("On budget"). */
+  readonly onBudget: number;
+  /** Open, off-budget accounts ("Off budget"). */
+  readonly offBudget: number;
+  /** Closed accounts ("Closed accounts"). */
+  readonly closed: number;
+}
+
+/** The number formats Actual offers (Settings, Formatting). */
+export type NumberFormat =
+  "comma-dot" | "dot-comma" | "space-comma" | "apostrophe-dot" | "comma-dot-in";
+
+/**
+ * How the budget writes amounts, from its synced preferences, as
+ * Actual's app reads them (`useFormat` in its web build, 26.12.0).
+ */
+export interface BudgetFormat {
+  readonly currency: {
+    /** ISO 4217, or `""` when the budget has none set. */
+    readonly code: string;
+    /** As Actual writes it (`""` for none); not always Intl's. */
+    readonly symbol: string;
+    /**
+     * Digits the app shows after the separator. Amounts are stored as
+     * hundredths of the unit whatever this is: 0 for the yen.
+     */
+    readonly decimalPlaces: number;
+  };
+  readonly numberFormat: NumberFormat;
+  /** Amounts are shown with no decimals. */
+  readonly hideFraction: boolean;
+  readonly symbolPosition: "before" | "after";
+  /** A narrow no-break space between the amount and the symbol. */
+  readonly spaceBetweenAmountAndSymbol: boolean;
+}
+
+/**
  * A transaction row, with splits inlined: a split purchase appears as
  * its children (each with `parentId` set) and never as its parent, so
  * summing rows never counts the same money twice. Amounts are integer
@@ -87,6 +134,8 @@ export interface TransactionRange {
  */
 export interface BudgetReader {
   accounts(): Promise<readonly Account[]>;
+  accountTotals(): Promise<AccountTotals>;
+  format(): Promise<BudgetFormat>;
   transactions(range: TransactionRange): Promise<readonly Transaction[]>;
   /** Closes the budget and removes its local copy. */
   close(): Promise<void>;

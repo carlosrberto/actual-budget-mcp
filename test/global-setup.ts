@@ -7,8 +7,10 @@
 // The password and keys are made fresh for each run and live only in
 // memory: they are never printed or written to disk.
 
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { TestProject } from "vitest/node";
 import {
   ACTUAL_SERVER_VERSION,
@@ -33,6 +35,8 @@ export interface SeededPerson {
 }
 
 export interface E2eContext {
+  /** The built server's entry point, to run as a child process over stdio. */
+  readonly serverEntry: string;
   readonly serverUrl: string;
   readonly containerId: string;
   readonly ana: SeededPerson;
@@ -63,10 +67,29 @@ function checkPairing(): void {
   }
 }
 
+/**
+ * Compiles src/ as `pnpm build` does, into .e2e-dist/ (gitignored), so
+ * the tests run the server as it ships: compiled JavaScript under plain
+ * Node, a child process speaking MCP on its stdio. Inside the repo, so
+ * the build finds node_modules and ../package.json as dist/ does.
+ */
+function buildServer(): string {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const outDir = fileURLToPath(new URL("../.e2e-dist/", import.meta.url));
+  rmSync(outDir, { recursive: true, force: true });
+  execFileSync(
+    fileURLToPath(new URL("../node_modules/.bin/tsc", import.meta.url)),
+    ["-p", "tsconfig.build.json", "--outDir", outDir],
+    { cwd: root, stdio: ["ignore", "inherit", "inherit"] },
+  );
+  return `${outDir}index.js`;
+}
+
 export default async function setup(
   project: TestProject,
 ): Promise<() => Promise<void>> {
   checkPairing();
+  const serverEntry = buildServer();
   // Run Actual's library as a deployment does: under NODE_ENV=test it
   // takes other paths (no metadata writes, syncing left off after a
   // load, no upload check). The e2e project's `env` does the same for
@@ -92,6 +115,7 @@ export default async function setup(
       apiKey: await createApiKey(server.url, token, name, [seeded.cloudFileId]),
     });
     project.provide("e2e", {
+      serverEntry,
       serverUrl: server.url,
       containerId: server.containerId,
       ana: await person("ana", ana),

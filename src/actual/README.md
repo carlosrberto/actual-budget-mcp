@@ -13,7 +13,10 @@ phase 4 can put a worker process behind the same interface.
   (server URL, API key, sync id, encryption password if any). `open()`
   downloads the budget, with every change synced so far, and returns a
   reader.
-- `BudgetReader`: `accounts()`, `transactions(range)`, `close()`. Reads
+- `BudgetReader`: `accounts()`, `accountTotals()` (the app's sidebar
+  totals, which count split children, not parents), `format()` (how
+  the budget writes amounts, from its synced prefs),
+  `transactions(range)`, `close()`. Reads
   only, from a private local copy, and nothing goes back to the server
   ([decision 0004](../../docs/decisions/0004-opening-a-budget-never-writes.md)).
   Amounts are integer cents. A balance is computed as Actual's app
@@ -23,6 +26,12 @@ phase 4 can put a worker process behind the same interface.
 - `ActualError`: every failure, with a `code` and a fixed message.
   Nothing Actual's library says is passed on except a short code, so no
   URL, path or credential reaches a log through an error.
+
+`format.ts` writes an amount as the app does (`formatAmount`) and
+reads the format from the prefs; `currencies.ts` is Actual's currency
+table, copied because the library doesn't export it, and checked
+against the installed library by its test. Neither imports the
+library, so the tools import `format.ts` directly.
 
 `local.ts` implements it in the current process with
 `createLocalBudgetSource(connection)`. Actual's library keeps one
@@ -54,4 +63,4 @@ together; the end-to-end harness refuses to run if they differ.
 
 The full digest is in `test/harness/actual-server.ts`. What was read in
 each one's source is said in comments where it is relied on:
-`local.ts` and `errors.ts` here, `test/harness/` and `test/seed/`.
+`local.ts`, `errors.ts`, `format.ts` and `currencies.ts` here, `test/harness/` and `test/seed/`.

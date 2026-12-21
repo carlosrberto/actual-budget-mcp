@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phase 0 done, phase 1 built, in review
+Status: in progress; phases 0 and 1 done, phase 2 built, in review
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -227,6 +227,17 @@ client: `tools/list`, then `tools/call`, numbers checked against the
 seed.
 
 Done: the end-to-end test passes through real MCP.
+
+Built (#3): the MCP SDK is v2
+([0006](../decisions/0006-mcp-sdk-v2.md)). Each call opens a fresh
+copy of the budget, so answers are current. Balances are the app's
+(splits as their parent); the totals are the app's sidebar totals,
+which count split children, so they can differ from the sum of the
+balances (Ben's seed pins it). Closed accounts are left out unless
+asked for, and the answer says so. Amounts are integer cents plus the
+app's own formatting of them (currency, number format, symbol position;
+the seed has a budget in euros and one in yen). Account groups (new in
+26.12) are left out: the app's sidebar doesn't show them yet.
 
 ### Phase 3: first real use
 

@@ -82,6 +82,11 @@ export interface SeedBudget {
   readonly transactions: readonly SeedTransaction[];
   readonly dueSchedules?: readonly SeedDueSchedule[];
   /**
+   * Synced preferences (Settings, in Actual's app), by id: how the
+   * budget writes amounts, e.g. `defaultCurrencyCode`.
+   */
+  readonly prefs?: Readonly<Record<string, string>>;
+  /**
    * Turn on end-to-end encryption, with a password made by the setup
    * for the run (never a fixture).
    */

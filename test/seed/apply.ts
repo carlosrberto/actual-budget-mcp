@@ -35,6 +35,9 @@
 // - `key-make` (`keyMake`) makes an encryption key from a password and
 //   resets the budget on the server with it (`resetSync`): a new
 //   encrypted file, so the file list is read only after it.
+// - `preferences/save` (`saveSyncedPrefs`) writes one synced pref, a
+//   row of the `preferences` table, which is part of the budget file
+//   and its sync messages like any other row.
 // - `createSchedule` takes a payee id, an account id, an amount, an
 //   `amountOp` and a date (a string date is a one-off schedule).
 
@@ -195,6 +198,12 @@ async function fill(budget: SeedBudget): Promise<Ids> {
       amountOp: "is",
       date: today(),
     });
+  }
+
+  for (const [id, value] of Object.entries(budget.prefs ?? {})) {
+    // The seed's ids are Actual's own pref ids, which the library types
+    // as a union of literals; the e2e tests read each one back.
+    await api.internal?.send("preferences/save", { id: id as never, value });
   }
 
   for (const account of budget.accounts) {

@@ -45,3 +45,4 @@ revisit it.
 | [0003](0003-node-floor-22-14.md) | The Node floor is 22.14, the first with Node-API 10 |
 | [0004](0004-opening-a-budget-never-writes.md) | Opening a budget never writes to it |
 | [0005](0005-per-person-api-keys-only.md) | A person's Actual credential is an API key scoped to their budgets |
+| [0006](0006-mcp-sdk-v2.md) | The MCP SDK is v2: `@modelcontextprotocol/server`, not `sdk` 1.x |

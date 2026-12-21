@@ -1,0 +1,74 @@
+// What a tool is, and what it is given. A tool is plain data and one
+// function: its schemas, its hints, and `run`, which reads the budget
+// through `BudgetAccess` and returns plain data. It knows nothing of
+// MCP, auth, people or how the budget is reached; the transport turns
+// it into an MCP tool (src/transport/mcp-server.ts).
+
+import type * as z from "zod";
+import type { BudgetReader } from "../actual/index.js";
+
+/**
+ * One person's budget, for the length of one read. `read` opens the
+ * budget, runs `use` on it, and closes it, whatever `use` does; reads
+ * from concurrent calls run one after another. Phase 4 puts a worker
+ * process behind the same interface.
+ */
+export interface BudgetAccess {
+  read<T>(use: (reader: BudgetReader) => Promise<T>): Promise<T>;
+}
+
+/** What every tool's `run` is given. */
+export interface ToolContext {
+  readonly budget: BudgetAccess;
+}
+
+/**
+ * The MCP tool annotations a tool declares (MCP spec 2025-11-25,
+ * `ToolAnnotations`): hints to the client, never a guarantee to it.
+ */
+export interface ToolHints {
+  readonly readOnlyHint: boolean;
+  readonly destructiveHint: boolean;
+  readonly idempotentHint: boolean;
+  readonly openWorldHint: boolean;
+}
+
+/** A tool, as it is written: its input and output typed by its schemas. */
+export interface ToolSpec<Input extends z.ZodType, Output extends z.ZodType> {
+  /** The MCP tool name: lowercase words joined by `_`. */
+  readonly name: string;
+  readonly title: string;
+  /** What the model reads to decide when to call it and how to read it. */
+  readonly description: string;
+  /** Unknown arguments must be refused: build it with `z.strictObject`. */
+  readonly input: Input;
+  readonly output: Output;
+  readonly hints: ToolHints;
+  run(input: z.output<Input>, context: ToolContext): Promise<z.input<Output>>;
+}
+
+/** A tool, as the registry holds it: its types erased. */
+export interface Tool {
+  readonly name: string;
+  readonly title: string;
+  readonly description: string;
+  readonly input: z.ZodType;
+  readonly output: z.ZodType;
+  readonly hints: ToolHints;
+  /** Takes input already parsed by `input`; the transport parses it. */
+  run(input: unknown, context: ToolContext): Promise<unknown>;
+}
+
+/**
+ * A tool's refusal or failure, as the client may see it: a short code
+ * and a fixed message, never text from Actual or from the input.
+ */
+export class ToolFailure extends Error {
+  override readonly name = "ToolFailure";
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}

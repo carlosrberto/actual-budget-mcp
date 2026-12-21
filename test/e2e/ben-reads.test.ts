@@ -42,6 +42,15 @@ it("reads Ben's encrypted budget, his accounts only, and changes made after its 
       notes: "Bus pass",
       payeeId: ben.payeeIds["City Transit"],
     });
+
+    // The sidebar's totals count the split's children (-2500), the
+    // balance its parent (-3000).
+    expect(await reader.accountTotals()).toEqual(BEN_EXPECTED.totals);
+    expect((await reader.format()).currency).toEqual({
+      code: "JPY",
+      symbol: "¥",
+      decimalPlaces: 0,
+    });
   } finally {
     await reader.close();
   }

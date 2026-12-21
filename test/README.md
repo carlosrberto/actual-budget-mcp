@@ -4,8 +4,9 @@ End-to-end tests against a real Actual server, run by `pnpm test` with
 the unit tests (Vitest project `e2e`; Docker needed). `pnpm test:unit`
 runs the unit tests only, without Docker.
 
-- `global-setup.ts` starts `actualbudget/actual-server` with
-  Testcontainers, seeds the budgets in `seed/`, makes one API key per
+- `global-setup.ts` compiles the server into `.e2e-dist/` (as
+  `pnpm build` does; gitignored), then starts
+  `actualbudget/actual-server` with Testcontainers, seeds the budgets in `seed/`, makes one API key per
   person scoped to that person's budget, and provides the test files
   the server URL, the container id, the ids, the keys and Ben's
   encryption password. The server password, keys and encryption
@@ -23,6 +24,11 @@ runs the unit tests only, without Docker.
 - `e2e/` is one file per process: each file runs in its own child
   process, and the adapter lets a process serve one connection only, so
   a test that needs another person or credential is another file.
+- `e2e/mcp-*.test.ts` run the compiled server as a child process and
+  drive it with the MCP SDK's own client over stdio (`e2e/mcp.ts`):
+  configuration in its environment, its stderr kept to check the log,
+  anything on its stdout that isn't MCP reported as a transport error.
+  Each server is its own process, so one file can start several.
 
 ## Actual runs as in production
 

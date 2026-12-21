@@ -53,17 +53,32 @@
 // - `getAccounts()` maps rows to `{ id, name, offbudget, closed, ... }`
 //   (booleans), tombstoned (deleted) accounts left out; its
 //   `balance_current` is the bank-sync balance, not the budget's.
-// - Amounts are integers in the budget's minor unit (cents); nothing
-//   here converts them.
+// - Amounts are integers in hundredths of the budget's currency unit
+//   (cents), whatever the currency's decimals; nothing here converts
+//   them.
+// - `preferences/get` (`getSyncedPrefs`) answers the budget's synced
+//   prefs, every row of its `preferences` table, as ids to strings:
+//   what the app's `useSyncedPref` reads for formatting (format.ts).
+// - The sidebar totals, from the app's web build
+//   (packages/desktop-client/src/spreadsheet/bindings.ts, v26.12.0):
+//   `allAccountBalance` filters `account.closed: false`,
+//   `onBudgetAccountBalance` and `offBudgetAccountBalance` add
+//   `account.offbudget`, `closedAccountBalance` is `account.closed:
+//   true`; none sets `splits`, and AQL's default is "inline"
+//   (`execTransactions` in dist/index.js), so they count split
+//   children, where an account's balance counts the parent.
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as api from "@actual-app/api";
 import { ActualError, toOpenError } from "./errors.js";
+import { budgetFormatFromPrefs } from "./format.js";
 import type {
   Account,
+  AccountTotals,
   ActualConnection,
+  BudgetFormat,
   BudgetReader,
   BudgetSource,
   Transaction,
@@ -266,6 +281,42 @@ class LocalBudgetReader implements BudgetReader {
       });
     }
     return accounts;
+  }
+
+  async accountTotals(): Promise<AccountTotals> {
+    this.#checkOpen();
+    // The app's own queries, splits left at AQL's default ("inline").
+    const sum = async (filter: Record<string, unknown>) =>
+      integerData(
+        await read(() =>
+          api.aqlQuery(
+            api.q("transactions").filter(filter).calculate({ $sum: "$amount" }),
+          ),
+        ),
+      );
+    return {
+      all: await sum({ "account.closed": false }),
+      onBudget: await sum({
+        "account.offbudget": false,
+        "account.closed": false,
+      }),
+      offBudget: await sum({
+        "account.offbudget": true,
+        "account.closed": false,
+      }),
+      closed: await sum({ "account.closed": true }),
+    };
+  }
+
+  async format(): Promise<BudgetFormat> {
+    this.#checkOpen();
+    const prefs = await read(() => this.#library.send("preferences/get"));
+    if (typeof prefs !== "object" || prefs === null) {
+      throw new ActualError("actual-error", {
+        reason: "The budget's preferences did not read.",
+      });
+    }
+    return budgetFormatFromPrefs(prefs as Record<string, unknown>);
   }
 
   async transactions(range: TransactionRange): Promise<readonly Transaction[]> {

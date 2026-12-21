@@ -3,6 +3,7 @@
 Date: 2026-12-21
 Status: accepted
 Refined by [0002](0002-supported-node-versions.md): which Node versions are supported.
+Refined by [0006](0006-mcp-sdk-v2.md): the MCP SDK is v2's split packages, not `sdk` 1.x.
 
 ## Context
 

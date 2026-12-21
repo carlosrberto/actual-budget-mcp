@@ -126,8 +126,11 @@ src/
   auth/           a request to a principal or a refusal; one module per mode
   principals/     the principal map, later a worker process per person
   actual/         the Actual adapter: the only code that uses @actual-app/api
-  tools/          the read-only MCP tools; nothing about auth
-  index.ts        the entry point
+  tools/          the read-only MCP tools; nothing about auth or MCP
+  log/            the log: JSON lines on stderr, typed fields only
+  config.ts       configuration from the environment, read once
+  main.ts         wires the server; the only place that picks implementations
+  index.ts        the entry point: checks Node, then loads main.ts
 test/             end-to-end tests against a real Actual (from phase 1)
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
@@ -140,8 +143,8 @@ it must not know. Unit tests sit next to the code as `*.test.ts`.
 Lint enforces two boundaries: only `src/actual/` may import
 `@actual-app/api`, and `src/tools/` may not import `auth/`
 (`biome.json` overrides). `console` is a lint error everywhere: over
-stdio, stdout is the MCP channel, and logging gets its own module
-(phase 2).
+stdio, stdout is the MCP channel, and the log (`src/log/`) writes to
+stderr.
 
 ## Commands
 
