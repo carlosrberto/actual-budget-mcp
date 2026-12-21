@@ -6,6 +6,7 @@ describe("toOpenError", () => {
     ["invalid-password", "auth-failed"],
     ["token-expired", "auth-failed"],
     ["network-failure", "network-failure"],
+    ["too-many-requests", "rate-limited"],
     ["budget-not-found", "budget-not-found"],
     ["missing-key", "encryption-failed"],
     ["decrypt-failure", "encryption-failed"],

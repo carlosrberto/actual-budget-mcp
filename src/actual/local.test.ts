@@ -33,7 +33,6 @@ describe("createLocalBudgetSource refuses a malformed connection", () => {
       "a malformed API key",
       { credential: { kind: "api-key", key: "actual_short" } },
     ],
-    ["an empty password", { credential: { kind: "password", password: "" } }],
     ["an empty sync id", { syncId: "  " }],
   ] as const)("with %s", (_, change) => {
     const error = refusedWith({ ...GOOD, ...change } as ActualConnection);
@@ -45,6 +44,19 @@ describe("createLocalBudgetSource refuses a malformed connection", () => {
   });
 });
 
+describe("a password credential", () => {
+  it("is refused, saying why, before it claims the process", () => {
+    const error = refusedWith({
+      ...GOOD,
+      // As untyped configuration could pass it.
+      credential: { kind: "password", password: "invented-password" },
+    } as unknown as ActualConnection);
+    expect(error).toMatchObject({ code: "invalid-connection" });
+    expect(error.message).toContain("opens every budget on the server");
+    expect(error.message).not.toContain("invented-password");
+  });
+});
+
 describe("one connection per process", () => {
   it("lets the first well-formed connection claim the process, and refuses any other", () => {
     expect(() => createLocalBudgetSource(GOOD)).not.toThrow();
@@ -52,7 +64,7 @@ describe("one connection per process", () => {
     expect(
       refusedWith({
         ...GOOD,
-        credential: { kind: "password", password: "another" },
+        credential: { kind: "api-key", key: `actual_${"B".repeat(43)}` },
       }),
     ).toMatchObject({ code: "process-claimed" });
   });

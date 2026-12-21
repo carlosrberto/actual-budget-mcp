@@ -2,6 +2,7 @@
 // their balances, a month of transactions with a split and transfers,
 // and the starting balances. The right answers are in seed/budgets.ts.
 
+import * as api from "@actual-app/api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   ActualError,
@@ -11,6 +12,10 @@ import {
 } from "../../src/actual/index.js";
 import { ANA, ANA_EXPECTED } from "../seed/budgets.js";
 import { byName, connectionFor, context } from "./helpers.js";
+
+it("runs Actual's library as a deployment does", () => {
+  expect(process.env.NODE_ENV).toBe("production");
+});
 
 const { ana, ben } = context();
 let source: BudgetSource;
@@ -147,12 +152,56 @@ describe("Ana's transactions", () => {
     ]);
   });
 
-  it("refuses malformed dates", async () => {
+  it("refuses malformed dates and days that don't exist", async () => {
+    for (const [start, end] of [
+      ["2026-10", "2026-10-31"],
+      ["2026-02-01", "2026-02-31"],
+      ["2026-13-01", "2026-13-02"],
+    ] as const) {
+      await expect(reader.transactions({ start, end })).rejects.toMatchObject({
+        code: "invalid-request",
+      });
+    }
+  });
+
+  it("refuses an account id the budget doesn't have, rather than answering nothing", async () => {
     await expect(
-      reader.transactions({ start: "2026-10", end: "2026-10-31" }),
-    ).rejects.toMatchObject({
-      code: "invalid-request",
+      reader.transactions({
+        accountId: ben.accountIds.main ?? "missing",
+        start: "2026-10-01",
+        end: "2026-10-31",
+      }),
+    ).rejects.toMatchObject({ name: "ActualError", code: "not-found" });
+  });
+
+  it("reads payees, notes, and the cleared and reconciled flags", async () => {
+    const card = await reader.transactions({
+      accountId: accountId("card"),
+      start: "2026-10-01",
+      end: "2026-10-31",
     });
+    const byDate = Object.fromEntries(card.map((row) => [row.date, row]));
+    expect(byDate["2026-10-07"]).toMatchObject({
+      amount: -1999,
+      payeeId: payeeId("Corner Market"),
+      cleared: true,
+      reconciled: true,
+    });
+    expect(byDate["2026-10-15"]).toMatchObject({
+      amount: -2500,
+      payeeId: payeeId("Hardware Hut"),
+      cleared: false,
+      reconciled: false,
+    });
+    const split = await reader.transactions({
+      accountId: accountId("checking"),
+      start: "2026-10-10",
+      end: "2026-10-10",
+    });
+    expect(split.map((row) => row.notes).sort()).toEqual([
+      "Food court",
+      "Shelves",
+    ]);
   });
 });
 
@@ -176,7 +225,22 @@ describe("the reader's life", () => {
     reader = await source.open();
     expect(byName(await reader.accounts())).toEqual(ANA_EXPECTED.accounts);
   });
+
+  it("turns what Actual throws during a read into an ActualError", async () => {
+    // Close the budget behind the adapter's back: Actual's library then
+    // throws its own "No budget file is open" on the next read.
+    await api.internal?.send("close-budget");
+    const thrown = await reader.accounts().catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(ActualError);
+    expect(thrown).toMatchObject({ code: "actual-error" });
+  });
 });
+
+function payeeId(name: string): string {
+  const id = ana.payeeIds[name];
+  if (id === undefined) throw new Error(`no seeded payee "${name}"`);
+  return id;
+}
 
 function categoryId(key: string): string {
   const id = ana.categoryIds[key];

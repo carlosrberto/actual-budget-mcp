@@ -2,7 +2,7 @@
 // from here, never from @actual-app/api.
 
 export { ActualError, type ActualErrorCode } from "./errors.js";
-export { createLocalBudgetSource } from "./local.js";
+export { createLocalBudgetSource, type LocalSourceOptions } from "./local.js";
 export type {
   Account,
   ActualConnection,

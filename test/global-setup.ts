@@ -19,17 +19,22 @@ import {
 } from "./harness/actual-server.js";
 import { seedBudgets } from "./seed/apply.js";
 import { ANA, BEN } from "./seed/budgets.js";
+import type { SeededBudget } from "./seed/model.js";
 
 export interface SeededPerson {
   readonly syncId: string;
+  readonly cloudFileId: string;
   readonly apiKey: string;
   readonly accountIds: Readonly<Record<string, string>>;
   readonly categoryIds: Readonly<Record<string, string>>;
+  readonly payeeIds: Readonly<Record<string, string>>;
+  /** Only for an encrypted budget; made fresh for the run. */
+  readonly encryptionPassword?: string;
 }
 
 export interface E2eContext {
   readonly serverUrl: string;
-  readonly password: string;
+  readonly containerId: string;
   readonly ana: SeededPerson;
   readonly ben: SeededPerson;
 }
@@ -62,32 +67,42 @@ export default async function setup(
   project: TestProject,
 ): Promise<() => Promise<void>> {
   checkPairing();
+  // Run Actual's library as a deployment does: under NODE_ENV=test it
+  // takes other paths (no metadata writes, syncing left off after a
+  // load, no upload check). The e2e project's `env` does the same for
+  // the test files.
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
   const server = await startActualServer();
   try {
     const password = randomBytes(24).toString("base64url");
+    const benEncryption = randomBytes(24).toString("base64url");
     await bootstrap(server.url, password);
-    const [ana, ben] = await seedBudgets(server.url, password, [ANA, BEN]);
+    const [ana, ben] = await seedBudgets(server.url, password, [ANA, BEN], {
+      [BEN.name]: benEncryption,
+    });
     if (!ana || !ben) throw new Error("The seed did not return both budgets");
     const token = await login(server.url, password);
+    const person = async (name: string, seeded: SeededBudget) => ({
+      syncId: seeded.syncId,
+      cloudFileId: seeded.cloudFileId,
+      accountIds: seeded.accountIds,
+      categoryIds: seeded.categoryIds,
+      payeeIds: seeded.payeeIds,
+      apiKey: await createApiKey(server.url, token, name, [seeded.cloudFileId]),
+    });
     project.provide("e2e", {
       serverUrl: server.url,
-      password,
-      ana: {
-        syncId: ana.syncId,
-        accountIds: ana.accountIds,
-        categoryIds: ana.categoryIds,
-        apiKey: await createApiKey(server.url, token, "ana", [ana.cloudFileId]),
-      },
-      ben: {
-        syncId: ben.syncId,
-        accountIds: ben.accountIds,
-        categoryIds: ben.categoryIds,
-        apiKey: await createApiKey(server.url, token, "ben", [ben.cloudFileId]),
-      },
+      containerId: server.containerId,
+      ana: await person("ana", ana),
+      ben: { ...(await person("ben", ben)), encryptionPassword: benEncryption },
     });
   } catch (error) {
     await server.stop();
     throw error;
   }
-  return () => server.stop();
+  return async () => {
+    await server.stop();
+    process.env.NODE_ENV = previousNodeEnv;
+  };
 }

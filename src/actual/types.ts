@@ -5,19 +5,19 @@
 // Nothing here imports @actual-app/api.
 
 /**
- * One person's Actual credential.
+ * One person's Actual credential: an Actual server API key (`actual_`
+ * followed by 43 base64url characters), made while signed in as that
+ * person and scoped by the server to the budgets chosen when it was
+ * made. The server checks the scope on every request that takes a key,
+ * so a key can't reach another budget even if this code asked it to.
  *
- * - `api-key`: an Actual server API key (`actual_` followed by 43
- *   base64url characters), made while signed in as that person and
- *   scoped by the server to the budgets chosen when it was made. The
- *   server checks the scope on every sync request, so a key can't
- *   reach another budget even if this code asked it to.
- * - `password`: the server's password login. Each open signs in, and
- *   each close signs out again, which ends that server session.
+ * There is no password credential (decision 0005): in Actual's
+ * password mode the password opens every budget on the server.
  */
-export type ActualCredential =
-  | { readonly kind: "api-key"; readonly key: string }
-  | { readonly kind: "password"; readonly password: string };
+export interface ActualCredential {
+  readonly kind: "api-key";
+  readonly key: string;
+}
 
 /** Where one person's budget is and how to reach it. */
 export interface ActualConnection {
@@ -32,9 +32,11 @@ export interface ActualConnection {
 
 /**
  * An account as the budget stores it. `balance` is integer cents (the
- * budget's minor unit), summed over every transaction of the account,
- * whatever its date, with split parents left out (their children carry
- * the amounts).
+ * budget's minor unit), computed as Actual's own app computes an
+ * account's balance (`accountBalance` in its web build, 26.12.0): the
+ * sum over every transaction of the account, whatever its date, split
+ * children left out (a split counts as its parent's amount, which is
+ * what differs when the children don't add up to it).
  */
 export interface Account {
   readonly id: string;
@@ -68,14 +70,21 @@ export interface Transaction {
   readonly startingBalance: boolean;
 }
 
-/** Which transactions to read. Both dates are inclusive. */
+/**
+ * Which transactions to read. Both dates are inclusive, and must be
+ * real calendar dates. An `accountId` the budget doesn't have is an
+ * error (`not-found`), never an empty list.
+ */
 export interface TransactionRange {
   readonly accountId?: string;
   readonly start: string;
   readonly end: string;
 }
 
-/** An open budget. Reads only. */
+/**
+ * An open budget, read from a private local copy. Reads only: opening,
+ * reading and closing send nothing back to the server (decision 0004).
+ */
 export interface BudgetReader {
   accounts(): Promise<readonly Account[]>;
   transactions(range: TransactionRange): Promise<readonly Transaction[]>;
@@ -85,8 +94,8 @@ export interface BudgetReader {
 
 /**
  * One person's budget, bound to that person's connection when it is
- * made. `open` downloads the budget and opens it; at most one reader is
- * open at a time.
+ * made. `open` downloads the budget, with every change synced to the
+ * server so far, and opens it; at most one reader is open at a time.
  */
 export interface BudgetSource {
   open(): Promise<BudgetReader>;

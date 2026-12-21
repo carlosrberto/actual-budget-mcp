@@ -10,10 +10,16 @@ a new Actual release lands here and nowhere else.
 phase 4 can put a worker process behind the same interface.
 
 - `BudgetSource`: one person's budget, bound to their connection
-  (server URL, credential, sync id). `open()` downloads the budget and
-  returns a reader.
+  (server URL, API key, sync id, encryption password if any). `open()`
+  downloads the budget, with every change synced so far, and returns a
+  reader.
 - `BudgetReader`: `accounts()`, `transactions(range)`, `close()`. Reads
-  only. Amounts are integer cents; splits come as their children.
+  only, from a private local copy, and nothing goes back to the server
+  ([decision 0004](../../docs/decisions/0004-opening-a-budget-never-writes.md)).
+  Amounts are integer cents. A balance is computed as Actual's app
+  computes it (split parents, every date); transaction rows come with
+  splits as their children. An unknown account id is `not-found`, a
+  day that doesn't exist is `invalid-request`.
 - `ActualError`: every failure, with a `code` and a fixed message.
   Nothing Actual's library says is passed on except a short code, so no
   URL, path or credential reaches a log through an error.
@@ -22,17 +28,20 @@ phase 4 can put a worker process behind the same interface.
 `createLocalBudgetSource(connection)`. Actual's library keeps one
 server, one token and one open budget per process, so a process gets
 one connection for its whole life: a second call throws
-`process-claimed`, and one source has at most one reader open.
+`process-claimed`, and one source has at most one reader open. Once a
+budget is open the library holds no token; the copy, which Actual
+writes the token into, is in a private temporary directory removed on
+close.
 
 ## Credentials
 
-- `api-key`: an Actual server API key (new in Actual 26.12), made
-  while signed in as the person. The server scopes it to
-  the budgets chosen when it was made, and checks that scope on every
-  sync request. Passed to the library as its `sessionToken`; closing
-  does not revoke it.
-- `password`: the server password. Each open signs in, each close signs
-  out (which ends that server session).
+An Actual server API key, only
+([decision 0005](../../docs/decisions/0005-per-person-api-keys-only.md)):
+new in Actual 26.12, made while signed in as the person, and scoped by
+the server to the budgets chosen when it was made. Passed to the
+library as its `sessionToken`. A server password is refused with a
+message that says why: in password mode it opens every budget on the
+server.
 
 ## Versions
 

@@ -1,22 +1,31 @@
 // Helpers shared by the end-to-end test files.
 
+import { mkdtemp, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as api from "@actual-app/api";
 import { expect, inject } from "vitest";
-import type {
-  Account,
-  ActualConnection,
-  ActualCredential,
-} from "../../src/actual/index.js";
+import type { Account, ActualConnection } from "../../src/actual/index.js";
 import type { SeededPerson } from "../global-setup.js";
 
 export function context() {
   return inject("e2e");
 }
 
+/** A person's connection: their key, their budget, its encryption password. */
 export function connectionFor(
   person: SeededPerson,
-  credential: ActualCredential = { kind: "api-key", key: person.apiKey },
+  change: Partial<ActualConnection> = {},
 ): ActualConnection {
-  return { serverUrl: context().serverUrl, credential, syncId: person.syncId };
+  return {
+    serverUrl: context().serverUrl,
+    credential: { kind: "api-key", key: person.apiKey },
+    syncId: person.syncId,
+    ...(person.encryptionPassword === undefined
+      ? {}
+      : { encryptionPassword: person.encryptionPassword }),
+    ...change,
+  };
 }
 
 /** Accounts without ids, by name, to compare with the hand-written answers. */
@@ -31,7 +40,10 @@ export function byName(accounts: readonly Account[]) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Asserts that a refusal says nothing of any secret, anywhere in it. */
+/**
+ * Asserts that a refusal says nothing of any secret, anywhere in it.
+ * The assertion is on a boolean, so a failure doesn't print the secret.
+ */
 export function expectNoSecret(
   thrown: unknown,
   secrets: readonly string[],
@@ -48,7 +60,11 @@ export function expectNoSecret(
     ),
     String(error.cause ?? ""),
   ].join("\n");
-  for (const secret of secrets) expect(text).not.toContain(secret);
+  secrets.forEach((secret, index) => {
+    expect(text.includes(secret), `the error contains secret #${index}`).toBe(
+      false,
+    );
+  });
 }
 
 /** Runs `run`, expecting it to throw; returns what it threw. */
@@ -59,4 +75,24 @@ export async function refusal(run: () => Promise<unknown>): Promise<unknown> {
     return thrown;
   }
   throw new Error("expected a refusal, but the call succeeded");
+}
+
+/** A fresh directory for the adapter's temporary copies, to watch it. */
+export function tempRoot(): Promise<string> {
+  return mkdtemp(join(tmpdir(), "e2e-root-"));
+}
+
+export async function entries(dir: string): Promise<string[]> {
+  return readdir(dir);
+}
+
+/**
+ * Whether Actual's library, in this process, still holds a user token.
+ * Read through the library's own `subscribe-get-user`, which answers
+ * null when it has none.
+ */
+export async function libraryHoldsToken(): Promise<boolean> {
+  const internal = api.internal;
+  if (internal === null) return false;
+  return (await internal.send("subscribe-get-user")) !== null;
 }

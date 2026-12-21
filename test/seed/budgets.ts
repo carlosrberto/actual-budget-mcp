@@ -13,7 +13,13 @@
 //   5. a categorized transfer from on-budget to off-budget;
 //   6. an off-budget account with its own activity;
 //   7. a closed account with history in a past month;
-//   9. a starting balance on each account.
+//   9. a starting balance on each account;
+//  14. an uncleared row and a reconciled row (Travel Card);
+//  16. (part) a schedule due today that posts automatically, which
+//      opening the budget must not post (decision 0004).
+// Also: Ben's budget is end-to-end encrypted, has a row made after the
+// upload (a sync message, not part of the file), and a split whose
+// children don't add up to its parent.
 // The rest are added by the phases whose tools need them.
 
 import { utils } from "@actual-app/api";
@@ -147,6 +153,7 @@ export const ANA: SeedBudget = {
       amount: -1999,
       payee: "Corner Market",
       category: "groceries",
+      reconciled: true,
     },
     {
       account: "card",
@@ -154,6 +161,7 @@ export const ANA: SeedBudget = {
       amount: -2500,
       payee: "Hardware Hut",
       category: "household",
+      cleared: false,
     },
     // November.
     {
@@ -170,10 +178,20 @@ export const ANA: SeedBudget = {
       payee: "Index Fund Dividend",
     },
   ],
+  // Due today, posts automatically: opening the budget must not post it.
+  dueSchedules: [
+    {
+      name: "Gym membership",
+      account: "checking",
+      payee: "Iron Gym",
+      amount: -12345,
+    },
+  ],
 };
 
 export const BEN: SeedBudget = {
   name: "Ben Personal",
+  encrypted: true,
   groups: [{ name: "Everyday", categories: [{ key: "food", name: "Food" }] }],
   accounts: [
     {
@@ -195,6 +213,30 @@ export const BEN: SeedBudget = {
       amount: -4250,
       payee: "Bakery",
       category: "food",
+    },
+    // A split whose children (-2500) don't add up to its parent
+    // (-3000), which Actual's API allows: the balance follows the
+    // parent, as Actual's app does; the rows are the children.
+    {
+      account: "main",
+      date: "2026-10-20",
+      amount: -3000,
+      payee: "Market Hall",
+      splits: [
+        { amount: -1000, category: "food" },
+        { amount: -1500, category: "food" },
+      ],
+    },
+    // Made after the upload, so it reaches the adapter as a sync
+    // message (encrypted, as the budget is by then).
+    {
+      account: "main",
+      date: "2026-10-18",
+      amount: -1250,
+      payee: "City Transit",
+      category: "food",
+      notes: "Bus pass",
+      afterUpload: true,
     },
   ],
 };
@@ -248,7 +290,11 @@ export const ANA_EXPECTED = {
 export const BEN_EXPECTED = {
   accounts: [
     { name: "Emergency Fund", offBudget: true, closed: false, balance: 300000 },
-    // 80000 - 4250
-    { name: "Main Account", offBudget: false, closed: false, balance: 75750 },
+    // 80000 - 4250 - 3000 (the split's parent) - 1250
+    { name: "Main Account", offBudget: false, closed: false, balance: 71500 },
   ],
+  /** Main Account, October, splits inlined: the children, not -3000. */
+  mainOctober: {
+    amounts: [-4250, -1500, -1250, -1000],
+  },
 } as const;

@@ -19,11 +19,8 @@
 // not this code, keeps each key to its own budget. Real multi-user
 // (OpenID) is not exercised here.
 
-import {
-  GenericContainer,
-  type StartedTestContainer,
-  Wait,
-} from "testcontainers";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 /**
  * The image, pinned by tag and digest. Its version must match
@@ -33,23 +30,33 @@ import {
 export const ACTUAL_SERVER_VERSION = "26.12.0";
 export const ACTUAL_SERVER_IMAGE = `actualbudget/actual-server:${ACTUAL_SERVER_VERSION}@sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316`;
 
+/**
+ * Testcontainers' reaper, pinned by digest too. Testcontainers 11.14.0
+ * reads RYUK_CONTAINER_IMAGE when its module loads
+ * (build/reaper/reaper.js), so it is set before the import below.
+ */
+const RYUK_IMAGE =
+  "testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0";
+
 const PORT = 5006;
 
 export interface RunningActual {
   readonly url: string;
+  readonly containerId: string;
   stop(): Promise<void>;
 }
 
 export async function startActualServer(): Promise<RunningActual> {
-  const container: StartedTestContainer = await new GenericContainer(
-    ACTUAL_SERVER_IMAGE,
-  )
+  process.env.RYUK_CONTAINER_IMAGE ??= RYUK_IMAGE;
+  const { GenericContainer, Wait } = await import("testcontainers");
+  const container = await new GenericContainer(ACTUAL_SERVER_IMAGE)
     .withExposedPorts(PORT)
     .withWaitStrategy(Wait.forHttp("/health", PORT).forStatusCode(200))
     .withStartupTimeout(120_000)
     .start();
   return {
     url: `http://${container.getHost()}:${container.getMappedPort(PORT)}`,
+    containerId: container.getId(),
     async stop() {
       await container.stop();
     },
@@ -122,4 +129,47 @@ export async function createApiKey(
   if (typeof data.key !== "string")
     throw new Error("Actual server returned no API key");
   return data.key;
+}
+
+/** What the server stores for one budget, to see whether anything wrote to it. */
+export interface StoredBudget {
+  /** Rows in the budget's sync message table. */
+  readonly messages: number;
+  /** SHA-256 of the budget's uploaded file. */
+  readonly fileHash: string;
+}
+
+// Read inside the container with the server's own better-sqlite3:
+// sync-server 26.12.0 keeps a budget's messages in
+// /data/user-files/group-<sync id>.sqlite (`messages_binary`) and its
+// uploaded file as /data/user-files/file-<cloud file id>.blob
+// (src/app-sync.ts, getPathForGroupFile, getPathForUserFile).
+const READ_STORED = `
+const [syncId, fileId] = process.argv.slice(1);
+const ok = /^[0-9a-f-]{36}$/;
+if (!ok.test(syncId) || !ok.test(fileId)) throw new Error("bad id");
+const Database = require("/app/node_modules/better-sqlite3");
+const db = new Database("/data/user-files/group-" + syncId + ".sqlite", { readonly: true });
+const { n } = db.prepare("SELECT count(*) AS n FROM messages_binary").get();
+const hash = require("node:crypto").createHash("sha256")
+  .update(require("node:fs").readFileSync("/data/user-files/file-" + fileId + ".blob"))
+  .digest("hex");
+process.stdout.write(JSON.stringify({ messages: n, fileHash: hash }));
+`;
+
+export async function readStoredBudget(
+  containerId: string,
+  syncId: string,
+  cloudFileId: string,
+): Promise<StoredBudget> {
+  const { stdout } = await promisify(execFile)("docker", [
+    "exec",
+    containerId,
+    "node",
+    "-e",
+    READ_STORED,
+    syncId,
+    cloudFileId,
+  ]);
+  return JSON.parse(stdout) as StoredBudget;
 }

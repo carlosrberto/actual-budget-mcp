@@ -1,3 +1,12 @@
-// The server's entry point. Phase 0 only lays out the layers
-// (see each folder's README.md); nothing runs yet.
-export {};
+// The server's entry point. It checks the Node version first: on an
+// unsupported one it says why on stderr and exits, before anything
+// loads Actual's library. Nothing else runs yet (phase 2 adds the MCP
+// server over stdio).
+
+import { nodeVersionProblem } from "./node-version.js";
+
+const problem = nodeVersionProblem(process.versions.node);
+if (problem !== null) {
+  process.stderr.write(problem);
+  process.exit(1);
+}

@@ -43,3 +43,5 @@ revisit it.
 | [0001](0001-typescript-on-node.md) | TypeScript on Node, with the official MCP SDK |
 | [0002](0002-supported-node-versions.md) | Supported Node: the LTS lines from 22.12, each one tested |
 | [0003](0003-node-floor-22-14.md) | The Node floor is 22.14, the first with Node-API 10 |
+| [0004](0004-opening-a-budget-never-writes.md) | Opening a budget never writes to it |
+| [0005](0005-per-person-api-keys-only.md) | A person's Actual credential is an API key scoped to their budgets |

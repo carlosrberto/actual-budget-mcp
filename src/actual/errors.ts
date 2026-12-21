@@ -13,10 +13,14 @@ export type ActualErrorCode =
   | "auth-failed"
   /** The server can't be reached, or answered with something else. */
   | "network-failure"
+  /** The server refuses for now: too many failed attempts. */
+  | "rate-limited"
   /** No budget with that sync id is reachable with this credential. */
   | "budget-not-found"
   /** The budget is encrypted and the encryption password is missing or wrong. */
   | "encryption-failed"
+  /** A read named something the budget doesn't have. */
+  | "not-found"
   /** Another person's budget source already claimed this process. */
   | "process-claimed"
   /** A reader is already open; Actual's library holds one budget per process. */
@@ -31,9 +35,12 @@ const MESSAGES: Record<ActualErrorCode, string> = {
   "invalid-request": "The read request is invalid.",
   "auth-failed": "Actual refused the credential.",
   "network-failure": "The Actual server could not be reached.",
+  "rate-limited":
+    "The Actual server refuses for now after too many failed attempts; check the credential, then wait.",
   "budget-not-found":
     "No budget with that sync id is reachable with this credential.",
   "encryption-failed": "The budget's encryption password is missing or wrong.",
+  "not-found": "The budget has no such item.",
   "process-claimed": "This process already serves another Actual connection.",
   "already-open": "A budget is already open in this process.",
   closed: "The budget was closed.",
@@ -91,8 +98,9 @@ export function toOpenError(thrown: unknown): ActualError {
     case "network-failure":
     case "network":
     case "download-failure":
-    case "too-many-requests":
       return new ActualError("network-failure", { actualCode });
+    case "too-many-requests":
+      return new ActualError("rate-limited", { actualCode });
     case "budget-not-found":
     case "file-access-denied":
       return new ActualError("budget-not-found", { actualCode });

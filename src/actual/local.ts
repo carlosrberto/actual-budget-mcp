@@ -8,27 +8,51 @@
 // - `init(config)` keeps everything in module-level state: one server,
 //   one user token, one open budget per process. With `sessionToken`
 //   it sets the token, then calls the server's `/account/validate`; an
-//   unknown or expired token throws with code `token-expired`. With
-//   `password` it posts `/account/login` and throws with the server's
-//   reason (`invalid-password`, ...). `verbose: false` turns off its
-//   `console.log` / `console.debug` output (warnings and errors still
-//   go to stderr), which keeps stdout free for MCP over stdio.
-// - The user token lives in an in-memory store (`persist: false`); it
-//   is never written to `dataDir`. The budget itself is: `dataDir` gets
-//   a copy of the budget's SQLite file, so each open uses a fresh
-//   private temporary directory, removed on close.
-// - `shutdown()` syncs, closes the budget, and signs out only if `init`
-//   signed in with a password; an API key stays valid.
+//   unknown or expired token throws with code `token-expired`.
+//   `verbose: false` turns off its `console.log` / `console.debug` /
+//   `console.info` output (warnings and errors still go to stderr),
+//   which keeps stdout free for MCP over stdio.
+// - The user token lives in an in-memory store (`persist: false`), but
+//   loading a budget saves it as the budget's `userId` pref, in
+//   `metadata.json` under `dataDir`. So each open uses a fresh private
+//   temporary directory (mode 0700), removed on close and on a failed
+//   open, and the token is cleared from memory once the budget is open.
 // - `downloadBudget(syncId, { password })` lists the files the token
 //   can reach (`/sync/list-user-files`, which the server filters by an
-//   API key's budgets), downloads the one with that `groupId` and loads
-//   it. Its `password` is the end-to-end encryption password.
-// - AQL `transactions` defaults to `splits: "inline"`: rows with
-//   `is_parent = 0` from a view without tombstoned rows, so split
-//   children are returned and parents are not.
+//   API key's budgets), downloads the one with that `groupId`, loads
+//   it, and runs one full sync, which pulls every change made after the
+//   file was uploaded (`downloadBudget$1`, `initialFullSync`). Its
+//   `password` is the end-to-end encryption password.
+// - Writes back, and how they are stopped (decision 0004):
+//   - After a successful sync the schedule service runs, unless the
+//     budget's `lastScheduleRun` pref is today, and posts a transaction
+//     for every due schedule that posts automatically
+//     (`advanceSchedulesAfterSync`, on the app's `sync` event). A fresh
+//     copy has no such pref, so it would run on every open. A full sync
+//     first emits `sync` with `type: "start"`, before any request; on
+//     that event this module sets `lastScheduleRun` to today through
+//     the `save-prefs` handler, which assigns the pref synchronously,
+//     so the service's own check after the sync sees it.
+//   - Any later sync would send the copy's local changes. None is made
+//     here, the token is cleared (`subscribe-set-token`) once the open
+//     is done, so a sync would be refused by the server, and close uses
+//     the `close-budget` handler instead of `shutdown()`, which syncs
+//     first.
+//   - Loading a budget, outside `NODE_ENV=test`, may re-upload the
+//     whole file if its last upload is older than a few days
+//     (`possiblyUpload`). The server refuses an API key there: in
+//     sync-server 26.12.0's src/app-sync.ts a key is accepted only on
+//     GET list-user-files, get-user-file-info, download-user-file and
+//     POST sync, user-get-key; every other route wants a session. And
+//     only API keys are accepted here. (POST sync does take a key, and
+//     writes what it is sent: hence the guards above.)
+// - AQL `transactions`: `splits: "inline"` reads rows with
+//   `is_parent = 0` (children and plain rows), `splits: "none"` rows
+//   with `parent_id IS NULL` (parents and plain rows), from a view
+//   without tombstoned rows.
 // - `getAccounts()` maps rows to `{ id, name, offbudget, closed, ... }`
-//   (booleans); its `balance_current` is the bank-sync balance, not the
-//   budget's, so balances are summed here instead.
+//   (booleans), tombstoned (deleted) accounts left out; its
+//   `balance_current` is the bank-sync balance, not the budget's.
 // - Amounts are integers in the budget's minor unit (cents); nothing
 //   here converts them.
 
@@ -49,7 +73,14 @@ import type {
 // The server's own check for an API key (sync-server 26.12.0,
 // src/util/validate-budget-session.ts).
 const API_KEY = /^actual_[A-Za-z0-9_-]{43}$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+type Library = Awaited<ReturnType<typeof api.init>>;
+
+/** Options for tests; a deployment passes none. */
+export interface LocalSourceOptions {
+  /** Where the private temporary directories are made. */
+  readonly tempRoot?: string;
+}
 
 /**
  * Whether a source was already made in this process. Actual's library
@@ -65,11 +96,12 @@ let claimed = false;
  */
 export function createLocalBudgetSource(
   connection: ActualConnection,
+  options: LocalSourceOptions = {},
 ): BudgetSource {
   const checked = checkConnection(connection);
   if (claimed) throw new ActualError("process-claimed");
   claimed = true;
-  return new LocalBudgetSource(checked);
+  return new LocalBudgetSource(checked, options.tempRoot ?? tmpdir());
 }
 
 function checkConnection(connection: ActualConnection): ActualConnection {
@@ -96,14 +128,18 @@ function checkConnection(connection: ActualConnection): ActualConnection {
       reason: "The server URL must not have a query or fragment.",
     });
   }
-  const { credential } = connection;
-  if (
-    credential.kind === "api-key"
-      ? !API_KEY.test(credential.key)
-      : credential.password === ""
-  ) {
+  // The type allows API keys only; this is for configuration that
+  // reaches here untyped.
+  const credential = connection.credential as { kind?: unknown; key?: unknown };
+  if (credential.kind !== "api-key") {
     throw new ActualError("invalid-connection", {
-      reason: "The credential is malformed.",
+      reason:
+        "Only an Actual API key is accepted: a server password opens every budget on the server, not one person's. Make an API key for this person's budget while signed in as them.",
+    });
+  }
+  if (typeof credential.key !== "string" || !API_KEY.test(credential.key)) {
+    throw new ActualError("invalid-connection", {
+      reason: "The API key is malformed.",
     });
   }
   if (connection.syncId.trim() === "") {
@@ -114,62 +150,94 @@ function checkConnection(connection: ActualConnection): ActualConnection {
   return { ...connection, serverUrl: url.href.replace(/\/+$/, "") };
 }
 
+/** Today as Actual's `currentDay()` writes it: local time, yyyy-MM-dd. */
+function today(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 class LocalBudgetSource implements BudgetSource {
   readonly #connection: ActualConnection;
+  readonly #tempRoot: string;
   #busy = false;
 
-  constructor(connection: ActualConnection) {
+  constructor(connection: ActualConnection, tempRoot: string) {
     this.#connection = connection;
+    this.#tempRoot = tempRoot;
   }
 
   async open(): Promise<BudgetReader> {
     if (this.#busy) throw new ActualError("already-open");
     this.#busy = true;
-    const dataDir = await mkdtemp(join(tmpdir(), "actual-budget-mcp-"));
-    let initialized = false;
+    let dataDir: string | undefined;
+    let library: Library | undefined;
     try {
+      dataDir = await mkdtemp(join(this.#tempRoot, "actual-budget-mcp-"));
       const { serverUrl, credential, syncId, encryptionPassword } =
         this.#connection;
-      await api.init(
-        credential.kind === "api-key"
-          ? {
-              serverURL: serverUrl,
-              sessionToken: credential.key,
-              dataDir,
-              verbose: false,
-            }
-          : {
-              serverURL: serverUrl,
-              password: credential.password,
-              dataDir,
-              verbose: false,
-            },
-      );
-      initialized = true;
-      await api.downloadBudget(
-        syncId,
-        encryptionPassword === undefined
-          ? {}
-          : { password: encryptionPassword },
-      );
-      return new LocalBudgetReader(dataDir, () => {
+      library = await api.init({
+        serverURL: serverUrl,
+        sessionToken: credential.key,
+        dataDir,
+        verbose: false,
+      });
+      const lib = library;
+      let opening = true;
+      lib.on("sync", (event: { type?: unknown }) => {
+        // Only during this open's download; see the header.
+        if (!opening || event?.type !== "start") return;
+        lib
+          .send("save-prefs", { lastScheduleRun: today() })
+          .catch(() => undefined);
+      });
+      try {
+        await api.downloadBudget(
+          syncId,
+          encryptionPassword === undefined
+            ? {}
+            : { password: encryptionPassword },
+        );
+      } finally {
+        opening = false;
+      }
+      await lib.send("subscribe-set-token", { token: "" });
+      return new LocalBudgetReader(lib, dataDir, () => {
         this.#busy = false;
       });
     } catch (thrown) {
-      if (initialized) await api.shutdown().catch(() => undefined);
-      await rm(dataDir, { recursive: true, force: true });
+      const error = toOpenError(thrown);
+      await cleanUp(library, dataDir);
       this.#busy = false;
-      throw toOpenError(thrown);
+      throw error;
     }
   }
 }
 
+/** Undoes an open, finished or failed; never throws. */
+async function cleanUp(
+  library: Library | undefined,
+  dataDir: string | undefined,
+): Promise<void> {
+  if (library !== undefined) {
+    await library
+      .send("subscribe-set-token", { token: "" })
+      .catch(() => undefined);
+    await library.send("close-budget").catch(() => undefined);
+  }
+  if (dataDir !== undefined) {
+    await rm(dataDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
 class LocalBudgetReader implements BudgetReader {
+  readonly #library: Library;
   readonly #dataDir: string;
   readonly #onClosed: () => void;
   #closed = false;
 
-  constructor(dataDir: string, onClosed: () => void) {
+  constructor(library: Library, dataDir: string, onClosed: () => void) {
+    this.#library = library;
     this.#dataDir = dataDir;
     this.#onClosed = onClosed;
   }
@@ -179,11 +247,13 @@ class LocalBudgetReader implements BudgetReader {
     const rows = await read(() => api.getAccounts());
     const accounts: Account[] = [];
     for (const row of rows) {
+      // As the app's `accountBalance`: splits "none", no date filter.
       const balance = await read(() =>
         api.aqlQuery(
           api
             .q("transactions")
             .filter({ account: row.id })
+            .options({ splits: "none" })
             .calculate({ $sum: "$amount" }),
         ),
       );
@@ -200,10 +270,19 @@ class LocalBudgetReader implements BudgetReader {
 
   async transactions(range: TransactionRange): Promise<readonly Transaction[]> {
     this.#checkOpen();
-    if (!DAY.test(range.start) || !DAY.test(range.end)) {
+    if (!isDay(range.start) || !isDay(range.end)) {
       throw new ActualError("invalid-request", {
-        reason: "Dates must be YYYY-MM-DD.",
+        reason: "Dates must be real days, written YYYY-MM-DD.",
       });
+    }
+    if (range.accountId !== undefined) {
+      const { accountId } = range;
+      const accounts = await read(() => api.getAccounts());
+      if (!accounts.some((account) => account.id === accountId)) {
+        throw new ActualError("not-found", {
+          reason: "No account has that id.",
+        });
+      }
     }
     // `$and` of two conditions: a `{ $gte, $lte }` pair on one field
     // loses its upper bound in AQL (the plan's rule for every tool).
@@ -241,17 +320,29 @@ class LocalBudgetReader implements BudgetReader {
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
-    try {
-      await api.shutdown();
-    } finally {
-      await rm(this.#dataDir, { recursive: true, force: true });
-      this.#onClosed();
-    }
+    // Not `api.shutdown()`: it syncs before closing (see the header).
+    await cleanUp(this.#library, this.#dataDir);
+    this.#onClosed();
   }
 
   #checkOpen(): void {
     if (this.#closed) throw new ActualError("closed");
   }
+}
+
+/** A real calendar day written YYYY-MM-DD (2026-02-31 is not one). */
+function isDay(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
 }
 
 /** Runs a read; anything Actual throws becomes a fixed-message error. */

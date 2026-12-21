@@ -1,23 +1,45 @@
 # test
 
 End-to-end tests against a real Actual server, run by `pnpm test` with
-the unit tests (Vitest project `e2e`; Docker needed).
+the unit tests (Vitest project `e2e`; Docker needed). `pnpm test:unit`
+runs the unit tests only, without Docker.
 
 - `global-setup.ts` starts `actualbudget/actual-server` with
   Testcontainers, seeds the budgets in `seed/`, makes one API key per
   person scoped to that person's budget, and provides the test files
-  the server URL, ids and credentials. The password and keys are made
-  fresh each run and are never printed.
-- `harness/` is the server: the pinned image and the few HTTP calls the
-  setup makes.
+  the server URL, the container id, the ids, the keys and Ben's
+  encryption password. The server password, keys and encryption
+  password are made fresh each run and are never printed.
+- `harness/` is the server: the pinned images (Actual's and
+  Testcontainers' reaper, both by digest), the few HTTP calls the setup
+  makes, and `readStoredBudget`, which reads a budget's sync messages
+  and file inside the container, to check that nothing wrote to it.
 - `seed/` is the seed budgets as data (`budgets.ts`, with their right
   answers written by hand) and the code that writes them through
-  Actual's library (`apply.ts`). New cases from "The seed budget" in
-  `docs/plans/v1-server.md` are added there by the phase that needs
-  them.
+  Actual's library (`apply.ts`): imported as a file, then one change
+  made after the upload, through a normal sync. New cases from "The
+  seed budget" in `docs/plans/v1-server.md` are added there by the
+  phase that needs them.
 - `e2e/` is one file per process: each file runs in its own child
   process, and the adapter lets a process serve one connection only, so
   a test that needs another person or credential is another file.
 
-Seeding writes to the budget, so `test/` imports `@actual-app/api`
-directly; the lint rule that forbids it covers `src/` only.
+## Actual runs as in production
+
+Vitest sets `NODE_ENV=test`, and Actual's library branches on it: under
+`test` it skips metadata writes, the spreadsheet cache and backups,
+leaves syncing off after a load, and syncs on a different schedule. A
+deployment doesn't run it that way, so the e2e project runs with
+`NODE_ENV=production`: the project's `env` for the test files, and the
+global setup for the seeding (`vitest.config.ts`, `global-setup.ts`). A
+test asserts it.
+
+## Notes
+
+- Seeding writes to the budget, so `test/` imports `@actual-app/api`
+  directly; the lint rule that forbids it covers `src/` only.
+- The server rate-limits failed password logins (5 per 15 minutes).
+  The suite makes none (an unknown API key is not a login), so watch
+  mode can rerun it freely.
+- `readStoredBudget` uses `docker exec`, so the Docker CLI must be on
+  the PATH (it is on GitHub's runners).

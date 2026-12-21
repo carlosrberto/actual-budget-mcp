@@ -19,6 +19,8 @@ export default defineConfig({
           name: "e2e",
           include: ["test/**/*.test.ts"],
           globalSetup: ["test/global-setup.ts"],
+          // As a deployment runs Actual's library (test/README.md).
+          env: { NODE_ENV: "production" },
           pool: "forks",
           isolate: true,
           testTimeout: 60_000,

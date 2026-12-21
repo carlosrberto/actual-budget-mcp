@@ -51,7 +51,27 @@ export interface SeedTransaction {
    */
   readonly transferTo?: string;
   readonly splits?: readonly SeedSplit[];
-  readonly cleared?: boolean;
+  /** Actual's default is cleared. */
+  readonly cleared?: false;
+  /** Marked reconciled after it is added. */
+  readonly reconciled?: true;
+  /**
+   * Added after the budget was uploaded, through a normal sync, so it
+   * is a sync message on the server rather than part of the file: the
+   * way most of a real budget's changes are stored.
+   */
+  readonly afterUpload?: true;
+}
+
+/**
+ * A schedule that posts its transaction automatically, due on the day
+ * the tests run. Opening the budget must not post it (decision 0004).
+ */
+export interface SeedDueSchedule {
+  readonly name: string;
+  readonly account: string;
+  readonly payee: string;
+  readonly amount: number;
 }
 
 export interface SeedBudget {
@@ -60,6 +80,12 @@ export interface SeedBudget {
   readonly groups: readonly SeedGroup[];
   readonly accounts: readonly SeedAccount[];
   readonly transactions: readonly SeedTransaction[];
+  readonly dueSchedules?: readonly SeedDueSchedule[];
+  /**
+   * Turn on end-to-end encryption, with a password made by the setup
+   * for the run (never a fixture).
+   */
+  readonly encrypted?: true;
 }
 
 /** What the seed made on the server, by key. */
@@ -68,4 +94,6 @@ export interface SeededBudget {
   readonly cloudFileId: string;
   readonly accountIds: Readonly<Record<string, string>>;
   readonly categoryIds: Readonly<Record<string, string>>;
+  /** Payees by name, as the seed made them (transfer payees left out). */
+  readonly payeeIds: Readonly<Record<string, string>>;
 }

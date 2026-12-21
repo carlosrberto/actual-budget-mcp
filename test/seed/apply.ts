@@ -24,6 +24,19 @@
 //   with `subtransactions` becomes a split parent with children.
 // - `closeAccount(id)` with a zero balance only sets `closed`; with no
 //   transactions at all it deletes the account instead.
+// - After `finish-import` the budget stays loaded; outside
+//   `NODE_ENV=test` syncing is then enabled (`_loadBudget`), so a change
+//   made next goes up as a sync message on `api.sync()`. Under
+//   `NODE_ENV=test` syncing stays disabled after a load, which is why
+//   the e2e setup runs with `NODE_ENV=production`.
+// - Every successful sync runs the schedule service unless the
+//   budget's `lastScheduleRun` pref is today; the seed sets it first,
+//   so the due schedules it makes stay unposted for the tests.
+// - `key-make` (`keyMake`) makes an encryption key from a password and
+//   resets the budget on the server with it (`resetSync`): a new
+//   encrypted file, so the file list is read only after it.
+// - `createSchedule` takes a payee id, an account id, an amount, an
+//   `amountOp` and a date (a string date is a one-off schedule).
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -31,21 +44,60 @@ import { join } from "node:path";
 import * as api from "@actual-app/api";
 import type { SeedBudget, SeededBudget, SeedTransaction } from "./model.js";
 
+/** Today as Actual's `currentDay()` writes it: local time, yyyy-MM-dd. */
+export function today(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+type Ids = Omit<SeededBudget, "syncId" | "cloudFileId">;
+
 const ALL_TIME = ["1900-01-01", "2999-12-31"] as const;
 
 export async function seedBudgets(
   serverUrl: string,
   password: string,
   budgets: readonly SeedBudget[],
+  encryptionPasswords: Readonly<Record<string, string>> = {},
 ): Promise<SeededBudget[]> {
   const dataDir = await mkdtemp(join(tmpdir(), "actual-seed-"));
   try {
-    await api.init({ serverURL: serverUrl, password, dataDir, verbose: false });
-    const seeded: Omit<SeededBudget, "syncId" | "cloudFileId">[] = [];
+    const actual = await api.init({
+      serverURL: serverUrl,
+      password,
+      dataDir,
+      verbose: false,
+    });
+    const seeded: Ids[] = [];
     for (const budget of budgets) {
+      let ids: Ids | undefined;
       await api.runImport(budget.name, async () => {
-        seeded.push(await fill(budget));
+        ids = await fill(budget);
       });
+      if (!ids) throw new Error("unreachable");
+      // The imported budget is loaded, with syncing on. Keep the
+      // schedule service from posting the due schedules here.
+      await actual.send("save-prefs", { lastScheduleRun: today() });
+      if (budget.encrypted) {
+        const encryptionPassword = encryptionPasswords[budget.name];
+        if (encryptionPassword === undefined) {
+          throw new Error(`No encryption password for "${budget.name}"`);
+        }
+        const made = await actual.send("key-make", {
+          password: encryptionPassword,
+        });
+        if (made && typeof made === "object" && "error" in made && made.error) {
+          throw new Error("key-make failed");
+        }
+      }
+      await addRows(
+        budget.transactions.filter((row) => row.afterUpload),
+        ids,
+      );
+      await api.sync();
+      await actual.send("close-budget");
+      seeded.push(ids);
     }
     const files = await api.getBudgets();
     const result = budgets.map((budget, index) => {
@@ -72,9 +124,7 @@ export async function seedBudgets(
   }
 }
 
-async function fill(
-  budget: SeedBudget,
-): Promise<Omit<SeededBudget, "syncId" | "cloudFileId">> {
+async function fill(budget: SeedBudget): Promise<Ids> {
   // Start from a budget with no expense categories, so every category
   // in it is one the seed declares.
   const groups = await api.getCategoryGroups();
@@ -126,28 +176,75 @@ async function fill(
     });
   }
 
-  const payees = await api.getPayees();
-  const transferPayee = (accountKey: string): string => {
-    const accountId = lookup(accountIds, accountKey, "account");
-    const payee = payees.find((p) => p.transfer_acct === accountId);
-    if (!payee)
-      throw new Error(`No transfer payee for account "${accountKey}"`);
-    return payee.id;
-  };
+  const ids = { accountIds, categoryIds, payeeIds: {} };
+  await addRows(
+    budget.transactions.filter((row) => !row.afterUpload),
+    ids,
+  );
 
-  for (const row of budget.transactions) {
-    await api.addTransactions(
-      lookup(accountIds, row.account, "account"),
-      [toImport(row, categoryIds, transferPayee)],
-      { runTransfers: row.transferTo !== undefined },
-    );
+  for (const schedule of budget.dueSchedules ?? []) {
+    const payee =
+      (await api.getPayees()).find((p) => p.name === schedule.payee)?.id ??
+      (await api.createPayee({ name: schedule.payee }));
+    await api.createSchedule({
+      name: schedule.name,
+      posts_transaction: true,
+      payee,
+      account: lookup(accountIds, schedule.account, "account"),
+      amount: schedule.amount,
+      amountOp: "is",
+      date: today(),
+    });
   }
 
   for (const account of budget.accounts) {
     if (account.closeAtEnd)
       await api.closeAccount(lookup(accountIds, account.key, "account"));
   }
-  return { accountIds, categoryIds };
+  return { ...ids, payeeIds: await namedPayees() };
+}
+
+/** Adds rows in order; updates `ids.payeeIds` with any payee made. */
+async function addRows(
+  rows: readonly SeedTransaction[],
+  ids: Ids,
+): Promise<void> {
+  const payees = await api.getPayees();
+  const transferPayee = (accountKey: string): string => {
+    const accountId = lookup(ids.accountIds, accountKey, "account");
+    const payee = payees.find((p) => p.transfer_acct === accountId);
+    if (!payee)
+      throw new Error(`No transfer payee for account "${accountKey}"`);
+    return payee.id;
+  };
+  for (const row of rows) {
+    const accountId = lookup(ids.accountIds, row.account, "account");
+    await api.addTransactions(
+      accountId,
+      [toImport(row, ids.categoryIds, transferPayee)],
+      {
+        runTransfers: row.transferTo !== undefined,
+      },
+    );
+    if (row.reconciled) {
+      const added = (
+        await api.getTransactions(accountId, row.date, row.date)
+      ).filter((t) => t.amount === row.amount && !t.reconciled);
+      if (added.length !== 1 || !added[0]) {
+        throw new Error(`Can't find the row to reconcile on ${row.date}`);
+      }
+      await api.updateTransaction(added[0].id, { reconciled: true });
+    }
+  }
+  Object.assign(ids, { payeeIds: await namedPayees() });
+}
+
+async function namedPayees(): Promise<Record<string, string>> {
+  const named: Record<string, string> = {};
+  for (const payee of await api.getPayees()) {
+    if (!payee.transfer_acct && payee.name !== "") named[payee.name] = payee.id;
+  }
+  return named;
 }
 
 function toImport(
