@@ -85,6 +85,23 @@ Files hold what is true; GitHub issues hold the work.
   mid-task goes in a comment on the current issue.
 - Labels: `phase`, `bug`, `idea`, `waiting-on-user`.
 
+## Reviews
+
+Each phase is reviewed by **a separate, clean session** before its
+issue closes: one that did not write the code.
+
+- **The implementing session** finishes the issue's checklist except
+  the review, commits, and says on the issue what it built, what it
+  checked and what it left out.
+- **The reviewer** reads the issue, the plan section, the decision
+  records and the diff of the phase, and runs the tests. It checks the
+  invariants above first, then correctness against Actual, then the
+  rest. It posts its findings as one comment on the issue, each with
+  where, what is wrong, and why it matters, most severe first. It does
+  not change the code.
+- **The implementing session** fixes each finding or answers why not,
+  on the issue. Then the issue closes.
+
 ## Layout
 
 ```
