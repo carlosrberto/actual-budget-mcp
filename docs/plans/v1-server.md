@@ -464,6 +464,22 @@ stateless HTTP in phase 7, with `oidc`.
    Done: a tag produces an image that starts, passes a smoke test
    against a seeded Actual, and verifies with `gh attestation verify`.
 
+   **Releases, with release-please** (a GitHub Action reading the
+   Conventional Commits): it keeps a release PR open with the next
+   version (`fix` a patch, `feat` a minor, `!` or `BREAKING CHANGE` a
+   major; a minor before 1.0), the `CHANGELOG.md` entries and
+   `package.json`'s version. Merging that PR, by hand like any other,
+   makes the tag and a GitHub Release with the same notes; a
+   `Release-As: x.y.z` commit footer picks a version. The image is built
+   in the same workflow, after the release step and only when a release
+   was made: a tag pushed with GitHub's own token starts no other
+   workflow, so a separate on-tag workflow would silently never run.
+   No local release script: the version and notes come from `main`, not
+   from a laptop. The choice becomes a decision record with the
+   registry and tagging. Done: merging a release PR gives a tag, a
+   GitHub Release, a changelog entry and the image, verified with
+   `gh attestation verify`.
+
    **Dependency updates, with Renovate**: brought forward on 2026-12-21,
    so Actual's monthly releases don't pile up while the server is built.
    Renovate's public app (the repo will be public; no key or workflow to
