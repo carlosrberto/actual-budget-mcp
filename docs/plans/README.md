@@ -27,5 +27,5 @@ first.
 
 | plan | status |
 | --- | --- |
-| [v1-server.md](v1-server.md) | in progress; phases 0 to 4 done, phase 5 built, review findings fixed |
+| [v1-server.md](v1-server.md) | in progress; phases 0 to 5 done, phase 6 in progress |
 | [write-tools.md](write-tools.md) | draft: phase 10, after v1 |

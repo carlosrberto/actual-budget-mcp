@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 4 done, phase 5 review findings fixed
+Status: in progress; phases 0 to 5 done, phase 6 in progress
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -372,7 +372,7 @@ macOS `fork.test.ts` checks the filter instead.
 
 ### Phase 5: HTTP and tokens
 
-Status: built (#6), review findings fixed
+Status: done (#6)
 
 The first form several people share: one server, Streamable HTTP, a
 bearer token per person (or per device). stdio stays as it is.
@@ -450,52 +450,72 @@ away, rate limits on refusals (0012), and a health endpoint, which phase
 6 may want for its image. claude.ai and ChatGPT are checked against
 stateless HTTP in phase 7, with `oidc`.
 
+### Phase 6: packaging and releases
+
+Status: in progress (#7)
+
+A container image anyone can run, and releases made by merging a pull
+request, never from a laptop. The choices are
+[0013](../decisions/0013-releases-and-the-image.md).
+
+What it builds:
+
+- **The image** (`Dockerfile`): on `node:26-slim` pinned by digest,
+  production dependencies only, for amd64 and arm64. It serves HTTP
+  (stdio stays the README's local install), as a user without
+  privileges, or as any other user it is told to run as. `/config`
+  holds the principals file and the secrets, mounted read-only; `/data`
+  the tokens file, which the `token` command replaces; `/tmp` the
+  budget copies, which can be memory only. It works with a read-only
+  root filesystem and no capabilities.
+- **A health check** that fits stateless HTTP: `GET /health` answers
+  200 to anyone the `Host` check lets in, and says only that the server
+  answers. It reads no file and touches no budget: a restart fixes
+  neither a broken tokens file nor an Actual that is down. The program's
+  `health` command asks it, as the image has no `curl`.
+- **No terminal**, ever, for the server (0012): the docs say so.
+- **A smoke test of the built image** (`test/image/`, `pnpm
+  test:image`) against the seeded Actual, on every push and pull
+  request.
+- **Releases with release-please**: it keeps a release PR open with the
+  next version from the Conventional Commits, `CHANGELOG.md` and
+  `package.json`'s version. Merging it makes the tag and the GitHub
+  Release; the same workflow then builds the image, since a tag pushed
+  with GitHub's own token starts no other workflow. The image is pushed
+  without a tag, smoke-tested on both architectures, attested, and only
+  then tagged with its exact and minor version; there is no `latest`.
+  Old untagged images are pruned.
+- **Renovate**: the base image joins the "Node" group, by digest. What
+  ships in the image (the production dependencies, the base image) is
+  committed as `fix(deps)`, so an update of it asks for a release;
+  `chore(deps)` doesn't.
+
+Done means:
+
+- CI builds the image and the smoke test shows: it becomes healthy by
+  its own health check; a tokens request is answered from that person's
+  budget; a wrong and a revoked token are refused; no copy is left after
+  a read; SIGTERM during a read ends it with exit code 0 and no copy
+  left; it doesn't run as root; no token or key is in its log; it holds
+  no source or development dependency;
+- the image builds for amd64 and arm64;
+- Renovate, run locally, finds the base image and puts it in the "Node"
+  group, with its digest;
+- the README's container commands were run as written;
+- **at the first real release only:** merging a release PR gives a tag, a
+  GitHub Release, a changelog entry and the image with its two tags,
+  verified with `gh attestation verify`.
+
+Not in this phase: the npm package for stdio, published the same way
+once the repo is public. Dependency updates with Renovate were brought
+forward to 2026-12-21 (`renovate.json` has the rules).
+
 ### After the first tool
 
 4. **A worker per person** and the principal map: phase 4, above.
 5. **HTTP and `tokens`**: phase 5, above.
-6. **Packaging:** a Docker image on `node:26-slim`, non-root, production
-   dependencies only, built by GitHub Actions on a version tag (never
-   by hand) for amd64 and arm64, and pushed to GitHub's container
-   registry with the exact and minor version as tags and no `latest`;
-   signed with a build provenance attestation; old untagged images
-   pruned. The npm package for stdio, published the same way, once the
-   repo is public. The registry and tagging become a decision record.
-   Done: a tag produces an image that starts, passes a smoke test
-   against a seeded Actual, and verifies with `gh attestation verify`.
+6. **Packaging and releases**: phase 6, above.
 
-   **Releases, with release-please** (a GitHub Action reading the
-   Conventional Commits): it keeps a release PR open with the next
-   version (`fix` a patch, `feat` a minor, `!` or `BREAKING CHANGE` a
-   major; a minor before 1.0), the `CHANGELOG.md` entries and
-   `package.json`'s version. Merging that PR, by hand like any other,
-   makes the tag and a GitHub Release with the same notes; a
-   `Release-As: x.y.z` commit footer picks a version. The image is built
-   in the same workflow, after the release step and only when a release
-   was made: a tag pushed with GitHub's own token starts no other
-   workflow, so a separate on-tag workflow would silently never run.
-   No local release script: the version and notes come from `main`, not
-   from a laptop. The choice becomes a decision record with the
-   registry and tagging. Done: merging a release PR gives a tag, a
-   GitHub Release, a changelog entry and the image, verified with
-   `gh attestation verify`.
-
-   **Dependency updates, with Renovate**: brought forward on 2026-12-21,
-   so Actual's monthly releases don't pile up while the server is built.
-   Renovate's public app (the repo will be public; no key or workflow to
-   keep), with the rules in `renovate.json`. Left for this phase: the
-   Dockerfile's base image, which Renovate finds by itself (check it
-   joins the "Node" group and is pinned by digest, `pinDigests`). The
-   rules:
-   - `@actual-app/api` and the `actualbudget/actual-server` image the
-     tests pin always move **together, in one PR**, so the pairing
-     never splits; CI's end-to-end suite, `no-write.test.ts` included
-     (decision 0004), is what says the new Actual is safe.
-   - the MCP SDK, the Node base image (by digest), GitHub Actions (by
-     commit SHA, as now) and dev tooling, grouped so the PR list stays
-     short; nothing automerges.
-   - Done: a Renovate PR that bumps Actual opens with both pins changed
-     and runs the end-to-end suite in CI.
    **Order after phase 6: phase 8, phase 9, the write tools
    (`write-tools.md`), then phase 7 last** (decided 2026-12-21). The
    tools are what make the server useful, and an OAuth proxy in front
