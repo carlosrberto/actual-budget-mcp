@@ -41,6 +41,21 @@ decision record first:
 
 - **English only** in code, comments, docs and commit messages.
   Conversation may be in any language.
+- **Modular, easy to extend, easy to test.** Every change is judged by
+  this, and reviewers report it like any other finding:
+  - small modules with one job each, talking through narrow
+    interfaces, never through another module's internals;
+  - dependencies passed in (the adapter, a clock, a logger, config),
+    not imported as singletons or read from the environment deep in
+    the code, so a test can hand in a fake;
+  - logic as plain functions over plain data (formatting an amount, a
+    balance, a date range), tested without Actual, the network or the
+    file system; only the adapter and the transports touch the outside
+    world;
+  - a new tool, auth mode or client quirk is a new module registered
+    in one place, without editing its neighbours;
+  - clear names, short functions, comments that say why; no
+    cleverness a reader has to decode.
 - **Read the source of the version actually used.** Actual's API, the
   MCP SDK, an OAuth library: check the code or docs at the pinned
   version before relying on a behaviour, and say in a comment or
@@ -95,8 +110,9 @@ issue closes: one that did not write the code.
   checked and what it left out.
 - **The reviewer** reads the issue, the plan section, the decision
   records and the diff of the phase, and runs the tests. It checks the
-  invariants above first, then correctness against Actual, then the
-  rest. It posts its findings as one comment on the issue, each with
+  invariants above first, then correctness against Actual, then
+  whether the code is modular, easy to extend and easy to test (the
+  working rule above), then the rest. It posts its findings as one comment on the issue, each with
   where, what is wrong, and why it matters, most severe first. It does
   not change the code.
 - **The implementing session** fixes each finding or answers why not,
