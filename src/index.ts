@@ -1,5 +1,6 @@
 // The entry point: with no argument, the server; with `token`, the
-// command that administers tokens (cli/). It checks the Node version first: on an
+// command that administers tokens; with `health`, the one that asks a
+// running server whether it answers (both in cli/). It checks the Node version first: on an
 // unsupported one it says why on stderr and exits, before anything
 // loads Actual's library. Then it starts the server (main.ts), loaded
 // only now, as a static import would load Actual's library first.
@@ -22,9 +23,12 @@ if (command === undefined) {
 } else if (command === "token") {
   const { tokenMain } = await import("./cli/index.js");
   process.exitCode = tokenMain(args);
+} else if (command === "health") {
+  const { healthMain } = await import("./cli/health.js");
+  process.exitCode = await healthMain();
 } else {
   syncStderr.write(
-    "Unknown command. Run it with no argument to serve, or with `token` to administer tokens.\n",
+    "Unknown command. Run it with no argument to serve, with `token` to administer tokens, or with `health` to ask a running server whether it answers.\n",
   );
   process.exitCode = 1;
 }

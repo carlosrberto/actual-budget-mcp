@@ -11,8 +11,9 @@
 // 2. Origin, when sent: the same names, else 403. The MCP specification
 //    (2025-11-25 and 2026-07-28, Transports, Security) requires this
 //    check and the 403.
-// 3. Path: `/mcp`, or a document the auth mode publishes, else 404. So
-//    a client looking for OAuth metadata finds it only if there is any.
+// 3. Path: `/mcp`, a document the auth mode publishes, or `/health`,
+//    else 404. So a client looking for OAuth metadata finds it only if
+//    there is any.
 // 4. Access: 401 with a `WWW-Authenticate` challenge for a missing or
 //    bad token (Authorization, Error Handling), 403 for someone this
 //    server doesn't serve, 503 when it can't tell.
@@ -57,9 +58,13 @@ import {
 } from "@modelcontextprotocol/server";
 import type { RequestHeaders } from "../auth/types.js";
 import type { Log } from "../log/index.js";
+import { HEALTH_PATH } from "./health-path.js";
 import { sdkLogger } from "./sdk-logger.js";
 
 export const MCP_PATH = "/mcp";
+
+/** The answer at HEALTH_PATH, to anyone. */
+const HEALTHY = { status: "ok" };
 
 /** Far above any call to these tools; the SDK's default is 4 MiB. */
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -250,7 +255,8 @@ function createListener(deps: HttpDeps) {
     }
     const path = (request.url ?? "").split("?", 1)[0] ?? "";
     if (path !== MCP_PATH) {
-      const document = deps.publicDocuments.get(path);
+      const document =
+        path === HEALTH_PATH ? HEALTHY : deps.publicDocuments.get(path);
       if (document !== undefined && request.method === "GET") {
         return answerJson(request, response, 200, document);
       }

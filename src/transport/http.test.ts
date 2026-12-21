@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import type { RequestHeaders } from "../auth/types.js";
 import { type LogEntry, silentLog } from "../log/index.js";
+import { HEALTH_PATH } from "./health-path.js";
 import {
   type Access,
   createHttpHandler,
@@ -194,6 +195,18 @@ describe("the path", () => {
     expect([status, body]).toEqual([200, '{"hello":"world"}']);
     expect((await send({ path })).status).toBe(404);
     expect(asked).toEqual([]);
+  });
+
+  it("answers a health check, asking no one and logging nothing", async () => {
+    const { send, asked, logged } = await setup(fakeHandler().allowed);
+    const get = { path: HEALTH_PATH, method: "GET", body: "" };
+    const { status, body } = await send(get);
+    expect([status, body]).toEqual([200, '{"status":"ok"}']);
+    expect((await send({ path: HEALTH_PATH })).status).toBe(404);
+    expect(asked).toEqual([]);
+    expect(logged).toEqual([]);
+    const foreign = { ...get, headers: { Host: "evil.example" } };
+    expect((await send(foreign)).status).toBe(403);
   });
 
   it("never reads a token from the query", async () => {

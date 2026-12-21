@@ -32,7 +32,7 @@ flowchart TD
     H -- yes --> O{Origin absent or allowed?}
     O -- no --> E2[403]
     O -- yes --> P{path is /mcp?}
-    P -- no --> D{GET of a document the auth mode publishes?}
+    P -- no --> D{GET of /health, or of a document the auth mode publishes?}
     D -- yes --> E3[200, the document]
     D -- no --> E4[404, not logged]
     P -- yes --> A{access: who is it?}
@@ -48,7 +48,8 @@ flowchart TD
 - `Host`, then `Origin`: 403 if not allowed. No `Origin` is fine: only
   browsers send one.
 - The path: anything but `/mcp` is a 404, the one refusal not logged,
-  unless it is a `GET` of a document the auth mode publishes.
+  unless it is a `GET` of a document the auth mode publishes, or of
+  `/health` (`health-path.ts`), which says only that the server answers.
 - `access`: 401 with the mode's challenge for no good credential, 403
   for someone not allowed, 503 when it can't tell.
 - The token is then removed from the request, and a body that declares

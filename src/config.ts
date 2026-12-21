@@ -322,10 +322,8 @@ export interface StdioConfig extends CommonConfig {
   readonly checkTimeoutMs: number;
 }
 
-export interface HttpConfig extends CommonConfig {
+export interface HttpConfig extends CommonConfig, HttpListen {
   readonly transport: "http";
-  readonly port: number;
-  readonly address: string;
   /** The names a request may be for, besides this machine's own. */
   readonly allowedHosts: readonly string[];
   readonly auth: AuthConfig;
@@ -440,6 +438,33 @@ function refuseSet(
   if (set.length > 0) throw new ConfigError(`${set.join(", ")} ${why}`);
 }
 
+/** Where HTTP listens. */
+export interface HttpListen {
+  readonly port: number;
+  readonly address: string;
+}
+
+/** Where HTTP listens, or null when the server serves over stdio. */
+export function httpListenFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): HttpListen | null {
+  const port = env[ENV.httpPort];
+  if (port === undefined) return null;
+  return { port: portFromEnv(port), address: addressFromEnv(env) };
+}
+
+function addressFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): string {
+  const address = (env[ENV.httpAddress] ?? DEFAULT_HTTP_ADDRESS).trim();
+  if (isIP(address) === 0) {
+    throw new ConfigError(
+      `${ENV.httpAddress} is wrong. It must be an IP address, such as ${DEFAULT_HTTP_ADDRESS} or 0.0.0.0.`,
+    );
+  }
+  return address;
+}
+
 function portFromEnv(raw: string): number {
   const value = raw.trim();
   const port = /^\d{1,5}$/.test(value) ? Number(value) : Number.NaN;
@@ -504,7 +529,7 @@ function authModeFromEnv(raw: string | undefined): AuthConfig["mode"] {
 function httpConfig(
   env: Readonly<Record<string, string | undefined>>,
   files: ConfigFiles,
-  port: number,
+  { port, address }: HttpListen,
   readTimeoutMs: number,
 ): HttpConfig {
   refuseSet(
@@ -512,12 +537,6 @@ function httpConfig(
     STDIO_VARIABLES,
     `can't be used with ${ENV.httpPort}: only stdio reads it.`,
   );
-  const address = (env[ENV.httpAddress] ?? DEFAULT_HTTP_ADDRESS).trim();
-  if (isIP(address) === 0) {
-    throw new ConfigError(
-      `${ENV.httpAddress} is wrong. It must be an IP address, such as ${DEFAULT_HTTP_ADDRESS} or 0.0.0.0.`,
-    );
-  }
   const allowedHosts = allowedHostsFromEnv(env[ENV.httpAllowedHosts]);
   const mode = authModeFromEnv(env[ENV.authMode]);
   const map = principalsFromEnv(env, files);
@@ -558,10 +577,8 @@ export function serverConfigFromEnv(
       `${ENV.principalsFile} is set but empty; unset it for one person.`,
     );
   }
-  const port = env[ENV.httpPort];
-  if (port !== undefined) {
-    return httpConfig(env, files, portFromEnv(port), readTimeoutMs);
-  }
+  const listen = httpListenFromEnv(env);
+  if (listen !== null) return httpConfig(env, files, listen, readTimeoutMs);
   refuseSet(
     env,
     HTTP_VARIABLES,
