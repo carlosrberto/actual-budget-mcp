@@ -45,9 +45,12 @@ into a *principal* (a person) or a refusal:
 | introspection | later | providers whose access tokens are not JWTs (RFC 7662) |
 | web admin | later | after the CLI, with its own login |
 
-**Tools:** read-only, a small set first: accounts and balances, finding
-transactions, a month's budget, categories, payees, schedules. Write
-tools are out of v1.
+**Tools:** read-only. Write tools are out of v1. The candidates, most
+useful first:
+`get_budget_month`, `spending_summary`, `search_transactions`,
+`list_accounts`, `get_schedules`, `category_trend`, `net_worth`,
+`list_categories`, `budget_months`, `list_payees`. `list_accounts` comes
+first because it is the simplest whole path, not the most useful.
 
 ## How it fits together
 
@@ -108,6 +111,66 @@ accounts; transfers; a month's "to budget", carried-over balances and
 money held for next month. Each tool's answer is checked against a
 seeded budget whose right answers are known.
 
+Rules every tool follows, each one an easy way to get the numbers
+wrong:
+
+- say how splits are counted (by children, never parent and children
+  both);
+- a transfer is not spending, except a categorized transfer into an
+  off-budget account;
+- write date ranges with `$and` (a `{$gte, $lte}` pair on one field
+  drops the upper bound);
+- income is a category's flag, not its group's;
+- return integer cents and a formatted amount in the budget's currency;
+- an unknown id or name is an error, never an empty result;
+- say what was left out (hidden, closed, off-budget) and why;
+- totals cover every match, not one page.
+
+## The seed budget
+
+The end-to-end budget is invented, and its right answers are known.
+It grows toward these cases, each a way a report can go wrong. Check
+each behaviour against Actual's source at the pinned version before
+relying on it.
+
+1. Amounts with float traps (19.99, 8.115), and a budget in a currency
+   with no decimals (JPY), to pin how amounts are scaled.
+2. A split purchase across two categories, one of which has no other
+   transactions that month, so losing split children loses a category.
+3. A refund in a spending category, and a reimbursement that makes a
+   category's net positive for the month.
+4. A transfer between two on-budget accounts, created with both sides
+   (`runTransfers: true`): neither side is spending.
+5. A categorized transfer from an on-budget to an off-budget account:
+   spending in its category.
+6. An off-budget account with its own activity: out of spending, in net
+   worth.
+7. A closed account with history in a past month: counted then, absent
+   from current accounts.
+8. A deleted account whose transactions remain, if the API allows it;
+   otherwise say why it was skipped.
+9. Starting balances on each account: not income, not uncategorized.
+10. An income category inside a spending group (income is the
+    category's flag), created with the flag set explicitly.
+11. A hidden category with spending, a hidden group, an empty group.
+12. Uncategorized rows: a real expense (must be found) next to a
+    transfer, a split parent, a starting balance and an off-budget row
+    (must not be).
+13. Budget months: at least three months budgeted, an overspent
+    category, carryover on for one category, an amount held for next
+    month, income received.
+14. Uncleared and reconciled rows in one account, so "all" and "cleared
+    only" differ by a known amount.
+15. A future-dated transaction and a scheduled future payment, so
+    "balance now" and "including scheduled" differ by a known amount;
+    which one Actual's own app shows is to be checked in its source.
+16. Schedules: monthly posted this month, monthly due but not posted,
+    an amount range, weekly, one-off, completed.
+17. Transactions on the first and last day of a month (a 30-day month
+    and February): a range ending on day B excludes B+1.
+18. Size: a generator for thousands of transactions, to check limits,
+    paging and totals over every match. "Today" frozen in the tests.
+
 ## Testing
 
 - **End to end, against a real Actual server** in a container, seeded
@@ -145,7 +208,9 @@ clean.
 budget with a credential, run a read, close. The harness starts
 `actualbudget/actual-server` with Testcontainers and seeds a budget
 with invented data whose right answers are known: several accounts
-(one hidden or closed), transactions, a split, a transfer. The Actual
+(one hidden or closed), transactions, a split, a transfer. The seed
+grows toward the cases in "The seed budget" below; phase 1 needs the
+ones its read touches, and each later tool adds the ones it depends on. The Actual
 server image and `@actual-app/api` are pinned to matching versions.
 
 Done: an end-to-end test opens the seeded budget through the adapter
