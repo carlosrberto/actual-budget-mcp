@@ -41,3 +41,4 @@ revisit it.
 | # | decision |
 | --- | --- |
 | [0001](0001-typescript-on-node.md) | TypeScript on Node, with the official MCP SDK |
+| [0002](0002-supported-node-versions.md) | Supported Node: the LTS lines from 22.12, each one tested |

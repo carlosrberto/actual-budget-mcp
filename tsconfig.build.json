@@ -5,7 +5,8 @@
     "outDir": "./dist",
     "sourceMap": true,
     "declaration": true,
-    "declarationMap": true
+    "declarationMap": true,
+    "noEmitOnError": true
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"]

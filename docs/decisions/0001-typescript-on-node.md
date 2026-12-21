@@ -2,6 +2,7 @@
 
 Date: 2026-12-21
 Status: accepted
+Refined by [0002](0002-supported-node-versions.md): which Node versions are supported.
 
 ## Context
 

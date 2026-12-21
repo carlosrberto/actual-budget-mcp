@@ -15,7 +15,70 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "suspicious": {
+        "noConsole": {
+          "level": "error",
+          "options": { "allow": [] }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**", "!src/actual/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter."
+                },
+                "patterns": [
+                  {
+                    "group": ["@actual-app/api/**"],
+                    "message": "Only src/actual/ uses Actual's API; go through the adapter."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/tools/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter."
+                },
+                "patterns": [
+                  {
+                    "group": ["@actual-app/api/**"],
+                    "message": "Only src/actual/ uses Actual's API; go through the adapter."
+                  },
+                  {
+                    "group": ["**/auth", "**/auth/**", "**/auth.js"],
+                    "message": "Tools know nothing about auth."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "markdown": {
+    "formatter": {
+      "enabled": false
     }
   },
   "assist": {
@@ -24,11 +87,6 @@
       "source": {
         "organizeImports": "on"
       }
-    }
-  },
-  "markdown": {
-    "formatter": {
-      "enabled": false
     }
   }
 }

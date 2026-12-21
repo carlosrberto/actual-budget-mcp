@@ -121,6 +121,12 @@ docs/decisions/   numbered decision records
 Each layer folder has a `README.md` saying what belongs in it and what
 it must not know. Unit tests sit next to the code as `*.test.ts`.
 
+Lint enforces two boundaries: only `src/actual/` may import
+`@actual-app/api`, and `src/tools/` may not import `auth/`
+(`biome.json` overrides). `console` is a lint error everywhere: over
+stdio, stdout is the MCP channel, and logging gets its own module
+(phase 2).
+
 ## Commands
 
 pnpm's version is pinned in `package.json` (`packageManager`). If the
@@ -128,10 +134,11 @@ installed pnpm can't switch to it, run it as `npx pnpm@<version>`.
 
 ```
 pnpm install     install, from the lockfile
-pnpm lint        Biome: lint and format check (pnpm format to fix)
+pnpm lint        Biome: lint and format check; warnings fail too
 pnpm typecheck   tsc, strict, no emit
 pnpm test        Vitest, once
-pnpm build       compile src/ to dist/
+pnpm build       clean dist/, compile src/ to it; no output on a type error
 ```
 
-Biome doesn't format Markdown here: the docs are wrapped by hand.
+`pnpm format` fixes what it can. Biome doesn't format Markdown here:
+the docs are wrapped by hand.
