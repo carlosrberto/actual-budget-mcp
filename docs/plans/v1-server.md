@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 4 done, phase 5 in progress
+Status: in progress; phases 0 to 4 done, phase 5 built, in review
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -372,7 +372,7 @@ macOS `fork.test.ts` checks the filter instead.
 
 ### Phase 5: HTTP and tokens
 
-Status: in progress (#6)
+Status: built (#6), in review
 
 The first form several people share: one server, Streamable HTTP, a
 bearer token per person (or per device). stdio stays as it is.
@@ -406,6 +406,9 @@ Decided here, left open by earlier phases:
   and nothing is sent outside an answer.
 - **The line for one person** (`src/principals/turns.ts`): whether 8
   waiting fits what clients send at once is measured with Claude Code.
+  It didn't: asked for 14 reads at once, Claude Code 2.1.354 got `busy`
+  for two. It is 20 now, room for two such clients of one person, and
+  stays a constant, not a setting, until someone needs it.
 
 Done means:
 
@@ -428,6 +431,20 @@ Done means:
 - Claude Code connects over HTTP with a header token, following the
   README, for real; phase 3's and 4's stdio suites pass unchanged;
 - mutation checks: removing each refusal fails a test.
+
+Built (#6), in review. Each refusal, limit and timeout above removed by
+itself fails a test. Claude Code 2.1.354 was run for real against the
+seeded container: in a throwaway configuration, `claude mcp get`
+connected with Ana's and with Ben's token, and named the 401 of an
+unknown token and the 503 of a broken tokens file; with a configuration
+given for one run, it asked `list_accounts` and answered from Ana's
+budget. Not run: the README's step that pipes the configuration to
+`claude mcp add-json`, which Claude Code refuses inside a session; the
+same configuration was added with `claude mcp add`. Left out: token
+expiry and last use, taking a read out of the line when its client goes
+away, rate limits on refusals (0012), and a health endpoint, which
+phase 6 may want for its image. claude.ai and ChatGPT are checked
+against stateless HTTP in phase 7, with `oidc`.
 
 ### After the first tool
 
