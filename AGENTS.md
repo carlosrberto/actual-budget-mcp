@@ -102,7 +102,11 @@ Files hold what is true; GitHub issues hold the work.
 - A commit or PR that finishes one ends its subject with `(#N)`.
 - **Agents open issues only when the user asks.** An idea that comes up
   mid-task goes in a comment on the current issue.
-- Labels: `phase`, `bug`, `idea`, `waiting-on-user`.
+- **Milestones** group the roadmap: `v1` for the phases of
+  `docs/plans/v1-server.md`, `writes` for `docs/plans/write-tools.md`.
+  A new phase's issue goes in its plan's milestone.
+- **Labels** say what kind of issue it is: `bug`, `idea`,
+  `waiting-on-user`.
 
 ## Reviews
 
