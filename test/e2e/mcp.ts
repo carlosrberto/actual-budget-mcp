@@ -141,7 +141,17 @@ export async function startServer(
       ? { versionNegotiation: { mode: { pin: "2026-07-28" } } }
       : {},
   );
-  await client.connect(transport);
+  try {
+    await client.connect(transport);
+  } catch (error) {
+    // Say why: the server's log (which never holds a secret, as the
+    // tests check) is the only account of a start that failed.
+    child.kill("SIGKILL");
+    throw new Error(
+      `The server closed before connecting. Its log:\n${stderr}`,
+      { cause: error },
+    );
+  }
   return {
     client,
     child,

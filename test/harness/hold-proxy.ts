@@ -1,0 +1,92 @@
+// A proxy in front of the Actual server that can hold one request at a
+// known point, so a test can act while a read is certainly under way.
+// It passes everything through, unchanged, until `holdNext(path)`: the
+// next request for that path is held (not forwarded) until `release()`,
+// and `held` resolves when it arrives.
+//
+// Used by the stop tests: the adapter makes the budget's copy before it
+// asks Actual for anything (src/actual/local.ts, `open`), and asks for
+// the file at `/sync/download-user-file` (@actual-app/api 26.12.0,
+// dist/index.js), so with that request held the copy exists and the
+// read can't finish. This keeps the seam in the harness, not in src/.
+
+import {
+  createServer,
+  type IncomingMessage,
+  request,
+  type ServerResponse,
+} from "node:http";
+
+export const DOWNLOAD_PATH = "/sync/download-user-file";
+
+export interface HoldProxy {
+  /** The proxy's base URL, to give the server as ACTUAL_SERVER_URL. */
+  readonly url: string;
+  /** Holds the next request for `path`; resolves once it has arrived. */
+  holdNext(path: string): { readonly held: Promise<void> };
+  /** Forwards the held request, if any. */
+  release(): void;
+  close(): Promise<void>;
+}
+
+export async function startHoldProxy(target: string): Promise<HoldProxy> {
+  const targetUrl = new URL(target);
+  let holding: { path: string; arrived: () => void } | undefined;
+  let waiting: (() => void) | undefined;
+
+  const forward = (incoming: IncomingMessage, outgoing: ServerResponse) => {
+    const upstream = request(
+      {
+        protocol: targetUrl.protocol,
+        hostname: targetUrl.hostname,
+        port: targetUrl.port,
+        path: incoming.url,
+        method: incoming.method,
+        headers: { ...incoming.headers, host: targetUrl.host },
+      },
+      (answer) => {
+        outgoing.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(outgoing);
+      },
+    );
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  };
+
+  const server = createServer((incoming, outgoing) => {
+    const path = new URL(incoming.url ?? "/", "http://proxy").pathname;
+    if (holding !== undefined && path === holding.path) {
+      const { arrived } = holding;
+      holding = undefined;
+      waiting = () => forward(incoming, outgoing);
+      arrived();
+      return;
+    }
+    forward(incoming, outgoing);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The hold proxy has no port");
+  }
+
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    holdNext(path) {
+      const held = new Promise<void>((resolve) => {
+        holding = { path, arrived: resolve };
+      });
+      return { held };
+    },
+    release() {
+      const go = waiting;
+      waiting = undefined;
+      go?.();
+    },
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}

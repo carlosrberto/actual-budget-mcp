@@ -11,6 +11,10 @@ runs the unit tests only, without Docker.
   the server URL, the container id, the ids, the keys and Ben's
   encryption password. The server password, keys and encryption
   password are made fresh each run and are never printed.
+- `harness/hold-proxy.ts` sits between a server under test and Actual,
+  passing everything through until a test holds the next request for
+  one path (the budget download): the stop tests use it so a signal
+  always lands while a read is under way, never by timing.
 - `harness/` is the server: the pinned images (Actual's and
   Testcontainers' reaper, both by digest), the few HTTP calls the setup
   makes, and `readStoredBudget`, which reads a budget's sync messages
