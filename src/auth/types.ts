@@ -19,9 +19,26 @@ export type Authentication =
       /** The `WWW-Authenticate` value to answer a 401 with. */
       readonly challenge: string;
     }
+  | {
+      /** Known, but not allowed this: a 403. */
+      readonly kind: "forbidden";
+      readonly code: string;
+      /** OAuth's `insufficient_scope` has one; a mode without scopes doesn't. */
+      readonly challenge?: string;
+    }
   | { readonly kind: "unavailable"; readonly code: string };
 
 export interface Authenticator {
   /** Never rejects, and never says anything of the credential it saw. */
   authenticate(headers: RequestHeaders): Promise<Authentication>;
+}
+
+/** An auth mode as the HTTP transport uses it. */
+export interface HttpAuth {
+  readonly authenticator: Authenticator;
+  /**
+   * JSON documents the mode publishes, by path, to anyone: how OAuth's
+   * clients find where to sign in (RFC 9728).
+   */
+  readonly publicDocuments: ReadonlyMap<string, unknown>;
 }

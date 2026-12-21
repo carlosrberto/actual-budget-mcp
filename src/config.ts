@@ -34,11 +34,8 @@ import {
   connectionProblem,
 } from "./actual/connection.js";
 import type { ActualConnection } from "./actual/types.js";
-import {
-  parseTokensFile,
-  type TokenEntry,
-  TokensFileError,
-} from "./auth/tokens-file.js";
+import type { AuthConfig } from "./auth/index.js";
+import { tokensFileProblem } from "./auth/tokens-config.js";
 import {
   isPrincipalId,
   type PrincipalMap,
@@ -82,6 +79,7 @@ export const ENV = {
   startTimeout: "ACTUAL_START_TIMEOUT_SECONDS",
   readTimeout: "ACTUAL_READ_TIMEOUT_SECONDS",
   httpPort: "ACTUAL_HTTP_PORT",
+  authMode: "ACTUAL_AUTH_MODE",
   tokensFile: "ACTUAL_TOKENS_FILE",
   httpAddress: "ACTUAL_HTTP_ADDRESS",
   httpAllowedHosts: "ACTUAL_HTTP_ALLOWED_HOSTS",
@@ -97,6 +95,7 @@ const ONE_PERSON_VARIABLES = [
 
 /** Read only when serving over HTTP. */
 const HTTP_VARIABLES = [
+  ENV.authMode,
   ENV.tokensFile,
   ENV.httpAddress,
   ENV.httpAllowedHosts,
@@ -164,10 +163,16 @@ export const VARIABLES: readonly Variable[] = [
     what: `Serves over HTTP on this port instead of over stdio, to the people in ${ENV.principalsFile}: a whole number from 1 to 65535.`,
   },
   {
+    name: ENV.authMode,
+    required: "no",
+    secret: false,
+    what: "Over HTTP: how the server knows who is asking. `tokens`, the default, is the only mode so far.",
+  },
+  {
     name: ENV.tokensFile,
     required: "HTTP",
     secret: false,
-    what: "The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token.",
+    what: "With the `tokens` mode: the path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token.",
   },
   {
     name: ENV.httpAddress,
@@ -323,8 +328,7 @@ export interface HttpConfig extends CommonConfig {
   readonly address: string;
   /** The names a request may be for, besides this machine's own. */
   readonly allowedHosts: readonly string[];
-  /** Read again for each request, so its path, not its entries. */
-  readonly tokensFile: string;
+  readonly auth: AuthConfig;
 }
 
 export type ServerConfig = StdioConfig | HttpConfig;
@@ -467,29 +471,34 @@ function allowedHostsFromEnv(raw: string | undefined): readonly string[] {
   return names;
 }
 
-/** Refuses a tokens file that would let no one in, or someone unknown. */
-function checkTokens(text: string, map: PrincipalMap): void {
-  let entries: readonly TokenEntry[];
-  try {
-    entries = parseTokensFile(text);
-  } catch (thrown) {
-    if (thrown instanceof TokensFileError) {
-      throw new ConfigError(`${ENV.tokensFile} is wrong. ${thrown.message}`);
-    }
-    throw thrown;
-  }
-  if (entries.length === 0) {
+/** What each auth mode reads: a new mode is a new entry here. */
+const AUTH_MODES: Readonly<
+  Record<
+    AuthConfig["mode"],
+    (
+      env: Readonly<Record<string, string | undefined>>,
+      files: ConfigFiles,
+      map: PrincipalMap,
+    ) => AuthConfig
+  >
+> = {
+  tokens(env, files, map) {
+    const { path, text } = readFileOf(env, ENV.tokensFile, files);
+    const ids = new Set(map.principals.map((principal) => principal.id));
+    const problem = tokensFileProblem(text, ids);
+    if (problem !== null) throw new ConfigError(`${ENV.tokensFile} ${problem}`);
+    return { mode: "tokens", tokensFile: path };
+  },
+};
+
+function authModeFromEnv(raw: string | undefined): AuthConfig["mode"] {
+  const mode = raw?.trim() ?? "tokens";
+  if (!Object.hasOwn(AUTH_MODES, mode)) {
     throw new ConfigError(
-      `${ENV.tokensFile} has no tokens, so no one could be served; make one with the token command.`,
+      `${ENV.authMode} is wrong. It must be one of: ${Object.keys(AUTH_MODES).join(", ")}.`,
     );
   }
-  const known = new Set(map.principals.map((principal) => principal.id));
-  const stranger = entries.findIndex((entry) => !known.has(entry.principal));
-  if (stranger >= 0) {
-    throw new ConfigError(
-      `${ENV.tokensFile} is wrong. tokens[${stranger}] is for "${entries[stranger]?.principal}", who isn't in ${ENV.principalsFile}; revoke it, or add the person.`,
-    );
-  }
+  return mode as AuthConfig["mode"];
 }
 
 function httpConfig(
@@ -510,9 +519,8 @@ function httpConfig(
     );
   }
   const allowedHosts = allowedHostsFromEnv(env[ENV.httpAllowedHosts]);
+  const mode = authModeFromEnv(env[ENV.authMode]);
   const map = principalsFromEnv(env, files);
-  const { path, text } = readFileOf(env, ENV.tokensFile, files);
-  checkTokens(text, map);
   return {
     transport: "http",
     form: "principals file",
@@ -521,7 +529,7 @@ function httpConfig(
     port,
     address,
     allowedHosts,
-    tokensFile: path,
+    auth: AUTH_MODES[mode](env, files, map),
   };
 }
 

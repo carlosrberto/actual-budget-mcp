@@ -98,6 +98,8 @@ export async function startHttp(
   env: Record<string, string>,
 ): Promise<HttpServer> {
   const child = spawnServer(env);
+  // A test that fails before its own stop leaves no server listening.
+  process.once("exit", () => child.kill("SIGKILL"));
   let stdout = "";
   let stderr = "";
   const exited = new Promise<number | null>((resolve) => {
@@ -148,13 +150,23 @@ export async function connect(
   return client;
 }
 
+/** An answer read whole. */
+export interface RawAnswer {
+  readonly status: number;
+  readonly headers: Headers;
+  readonly body: string;
+}
+
+/** Every answer `rawCall` got, as text, to check that none holds a token. */
+export const answered: string[] = [];
+
 /** A bare `tools/call` of list_accounts, with exactly these headers. */
-export function rawCall(
+export async function rawCall(
   url: string,
   headers: Record<string, string>,
   body?: string,
-): Promise<Response> {
-  return fetch(url, {
+): Promise<RawAnswer> {
+  const response = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -170,4 +182,11 @@ export function rawCall(
         params: { name: "list_accounts", arguments: {} },
       }),
   });
+  const answer = {
+    status: response.status,
+    headers: response.headers,
+    body: await response.text(),
+  };
+  answered.push(JSON.stringify([...answer.headers]), answer.body);
+  return answer;
 }

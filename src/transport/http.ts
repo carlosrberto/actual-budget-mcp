@@ -11,11 +11,15 @@
 // 2. Origin, when sent: the same names, else 403. The MCP specification
 //    (2025-11-25 and 2026-07-28, Transports, Security) requires this
 //    check and the 403.
-// 3. Path: `/mcp`, else 404. So a client looking for OAuth metadata
-//    finds there is none.
+// 3. Path: `/mcp`, or a document the auth mode publishes, else 404. So
+//    a client looking for OAuth metadata finds it only if there is any.
 // 4. Access: 401 with a `WWW-Authenticate` challenge for a missing or
 //    bad token (Authorization, Error Handling), 403 for someone this
 //    server doesn't serve, 503 when it can't tell.
+// 5. The body's declared size, else 413.
+//
+// Every answer of 400 or more, whoever gives it, is one log line with a
+// code, but the 404s.
 //
 // Read in @modelcontextprotocol/server 2.6.0 (dist/index.mjs,
 // `createMcpHandler`) and @modelcontextprotocol/node 2.1.3
@@ -26,9 +30,14 @@
 //   envelope with 400, and serves 2025-era clients one request at a
 //   time with a server of their own from the same factory.
 // - `toNodeHandler` reads the body up to `maxRequestBodySize`, then
-//   answers 413. It aborts the exchange when the client goes away.
+//   answers 413: what stops a body of undeclared size. It aborts the
+//   exchange when the client goes away.
 // - The `Request` it builds carries every header, and reaches the
-//   tools' context: the token is removed first.
+//   tools' context: the token is removed first, from every form Node
+//   keeps the headers in.
+// - `maxSubscriptions: 0` refuses every `subscriptions/listen`
+//   (dist/listenRouter-*.mjs, `serve`), and each error the handler
+//   reports also has an HTTP status of 400 or more.
 // - `validateHostHeader` and `validateOriginHeader` compare hostnames,
 //   whatever the port, and refuse what they can't parse, `null`
 //   included. Their messages quote the header, so ours are used.
@@ -74,10 +83,24 @@ const DEFAULT_LIMITS: ReceiveLimits = {
 const KEEP_ALIVE_MS = 65_000;
 
 /**
- * Streams a client may keep open to hear of changes. The server never
- * announces any, so this only bounds what one person can hold open.
+ * Streams a client may keep open to hear of changes: none, as there is
+ * nothing to announce. One would outlive the token that opened it.
  */
-const MAX_SUBSCRIPTIONS = 16;
+const MAX_SUBSCRIPTIONS = 0;
+
+/** How much of a refused request's body is read, and for how long, so the answer arrives. */
+const DISCARD_BYTES = 1024 * 1024;
+const DISCARD_MS = 2000;
+
+/** What the SDK's handler refuses a request for, by status, in the log. */
+const HANDLER_CODES: Readonly<Record<number, string>> = {
+  400: "bad-request",
+  404: "unknown-method",
+  405: "method-not-allowed",
+  406: "not-acceptable",
+  413: "body-too-large",
+  415: "not-json",
+};
 
 export interface McpHttpHandler {
   handle(request: IncomingMessage, response: ServerResponse): Promise<void>;
@@ -89,12 +112,6 @@ export function createHttpHandler(
   factory: () => McpServer,
   log: Log,
 ): McpHttpHandler {
-  const onerror = () =>
-    log.write({
-      level: "warn",
-      event: "transport",
-      message: "The MCP handler refused or failed a request.",
-    });
   const handler = createMcpHandler(factory, {
     maxRequestBodySize: MAX_BODY_BYTES,
     maxSubscriptions: MAX_SUBSCRIPTIONS,
@@ -102,20 +119,26 @@ export function createHttpHandler(
     // seconds and no proxy takes the silence for a dead server.
     responseMode: "sse",
     logger: sdkLogger(log),
-    onerror,
   });
-  const node = toNodeHandler(handler, {
-    maxRequestBodySize: MAX_BODY_BYTES,
-    onerror,
-  });
+  const node = toNodeHandler(handler, { maxRequestBodySize: MAX_BODY_BYTES });
   return {
     // A request a server receives always has both (node:http docs); the
     // types also cover the response a client receives.
-    handle: (request, response) =>
-      node(
+    async handle(request, response) {
+      response.once("finish", () => {
+        if (response.statusCode >= 400) {
+          logRefusal(log, HANDLER_CODES[response.statusCode] ?? "sdk-error");
+        }
+      });
+      if (Number(request.headers["content-length"]) > MAX_BODY_BYTES) {
+        refuse(request, response, 413, "The request's body is too large.");
+        return;
+      }
+      await node(
         request as IncomingMessage & { method: string; url: string },
         response,
-      ),
+      );
+    },
     close: () => handler.close(),
   };
 }
@@ -128,7 +151,11 @@ export type Access =
       readonly code: string;
       readonly challenge: string;
     }
-  | { readonly kind: "forbidden"; readonly code: string }
+  | {
+      readonly kind: "forbidden";
+      readonly code: string;
+      readonly challenge?: string;
+    }
   | { readonly kind: "unavailable"; readonly code: string };
 
 export interface HttpDeps {
@@ -138,6 +165,8 @@ export interface HttpDeps {
   readonly allowedHosts: readonly string[];
   /** Decides from the headers alone, before the body is read. */
   readonly access: (headers: RequestHeaders) => Promise<Access>;
+  /** JSON documents anyone may read, by path: the auth mode's own. */
+  readonly publicDocuments: ReadonlyMap<string, unknown>;
   readonly log: Log;
   readonly limits?: ReceiveLimits;
 }
@@ -167,7 +196,7 @@ export function serveOverHttp(deps: HttpDeps): Promise<HttpServerHandle> {
           message: "Answering a request failed unexpectedly.",
         });
         if (response.headersSent) response.destroy();
-        else refuse(response, 500, "Internal server error.");
+        else refuse(request, response, 500, "Internal server error.");
       });
     },
   );
@@ -187,6 +216,12 @@ export function serveOverHttp(deps: HttpDeps): Promise<HttpServerHandle> {
   });
 }
 
+/**
+ * A bare hostname or address, and perhaps a port. The SDK's check would
+ * read `evil.example@localhost` as localhost, as a URL does.
+ */
+const HOST = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(:\d{1,5})?$/i;
+
 function createListener(deps: HttpDeps) {
   const hosts = [...localhostAllowedHostnames(), ...deps.allowedHosts];
   return async (request: IncomingMessage, response: ServerResponse) => {
@@ -194,34 +229,43 @@ function createListener(deps: HttpDeps) {
       status: number,
       code: string,
       message: string,
-      headers: Record<string, string> = {},
+      challenge?: string,
     ) => {
-      deps.log.write({
-        level: "warn",
-        event: "request",
-        outcome: "failed",
-        code,
-      });
-      refuse(response, status, message, headers);
+      logRefusal(deps.log, code);
+      refuse(request, response, status, message, challenge);
     };
-    if (!validateHostHeader(request.headers.host, hosts).ok) {
+    const { host, origin } = request.headers;
+    if (!HOST.test(host ?? "") || !validateHostHeader(host, hosts).ok) {
       return refused(403, "host-not-allowed", "This Host is not allowed.");
     }
-    if (!validateOriginHeader(request.headers.origin, hosts).ok) {
+    if (!validateOriginHeader(origin, hosts).ok) {
       return refused(403, "origin-not-allowed", "This Origin is not allowed.");
     }
-    // Not logged: clients look for OAuth metadata at every connection.
-    if ((request.url ?? "").split("?", 1)[0] !== MCP_PATH) {
-      return refuse(response, 404, "Not found.");
+    const path = (request.url ?? "").split("?", 1)[0] ?? "";
+    if (path !== MCP_PATH) {
+      const document = deps.publicDocuments.get(path);
+      if (document !== undefined && request.method === "GET") {
+        return answerJson(request, response, 200, document);
+      }
+      // Not logged: clients look for OAuth metadata at every connection.
+      return refuse(request, response, 404, "Not found.");
     }
     const access = await deps.access(request.headersDistinct);
     switch (access.kind) {
       case "refused":
-        return refused(401, access.code, "A valid bearer token is required.", {
-          "WWW-Authenticate": access.challenge,
-        });
+        return refused(
+          401,
+          access.code,
+          "A valid bearer token is required.",
+          access.challenge,
+        );
       case "forbidden":
-        return refused(403, access.code, "This server doesn't serve you.");
+        return refused(
+          403,
+          access.code,
+          "This server doesn't serve you.",
+          access.challenge,
+        );
       case "unavailable":
         return refused(
           503,
@@ -230,31 +274,84 @@ function createListener(deps: HttpDeps) {
         );
       case "allowed":
         // The token goes no further than here.
-        delete request.headers.authorization;
+        removeAuthorization(request);
         return access.handler.handle(request, response);
     }
   };
 }
 
-/** Answers with a JSON-RPC error that has no request id, unread body and all. */
+/** Takes the credential out of all three forms Node keeps the headers in. */
+function removeAuthorization(request: IncomingMessage): void {
+  delete request.headers.authorization;
+  delete request.headersDistinct.authorization;
+  const raw = request.rawHeaders;
+  for (let at = raw.length - 2; at >= 0; at -= 2) {
+    if (raw[at]?.toLowerCase() === "authorization") raw.splice(at, 2);
+  }
+}
+
+function logRefusal(log: Log, code: string): void {
+  log.write({ level: "warn", event: "request", outcome: "failed", code });
+}
+
+/** Answers with a JSON-RPC error that has no request id. */
 function refuse(
+  request: IncomingMessage,
   response: ServerResponse,
   status: number,
   message: string,
+  challenge?: string,
+): void {
+  const error = { jsonrpc: "2.0", error: { code: -32_000, message }, id: null };
+  answerJson(
+    request,
+    response,
+    status,
+    error,
+    challenge === undefined ? {} : { "WWW-Authenticate": challenge },
+  );
+}
+
+/**
+ * Answers without using the body, and closes the connection: Node would
+ * read the body to its end to reuse it. But closing it while the client
+ * is still sending resets it, and the client may never see the answer.
+ * So the whole answer is sent first, and what is left of the body is
+ * read and thrown away, up to a limit, before the end.
+ */
+function answerJson(
+  request: IncomingMessage,
+  response: ServerResponse,
+  status: number,
+  value: unknown,
   headers: Record<string, string> = {},
 ): void {
+  const text = JSON.stringify(value);
   response.writeHead(status, {
     "Content-Type": "application/json",
-    // The body was not read: Node would read it to its end to reuse the
-    // connection.
+    "Content-Length": Buffer.byteLength(text),
     Connection: "close",
     ...headers,
   });
-  response.end(
-    JSON.stringify({
-      jsonrpc: "2.0",
-      error: { code: -32_000, message },
-      id: null,
-    }),
-  );
+  response.write(text);
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    response.end();
+  };
+  const timer = setTimeout(end, DISCARD_MS);
+  if (request.readableEnded || request.destroyed) {
+    end();
+    return;
+  }
+  let discarded = 0;
+  request.on("data", (chunk: Buffer) => {
+    discarded += chunk.length;
+    if (discarded > DISCARD_BYTES) end();
+  });
+  request.once("end", end);
+  request.once("close", end);
+  request.once("error", end);
 }

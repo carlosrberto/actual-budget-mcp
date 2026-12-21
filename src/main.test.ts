@@ -293,12 +293,14 @@ describe("launchHttp", () => {
     port: 8080,
     address: "127.0.0.1",
     allowedHosts: ["mcp.example.com"],
-    tokensFile: "/tokens.json",
+    auth: { mode: "tokens", tokensFile: "/tokens.json" },
   };
   const pool: PrincipalPool = {
     sourceFor: () => ({ ok: false, reason: "unknown" }),
     stop: async () => undefined,
   };
+
+  const publicDocuments = new Map([["/doc", {}]]);
 
   async function launched(serve: LaunchHttpDeps["serve"]) {
     const logged: LogEntry[] = [];
@@ -308,8 +310,11 @@ describe("launchHttp", () => {
         log: { write: (entry) => logged.push(entry) },
         version: "0.0.0",
         clock: () => 0,
-        authenticator: {
-          authenticate: async () => ({ kind: "person", principalId: "ana" }),
+        auth: {
+          authenticator: {
+            authenticate: async () => ({ kind: "person", principalId: "ana" }),
+          },
+          publicDocuments,
         },
         serve,
       },
@@ -329,6 +334,7 @@ describe("launchHttp", () => {
       port: 8080,
       address: "127.0.0.1",
       allowedHosts: ["mcp.example.com"],
+      publicDocuments,
     });
     expect(await given[0]?.access({})).toEqual({
       kind: "forbidden",

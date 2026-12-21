@@ -9,7 +9,14 @@ matching no one, or more than one, is refused.
 
 - `types.ts`: the interface, `Authenticator`: a request's headers in; a
   principal's id, a refusal (its code for the log, and the 401's
-  challenge) or "can't tell now" out.
+  challenge), "not allowed" or "can't tell now" out; and `HttpAuth`,
+  which adds the JSON documents a mode publishes.
+- `index.ts`: the modes, in one place: what each is configured with, and
+  `createAuth`, which makes it. A new mode is a module, a case here and
+  an entry of `AUTH_MODES` in `src/config.ts`; the transport and
+  `main.ts` don't change.
+- `tokens-config.ts`: what the `tokens` mode is configured with, and
+  what a tokens file must be for the server to start.
 - `tokens.ts`: the `tokens` mode, over the tokens file's entries
   ([decision 0011](../../docs/decisions/0011-tokens-as-hashes-in-a-file.md)).
 - `tokens-file.ts`: that file's format, and what a token and its hash

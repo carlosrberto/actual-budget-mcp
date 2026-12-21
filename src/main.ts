@@ -20,9 +20,8 @@ import { performance } from "node:perf_hooks";
 import { sweepStaleCopies } from "./actual/copies.js";
 import { ActualError } from "./actual/errors.js";
 import type { BudgetSource } from "./actual/types.js";
-import { createTokenAuthenticator } from "./auth/tokens.js";
-import { parseTokensFile } from "./auth/tokens-file.js";
-import type { Authenticator } from "./auth/types.js";
+import { createAuth } from "./auth/index.js";
+import type { HttpAuth } from "./auth/types.js";
 import {
   ConfigError,
   type ConfigFiles,
@@ -35,13 +34,15 @@ import {
 } from "./config.js";
 import { CONFIG_FILES } from "./config-files.js";
 import { createAccess } from "./http-access.js";
+import { createDeferredSink } from "./log/deferred.js";
 import {
   type Log,
   type LogEntry,
+  lineOf,
   streamLog,
   withPrincipal,
 } from "./log/index.js";
-import { syncStderr } from "./log/stderr.js";
+import { nonBlockingStderr, syncStderr } from "./log/stderr.js";
 import { forkWorker } from "./principals/fork.js";
 import type { Principal } from "./principals/map.js";
 import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
@@ -197,7 +198,7 @@ export interface LaunchHttpDeps {
   readonly log: Log;
   readonly version: string;
   readonly clock: () => number;
-  readonly authenticator: Authenticator;
+  readonly auth: HttpAuth;
   readonly serve: typeof serveOverHttp;
 }
 
@@ -208,7 +209,7 @@ export async function launchHttp(
 ): Promise<Started | null> {
   const { log } = deps;
   const access = createAccess({
-    authenticator: deps.authenticator,
+    authenticator: deps.auth.authenticator,
     pool,
     makeHandler: (principalId, source) => {
       const named = withPrincipal(log, principalId);
@@ -225,6 +226,7 @@ export async function launchHttp(
       address,
       allowedHosts,
       access,
+      publicDocuments: deps.auth.publicDocuments,
       log,
     });
     log.write({ level: "info", event: "start", outcome: "ok" });
@@ -262,25 +264,47 @@ function specOf(principal: Principal, tempRoot: string): WorkerSpec {
   };
 }
 
+/**
+ * The log once serving, and its last flush. Over stdio every line is
+ * written synchronously; over HTTP, where anyone can cause one, none
+ * waits (log/deferred.ts).
+ */
+function servingLog(transport: ServerConfig["transport"], startLog: Log) {
+  if (transport === "stdio") return { log: startLog, flush: () => undefined };
+  const sink = createDeferredSink({
+    fd: nonBlockingStderr(),
+    droppedLine: (count) =>
+      lineOf({
+        level: "warn",
+        event: "log",
+        count,
+        message: "Dropped log lines that nothing was reading.",
+      }),
+  });
+  return { log: streamLog(sink), flush: () => sink.flush() };
+}
+
 export async function main(): Promise<void> {
-  const log = streamLog(syncStderr);
+  const startLog = streamLog(syncStderr);
   const tempRoot = tmpdir();
   const sweep = () => sweepStaleCopies(tempRoot);
   const swept = sweep();
   if (swept > 0) {
-    log.write({
+    startLog.write({
       level: "warn",
       event: "sweep",
       count: swept,
       message: "Removed budget copies a stopped run left behind.",
     });
   }
+  let { log, flush } = servingLog("stdio", startLog);
   const configured = configure({
     env: process.env,
     log,
     files: CONFIG_FILES,
-    createPool: (config) =>
-      createPrincipalPool(config.map, (principal) =>
+    createPool: (config) => {
+      ({ log, flush } = servingLog(config.transport, startLog));
+      return createPrincipalPool(config.map, (principal) =>
         createWorkerSource({
           spawn: () => forkWorker(WORKER_ENTRY, process.env),
           spec: specOf(principal, tempRoot),
@@ -288,7 +312,8 @@ export async function main(): Promise<void> {
           sweep,
           log: withPrincipal(log, principal.id),
         }),
-      ),
+      );
+    },
   });
   if (configured === null) {
     process.exitCode = 1;
@@ -311,6 +336,7 @@ export async function main(): Promise<void> {
     const finish = () => {
       sweep();
       if (entry !== undefined) log.write(entry);
+      flush();
       process.exit(code);
     };
     setTimeout(finish, STOP_DEADLINE_MS);
@@ -336,13 +362,12 @@ export async function main(): Promise<void> {
 
   const common = { version: packageVersion(), clock: () => performance.now() };
   if (configured.transport === "http") {
-    const { tokensFile } = configured.config;
     started = await launchHttp(configured, {
       ...common,
       log,
-      authenticator: createTokenAuthenticator(async () =>
-        parseTokensFile(await readFile(tokensFile, "utf8")),
-      ),
+      auth: createAuth(configured.config.auth, {
+        readFile: (path) => readFile(path, "utf8"),
+      }),
       serve: serveOverHttp,
     });
   } else {

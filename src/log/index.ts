@@ -14,6 +14,7 @@
  * - `transport`: the transport failed, or the SDK's HTTP handler
  *   refused or failed a request;
  * - `request`: an HTTP request refused before any tool: `code` says why;
+ * - `log`: lines this log had to drop, and how many;
  * - `worker`: a person's worker process started or ended.
  */
 export type LogEvent =
@@ -25,6 +26,7 @@ export type LogEvent =
   | "sdk"
   | "transport"
   | "request"
+  | "log"
   | "worker";
 
 export interface LogEntry {
@@ -58,6 +60,11 @@ export interface LineSink {
   write(text: string): unknown;
 }
 
+/** One entry as its line, newline included. */
+export function lineOf(entry: LogEntry, now: Date = new Date()): string {
+  return `${JSON.stringify({ time: now.toISOString(), ...entry })}\n`;
+}
+
 /** A log as JSON lines on a sink (stderr, written synchronously, in production). */
 export function streamLog(
   stream: LineSink,
@@ -65,9 +72,7 @@ export function streamLog(
 ): Log {
   return {
     write(entry) {
-      stream.write(
-        `${JSON.stringify({ time: now().toISOString(), ...entry })}\n`,
-      );
+      stream.write(lineOf(entry, now()));
     },
   };
 }

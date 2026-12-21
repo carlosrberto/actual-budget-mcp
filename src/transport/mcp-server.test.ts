@@ -79,6 +79,13 @@ async function connect() {
 }
 
 describe("tools/list", () => {
+  it("doesn't promise to announce changes: it never does", async () => {
+    const { client } = await connect();
+    expect(client.getServerCapabilities()?.tools).toEqual({
+      listChanged: false,
+    });
+  });
+
   it("lists every tool of the registry given, with its title, hints and schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();

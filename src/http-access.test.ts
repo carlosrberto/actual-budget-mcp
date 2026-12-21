@@ -74,6 +74,7 @@ describe("access over HTTP", () => {
 
   it.each([
     { kind: "refused", code: "unknown-token", challenge: "Bearer" },
+    { kind: "forbidden", code: "insufficient-scope", challenge: "Bearer" },
     { kind: "unavailable", code: "tokens-file-unusable" },
   ] as const)("passes on $kind, making no source", async (answer) => {
     const { access, handlers, made } = setup(["ana"], answer);

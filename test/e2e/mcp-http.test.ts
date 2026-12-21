@@ -3,9 +3,12 @@
 // turns while the other's go on; and every refusal comes before a
 // worker starts or Actual is asked.
 
+import { execFileSync, spawn } from "node:child_process";
+import { closeSync, openSync } from "node:fs";
 import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Client } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
@@ -17,8 +20,9 @@ import {
   type HoldProxy,
   startHoldProxy,
 } from "../harness/hold-proxy.js";
-import { context, tempRoot } from "./helpers.js";
+import { context, heldDuring, tempRoot } from "./helpers.js";
 import {
+  answered,
   connect,
   type Deployment,
   deployment,
@@ -101,13 +105,13 @@ describe("at the same time", () => {
       await connect(server.url, bens),
     ];
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
-    let answered = false;
+    let done = false;
     const waiting = list(a).finally(() => {
-      answered = true;
+      done = true;
     });
-    await held;
+    await heldDuring(held, waiting);
     expect(idsOf(await list(b))).toEqual(openIds(ben));
-    expect(answered).toBe(false);
+    expect(done).toBe(false);
     proxy.release();
     expect(idsOf(await waiting)).toEqual(openIds(ana));
     await Promise.all([a.close(), b.close()]);
@@ -122,7 +126,7 @@ describe("at the same time", () => {
     const before = workerStarts();
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
     const first = list(clients[0]);
-    await held;
+    await heldDuring(held, first);
     const burst = Array.from({ length: DEFAULT_MAX_WAITING + 2 }, (_, i) =>
       list(clients[i % 2 === 0 ? 0 : 1]),
     );
@@ -234,7 +238,6 @@ describe("refused before any worker or Actual", () => {
     const ask = () => rawCall(server.url, { Authorization: `Bearer ${token}` });
     const before = await ask();
     expect(before.status).toBe(200);
-    await before.text();
     const { stdout } = await place.token("list");
     const id = stdout.trim().split("\n").at(-1)?.split("\t")[0] ?? "";
     await place.token("revoke", id);
@@ -246,7 +249,6 @@ describe("refused before any worker or Actual", () => {
       Authorization: `Bearer ${anas}`,
     });
     expect(others.status).toBe(200);
-    await others.text();
   });
 
   it("everyone, with a 503, while the tokens file can't be used", async () => {
@@ -262,7 +264,6 @@ describe("refused before any worker or Actual", () => {
     await writeFile(place.tokensPath, good);
     const again = await ask();
     expect(again.status).toBe(200);
-    await again.text();
   });
 
   it("a token for someone the running server doesn't have", async () => {
@@ -280,7 +281,7 @@ describe("refused before any worker or Actual", () => {
 });
 
 describe("no token and no secret", () => {
-  it("is in the log, or in the tokens file; stdout is empty", async () => {
+  it("is in the log, the tokens file or any answer; stdout is empty", async () => {
     const secrets = [
       anas,
       bens,
@@ -292,6 +293,9 @@ describe("no token and no secret", () => {
     expect(
       leakedSecrets(await readFile(place.tokensPath, "utf8"), secrets),
     ).toEqual([]);
+    // Every refusal above and every answer read whole, headers included.
+    expect(answered.length).toBeGreaterThan(20);
+    expect(leakedSecrets(answered.join("\n"), secrets)).toEqual([]);
     expect(server.stdout()).toBe("");
   });
 });
@@ -335,23 +339,93 @@ describe("a start that would serve no one, or someone unknown", () => {
 });
 
 describe("stopped in the middle of a read", () => {
-  it("ends the worker, removes its copy and exits, leaving no one waiting", async () => {
+  it("takes no new connection, ends the worker, removes its copy and exits", async () => {
     const dir = await tempRoot();
     const other = await deployment(proxy.url);
     const token = await other.tokenFor("ana");
     const stopping = await startHttp({ ...other.env, TMPDIR: dir });
     const copies = async () =>
       (await readdir(dir)).filter((name) => name.startsWith(COPY_PREFIX));
-    const { held } = proxy.holdNext(DOWNLOAD_PATH);
-    const call = rawCall(stopping.url, { Authorization: `Bearer ${token}` })
-      .then((answer) => answer.text())
-      .catch(() => "cut off");
-    await held;
-    expect(await copies()).toHaveLength(1);
-    expect(await stopping.stop()).toBe(0);
-    await call;
-    expect(await copies()).toEqual([]);
-    expect(await readdir(join(other.dir))).toContain("tokens.json");
-    proxy.release();
+    let worker: number | undefined;
+    try {
+      const { held } = proxy.holdNext(DOWNLOAD_PATH);
+      const call = rawCall(stopping.url, { Authorization: `Bearer ${token}` });
+      call.catch(() => undefined);
+      await heldDuring(held, call);
+      expect(await copies()).toHaveLength(1);
+      // A stuck worker makes the stop take its two seconds of grace, so
+      // there is a server still running to be refused by.
+      worker = Number(
+        execFileSync("pgrep", ["-P", String(stopping.child.pid)], {
+          encoding: "utf8",
+        }),
+      );
+      process.kill(worker, "SIGSTOP");
+      stopping.child.kill("SIGTERM");
+      await sleep(500);
+      expect(stopping.child.exitCode).toBeNull();
+      await expect(rawCall(stopping.url, {})).rejects.toMatchObject({
+        cause: { code: "ECONNREFUSED" },
+      });
+      expect(await stopping.exited).toBe(0);
+      expect(await copies()).toEqual([]);
+    } finally {
+      stopping.child.kill("SIGKILL");
+      await stopping.exited;
+      if (worker !== undefined) {
+        try {
+          process.kill(worker, "SIGKILL");
+        } catch {
+          // Gone, as it should be.
+        }
+      }
+      proxy.release();
+    }
+  });
+});
+
+describe("a log nobody reads", () => {
+  it("doesn't stop the server: a flood of refusals, and Ben is still answered", async () => {
+    const other = await deployment(serverUrl);
+    const token = await other.tokenFor("ben");
+    // A pipe held open, both ways, and never read: it fills after a few
+    // hundred lines, and holds 64 KiB on Linux and on macOS.
+    const fifo = join(other.dir, "log");
+    execFileSync("mkfifo", [fifo]);
+    const log = openSync(fifo, "r+");
+    const child = spawn(process.execPath, [context().serverEntry], {
+      env: { PATH: process.env.PATH ?? "", ...other.env },
+      stdio: ["ignore", "ignore", log],
+    });
+    const exited = new Promise((resolve) => child.on("exit", resolve));
+    const url = `http://127.0.0.1:${other.env[ENV.httpPort]}/mcp`;
+    try {
+      const up = async () => {
+        while ((await rawCall(url, {}).catch(() => null)) === null) {
+          await sleep(50);
+        }
+      };
+      await up();
+      const began = performance.now();
+      for (let batch = 0; batch < 30; batch += 1) {
+        const answers = await Promise.all(
+          Array.from({ length: 50 }, () => rawCall(url, {})),
+        );
+        expect(answers.every((answer) => answer.status === 401)).toBe(true);
+      }
+      const { status, body } = await rawCall(url, {
+        Authorization: `Bearer ${token}`,
+      });
+      expect(status).toBe(200);
+      expect(body).toContain(openIds(ben)[0]);
+      // A second a line, as the synchronous log would wait, is minutes.
+      expect(performance.now() - began).toBeLessThan(20_000);
+      child.kill("SIGTERM");
+      expect(await exited).toBe(0);
+    } finally {
+      child.kill("SIGKILL");
+      await exited;
+      closeSync(log);
+    }
   });
 });

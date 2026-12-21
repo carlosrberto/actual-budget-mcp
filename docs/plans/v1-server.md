@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 4 done, phase 5 built, in review
+Status: in progress; phases 0 to 4 done, phase 5 review findings fixed
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -372,7 +372,7 @@ macOS `fork.test.ts` checks the filter instead.
 
 ### Phase 5: HTTP and tokens
 
-Status: built (#6), in review
+Status: built (#6), review findings fixed
 
 The first form several people share: one server, Streamable HTTP, a
 bearer token per person (or per device). stdio stays as it is.
@@ -432,8 +432,10 @@ Done means:
   README, for real; phase 3's and 4's stdio suites pass unchanged;
 - mutation checks: removing each refusal fails a test.
 
-Built (#6), in review. Each refusal, limit and timeout above removed by
-itself fails a test. Claude Code 2.1.354 was run for real against the
+Built (#6), reviewed, findings fixed (0012 has what changed: a log that
+never waits, refusals answered before the connection closes, no
+subscription streams, auth modes chosen by configuration). Each refusal,
+limit and timeout above removed by itself fails a test. Claude Code 2.1.354 was run for real against the
 seeded container: in a throwaway configuration, `claude mcp get`
 connected with Ana's and with Ben's token, and named the 401 of an
 unknown token and the 503 of a broken tokens file; with a configuration

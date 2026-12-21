@@ -32,7 +32,9 @@ person's budget to whoever holds it, so:
 - **The file is read again for each request** that carries a
   well-formed token. A revoked token stops at once, with no restart, no
   file watcher and no cache to go stale. The file is a few hundred
-  bytes, next to a budget download.
+  bytes, next to a budget download. A request already let in finishes;
+  no stream outlives its request, since none is opened to announce
+  changes (0012).
 - **Two failures, told apart.** A missing or bad token is a 401. A file
   that can't be read or parsed is a 503 for everyone: nobody gets in,
   and nobody is told a good token is bad.
@@ -67,6 +69,9 @@ person's budget to whoever holds it, so:
 - Whoever can write the tokens file can let themselves in as anyone in
   the principals file. It needs the same care as the secret files, for
   writing if not for reading.
+- The file is its owner's alone when the CLI makes it, and belongs to
+  whoever ran the CLI last. Run as another user than the server's, root
+  included, it leaves a file the server can't read: a 503 for everyone.
 - The CLI replaces the file, so in a container its *folder* must be
   mounted, not the file: a file mounted alone can't be renamed over,
   or keeps showing the server the old one.

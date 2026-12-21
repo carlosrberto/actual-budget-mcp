@@ -169,7 +169,8 @@ server's environment.
 | `ACTUAL_START_TIMEOUT_SECONDS` | no | Over stdio: how many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
 | `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |
 | `ACTUAL_HTTP_PORT` | HTTP | Serves over HTTP on this port instead of over stdio, to the people in ACTUAL_PRINCIPALS_FILE: a whole number from 1 to 65535. |
-| `ACTUAL_TOKENS_FILE` | HTTP | The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. |
+| `ACTUAL_AUTH_MODE` | no | Over HTTP: how the server knows who is asking. `tokens`, the default, is the only mode so far. |
+| `ACTUAL_TOKENS_FILE` | HTTP | With the `tokens` mode: the path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. |
 | `ACTUAL_HTTP_ADDRESS` | no | Over HTTP: the IP address to listen on, 127.0.0.1 (this machine only) by default; 0.0.0.0 for every network, as in a container. |
 | `ACTUAL_HTTP_ALLOWED_HOSTS` | no | Over HTTP: the names clients reach this server by, separated by commas, without a scheme or port, such as mcp.example.com. A request for any other name is refused; localhost, 127.0.0.1 and [::1] are always allowed. |
 
@@ -272,6 +273,11 @@ node dist/index.js token revoke <id>   # stops working at once
 
 Neither needs a restart. A change to the principals file does.
 
+Run the `token` command as the user the server runs as (with
+`sudo -u`, say, not as root): the tokens file is readable only by
+whoever ran it, and a server that can't read it answers everyone with
+`HTTP 503`.
+
 **3. Start it:**
 
 ```sh
@@ -319,7 +325,9 @@ question comes. If it fails, `claude mcp get actual-budget-mcp` says:
 | `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |
 
 The server's log, on its stderr, says why it refused a request
-(`"event":"request"` and a `code`), never the token.
+(`"event":"request"` and a `code`), never the token. If nothing reads
+it, the server goes on and drops lines, then says how many
+(`"event":"log"`).
 
 ### Privacy
 

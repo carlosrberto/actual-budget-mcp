@@ -5,11 +5,16 @@
 
 import { type IncomingHttpHeaders, request } from "node:http";
 import { connect } from "node:net";
-import { McpServer } from "@modelcontextprotocol/server";
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
+  McpServer,
+  PROTOCOL_VERSION_META_KEY,
+} from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it } from "vitest";
 import * as z from "zod";
 import type { RequestHeaders } from "../auth/types.js";
-import { type LogEntry, silentLog } from "../log/index.js";
+import type { LogEntry } from "../log/index.js";
 import {
   type Access,
   createHttpHandler,
@@ -42,9 +47,11 @@ async function setup(
     address: "127.0.0.1",
     allowedHosts: ["mcp.example.com"],
     access: async (headers) => {
-      asked.push(headers);
+      // As they were: the token is removed from the request afterwards.
+      asked.push({ ...headers });
       return typeof access === "function" ? access() : access;
     },
+    publicDocuments: new Map([["/.well-known/doc", { hello: "world" }]]),
     log: { write: (entry) => logged.push(entry) },
     ...change,
   });
@@ -114,7 +121,14 @@ describe("Host", () => {
     },
   );
 
-  it.each(["evil.example", "mcp.example.com.evil.example", "a b", "10.0.0.1"])(
+  it.each([
+    "evil.example",
+    "mcp.example.com.evil.example",
+    "a b",
+    "10.0.0.1",
+    "evil.example@localhost",
+    "localhost/x",
+  ])(
     "refuses %s with a 403 before asking who it is, quoting nothing",
     async (host) => {
       const { send, asked, logged } = await setup(fakeHandler().allowed);
@@ -166,6 +180,15 @@ describe("the path", () => {
     expect(asked).toEqual([]);
   });
 
+  it("answers a document the auth mode publishes to anyone, on GET only", async () => {
+    const { send, asked } = await setup(fakeHandler().allowed);
+    const path = "/.well-known/doc";
+    const { status, body } = await send({ path, method: "GET", body: "" });
+    expect([status, body]).toEqual([200, '{"hello":"world"}']);
+    expect((await send({ path })).status).toBe(404);
+    expect(asked).toEqual([]);
+  });
+
   it("never reads a token from the query", async () => {
     const { send, asked } = await setup(fakeHandler().allowed);
     expect((await send({ path: "/mcp?access_token=x" })).status).toBe(200);
@@ -204,18 +227,24 @@ describe("access", () => {
     expect(logged).toMatchObject([{ code: "why" }]);
   });
 
+  it("answers forbidden with the auth mode's challenge, when it has one", async () => {
+    const challenge = 'Bearer error="insufficient_scope"';
+    const { send } = await setup({ kind: "forbidden", code: "x", challenge });
+    const answer = await send();
+    expect(answer.status).toBe(403);
+    expect(answer.headers["www-authenticate"]).toBe(challenge);
+  });
+
+  it("closes the connection after a refusal, though asked to keep it", async () => {
+    const { send } = await setup({ kind: "unavailable", code: "x" });
+    const answer = await send({ headers: { Connection: "keep-alive" } });
+    expect(answer.headers.connection).toBe("close");
+  });
+
   it("hands over every Authorization header sent", async () => {
     const { send, asked } = await setup(fakeHandler().allowed);
     await send({ headers: { Authorization: ["Bearer a", "Bearer b"] } });
     expect(asked[0]?.authorization).toEqual(["Bearer a", "Bearer b"]);
-  });
-
-  it("gives the token to nothing after it", async () => {
-    const { allowed, seen } = fakeHandler();
-    const { send } = await setup(allowed);
-    await send({ headers: { Authorization: "Bearer abm_x" } });
-    expect(seen).toHaveLength(1);
-    expect(JSON.stringify(seen)).not.toContain("abm_x");
   });
 
   it("answers 500, saying nothing of why, when something throws", async () => {
@@ -229,58 +258,220 @@ describe("access", () => {
   });
 });
 
+/** Everything reachable from a value, as text: what a tool could read. */
+function everything(root: unknown): string {
+  const seen = new Set<unknown>([globalThis]);
+  const found: string[] = [];
+  const queue = [root];
+  while (queue.length > 0) {
+    const value = queue.pop();
+    if (value === null || typeof value !== "object") {
+      if (typeof value !== "function") found.push(String(value));
+      continue;
+    }
+    if (seen.has(value)) continue;
+    seen.add(value);
+    for (const key of Reflect.ownKeys(value)) {
+      found.push(String(key));
+      try {
+        queue.push(Reflect.get(value, key));
+      } catch {
+        // A getter that refuses gives a tool nothing either.
+      }
+    }
+    if (value instanceof Request) queue.push(value.url, value.headers);
+    if (
+      value instanceof Headers ||
+      value instanceof Map ||
+      value instanceof Set
+    ) {
+      queue.push(...value);
+    }
+  }
+  return found.join("\n");
+}
+
 describe("the MCP handler", () => {
+  const VERSION = "2026-07-28";
+
   async function mcp() {
     let calls = 0;
-    const handler = createHttpHandler(() => {
-      const server = new McpServer({ name: "test", version: "0.0.0" });
-      server.registerTool(
-        "ping",
-        { inputSchema: z.object({ pad: z.string().optional() }) },
-        async () => {
-          calls += 1;
-          return { content: [{ type: "text", text: "pong" }] };
-        },
-      );
-      return server;
-    }, silentLog);
+    /** What the tool was given, call by call. */
+    const given: unknown[] = [];
+    const logged: LogEntry[] = [];
+    const handler = createHttpHandler(
+      (...context: unknown[]) => {
+        const server = new McpServer({ name: "test", version: "0.0.0" });
+        server.registerTool(
+          "ping",
+          { inputSchema: z.object({ pad: z.string().optional() }) },
+          async (...received) => {
+            calls += 1;
+            given.push(received, context, server);
+            return { content: [{ type: "text", text: "pong" }] };
+          },
+        );
+        return server;
+      },
+      { write: (entry) => logged.push(entry) },
+    );
     const { send } = await setup({ kind: "allowed", handler });
-    return { send, calls: () => calls };
+    return { send, calls: () => calls, given, logged };
   }
+
+  const rpc = (method: string, params: object) =>
+    JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
   const call = (pad = "") =>
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: "ping", arguments: { pad } },
-    });
+    rpc("tools/call", { name: "ping", arguments: { pad } });
+  /** The same request in the 2026-07-28 protocol: headers and envelope. */
+  const modern = (method: string, params: object, name?: string) => ({
+    headers: {
+      "MCP-Protocol-Version": VERSION,
+      "Mcp-Method": method,
+      ...(name === undefined ? {} : { "Mcp-Name": name }),
+    },
+    body: rpc(method, {
+      ...params,
+      _meta: {
+        [PROTOCOL_VERSION_META_KEY]: VERSION,
+        [CLIENT_INFO_META_KEY]: { name: "test", version: "0.0.0" },
+        [CLIENT_CAPABILITIES_META_KEY]: {},
+      },
+    }),
+  });
 
   it("answers a 2025-era call with no session", async () => {
-    const { send } = await mcp();
+    const { send, logged } = await mcp();
     const answer = await send({ body: call() });
     expect(answer.status).toBe(200);
     expect(answer.body).toContain("pong");
     expect(answer.headers["mcp-session-id"]).toBeUndefined();
+    expect(logged).toEqual([]);
   });
 
-  it.each(["GET", "DELETE"])("answers %s with 405", async (method) => {
-    const { send } = await mcp();
-    expect((await send({ method, body: "" })).status).toBe(405);
+  it.each([
+    ["2025", { headers: {}, body: call() }],
+    [
+      "2026",
+      modern("tools/call", { name: "ping", arguments: { pad: "" } }, "ping"),
+    ],
+  ])(
+    "gives a real tool nothing of the token, in the %s protocol",
+    async (_era, { headers, body }) => {
+      const { send, given } = await mcp();
+      const answer = await send({
+        headers: {
+          ...headers,
+          Authorization: "Bearer abm_x",
+          "X-Custom": "seen",
+        },
+        body,
+      });
+      expect(answer.body).toContain("pong");
+      const text = everything(given);
+      // The walk does reach the request's headers.
+      expect(text).toContain("seen");
+      expect(text).not.toContain("abm_x");
+    },
+  );
+
+  it("takes the token out of every form Node keeps the headers in", async () => {
+    let found = "";
+    const { send } = await setup({
+      kind: "allowed",
+      handler: {
+        async handle(incoming, response) {
+          found = JSON.stringify([
+            incoming.headers,
+            incoming.headersDistinct,
+            incoming.rawHeaders,
+          ]);
+          response.end();
+        },
+        close: async () => undefined,
+      },
+    });
+    await send({
+      headers: { Authorization: "Bearer abm_x", "X-Custom": "seen" },
+    });
+    expect(found).toContain("seen");
+    expect(found.toLowerCase()).not.toMatch(/abm_x|authorization/);
   });
 
-  it("answers 415 to a body that isn't JSON by its type", async () => {
-    const { send } = await mcp();
-    const headers = { "Content-Type": "text/plain" };
-    expect((await send({ headers, body: call() })).status).toBe(415);
+  it("opens no stream to hear of changes: there are none to announce", async () => {
+    const { send, logged } = await mcp();
+    const { body } = await send(
+      modern("subscriptions/listen", {
+        notifications: { toolsListChanged: true },
+      }),
+    );
+    expect(body).toContain("Subscription limit reached");
+    expect(logged).toEqual([]);
   });
+
+  it.each([
+    ["GET", { method: "GET", body: "" }, 405, "method-not-allowed"],
+    ["DELETE", { method: "DELETE", body: "" }, 405, "method-not-allowed"],
+    [
+      "a body that isn't JSON by its type",
+      { headers: { "Content-Type": "text/plain" }, body: call() },
+      415,
+      "not-json",
+    ],
+    ["a body that isn't JSON", { body: "{" }, 400, "bad-request"],
+  ])(
+    "answers %s with its status, and logs why",
+    async (_what, options, status, code) => {
+      const { send, logged } = await mcp();
+      expect((await send(options)).status).toBe(status);
+      expect(logged).toEqual([
+        { level: "warn", event: "request", outcome: "failed", code },
+      ]);
+    },
+  );
 
   it("answers 413 to a body over the limit, running nothing", async () => {
-    const { send, calls } = await mcp();
+    const { send, calls, logged } = await mcp();
     const room = MAX_BODY_BYTES - call().length;
     expect((await send({ body: call("x".repeat(room)) })).status).toBe(200);
     expect(calls()).toBe(1);
     expect((await send({ body: call("x".repeat(room + 1)) })).status).toBe(413);
     expect(calls()).toBe(1);
+    expect(logged).toMatchObject([{ code: "body-too-large" }]);
+  });
+
+  it("stops a body over the limit whose size was not declared", async () => {
+    const { send, calls } = await mcp();
+    // The client may see the answer or a reset, never a run.
+    const answer = await send({
+      headers: { "Transfer-Encoding": "chunked" },
+      body: call("x".repeat(MAX_BODY_BYTES)),
+    }).catch(() => ({ status: 413 }));
+    expect(answer.status).toBe(413);
+    expect(calls()).toBe(0);
+  });
+});
+
+describe("a refused request's body", () => {
+  it("is read enough for the client to get its answer, however slowly it sends", async () => {
+    const { handle } = await setup({ kind: "unavailable", code: "x" });
+    // Sends half, waits for the answer, then sends the rest.
+    const received = await new Promise<string>((resolve, reject) => {
+      let text = "";
+      const socket = connect(handle.port, "127.0.0.1", () => {
+        socket.write(
+          `POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-Length: 200000\r\n\r\n${"x".repeat(100_000)}`,
+        );
+      });
+      socket.setEncoding("utf8");
+      socket.once("data", () => socket.write("x".repeat(100_000)));
+      socket.on("data", (chunk: string) => {
+        text += chunk;
+      });
+      socket.on("error", reject);
+      socket.on("close", () => resolve(text));
+    });
+    expect(received).toMatch(/^HTTP\/1\.1 503 /);
   });
 });
 

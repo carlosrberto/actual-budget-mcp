@@ -45,6 +45,10 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
     { name: deps.name, version: deps.version },
     {
       instructions: INSTRUCTIONS,
+      // The tools never change while it runs, and nothing announces a
+      // change: the SDK would say otherwise by default (`listChanged ??
+      // true`, `setToolRequestHandlers`).
+      capabilities: { tools: { listChanged: false } },
       logger: sdkLogger(log),
     },
   );

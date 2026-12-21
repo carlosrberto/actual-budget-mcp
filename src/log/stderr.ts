@@ -22,11 +22,11 @@ export type WriteSome = (fd: number, data: Buffer) => number;
 /** Writes `text` to `fd` now; false when it could not all be written in time. */
 export function writeSyncTo(
   fd: number,
-  text: string,
+  text: string | Buffer,
   maxWaitMs = 1000,
   write: WriteSome = (to, data) => writeSync(to, data),
 ): boolean {
-  let rest = Buffer.from(text, "utf8");
+  let rest = typeof text === "string" ? Buffer.from(text, "utf8") : text;
   const deadline = Date.now() + maxWaitMs;
   while (rest.length > 0) {
     try {
@@ -38,6 +38,16 @@ export function writeSyncTo(
     }
   }
   return true;
+}
+
+/**
+ * Puts stderr in non-blocking mode when it is a pipe or a socket, and
+ * returns its fd. Node does it when `process.stderr` is first read
+ * (libuv's `uv_pipe_open`); until then a write to a full pipe could
+ * block the process, whatever wrote it.
+ */
+export function nonBlockingStderr(): number {
+  return process.stderr.fd;
 }
 
 /** The server's stderr, written synchronously. */

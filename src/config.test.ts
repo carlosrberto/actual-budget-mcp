@@ -383,7 +383,7 @@ describe("serverConfigFromEnv over HTTP", () => {
       port: 8080,
       address: "127.0.0.1",
       allowedHosts: [],
-      tokensFile: "/etc/mcp/tokens.json",
+      auth: { mode: "tokens", tokensFile: "/etc/mcp/tokens.json" },
       readTimeoutMs: 60_000,
     });
     expect(config.map.principals.map((p) => p.id)).toEqual(["ana", "ben"]);
@@ -456,14 +456,30 @@ describe("serverConfigFromEnv over HTTP", () => {
     expect(refusalOf({ ...HTTP_ENV, [name]: "x" })).toMatch(/are both set/);
   });
 
-  it.each([ENV.tokensFile, ENV.httpAddress, ENV.httpAllowedHosts])(
-    "refuses %s over stdio, which doesn't read it",
-    (name) => {
-      expect(refusalOf({ ...FULL, [name]: "x" })).toBe(
-        `${name} can't be used without ${ENV.httpPort}: only HTTP reads it.`,
+  it("takes the auth mode by name, and refuses one it doesn't have", () => {
+    expect(
+      serverConfigFromEnv(
+        { ...HTTP_ENV, [ENV.authMode]: "tokens" },
+        filesWith(TOKENS),
+      ),
+    ).toMatchObject({ auth: { mode: "tokens" } });
+    for (const mode of ["", "none", "toString"]) {
+      expect(refusalOf({ ...HTTP_ENV, [ENV.authMode]: mode })).toBe(
+        `${ENV.authMode} is wrong. It must be one of: tokens.`,
       );
-    },
-  );
+    }
+  });
+
+  it.each([
+    ENV.authMode,
+    ENV.tokensFile,
+    ENV.httpAddress,
+    ENV.httpAllowedHosts,
+  ])("refuses %s over stdio, which doesn't read it", (name) => {
+    expect(refusalOf({ ...FULL, [name]: "x" })).toBe(
+      `${name} can't be used without ${ENV.httpPort}: only HTTP reads it.`,
+    );
+  });
 
   it("refuses to serve no one: a tokens file with no tokens", () => {
     expect(refusalOf(HTTP_ENV, '{"tokens":[]}')).toMatch(/has no tokens/);

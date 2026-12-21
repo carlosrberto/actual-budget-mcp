@@ -12,5 +12,11 @@ server exits right after its last line, and an exit must neither cut
 that line (a pipe is written asynchronously on macOS) nor wait for it
 while Actual's library runs on.
 
+Over HTTP anyone can cause a line, so a pipe nobody reads must not stop
+the server: there the lines go through `deferred.ts`, which never waits.
+What doesn't fit waits in memory, up to a limit, then is dropped and
+counted (`"event":"log"`), and is flushed, waiting a second at most,
+before the exit.
+
 `withPrincipal(log, id)` names the person on every entry: main.ts hands
 the MCP server and each worker source such a log.
