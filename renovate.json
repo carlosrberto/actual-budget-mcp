@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Dependency updates. Nothing merges by itself; the reasons are in docs/plans/v1-server.md (phase 6) and decision 0008.",
+  "description": "Dependency updates. Nothing merges by itself; the reasons are in decisions 0008 and 0013.",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
@@ -31,9 +31,15 @@
   ],
   "packageRules": [
     {
+      "description": "What ships in the image is a fix, so release-please asks for a release with it; a chore makes none (decision 0013).",
+      "matchDepTypes": ["dependencies"],
+      "semanticCommitType": "fix"
+    },
+    {
       "description": "Actual's library and server move together, in one PR, so the tested pair never splits; the harness refuses a split pair, and the end-to-end suite (no-write test included, decision 0004) is what says the new Actual is safe.",
       "matchPackageNames": ["@actual-app/api", "actualbudget/actual-server"],
       "groupName": "Actual",
+      "semanticCommitType": "fix",
       "prBodyNotes": [
         "Before merging: read what changed in Actual between the two versions where src/actual/ relies on it (the comments there say what was read), and update the table in src/actual/README.md."
       ]
@@ -41,13 +47,15 @@
     {
       "description": "The MCP SDK's packages are released together.",
       "matchPackageNames": ["@modelcontextprotocol/**"],
-      "groupName": "MCP SDK"
+      "groupName": "MCP SDK",
+      "semanticCommitType": "fix"
     },
     {
-      "description": "Node within the supported line (decision 0008): the Volta pin, and later the image.",
+      "description": "Node within the supported line (decision 0008): the Volta pin and the image's base, which is pinned by digest. A fix, as it ships in the image.",
       "matchDepNames": ["node"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "Node",
+      "semanticCommitType": "fix",
       "schedule": ["* 0-5 * * 1"]
     },
     {

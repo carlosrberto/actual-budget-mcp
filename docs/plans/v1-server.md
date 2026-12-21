@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 5 done, phase 6 in progress
+Status: in progress; phases 0 to 5 done, phase 6 built, in review
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -452,7 +452,7 @@ stateless HTTP in phase 7, with `oidc`.
 
 ### Phase 6: packaging and releases
 
-Status: in progress (#7)
+Status: built (#7), in review; the release itself unproven until the first one
 
 A container image anyone can run, and releases made by merging a pull
 request, never from a laptop. The choices are
@@ -460,8 +460,9 @@ request, never from a laptop. The choices are
 
 What it builds:
 
-- **The image** (`Dockerfile`): on `node:26-slim` pinned by digest,
-  production dependencies only, for amd64 and arm64. It serves HTTP
+- **The image** (`Dockerfile`): on Node 26's slim image, pinned by
+  version and digest, production dependencies only, for amd64 and
+  arm64. It serves HTTP
   (stdio stays the README's local install), as a user without
   privileges, or as any other user it is told to run as. `/config`
   holds the principals file and the secrets, mounted read-only; `/data`
@@ -505,6 +506,15 @@ Done means:
 - **at the first real release only:** merging a release PR gives a tag, a
   GitHub Release, a changelog entry and the image with its two tags,
   verified with `gh attestation verify`.
+
+Built (#7). Checked without a release: the image built and passed its
+smoke test for arm64 and, emulated, for amd64, on macOS; the publish
+sequence (push by digest, then tag) kept the digest against a local
+registry; release-please's own engine, run dry on this history, proposes
+0.1.0; Renovate, run locally, moves the base image and the Volta pin in
+one branch. Only the first real release can show the rest: the
+workflow's permissions, GHCR, the arm64 runner, the attestation (which
+needs the repository public) and the pruning.
 
 Not in this phase: the npm package for stdio, published the same way
 once the repo is public. Dependency updates with Renovate were brought

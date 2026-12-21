@@ -1,0 +1,163 @@
+# Releases (docs/releasing.md, decision 0013). On every push to main,
+# release-please opens or updates the release PR; when the push is that
+# PR's merge, it makes the tag and the GitHub Release, and the jobs after
+# it make the image. They are here, not in a workflow on tags: a tag
+# pushed with GitHub's own token starts no other workflow.
+#
+# The image gets its tags last: pushed by digest only, tested on both
+# architectures, attested, then tagged. So a tag never names an image
+# that failed. When a job fails, "Re-run failed jobs" goes on from there.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+# Each job asks for what it needs.
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One at a time, so two pushes don't both edit the release PR.
+    concurrency:
+      group: release-please
+      cancel-in-progress: false
+    # As release-please-action v5.0.4's README asks: the tag, the release
+    # and the PR's branch; the PR's labels; the PR.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      major: ${{ steps.release.outputs.major }}
+      minor: ${{ steps.release.outputs.minor }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      # Pinned by commit; the comment names the release it was taken from.
+      # Reads release-please-config.json and .release-please-manifest.json.
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit released, even if this run is a later push's.
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.version=${{ needs.release-please.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.release-please.outputs.sha }}
+
+  smoke:
+    needs: [release-please, build]
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: docker pull "$IMAGE" && pnpm test:image
+        env:
+          IMAGE: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+
+  publish:
+    needs: [release-please, build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+      # The signature: an identity from GitHub, and where it is kept.
+      id-token: write
+      attestations: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      MINOR: ${{ needs.release-please.outputs.major }}.${{ needs.release-please.outputs.minor }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # GitHub attests for a private repository only on Enterprise Cloud
+      # (actions/attest v4.2.2, README). Until this one is public, the
+      # release goes on unsigned, and says so.
+      - if: github.event.repository.private
+        run: echo "::warning::The image is not attested, because the repository is private. gh attestation verify will fail for it."
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: ${{ !github.event.repository.private }}
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+      - if: ${{ !github.event.repository.private }}
+        run: gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Names the image already pushed; it copies nothing, so the digest
+      # stays the one tested and attested, which the last line checks.
+      - run: |
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:$MINOR" "$IMAGE@$DIGEST"
+          for tag in "$VERSION" "$MINOR"; do
+            test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$DIGEST"
+          done
+
+  # What failed releases left: images no tag names. It knows that a tagged
+  # image's parts, one per architecture, are untagged themselves, and
+  # keeps them.
+  prune:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: ${{ github.event.repository.name }}
+          delete-untagged: true
+          # Long enough to re-run a failed release's jobs.
+          older-than: 30 days
+          # Warns if a tagged image has lost a part.
+          validate: true
