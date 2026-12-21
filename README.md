@@ -74,25 +74,31 @@ on a new device.
 
 ### 4. Add it to Claude Code
 
-Run this in a terminal, in the `actual-budget-mcp` folder, after
-changing the URL and the Sync ID to yours. It asks for the API key
-without showing it, so the key doesn't land in your shell history or in
-the command line. It works in zsh and bash. (Not from inside a Claude
-Code session, as with `!`: Claude Code 2.1.353 refuses `add-json` from
-stdin there.)
+Run this in a terminal, in the `actual-budget-mcp` folder. It asks for
+the server's URL (such as `https://actual.example.com`), the Sync ID,
+the API key and, for an end-to-end encrypted budget, its encryption
+password; press Enter at that last one if the budget isn't encrypted.
+The key and the password aren't shown as you type, and none of it lands
+in your shell history or on the command line. It works in zsh and bash.
+(Not from inside a Claude Code session, as with `!`: Claude Code
+2.1.353 refuses `add-json` from stdin there.)
 
 ```sh
+printf 'Actual server URL: '; IFS= read -r url
+printf 'Sync ID: '; IFS= read -r sync
 printf 'Actual API key: '; IFS= read -rs key; echo
-key="$key" jq -n \
+printf 'Encryption password (Enter if none): '; IFS= read -rs encryption; echo
+key="$key" encryption="$encryption" jq -n \
   --arg node "$(node -p process.execPath)" \
   --arg entry "$PWD/dist/index.js" \
-  --arg url "https://actual.example.com" \
-  --arg sync "00000000-0000-4000-8000-000000000000" \
+  --arg url "$url" --arg sync "$sync" \
   '{type: "stdio", command: $node, args: [$entry],
-    env: {ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
-          ACTUAL_API_KEY: $ENV.key}}' \
+    env: ({ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
+           ACTUAL_API_KEY: $ENV.key}
+          + if $ENV.encryption == "" then {}
+            else {ACTUAL_ENCRYPTION_PASSWORD: $ENV.encryption} end)}' \
   | claude mcp add-json --scope user actual-budget-mcp -
-unset key
+unset key encryption
 ```
 
 - The name `actual-budget-mcp` is how Claude Code tells its servers
@@ -110,25 +116,6 @@ unset key
   run step 4 again.
 - `IFS= read` keeps spaces at either end of what you type: they may be
   part of an encryption password.
-
-**For an encrypted budget**, ask for the encryption password too, and
-add it to `env`:
-
-```sh
-printf 'Actual API key: '; IFS= read -rs key; echo
-printf 'Encryption password: '; IFS= read -rs encryption; echo
-key="$key" encryption="$encryption" jq -n \
-  --arg node "$(node -p process.execPath)" \
-  --arg entry "$PWD/dist/index.js" \
-  --arg url "https://actual.example.com" \
-  --arg sync "00000000-0000-4000-8000-000000000000" \
-  '{type: "stdio", command: $node, args: [$entry],
-    env: {ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
-          ACTUAL_API_KEY: $ENV.key,
-          ACTUAL_ENCRYPTION_PASSWORD: $ENV.encryption}}' \
-  | claude mcp add-json --scope user actual-budget-mcp -
-unset key encryption
-```
 
 To change anything later, remove it and add it again:
 `claude mcp remove actual-budget-mcp --scope user`, then step 4.
@@ -233,10 +220,10 @@ what is wrong and which variable to check, `code` is one of these:
 | --- | --- | --- |
 | none, "… is not set" | a required variable is missing or empty | step 4 again, with every value filled in |
 | none, "… is wrong" | a value has the wrong shape: a URL without `https://`, something that isn't an API key (a password, a key with a character missing), a Sync ID with spaces, a start timeout that isn't a whole number of seconds | the message names the variable; copy the value again |
-| none, "… is set but empty or blank" | `ACTUAL_ENCRYPTION_PASSWORD` is there with nothing in it | leave it out for a budget without encryption (step 4, first variant) |
+| none, "… is set but empty or blank" | `ACTUAL_ENCRYPTION_PASSWORD` is there with nothing in it | step 4 again, pressing Enter at the encryption password if the budget isn't encrypted |
 | `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted by a server password change, or a server older than 26.12 | make a new key (step 2), then step 4 |
 | `budget-not-found` | the key can't reach a budget with that Sync ID: the Budget ID was copied instead, or the key was made for another budget | copy the Sync ID (step 3); make the key with this budget open |
-| `encryption-failed` | the budget is encrypted, and `ACTUAL_ENCRYPTION_PASSWORD` is missing or wrong | step 4, encrypted variant |
+| `encryption-failed` | the budget is encrypted, and `ACTUAL_ENCRYPTION_PASSWORD` is missing or wrong | step 4 again, with the right encryption password |
 | `network-failure` | the server couldn't be reached at that URL | open the URL in a browser on this machine; check for a typo, a VPN, or a certificate Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` in `env` to its certificate file) |
 | `timeout` | the budget didn't open within the start timeout (12 seconds unless `ACTUAL_START_TIMEOUT_SECONDS` says otherwise) | as `network-failure`; for a large budget on a slow link, raise `ACTUAL_START_TIMEOUT_SECONDS`, and Claude Code's `MCP_TIMEOUT` with it (below) |
 | `rate-limited` | the Actual server is refusing requests from this address for now: it allows 500 a minute, and each start or question takes a few | wait (the message says how long, when the server does), then try again; the URL and the key are fine |
