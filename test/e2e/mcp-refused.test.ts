@@ -3,6 +3,7 @@
 // wrong without its value). What the startup check refuses against the
 // real Actual is mcp-start-check.test.ts.
 
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { ENV } from "../../src/config.js";
 import { context } from "./helpers.js";
@@ -57,5 +58,26 @@ describe("a missing or malformed configuration", () => {
     expect(stdout).toBe("");
     expect(stderr).toContain(`${ENV.serverUrl} is wrong.`);
     expect(leakedSecrets(stderr, [ana.apiKey])).toEqual([]);
+  });
+});
+
+describe("an unsupported Node", () => {
+  it("is refused with the whole message on a piped stderr, before anything loads", () => {
+    // Node 22.12 as the version check sees it; the real one runs.
+    const pretend =
+      'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"22.12.0"})';
+    const result = spawnSync(
+      process.execPath,
+      ["--import", pretend, context().serverEntry],
+      {
+        env: { PATH: process.env.PATH ?? "", ...envFor(ana) },
+        encoding: "utf8",
+      },
+    );
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(
+      /^actual-budget-mcp needs Node .*this is Node 22\.12\.0\..*from 22\.14\)\.\n$/,
+    );
   });
 });

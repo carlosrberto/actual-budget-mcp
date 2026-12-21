@@ -76,6 +76,7 @@ import { connectionProblem, normalizedServerUrl } from "./connection.js";
 import { makeCopyDir, removeCopyDir } from "./copies.js";
 import { ActualError, toOpenError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
+import { rateLimitOf } from "./rate-limit.js";
 import type {
   Account,
   AccountTotals,
@@ -200,13 +201,43 @@ class LocalBudgetSource implements BudgetSource {
         this.#busy = false;
       });
     } catch (thrown) {
-      const error = toOpenError(thrown);
+      const error = await withRateLimit(
+        toOpenError(thrown),
+        this.#connection.serverUrl,
+      );
       await cleanUp(library, dataDir);
       this.#dataDir = undefined;
       this.#busy = false;
       throw error;
     }
   }
+}
+
+/**
+ * The failures a rate limit hides behind (see rate-limit.ts): for
+ * these, the server is asked whether it is refusing this address.
+ */
+const MAYBE_RATE_LIMITED: ReadonlySet<string> = new Set([
+  "network-failure",
+  "budget-not-found",
+  "actual-error",
+]);
+
+async function withRateLimit(
+  error: ActualError,
+  serverUrl: string,
+): Promise<ActualError> {
+  if (!MAYBE_RATE_LIMITED.has(error.code)) return error;
+  const limited = await rateLimitOf(serverUrl);
+  if (limited === null) return error;
+  return new ActualError("rate-limited", {
+    actualCode: "too-many-requests",
+    ...(limited.retryAfterSeconds === undefined
+      ? {}
+      : {
+          reason: `It asks to wait ${limited.retryAfterSeconds} seconds.`,
+        }),
+  });
 }
 
 /** Undoes an open, finished or failed; never throws. */

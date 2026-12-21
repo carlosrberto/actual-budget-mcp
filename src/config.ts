@@ -30,11 +30,22 @@ export interface Variable {
   readonly what: string;
 }
 
+/**
+ * How long the startup check waits for the budget to open, by default.
+ * A start that fails is run twice by Claude Code 2.1.353 (it probes the
+ * 2026-07-28 protocol, sees the server exit, and starts it again with
+ * the 2025 one), both inside its one 30-second wait (`MCP_TIMEOUT`), so
+ * two checks must fit in 30 seconds with room to spare: 12 + 12.
+ */
+export const DEFAULT_START_TIMEOUT_SECONDS = 12;
+const MAX_START_TIMEOUT_SECONDS = 600;
+
 export const ENV = {
   serverUrl: "ACTUAL_SERVER_URL",
   apiKey: "ACTUAL_API_KEY",
   syncId: "ACTUAL_SYNC_ID",
   encryptionPassword: "ACTUAL_ENCRYPTION_PASSWORD",
+  startTimeout: "ACTUAL_START_TIMEOUT_SECONDS",
 } as const;
 
 export const VARIABLES: readonly Variable[] = [
@@ -60,7 +71,13 @@ export const VARIABLES: readonly Variable[] = [
     name: ENV.encryptionPassword,
     required: false,
     secret: true,
-    what: "Only for a budget with end-to-end encryption: its encryption password.",
+    what: "Only for a budget with end-to-end encryption: its encryption password. Leave it out otherwise; set but empty is refused.",
+  },
+  {
+    name: ENV.startTimeout,
+    required: false,
+    secret: false,
+    what: `How many seconds the check at start waits for the budget to open: a whole number from 1 to ${MAX_START_TIMEOUT_SECONDS}, ${DEFAULT_START_TIMEOUT_SECONDS} by default. Above ${DEFAULT_START_TIMEOUT_SECONDS}, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds.`,
   },
 ];
 
@@ -151,11 +168,29 @@ export function unreadVariables(
     });
 }
 
+/** The startup check's limit, in milliseconds; refuses a malformed value. */
+export function startTimeoutMsFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): number {
+  const raw = env[ENV.startTimeout];
+  if (raw === undefined) return DEFAULT_START_TIMEOUT_SECONDS * 1000;
+  const value = raw.trim();
+  const seconds = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  if (!(seconds >= 1 && seconds <= MAX_START_TIMEOUT_SECONDS)) {
+    throw new ConfigError(
+      `${ENV.startTimeout} is wrong. It must be a whole number of seconds from 1 to ${MAX_START_TIMEOUT_SECONDS}; unset it for ${DEFAULT_START_TIMEOUT_SECONDS}.`,
+    );
+  }
+  return seconds * 1000;
+}
+
 /**
- * Removes the variables from an environment once read, so nothing later
- * reads them; the look-alikes too, since one may hold a server password.
+ * Removes every ACTUAL_ variable from an environment once read, so
+ * nothing later reads them: the ones read, and the ones warned about,
+ * since a mistyped name (ACTUAL_APIKEY) may hold a secret.
  */
 export function forgetEnv(env: Record<string, string | undefined>): void {
-  for (const { name } of VARIABLES) delete env[name];
-  for (const name of Object.keys(LOOKALIKES)) delete env[name];
+  for (const name of Object.keys(env)) {
+    if (name.startsWith("ACTUAL_")) delete env[name];
+  }
 }

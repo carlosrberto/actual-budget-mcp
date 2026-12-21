@@ -52,6 +52,10 @@ describe("stopped in the middle of a read", () => {
       server.child.kill(signal);
       expect(await server.exited).toBe(0);
       expect(await readdir(dir)).toEqual([]);
+      // The exit is one synchronous tick after the copy is removed, so
+      // Actual's library had no chance to write it again.
+      await sleep(1500);
+      expect(await readdir(dir)).toEqual([]);
       expect(logLines(server.stderr())).toContainEqual(
         expect.objectContaining({ event: "stop" }),
       );

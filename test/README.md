@@ -34,8 +34,10 @@ runs the unit tests only, without Docker.
   SIGKILL) with their own `TMPDIR` to watch the budget's copy.
   `mcp-start-check.test.ts` runs the startup check against the real
   server: a wrong key, sync id or encryption password, an unreachable
-  or silent server, each an exit at start with one log line naming the
-  variable; and a signal during the check.
+  or silent server, and a stub answering 429 as Actual's rate limit
+  does, each an exit at start with one log line naming the variable;
+  and a signal during the check. The stop tests look again 1.5 seconds
+  after the exit, to show nothing made the copy again.
 
 ## Actual runs as in production
 

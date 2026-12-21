@@ -6,3 +6,8 @@ tool, outcome, code, duration, a count, a fixed message), so there is no field f
 arguments, its answer, a token or an Actual credential. The log is
 passed in to the code that writes it (`Log`), never imported as a
 singleton; tests hand in their own.
+
+In production the lines go to stderr synchronously (`stderr.ts`): the
+server exits right after its last line, and an exit must neither cut
+that line (a pipe is written asynchronously on macOS) nor wait for it
+while Actual's library runs on.

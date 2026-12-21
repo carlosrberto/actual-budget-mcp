@@ -37,9 +37,10 @@ export function makeCopyDir(root: string, pid: number = process.pid): string {
 }
 
 /**
- * Removes a copy's directory, synchronously: on a signal nothing else
- * of this process runs until it is gone, so Actual's library can't
- * write into it again before the process exits.
+ * Removes a copy's directory, synchronously. On a signal, a crash or a
+ * failed start, main.ts removes it, logs (synchronously) and exits in
+ * the same tick, so Actual's library can't write into it, or make it
+ * again, before the process is gone.
  */
 export function removeCopyDir(dir: string): void {
   try {

@@ -59,8 +59,9 @@ Keep it like a password. Actual has no read-only keys: the key can
 read and change the budget it was made for. This server only reads
 with it, but anyone holding the key could do more.
 
-If your Actual server's password is changed, every API key on it is
-deleted: make a new one, and update Claude Code (step 4 again).
+On a server with a password (one user), changing that password deletes
+that user's API keys, yours included: make a new one, and update Claude
+Code (step 4 again).
 
 ### 3. Find the budget's Sync ID
 
@@ -76,14 +77,14 @@ on a new device.
 Run this in a terminal, in the `actual-budget-mcp` folder, after
 changing the URL and the Sync ID to yours. It asks for the API key
 without showing it, so the key doesn't land in your shell history or in
-the command line. (Not from inside a Claude Code session, as with `!`:
-Claude Code 2.1.353 refuses `add-json` from stdin there.) It works in zsh and
-bash.
+the command line. It works in zsh and bash. (Not from inside a Claude
+Code session, as with `!`: Claude Code 2.1.353 refuses `add-json` from
+stdin there.)
 
 ```sh
-printf 'Actual API key: '; read -rs key; echo
+printf 'Actual API key: '; IFS= read -rs key; echo
 key="$key" jq -n \
-  --arg node "$(command -v node)" \
+  --arg node "$(node -p process.execPath)" \
   --arg entry "$PWD/dist/index.js" \
   --arg url "https://actual.example.com" \
   --arg sync "00000000-0000-4000-8000-000000000000" \
@@ -100,19 +101,24 @@ unset key
   `--scope local` makes it available in the current folder only. Don't
   use `--scope project`: it writes the configuration, key included, to
   `.mcp.json` in the folder, a file meant to be committed.
-- `command -v node` records the full path of the Node you have now, so
-  Claude Code runs the same one whatever its own `PATH` is. With a
-  version manager, that path may be a version's own folder (nvm): if
-  you remove that version later, run step 4 again.
+- `node -p process.execPath` records the full path of the Node binary
+  you run now, so Claude Code runs that one whatever its own `PATH` is
+  and whatever folder it starts in. (`command -v node` would record a
+  version manager's shim instead, with Volta, asdf or mise, which picks
+  a Node per folder: in a project pinned to an older Node, the server
+  would refuse to start there.) If you remove that Node version later,
+  run step 4 again.
+- `IFS= read` keeps spaces at either end of what you type: they may be
+  part of an encryption password.
 
 **For an encrypted budget**, ask for the encryption password too, and
 add it to `env`:
 
 ```sh
-printf 'Actual API key: '; read -rs key; echo
-printf 'Encryption password: '; read -rs encryption; echo
+printf 'Actual API key: '; IFS= read -rs key; echo
+printf 'Encryption password: '; IFS= read -rs encryption; echo
 key="$key" encryption="$encryption" jq -n \
-  --arg node "$(command -v node)" \
+  --arg node "$(node -p process.execPath)" \
   --arg entry "$PWD/dist/index.js" \
   --arg url "https://actual.example.com" \
   --arg sync "00000000-0000-4000-8000-000000000000" \
@@ -129,6 +135,10 @@ To change anything later, remove it and add it again:
 
 ### 5. Check that it works
 
+Go to a folder you already use Claude Code in (one it trusts; in the
+`actual-budget-mcp` folder it would say `Not checked (folder not
+trusted)` and not start the server), and run:
+
 ```sh
 claude mcp get actual-budget-mcp
 ```
@@ -136,8 +146,7 @@ claude mcp get actual-budget-mcp
 It should say `Status: ✔ Connected`, and show the key as
 `[REDACTED]`. **Connected means your key, Sync ID and encryption
 password work:** the server opens your budget once when it starts, and
-stops if it can't (see below). Run it from a folder Claude Code trusts:
-elsewhere it shows `Not checked` and doesn't start the server.
+stops if it can't (see "When it doesn't connect").
 
 Then start Claude Code and ask, for example:
 
@@ -158,15 +167,16 @@ server's environment.
 
 | variable | required | what |
 | --- | --- | --- |
-| `ACTUAL_SERVER_URL` | yes | The Actual server's URL, as you open it in a browser, with `http://` or `https://`. |
-| `ACTUAL_API_KEY` | yes | Your Actual API key (step 2). A secret. |
-| `ACTUAL_SYNC_ID` | yes | The budget's Sync ID (step 3), not its Budget ID. |
-| `ACTUAL_ENCRYPTION_PASSWORD` | no | Only for a budget with end-to-end encryption: its encryption password. A secret. Leave it out otherwise; set but empty is refused. |
+| `ACTUAL_SERVER_URL` | yes | The Actual server's URL, as you open it in a browser, with http:// or https://. |
+| `ACTUAL_API_KEY` | yes | Your Actual API key, made while signed in as you (Settings, General, Security, API keys). A secret. |
+| `ACTUAL_SYNC_ID` | yes | The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID. |
+| `ACTUAL_ENCRYPTION_PASSWORD` | no | Only for a budget with end-to-end encryption: its encryption password. Leave it out otherwise; set but empty is refused. A secret. |
+| `ACTUAL_START_TIMEOUT_SECONDS` | no | How many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
 
 The server never takes Actual's server password: in Actual, that
 password opens every budget on the server, not one person's. Other
 `ACTUAL_` variables, such as `ACTUAL_PASSWORD` from another Actual
-tool, are not read; the server warns about them by name in its log.
+tool, are not read: the server warns about them by name in its log, and removes them from its environment.
 
 ### Privacy
 
@@ -179,27 +189,42 @@ tool, are not read; the server warns about them by name in its log.
   (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR` if you
   set it), as every server's environment is. Anyone who can
   read your files can read it.
+- **Claude Code keeps your conversations on disk,** tool answers
+  included: as JSONL under `~/.claude/projects/` (in `CLAUDE_CONFIG_DIR`
+  if you set it), for 30 days by default (`cleanupPeriodDays` in its
+  settings; 1 at least). So your account names and balances stay on
+  your machine after you ask. `CLAUDE_CODE_SKIP_PROMPT_HISTORY` turns
+  that off (Claude Code's docs: "Sessions" and "The .claude
+  directory").
 - **The server's log** goes to Claude Code, which keeps it (below). It
   names the event, the tool, the outcome and how long it took; never
   the key, the encryption password, what was asked or what was
   answered.
 - **To stop using it,** revoke the key in Actual (**Settings**,
-  **General**, **Security**, **API keys**, **Revoke**) and run
+  **General**, **Security**, **API keys**, **Revoke**, then **Revoke
+  key** to confirm) and run
   `claude mcp remove actual-budget-mcp --scope user`. A revoked key
   stops working at once.
 
 ### When it doesn't connect
 
-`claude mcp get actual-budget-mcp` then says `✘ Failed to connect`
-(with `Connection closed`).
+`claude mcp get actual-budget-mcp` then says `✘ Failed to connect`.
 The reason is in the server's log, which Claude Code keeps per folder
-you ran it from. On macOS:
+you ran it from. When the server stops at start, Claude Code 2.1.353
+starts it a second time (to try an older protocol), so the reason is
+usually there twice. On macOS, for the latest attempt:
 
 ```sh
-ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-actual-budget-mcp/*.jsonl \
-  | head -1 | xargs jq -r 'select(.event == "server_stderr") | .error'
+command ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-actual-budget-mcp/*.jsonl \
+  | head -1 \
+  | xargs jq -r '(.error // .debug // empty) | select(contains("\"event\":"))'
 ```
 
+(`command ls` skips an `ls` alias, whose decorations would break the
+pipe.) It prints what the server wrote on stderr in that attempt, both
+runs:
+Claude Code keeps the first under `debug` ("stderr of the stdio server
+before restarting it") and the second under `error` ("Server stderr").
 On Linux the same folder is likely under `~/.cache/claude-cli-nodejs/`
 (not checked). Each line of the server's log is JSON: `message` says
 what is wrong and which variable to check, `code` is one of these:
@@ -207,25 +232,36 @@ what is wrong and which variable to check, `code` is one of these:
 | `code` | what it means | what to do |
 | --- | --- | --- |
 | none, "… is not set" | a required variable is missing or empty | step 4 again, with every value filled in |
-| none, "… is wrong" | a value has the wrong shape: a URL without `https://`, something that isn't an API key (a password, a key with a character missing), a Sync ID with spaces | the message names the variable; copy the value again |
+| none, "… is wrong" | a value has the wrong shape: a URL without `https://`, something that isn't an API key (a password, a key with a character missing), a Sync ID with spaces, a start timeout that isn't a whole number of seconds | the message names the variable; copy the value again |
+| none, "… is set but empty or blank" | `ACTUAL_ENCRYPTION_PASSWORD` is there with nothing in it | leave it out for a budget without encryption (step 4, first variant) |
 | `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted by a server password change, or a server older than 26.12 | make a new key (step 2), then step 4 |
 | `budget-not-found` | the key can't reach a budget with that Sync ID: the Budget ID was copied instead, or the key was made for another budget | copy the Sync ID (step 3); make the key with this budget open |
 | `encryption-failed` | the budget is encrypted, and `ACTUAL_ENCRYPTION_PASSWORD` is missing or wrong | step 4, encrypted variant |
 | `network-failure` | the server couldn't be reached at that URL | open the URL in a browser on this machine; check for a typo, a VPN, or a certificate Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` in `env` to its certificate file) |
-| `timeout` | the server didn't answer within 20 seconds | as `network-failure`; a server that is up but very slow also lands here |
-| `rate-limited` | the Actual server refuses for now after too many failed attempts | fix the key first, then wait before trying again |
-| `actual-error` | Actual's library failed without saying why | check that the Actual server is 26.12 (Settings, About) |
+| `timeout` | the budget didn't open within the start timeout (12 seconds unless `ACTUAL_START_TIMEOUT_SECONDS` says otherwise) | as `network-failure`; for a large budget on a slow link, raise `ACTUAL_START_TIMEOUT_SECONDS`, and Claude Code's `MCP_TIMEOUT` with it (below) |
+| `rate-limited` | the Actual server is refusing requests from this address for now: it allows 500 a minute, and each start or question takes a few | wait (the message says how long, when the server does), then try again; the URL and the key are fine |
+| `actual-error` | Actual's library failed without saying why | check that the Actual server is 26.12 (Settings, General, About) |
+
+A line with `"event":"crash"` ("An unexpected error stopped the
+server") means the server failed in a way it doesn't explain, so that
+no detail of your budget or server reaches the log. Start it again (in
+Claude Code, `/mcp`, then reconnect); if it keeps happening, it is a
+bug in this server.
 
 Claude Code's own messages:
 
-- `connection timed out after 30000ms`: Claude Code gave up before the
-  server answered. The server gives up after 20 seconds and says why,
-  so this means something else held it up; `MCP_TIMEOUT=60000 claude`
-  waits longer.
-- `Connection closed` with no server log: the server didn't start at
-  all. Check that the Node path in `claude mcp get` still exists, and
-  that `dist/index.js` was built. On an unsupported Node, the server
-  says so on stderr and exits.
+- `connection timed out after 30000ms`: Claude Code waits 30 seconds
+  in all for a server to connect, both runs included. With the default
+  start timeout (12 seconds, twice) the server stops first and says
+  why, so you see `Connection closed` and the log above instead. You
+  see this message if `ACTUAL_START_TIMEOUT_SECONDS` is above 12 and
+  the budget is slow to open: start Claude Code with an `MCP_TIMEOUT`
+  (milliseconds) above twice it, plus a few seconds, such as
+  `MCP_TIMEOUT=70000 claude` for 30.
+- `Connection closed` with nothing from the server in the log: the
+  server didn't start at all. Check that the Node path in `claude mcp
+  get` still exists, and that `dist/index.js` was built. On an
+  unsupported Node, the server says so on stderr and exits.
 
 ### Updating
 

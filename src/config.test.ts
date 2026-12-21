@@ -5,6 +5,7 @@ import {
   connectionFromEnv,
   ENV,
   forgetEnv,
+  startTimeoutMsFromEnv,
   unreadVariables,
   VARIABLES,
 } from "./config.js";
@@ -135,12 +136,36 @@ describe("unreadVariables", () => {
   });
 });
 
+describe("startTimeoutMsFromEnv", () => {
+  it("is 12 seconds when unset", () => {
+    expect(startTimeoutMsFromEnv({})).toBe(12_000);
+  });
+
+  it.each([
+    ["1", 1000],
+    [" 30 ", 30_000],
+    ["600", 600_000],
+  ])("reads %j as %i ms", (value, ms) => {
+    expect(startTimeoutMsFromEnv({ [ENV.startTimeout]: value })).toBe(ms);
+  });
+
+  it.each(["", "0", "601", "1.5", "-3", "12s", "soon"])(
+    "refuses %j, naming the variable",
+    (value) => {
+      expect(() =>
+        startTimeoutMsFromEnv({ [ENV.startTimeout]: value }),
+      ).toThrow(new RegExp(`^${ENV.startTimeout} is wrong\\.`));
+    },
+  );
+});
+
 describe("forgetEnv", () => {
-  it("removes the variables it read and the look-alikes, and nothing else", () => {
+  it("removes every ACTUAL_ variable, read or not, and nothing else", () => {
     const env: Record<string, string | undefined> = {
       ...FULL,
       [ENV.encryptionPassword]: "pw",
       ACTUAL_PASSWORD: "invented-server-password",
+      ACTUAL_APIKEY: "a-mistyped-secret",
       PATH: "/bin",
     };
     forgetEnv(env);
@@ -155,7 +180,7 @@ describe("VARIABLES", () => {
     );
   });
 
-  it("is the README's configuration table, row for row", () => {
+  it("is the README's configuration table, row for row: name, required, what, and the secret mark", () => {
     const readme = readFileSync(
       new URL("../README.md", import.meta.url),
       "utf8",
@@ -163,12 +188,11 @@ describe("VARIABLES", () => {
     const rows = readme
       .split("\n")
       .filter((line) => /^\| `ACTUAL_[A-Z_]+` \|/.test(line));
-    expect(rows.map((row) => row.split("`")[1])).toEqual(
-      VARIABLES.map((v) => v.name),
+    expect(rows).toEqual(
+      VARIABLES.map(
+        (v) =>
+          `| \`${v.name}\` | ${v.required ? "yes" : "no"} | ${v.what}${v.secret ? " A secret." : ""} |`,
+      ),
     );
-    for (const variable of VARIABLES) {
-      const row = rows.find((r) => r.includes(`\`${variable.name}\``)) ?? "";
-      expect(row).toContain(variable.required ? "| yes |" : "| no |");
-    }
   });
 });

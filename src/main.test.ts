@@ -68,7 +68,7 @@ describe("configure", () => {
   it("makes the source and removes the variables it read", () => {
     const env: Record<string, string | undefined> = { ...FULL };
     const { given, logged } = configureDeps(env);
-    expect(configure(given)).toBe(source);
+    expect(configure(given)).toEqual({ source, checkTimeoutMs: 12_000 });
     expect(env).toEqual({ HOME: "/home/test" });
     expect(logged).toEqual([]);
   });
@@ -98,7 +98,7 @@ describe("configure", () => {
       ACTUAL_PASSWORD: "invented-server-password",
     };
     const { given, logged } = configureDeps(env);
-    expect(configure(given)).toBe(source);
+    expect(configure(given)?.source).toBe(source);
     expect(logged).toEqual([
       expect.objectContaining({
         level: "warn",
@@ -108,6 +108,22 @@ describe("configure", () => {
     ]);
     expect(JSON.stringify(logged)).not.toContain("invented-server-password");
     expect(env).toEqual({ HOME: "/home/test" });
+  });
+});
+
+describe("configure's startup check limit", () => {
+  it("is read from the environment", () => {
+    const env = { ...FULL, [ENV.startTimeout]: "45" };
+    expect(configure(configureDeps(env).given)?.checkTimeoutMs).toBe(45_000);
+  });
+
+  it("refuses a malformed one, naming it", () => {
+    const env = { ...FULL, [ENV.startTimeout]: "soon" };
+    const { given, logged } = configureDeps(env);
+    expect(configure(given)).toBeNull();
+    expect(logged[0]?.message).toMatch(
+      new RegExp(`^${ENV.startTimeout} is wrong\\.`),
+    );
   });
 });
 

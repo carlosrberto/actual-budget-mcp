@@ -51,6 +51,7 @@ describe("checkBudget", () => {
     const failure = await checkBudget(source, 10);
     expect(failure?.code).toBe("timeout");
     expect(failure?.message).toContain(ENV.serverUrl);
+    expect(failure?.message).toContain(ENV.startTimeout);
   });
 
   it("is a failure, not a rejection, when closing fails", async () => {
@@ -68,6 +69,7 @@ describe("checkFailureOf", () => {
     ["budget-not-found", ENV.syncId],
     ["encryption-failed", ENV.encryptionPassword],
     ["network-failure", ENV.serverUrl],
+    ["rate-limited", "wait"],
   ])("points %s at %s", (code, variable) => {
     const failure = checkFailureOf(new ActualError(code));
     expect(failure.code).toBe(code);
@@ -78,9 +80,9 @@ describe("checkFailureOf", () => {
   });
 
   it("keeps the adapter's message alone where it has no hint", () => {
-    expect(HINTS["rate-limited"]).toBeUndefined();
-    expect(checkFailureOf(new ActualError("rate-limited")).message).toBe(
-      new ActualError("rate-limited").message,
+    expect(HINTS.closed).toBeUndefined();
+    expect(checkFailureOf(new ActualError("closed")).message).toBe(
+      new ActualError("closed").message,
     );
   });
 

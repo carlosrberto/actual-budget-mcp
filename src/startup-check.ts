@@ -12,13 +12,6 @@ import type { ActualErrorCode, BudgetSource } from "./actual/index.js";
 import { ActualError } from "./actual/index.js";
 import { ENV } from "./config.js";
 
-/**
- * How long the check waits. Under Claude Code's own wait for a stdio
- * server to connect (30 seconds by default, `MCP_TIMEOUT`; seen in
- * Claude Code 2.1.353), so this server's reason is logged first.
- */
-export const CHECK_TIMEOUT_MS = 20_000;
-
 export interface CheckFailure {
   /** An adapter error code, or `timeout`. */
   readonly code: ActualErrorCode | "timeout";
@@ -32,12 +25,13 @@ export const HINTS: Readonly<Partial<Record<ActualErrorCode, string>>> = {
   "budget-not-found": `Check ${ENV.syncId}: it is the budget's Sync ID (Settings, Advanced), not its Budget ID, and the API key must have been made for this budget.`,
   "encryption-failed": `This budget has end-to-end encryption: set ${ENV.encryptionPassword} to its encryption password, the one Actual asks for when opening it on a new device.`,
   "network-failure": `Check ${ENV.serverUrl}, and that the server is running and reachable from this machine.`,
+  "rate-limited": `${ENV.serverUrl} and the key are not the problem: wait, then start again. Actual's server allows 500 requests a minute from one address, and every open takes a few.`,
   "actual-error":
-    "This server is tested with Actual 26.12.0; check the Actual server's version (Settings, About).",
+    "This server is tested with Actual 26.12.0; check the Actual server's version (Settings, General, About).",
 };
 
 function timeoutMessage(timeoutMs: number): string {
-  return `The Actual server did not answer within ${Math.round(timeoutMs / 1000)} seconds. Check ${ENV.serverUrl}, and that the server is running and reachable from this machine.`;
+  return `The budget did not open within ${Math.round(timeoutMs / 1000)} seconds. Check ${ENV.serverUrl}, and that the server is running and reachable from this machine; for a large budget on a slow link, raise ${ENV.startTimeout}.`;
 }
 
 /** The failure for what the open threw. */
@@ -62,7 +56,7 @@ export function checkFailureOf(thrown: unknown): CheckFailure {
  */
 export async function checkBudget(
   source: BudgetSource,
-  timeoutMs: number = CHECK_TIMEOUT_MS,
+  timeoutMs: number,
 ): Promise<CheckFailure | null> {
   // Never rejects, so nothing is left unhandled if the timeout wins.
   const opened = (async (): Promise<CheckFailure | null> => {

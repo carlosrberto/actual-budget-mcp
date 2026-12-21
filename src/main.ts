@@ -22,9 +22,11 @@ import {
   ConfigError,
   connectionFromEnv,
   forgetEnv,
+  startTimeoutMsFromEnv,
   unreadVariables,
 } from "./config.js";
-import { type Log, streamLog } from "./log/index.js";
+import { type Log, type LogEntry, streamLog } from "./log/index.js";
+import { syncStderr } from "./log/stderr.js";
 import { checkBudget } from "./startup-check.js";
 import { budgetAccess, TOOLS } from "./tools/index.js";
 import { createMcpServer } from "./transport/mcp-server.js";
@@ -39,13 +41,19 @@ export interface ConfigureDeps {
   readonly createSource: (connection: ActualConnection) => BudgetSource;
 }
 
+/** What `configure` made: the person's budget source, and the check's limit. */
+export interface Configured {
+  readonly source: BudgetSource;
+  readonly checkTimeoutMs: number;
+}
+
 export interface LaunchDeps {
   readonly log: Log;
   readonly version: string;
   readonly serve: typeof serveOverStdio;
   readonly clock: () => number;
-  /** The startup check; `checkBudget` in production. */
-  readonly check: typeof checkBudget;
+  /** The startup check: `checkBudget` with the configured limit in production. */
+  readonly check: (source: BudgetSource) => ReturnType<typeof checkBudget>;
 }
 
 export interface Started {
@@ -56,13 +64,15 @@ export interface Started {
  * Reads the configuration and makes the person's budget source, or
  * logs why not and returns null. Touches no network.
  */
-export function configure(deps: ConfigureDeps): BudgetSource | null {
+export function configure(deps: ConfigureDeps): Configured | null {
   const { log } = deps;
   for (const message of unreadVariables(deps.env)) {
     log.write({ level: "warn", event: "start", message });
   }
   try {
-    return deps.createSource(connectionFromEnv(deps.env));
+    const connection = connectionFromEnv(deps.env);
+    const checkTimeoutMs = startTimeoutMsFromEnv(deps.env);
+    return { source: deps.createSource(connection), checkTimeoutMs };
   } catch (thrown) {
     // Both carry fixed messages that name no value.
     const message =
@@ -125,7 +135,7 @@ function packageVersion(): string {
 }
 
 export async function main(): Promise<void> {
-  const log = streamLog(process.stderr);
+  const log = streamLog(syncStderr);
   const tempRoot = tmpdir();
   const swept = sweepStaleCopies(tempRoot);
   if (swept > 0) {
@@ -136,50 +146,42 @@ export async function main(): Promise<void> {
       message: "Removed budget copies a stopped run left behind.",
     });
   }
-  const source = configure({
+  const configured = configure({
     env: process.env,
     log,
     createSource: (connection) =>
       createLocalBudgetSource(connection, { tempRoot }),
   });
-  if (source === null) {
+  if (configured === null) {
     process.exitCode = 1;
     return;
   }
+  const { source, checkTimeoutMs } = configured;
 
-  // On a signal or a crash, the budget's copy goes first, synchronously,
-  // even mid-read. Installed before the startup check, which downloads a
-  // copy too. Neither the error's text nor its stack is logged: Actual's
-  // may name a URL or a path.
-  //
-  // The exit itself waits for stderr to take the log: stderr is a pipe
-  // to the client, and on macOS a pipe is written asynchronously, so an
-  // immediate exit can cut the last line. Until then (a second at most)
-  // the handlers stay installed and do nothing more, so a later error
-  // never reaches Node's default handler, which would print it.
+  // On a signal, a crash or a failed check, everything happens in one
+  // tick, synchronously: the budget's copy is removed, the line is
+  // logged (the log writes stderr synchronously, log/stderr.ts), and the
+  // process exits. Nothing else runs in between, so Actual's library
+  // can't write into the copy, or make it again, after it is removed.
+  // Installed before the startup check, which downloads a copy too.
+  // Neither the error's text nor its stack is logged: Actual's may name
+  // a URL or a path. A second signal or error does nothing, and never
+  // reaches Node's default handler, which would print it.
   let exiting = false;
-  const exitNow = (code: number) => {
+  const exitNow = (code: number, entry?: LogEntry) => {
     if (exiting) return;
     exiting = true;
     source.dispose();
-    process.exitCode = code;
-    setTimeout(() => process.exit(code), 1000);
-    process.stderr.write("", () => process.exit(code));
+    if (entry !== undefined) log.write(entry);
+    process.exit(code);
   };
-  const onSignal = () => {
-    if (exiting) return;
-    log.write({ level: "info", event: "stop" });
-    exitNow(0);
-  };
-  const onCrash = () => {
-    if (exiting) return;
-    log.write({
+  const onSignal = () => exitNow(0, { level: "info", event: "stop" });
+  const onCrash = () =>
+    exitNow(1, {
       level: "error",
       event: "crash",
       message: "An unexpected error stopped the server.",
     });
-    exitNow(1);
-  };
   process.on("SIGINT", onSignal);
   process.on("SIGTERM", onSignal);
   process.on("uncaughtException", onCrash);
@@ -190,7 +192,7 @@ export async function main(): Promise<void> {
     version: packageVersion(),
     serve: serveOverStdio,
     clock: () => performance.now(),
-    check: checkBudget,
+    check: (checking) => checkBudget(checking, checkTimeoutMs),
   });
   // The check failed: a timed-out open may still hold the process, so
   // exit rather than wait for it.

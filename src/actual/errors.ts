@@ -13,7 +13,7 @@ export type ActualErrorCode =
   | "auth-failed"
   /** The server can't be reached, or answered with something else. */
   | "network-failure"
-  /** The server refuses for now: too many failed attempts. */
+  /** The server refuses this address for now: too many requests in a short time. */
   | "rate-limited"
   /** No budget with that sync id is reachable with this credential. */
   | "budget-not-found"
@@ -36,7 +36,7 @@ const MESSAGES: Record<ActualErrorCode, string> = {
   "auth-failed": "Actual refused the credential.",
   "network-failure": "The Actual server could not be reached.",
   "rate-limited":
-    "The Actual server refuses for now after too many failed attempts; check the credential, then wait.",
+    "The Actual server is refusing requests from this address for now: too many in a short time.",
   "budget-not-found":
     "No budget with that sync id is reachable with this credential.",
   "encryption-failed": "The budget's encryption password is missing or wrong.",

@@ -7,6 +7,7 @@
 
 import { randomBytes } from "node:crypto";
 import { mkdtemp, readdir } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +15,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, describe, expect, it } from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
 import { ENV } from "../../src/config.js";
-import { CHECK_TIMEOUT_MS } from "../../src/startup-check.js";
 import { context } from "./helpers.js";
 import {
   envFor,
@@ -123,36 +123,69 @@ describe("a configuration the check refuses", () => {
   });
 });
 
+/** A local server that accepts connections; resolves with its URL. */
+async function listening(server: Server): Promise<string> {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string")
+    throw new Error("no port");
+  return `http://127.0.0.1:${address.port}`;
+}
+
 describe("a server that never answers", () => {
   const sockets: Socket[] = [];
-  let silent: Server;
+  // Accepts the connection and never writes a byte.
+  const silent = createServer((socket) => sockets.push(socket));
 
   afterAll(async () => {
     for (const socket of sockets) socket.destroy();
-    await new Promise((resolve) => silent?.close(resolve));
+    await new Promise((resolve) => silent.close(resolve));
   });
 
-  it(
-    "times out, says so, and exits while the open is still waiting",
-    async () => {
-      // Accepts the connection and never writes a byte.
-      silent = createServer((socket) => sockets.push(socket));
-      await new Promise<void>((resolve) =>
-        silent.listen(0, "127.0.0.1", resolve),
-      );
-      const address = silent.address();
-      if (address === null || typeof address === "string")
-        throw new Error("no port");
-      const line = await failedStart(
-        envFor(ana, { [ENV.serverUrl]: `http://127.0.0.1:${address.port}` }),
-        [],
-      );
-      expect(line).toMatchObject({ code: "timeout" });
-      expect(line?.message).toContain(ENV.serverUrl);
-      expect(line?.durationMs).toBeGreaterThanOrEqual(CHECK_TIMEOUT_MS - 50);
-    },
-    CHECK_TIMEOUT_MS + 20_000,
-  );
+  it("times out at ACTUAL_START_TIMEOUT_SECONDS, says so, and exits while the open still waits", async () => {
+    const url = await listening(silent);
+    const began = Date.now();
+    const line = await failedStart(
+      envFor(ana, {
+        [ENV.serverUrl]: url,
+        [ENV.startTimeout]: "3",
+      }),
+      [],
+    );
+    const tookMs = Date.now() - began;
+    expect(line).toMatchObject({ code: "timeout" });
+    expect(line?.message).toContain(ENV.serverUrl);
+    expect(line?.message).toContain(ENV.startTimeout);
+    expect(line?.durationMs).toBeGreaterThanOrEqual(2950);
+    // The exit doesn't wait for the open: well before Actual's own fetch
+    // would give up.
+    expect(tookMs).toBeLessThan(8000);
+  });
+});
+
+describe("a server refusing this address for its rate limit", () => {
+  // Answers every request as Actual's server does past 500 a minute
+  // (express-rate-limit with standard headers, sync-server 26.12.0).
+  const limited = createHttpServer((_request, response) => {
+    response.writeHead(429, {
+      "Content-Type": "text/plain",
+      "Retry-After": "32",
+      "RateLimit-Policy": "500;w=60",
+    });
+    response.end("Too many requests, please try again later.");
+  });
+
+  afterAll(async () => {
+    await new Promise((resolve) => limited.close(resolve));
+  });
+
+  it("is rate-limited, says how long to wait, and doesn't blame the URL", async () => {
+    const url = await listening(limited as unknown as Server);
+    const line = await failedStart(envFor(ana, { [ENV.serverUrl]: url }), []);
+    expect(line).toMatchObject({ code: "rate-limited" });
+    expect(line?.message).toContain("32 seconds");
+    expect(line?.message).toContain("not the problem");
+  });
 });
 
 describe("stopped during the check", () => {
@@ -170,6 +203,10 @@ describe("stopped during the check", () => {
     expect(seen).toBe(true);
     child.kill("SIGTERM");
     expect(await exited).toBe(0);
+    expect(await readdir(dir)).toEqual([]);
+    // Nothing of the process ran after the copy went, so nothing could
+    // make it again: still empty well after the exit.
+    await sleep(1500);
     expect(await readdir(dir)).toEqual([]);
   });
 });

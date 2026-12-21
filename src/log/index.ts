@@ -4,8 +4,6 @@
 // to go: a log names the tool and the outcome (and, from phase 4, the
 // person), never what was asked or answered.
 
-import type { Writable } from "node:stream";
-
 /**
  * What happened. A union, so a new kind of entry is a change here:
  * - `start`, `stop`: the server's life (`start` also warns about the
@@ -30,7 +28,10 @@ export interface LogEntry {
   readonly count?: number;
   /**
    * Fixed text chosen by this server's code, or an MCP SDK warning
-   * about its own setup; never input, output or Actual's words.
+   * about its own setup; never input, output or Actual's words. The one
+   * exception is the name (never the value) of an environment variable
+   * the server doesn't read: a name is what the person must fix, and
+   * holds no secret.
    */
   readonly message?: string;
 }
@@ -39,9 +40,14 @@ export interface Log {
   write(entry: LogEntry): void;
 }
 
-/** A log as JSON lines on a stream (stderr in production). */
+/** Where a log's lines go: `syncStderr` in production (stderr.ts). */
+export interface LineSink {
+  write(text: string): unknown;
+}
+
+/** A log as JSON lines on a sink (stderr, written synchronously, in production). */
 export function streamLog(
-  stream: Pick<Writable, "write">,
+  stream: LineSink,
   now: () => Date = () => new Date(),
 ): Log {
   return {

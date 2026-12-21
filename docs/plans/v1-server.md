@@ -258,12 +258,25 @@ which the README's table follows (a test checks it); a malformed value
 is refused naming the variable, never echoing it, with the adapter's
 own shape checks (`src/actual/connection.ts`). Before serving, the
 server opens the budget once (`src/startup-check.ts`) and exits on a
-failure with the variable to check, within 20 seconds, under Claude
-Code's 30-second wait. The README's steps were run for real against
-the seeded container in a throwaway Claude Code 2.1.353 configuration
-(`claude mcp get` connected for both people, and failed with the
-reason in Claude Code's log for a wrong sync id). Left for the user:
+failure with the variable to check. Claude Code 2.1.353 starts a server
+that exits at start a second time, inside its one 30-second wait, so
+the check's limit is 12 seconds by default
+(`ACTUAL_START_TIMEOUT_SECONDS`): measured, both runs log the reason
+and Claude Code reports `Connection closed` at about 25 seconds. A 429
+from Actual's rate limit (500 requests a minute per address), which
+Actual's library reports as a network or file failure, is found by
+asking the server's `/health` after a failed open: `rate-limited`.
+The README's steps were run for real against the seeded container in a
+throwaway Claude Code 2.1.353 configuration (`claude mcp get`
+connected for both people, and failed with the reason in Claude Code's
+log for a wrong sync id and for a silent server). Left for the user:
 their own Actual, key and question.
+
+The check downloads the whole budget at every start: each Claude Code
+session, `claude mcp get` and `claude mcp list`, twice for a failed
+start. Before budgets with years of history are tried, measure how long
+one takes to open; if it nears the limit, the check could read less
+than a download (a file-info request), or run after the handshake.
 
 In stdio mode there is one person, so phases 1 to 3 run the adapter in
 the same process. It sits behind an interface so that phase 4 swaps in
