@@ -218,6 +218,17 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       }
     });
 
+    handle.onOutput((lines) => {
+      log.write({
+        level: "warn",
+        event: "worker",
+        code: "worker-output",
+        count: lines,
+        message:
+          "The worker wrote to stderr (Actual's library, likely); its text is not logged.",
+      });
+    });
+
     handle.onExit(() => {
       running.gone = true;
       alive.delete(running);

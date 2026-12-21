@@ -22,6 +22,13 @@ export interface WorkerHandle {
   kill(signal: NodeJS.Signals): void;
   /** Whether the channel keeps the main process running: only while a request waits. */
   hold(held: boolean): void;
+  /**
+   * Called with how many lines the worker wrote on stderr, for each
+   * chunk. Never with the text: it is the library's free text (it can
+   * name a path or a budget), so the main process logs only that it
+   * came.
+   */
+  onOutput(listener: (lines: number) => void): void;
 }
 
 /**
@@ -45,12 +52,24 @@ export function forkWorker(
 ): WorkerHandle {
   const child = fork(entry, [], {
     env: workerEnv(env),
-    // stdout is ignored (the main process's is the MCP channel); stderr
-    // is shared, though the worker writes nothing to it.
-    stdio: ["ignore", "ignore", "inherit", "ipc"],
+    // stdout is ignored (the main process's is the MCP channel). stderr
+    // is piped here and its text dropped: Actual's library writes its
+    // warnings and errors there as free text, and the log takes typed
+    // fields only. Piped, it also leaves the main process's stderr to
+    // the main process: a client waiting for it to close doesn't wait
+    // for a worker.
+    stdio: ["ignore", "ignore", "pipe", "ipc"],
     serialization: "json",
   });
   child.unref();
+  const outputListeners: ((lines: number) => void)[] = [];
+  // Always drained, or a full pipe would block the worker.
+  child.stderr?.on("data", (chunk: Buffer) => {
+    let lines = 0;
+    for (const byte of chunk) if (byte === 0x0a) lines += 1;
+    for (const listener of outputListeners) listener(Math.max(lines, 1));
+  });
+  (child.stderr as { unref?: () => void } | null)?.unref?.();
   const exitListeners: (() => void)[] = [];
   let gone = false;
   const markGone = () => {
@@ -85,6 +104,9 @@ export function forkWorker(
     },
     kill(signal) {
       if (!gone) child.kill(signal);
+    },
+    onOutput(listener) {
+      outputListeners.push(listener);
     },
     hold(held) {
       const channel = child.channel as

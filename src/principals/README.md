@@ -25,8 +25,10 @@ Knows nothing of MCP or auth; never loads Actual's library.
 - `worker-loop.ts`: what a worker does with its messages, over what it
   is given (send, read a file, make the source): tested with fakes.
 - `fork.ts`: the only code that touches `child_process`: forks
-  `src/worker.ts` with an environment free of `ACTUAL_` variables and
-  stdout ignored.
+  `src/worker.ts` with an environment free of `ACTUAL_` variables,
+  stdout ignored, and stderr piped here and reduced to a count of lines
+  (decision 0009): the source logs it as `worker-output`, never the
+  text.
 
 `src/worker.ts`, the worker's entry, wires the loop to the adapter and
 owns the worker's exits: on `SIGTERM`, `SIGINT`, a crash or its parent

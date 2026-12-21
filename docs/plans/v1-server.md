@@ -341,17 +341,18 @@ Done means:
 
 Built (#5), in review. The main process never loads Actual's library
 (`src/process-boundary.test.ts` walks its imports). A worker starts in
-about 140 ms (fork to ready, macOS, Node 24.14). Each mutation of a
+about 140 ms (fork to ready, macOS, Node 24.14 and 26.15 alike). Each mutation of a
 refusal, the pool's keying, the sweep, the read timeout, the idle stop,
 the restart, the environment filter, the worker's `disconnect` exit
 and the main process's stop on a signal fails at least one test; the
 last only bites with the worker stuck (`SIGSTOP`), since a worker
-whose parent leaves exits by itself. A worker shares the main
-process's stderr, so a test (or client) waiting for that pipe waits
-for the workers too. The README's steps 4 and 5 were run again, for
+whose parent leaves exits by itself. A worker's stderr is piped and
+its text never logged, and the adapter waits for its own writes before
+removing a copy ([0009](../decisions/0009-no-free-text-from-the-library.md),
+from a CI failure on main). The README's steps 4 and 5 were run again, for
 real, in a throwaway Claude Code 2.1.353 configuration against the
 seeded container: `Connected` for Ana and for Ben (encrypted). Run on
-Node 24.14 (whole suite) and 22.14 (the worker tests). Left out: no
+Node 26.15 (whole suite, three runs in a row), after 0008. Left out: no
 auth mode (a principal is chosen by `ACTUAL_PRINCIPAL`), no HTTP, and
 no separate OS user per worker (0007, Alternatives). On Linux the
 isolation test also reads a worker's environment from `/proc`; on

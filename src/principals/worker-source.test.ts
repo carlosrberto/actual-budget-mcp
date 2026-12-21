@@ -95,6 +95,14 @@ class FakeWorker implements WorkerHandle {
   hold(held: boolean): void {
     this.held = held;
   }
+  #output: ((lines: number) => void)[] = [];
+  onOutput(listener: (lines: number) => void): void {
+    this.#output.push(listener);
+  }
+  /** The worker writes to stderr. */
+  write(lines: number): void {
+    for (const l of this.#output) l(lines);
+  }
   /** The process ends, whatever it was doing. */
   exit(): void {
     if (this.#gone) return;
@@ -393,6 +401,22 @@ describe("stop and dispose", () => {
     await settle(source.open());
     source.dispose();
     expect(workers[0]?.signals).toEqual(["SIGTERM"]);
+  });
+});
+
+describe("a worker's stderr", () => {
+  it("is logged as a count of lines, never as text", async () => {
+    const { source, workers, logged } = setup();
+    await settle(source.open());
+    workers[0]?.write(2);
+    expect(logged).toContainEqual({
+      level: "warn",
+      event: "worker",
+      code: "worker-output",
+      count: 2,
+      message:
+        "The worker wrote to stderr (Actual's library, likely); its text is not logged.",
+    });
   });
 });
 

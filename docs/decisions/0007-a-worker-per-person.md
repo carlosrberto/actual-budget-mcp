@@ -5,6 +5,8 @@ Status: accepted
 
 Refines [0001](0001-typescript-on-node.md), which chose
 `child_process.fork` with IPC for a worker per person.
+Refined by [0009](0009-no-free-text-from-the-library.md): a worker's
+stderr is piped and its text never logged.
 
 ## Context
 

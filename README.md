@@ -281,8 +281,10 @@ runs:
 Claude Code keeps the first under `debug` ("stderr of the stdio server
 before restarting it") and the second under `error` ("Server stderr").
 On Linux the same folder is likely under `~/.cache/claude-cli-nodejs/`
-(not checked). Lines with `"event":"worker"` only say when the process
-reading the budget started and stopped. Each line of the server's log
+(not checked). Lines with `"event":"worker"` say when the process
+reading the budget started and stopped, and, as `worker-output`, that
+it wrote something on stderr (Actual's library's warnings): only how
+many lines, never what they said, as it may name a path. Each line of the server's log
 is JSON: `message` says what is wrong and which variable to check,
 `code` is one of these:
 

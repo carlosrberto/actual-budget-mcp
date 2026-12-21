@@ -39,6 +39,15 @@
 //     is done, so a sync would be refused by the server, and close uses
 //     the `close-budget` handler instead of `shutdown()`, which syncs
 //     first.
+//   - That `save-prefs` is not awaited by the download, and writes the
+//     copy's `metadata.json` (`savePrefs`, through `atomicWriteFile`: a
+//     temporary file, then a rename, retried 20 times with a logged
+//     error naming the path). `close-budget` sent through the API's
+//     `send` doesn't wait for running handlers (`runHandler` flushes
+//     them only for `name: "close-budget"`, which `lib.send` doesn't
+//     pass). So this module waits for its own write after the download
+//     and before removing the copy (`settle`), or it would fail against
+//     a removed directory and print its path.
 //   - Loading a budget, outside `NODE_ENV=test`, may re-upload the
 //     whole file if its last upload is older than a few days
 //     (`possiblyUpload`). The server refuses an API key there: in
@@ -145,6 +154,8 @@ class LocalBudgetSource implements BudgetSource {
   #disposed = false;
   /** The copy of the open in progress or open now, if any. */
   #dataDir: string | undefined;
+  /** Writes into the copy this module started without awaiting: waited for before it is removed. */
+  readonly #writes = new Set<Promise<unknown>>();
 
   constructor(connection: ActualConnection, tempRoot: string) {
     this.#connection = connection;
@@ -179,9 +190,11 @@ class LocalBudgetSource implements BudgetSource {
       lib.on("sync", (event: { type?: unknown }) => {
         // Only during this open's download; see the header.
         if (!opening || event?.type !== "start") return;
-        lib
-          .send("save-prefs", { lastScheduleRun: today() })
-          .catch(() => undefined);
+        this.#writes.add(
+          lib
+            .send("save-prefs", { lastScheduleRun: today() })
+            .catch(() => undefined),
+        );
       });
       try {
         await api.downloadBudget(
@@ -193,10 +206,12 @@ class LocalBudgetSource implements BudgetSource {
       } finally {
         opening = false;
       }
+      // The pref's write into the copy may still be under way.
+      await settle(this.#writes);
       await lib.send("subscribe-set-token", { token: "" });
       // Disposed during the download: the copy is gone already.
       if (this.#disposed) throw new ActualError("closed");
-      return new LocalBudgetReader(lib, dataDir, () => {
+      return new LocalBudgetReader(lib, dataDir, this.#writes, () => {
         this.#dataDir = undefined;
         this.#busy = false;
       });
@@ -205,7 +220,7 @@ class LocalBudgetSource implements BudgetSource {
         toOpenError(thrown),
         this.#connection.serverUrl,
       );
-      await cleanUp(library, dataDir);
+      await cleanUp(library, dataDir, this.#writes);
       this.#dataDir = undefined;
       this.#busy = false;
       throw error;
@@ -240,11 +255,29 @@ async function withRateLimit(
   });
 }
 
-/** Undoes an open, finished or failed; never throws. */
+/** Waits for every write in `writes`, then forgets them; never throws. */
+async function settle(writes: Set<Promise<unknown>>): Promise<void> {
+  while (writes.size > 0) {
+    const waiting = [...writes];
+    await Promise.allSettled(waiting);
+    for (const write of waiting) writes.delete(write);
+  }
+}
+
+/**
+ * Undoes an open, finished or failed; never throws. The copy is removed
+ * last, once nothing this module started can still write into it:
+ * `close-budget` sent through the API's `send` does not wait for the
+ * handlers still running, as it does when sent by name (`runHandler`
+ * flushes them only when given `name: "close-budget"`, and the API's
+ * `lib.send` passes no name; @actual-app/api 26.12.0, dist/index.js).
+ */
 async function cleanUp(
   library: Library | undefined,
   dataDir: string | undefined,
+  writes: Set<Promise<unknown>>,
 ): Promise<void> {
+  await settle(writes);
   if (library !== undefined) {
     await library
       .send("subscribe-set-token", { token: "" })
@@ -257,12 +290,19 @@ async function cleanUp(
 class LocalBudgetReader implements BudgetReader {
   readonly #library: Library;
   readonly #dataDir: string;
+  readonly #writes: Set<Promise<unknown>>;
   readonly #onClosed: () => void;
   #closed = false;
 
-  constructor(library: Library, dataDir: string, onClosed: () => void) {
+  constructor(
+    library: Library,
+    dataDir: string,
+    writes: Set<Promise<unknown>>,
+    onClosed: () => void,
+  ) {
     this.#library = library;
     this.#dataDir = dataDir;
+    this.#writes = writes;
     this.#onClosed = onClosed;
   }
 
@@ -381,7 +421,7 @@ class LocalBudgetReader implements BudgetReader {
     if (this.#closed) return;
     this.#closed = true;
     // Not `api.shutdown()`: it syncs before closing (see the header).
-    await cleanUp(this.#library, this.#dataDir);
+    await cleanUp(this.#library, this.#dataDir, this.#writes);
     this.#onClosed();
   }
 
