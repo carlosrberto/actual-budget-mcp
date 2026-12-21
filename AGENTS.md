@@ -66,6 +66,12 @@ decision record first:
 - **No real data.** Fixtures, examples and docs use invented budgets,
   people and amounts. Never paste a real budget, account name or
   transaction into the repo.
+- **Diagrams where they help.** When a flow or a structure is easier
+  seen than read, the doc gets a Mermaid diagram (GitHub renders them):
+  a request's path through the layers, a worker's life, an auth flow
+  as a sequence diagram, who holds which secret. One diagram per idea,
+  next to the text it explains, and kept true in the same commit as
+  the code it shows; the text still says everything the diagram does.
 - **Requirements stand on their own.** Docs, code, comments, tests and
   commit messages say what this server must do and why, in terms of
   Actual's behaviour ("a split child updated without its amount becomes
