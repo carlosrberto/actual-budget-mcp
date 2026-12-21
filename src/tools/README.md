@@ -18,4 +18,5 @@ returns plain data. It knows nothing about MCP, auth or people.
 - Build the answer in a plain function over what the adapter read
   (`describeAccounts`), tested without Actual.
 - `BudgetAccess` (`budget-access.ts`) opens the budget for one read
-  and closes it, one read at a time; phase 4 puts a worker behind it.
+  and closes it, one read at a time, over a `BudgetSource`: in the
+  server, the person's worker (`src/principals/`).

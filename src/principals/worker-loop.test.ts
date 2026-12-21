@@ -1,0 +1,242 @@
+// The worker's loop with a fake source: it reads the person's secrets
+// itself, from their files, and makes the source with them; it answers
+// calls in order, by id; a failure crosses as a code, never as text.
+
+import { describe, expect, it } from "vitest";
+import { ActualError } from "../actual/errors.js";
+import type {
+  ActualConnection,
+  BudgetReader,
+  BudgetSource,
+} from "../actual/types.js";
+import type { FromWorker, WorkerSpec } from "./protocol.js";
+import { createWorkerLoop } from "./worker-loop.js";
+
+const KEY = `actual_${"W".repeat(43)}`;
+
+function fakeReader(events: string[]): BudgetReader {
+  return {
+    accounts: async () => {
+      events.push("accounts");
+      return [];
+    },
+    accountTotals: async () => ({
+      all: 1,
+      onBudget: 1,
+      offBudget: 0,
+      closed: 0,
+    }),
+    format: async () => {
+      throw new Error("https://secret.example.test/prefs");
+    },
+    transactions: async (range) => {
+      events.push(`transactions ${range.start}..${range.end}`);
+      return [];
+    },
+    close: async () => {
+      events.push("close");
+    },
+  };
+}
+
+function setup(files: Record<string, string> = {}) {
+  const sent: FromWorker[] = [];
+  const events: string[] = [];
+  const made: { connection: ActualConnection; tempRoot: string }[] = [];
+  let disposed = 0;
+  const loop = createWorkerLoop({
+    send: (message) => sent.push(message),
+    readFile: (path) => {
+      const text = files[path];
+      if (text === undefined) throw new Error(`ENOENT: ${path}`);
+      return text;
+    },
+    makeSource: (connection, tempRoot): BudgetSource => {
+      made.push({ connection, tempRoot });
+      return {
+        open: async () => {
+          events.push("open");
+          return fakeReader(events);
+        },
+        dispose: () => {
+          disposed += 1;
+        },
+      };
+    },
+  });
+  return { loop, sent, events, made, disposed: () => disposed };
+}
+
+const SPEC: WorkerSpec = {
+  serverUrl: "https://actual.example.test",
+  syncId: "sync-ben",
+  apiKey: { file: "/s/key" },
+  encryptionPassword: { file: "/s/password" },
+  tempRoot: "/tmp/root",
+};
+
+describe("init", () => {
+  it("reads the secrets from their files and makes the source with them", async () => {
+    const { loop, sent, made } = setup({
+      "/s/key": `${KEY}\n`,
+      "/s/password": " two words \n",
+    });
+    await loop.handle({ type: "init", spec: SPEC });
+    expect(sent).toEqual([{ type: "ready" }]);
+    expect(made).toEqual([
+      {
+        connection: {
+          serverUrl: SPEC.serverUrl,
+          credential: { kind: "api-key", key: KEY },
+          syncId: "sync-ben",
+          // One final line break dropped; the rest kept as it is.
+          encryptionPassword: " two words ",
+        },
+        tempRoot: "/tmp/root",
+      },
+    ]);
+  });
+
+  it("takes values as they are, in the one-person form", async () => {
+    const { loop, made } = setup();
+    await loop.handle({
+      type: "init",
+      spec: { ...SPEC, apiKey: { value: KEY }, encryptionPassword: undefined },
+    });
+    expect(made[0]?.connection.credential.key).toBe(KEY);
+    expect(made[0]?.connection.encryptionPassword).toBeUndefined();
+  });
+
+  it.each([
+    ["missing", {}, "The api key file could not be read."],
+    ["empty", { "/s/key": " \n" }, "The api key file is empty."],
+  ])(
+    "fails when the key file is %s, saying which file, not its path",
+    async (_, files, reason) => {
+      const { loop, sent, made } = setup({ ...files, "/s/password": "p" });
+      await loop.handle({ type: "init", spec: SPEC });
+      expect(made).toEqual([]);
+      expect(sent).toEqual([
+        {
+          type: "init-failed",
+          error: { code: "credential-unreadable", reason },
+        },
+      ]);
+      expect(JSON.stringify(sent)).not.toContain("/s/key");
+    },
+  );
+
+  it("fails as the source does when the connection is refused", async () => {
+    const sent: FromWorker[] = [];
+    const loop = createWorkerLoop({
+      send: (message) => sent.push(message),
+      readFile: () => "not-a-key",
+      makeSource: () => {
+        throw new ActualError("invalid-connection", { reason: "Not a key." });
+      },
+    });
+    await loop.handle({
+      type: "init",
+      spec: { ...SPEC, encryptionPassword: undefined },
+    });
+    expect(sent).toEqual([
+      {
+        type: "init-failed",
+        error: { code: "invalid-connection", reason: "Not a key." },
+      },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain("not-a-key");
+  });
+
+  it("ignores a second init: a worker serves one person", async () => {
+    const { loop, made } = setup({ "/s/key": KEY, "/s/password": "p" });
+    await loop.handle({ type: "init", spec: SPEC });
+    await loop.handle({ type: "init", spec: { ...SPEC, syncId: "other" } });
+    expect(made).toHaveLength(1);
+  });
+});
+
+describe("calls", () => {
+  async function ready() {
+    const fixture = setup({ "/s/key": KEY, "/s/password": "p" });
+    await fixture.loop.handle({ type: "init", spec: SPEC });
+    fixture.sent.length = 0;
+    return fixture;
+  }
+
+  it("opens, reads and closes, answering each by id", async () => {
+    const { loop, sent, events } = await ready();
+    await loop.handle({ type: "call", id: 1, method: "open" });
+    await loop.handle({ type: "call", id: 2, method: "accountTotals" });
+    await loop.handle({
+      type: "call",
+      id: 3,
+      method: "transactions",
+      range: { start: "2026-01-01", end: "2026-01-31" },
+    });
+    await loop.handle({ type: "call", id: 4, method: "close" });
+    expect(sent).toEqual([
+      { type: "result", id: 1, value: null },
+      {
+        type: "result",
+        id: 2,
+        value: { all: 1, onBudget: 1, offBudget: 0, closed: 0 },
+      },
+      { type: "result", id: 3, value: [] },
+      { type: "result", id: 4, value: null },
+    ]);
+    expect(events).toEqual([
+      "open",
+      "transactions 2026-01-01..2026-01-31",
+      "close",
+    ]);
+  });
+
+  it("runs calls one at a time, in the order they came", async () => {
+    const { loop, events } = await ready();
+    await Promise.all([
+      loop.handle({ type: "call", id: 1, method: "open" }),
+      loop.handle({ type: "call", id: 2, method: "accounts" }),
+      loop.handle({ type: "call", id: 3, method: "close" }),
+    ]);
+    expect(events).toEqual(["open", "accounts", "close"]);
+  });
+
+  it("refuses a read with no budget open, and a second open", async () => {
+    const { loop, sent } = await ready();
+    await loop.handle({ type: "call", id: 1, method: "accounts" });
+    await loop.handle({ type: "call", id: 2, method: "open" });
+    await loop.handle({ type: "call", id: 3, method: "open" });
+    expect(sent).toEqual([
+      { type: "error", id: 1, error: { code: "closed" } },
+      { type: "result", id: 2, value: null },
+      { type: "error", id: 3, error: { code: "already-open" } },
+    ]);
+  });
+
+  it("sends a failure that isn't the adapter's as a bare code", async () => {
+    const { loop, sent } = await ready();
+    await loop.handle({ type: "call", id: 1, method: "open" });
+    await loop.handle({ type: "call", id: 2, method: "format" });
+    expect(sent[1]).toEqual({
+      type: "error",
+      id: 2,
+      error: { code: "actual-error" },
+    });
+    expect(JSON.stringify(sent)).not.toContain("secret");
+  });
+
+  it("refuses calls before init, and drops what isn't a message", async () => {
+    const { loop, sent } = setup();
+    await loop.handle({ type: "call", id: 1, method: "open" });
+    await loop.handle("open");
+    await loop.handle({ type: "call", id: 2, method: "drop-table" });
+    expect(sent).toEqual([{ type: "error", id: 1, error: { code: "closed" } }]);
+  });
+
+  it("disposes the source on dispose", async () => {
+    const { loop, disposed } = await ready();
+    loop.dispose();
+    expect(disposed()).toBe(1);
+  });
+});

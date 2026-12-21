@@ -48,17 +48,20 @@ export function connectionProblem(
         "It is not an Actual API key, which is actual_ followed by 43 letters, digits, - or _. A server password is not accepted: make an API key in Actual (Settings, General, Security, API keys).",
     };
   }
-  if (!SYNC_ID.test(connection.syncId)) {
-    return {
-      field: "syncId",
-      reason:
-        "It is not a sync id, which has only letters, digits, - and _. Copy the Sync ID from Actual (Settings, Advanced).",
-    };
-  }
+  const syncProblem = syncIdProblem(connection.syncId);
+  if (syncProblem !== null) return { field: "syncId", reason: syncProblem };
   return null;
 }
 
-function serverUrlProblem(serverUrl: string): string | null {
+/** What is wrong with a sync id, or null: for configuration that has no key yet. */
+export function syncIdProblem(syncId: string): string | null {
+  return SYNC_ID.test(syncId)
+    ? null
+    : "It is not a sync id, which has only letters, digits, - and _. Copy the Sync ID from Actual (Settings, Advanced).";
+}
+
+/** What is wrong with a server URL, or null: for configuration that has no key yet. */
+export function serverUrlProblem(serverUrl: string): string | null {
   let url: URL;
   try {
     url = new URL(serverUrl);

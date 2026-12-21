@@ -2,9 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ConfigError,
+  type ConfigFiles,
   connectionFromEnv,
   ENV,
   forgetEnv,
+  ONE_PERSON_ID,
+  serverConfigFromEnv,
   startTimeoutMsFromEnv,
   unreadVariables,
   VARIABLES,
@@ -191,8 +194,150 @@ describe("VARIABLES", () => {
     expect(rows).toEqual(
       VARIABLES.map(
         (v) =>
-          `| \`${v.name}\` | ${v.required ? "yes" : "no"} | ${v.what}${v.secret ? " A secret." : ""} |`,
+          `| \`${v.name}\` | ${v.required} | ${v.what}${v.secret ? " A secret." : ""} |`,
       ),
     );
   });
 });
+
+describe("serverConfigFromEnv", () => {
+  const PRINCIPALS = JSON.stringify({
+    principals: [
+      {
+        id: "ana",
+        serverUrl: "https://actual.example.test",
+        syncId: "sync-ana",
+        apiKeyFile: "keys/ana",
+      },
+    ],
+  });
+  const read: string[] = [];
+  const files: ConfigFiles = {
+    readText: (path) => {
+      read.push(path);
+      return PRINCIPALS;
+    },
+    isFile: () => true,
+  };
+  const NO_FILES: ConfigFiles = {
+    readText: () => {
+      throw new Error("ENOENT");
+    },
+    isFile: () => false,
+  };
+  const FILE_ENV = {
+    [ENV.principalsFile]: "/etc/mcp/principals.json",
+    [ENV.principal]: "ana",
+  };
+
+  function refusalOf(
+    env: Record<string, string | undefined>,
+    given: ConfigFiles = files,
+  ): Error {
+    try {
+      serverConfigFromEnv(env, given);
+    } catch (thrown) {
+      return thrown as Error;
+    }
+    throw new Error("expected a refusal");
+  }
+
+  it("makes a map of one from the one-person variables, the key held as a value", () => {
+    const config = serverConfigFromEnv(
+      { ...FULL, [ENV.encryptionPassword]: "pw" },
+      NO_FILES,
+    );
+    expect(config).toEqual({
+      form: "one person",
+      principalId: ONE_PERSON_ID,
+      map: {
+        principals: [
+          {
+            id: ONE_PERSON_ID,
+            serverUrl: "https://actual.example.test",
+            syncId: "00000000-0000-4000-8000-000000000000",
+            apiKey: { value: KEY },
+            encryptionPassword: { value: "pw" },
+          },
+        ],
+      },
+      checkTimeoutMs: 12_000,
+      readTimeoutMs: 60_000,
+      idleMs: 300_000,
+    });
+  });
+
+  it("reads the principals file, its secrets as paths from its folder", () => {
+    const config = serverConfigFromEnv(FILE_ENV, files);
+    expect(read.at(-1)).toBe("/etc/mcp/principals.json");
+    expect(config.form).toBe("principals file");
+    expect(config.principalId).toBe("ana");
+    expect(config.map.principals[0]?.apiKey).toEqual({
+      file: "/etc/mcp/keys/ana",
+    });
+  });
+
+  it.each(ONE_PERSON_NAMES())(
+    "refuses the principals file with %s also set, never echoing a value",
+    (name) => {
+      const error = refusalOf({ ...FILE_ENV, [name]: KEY });
+      expect(error).toBeInstanceOf(ConfigError);
+      expect(error.message).toMatch(/are both set/);
+      expect(error.message).toContain(name);
+      expect(error.message).not.toContain(KEY);
+    },
+  );
+
+  it("refuses ACTUAL_PRINCIPAL without the file", () => {
+    expect(refusalOf({ ...FULL, [ENV.principal]: "ana" }).message).toMatch(
+      new RegExp(`^${ENV.principal} is set without ${ENV.principalsFile}`),
+    );
+  });
+
+  it("refuses the file without ACTUAL_PRINCIPAL, or with a malformed one", () => {
+    expect(refusalOf({ [ENV.principalsFile]: "/p.json" }).message).toMatch(
+      new RegExp(`^${ENV.principal} is not set\\.`),
+    );
+    const error = refusalOf({ ...FILE_ENV, [ENV.principal]: KEY });
+    expect(error.message).toMatch(new RegExp(`^${ENV.principal} is wrong\\.`));
+    expect(error.message).not.toContain(KEY);
+  });
+
+  it("refuses an empty principals file variable", () => {
+    expect(refusalOf({ ...FULL, [ENV.principalsFile]: " " }).message).toMatch(
+      /set but empty/,
+    );
+  });
+
+  it("refuses a file it can't read, or a malformed one, naming the variable", () => {
+    expect(refusalOf(FILE_ENV, NO_FILES).message).toMatch(
+      new RegExp(
+        `^${ENV.principalsFile} is wrong\\. The file could not be read`,
+      ),
+    );
+    const malformed: ConfigFiles = { readText: () => KEY, isFile: () => true };
+    const error = refusalOf(FILE_ENV, malformed);
+    expect(error.message).toBe(
+      `${ENV.principalsFile} is wrong. It is not valid JSON.`,
+    );
+  });
+
+  it.each([
+    [ENV.readTimeout, "readTimeoutMs", "90", 90_000],
+    [ENV.idle, "idleMs", "5", 5000],
+  ] as const)("reads %s", (name, field, value, ms) => {
+    expect(
+      serverConfigFromEnv({ ...FULL, [name]: value }, NO_FILES)[field],
+    ).toBe(ms);
+  });
+
+  it.each([ENV.readTimeout, ENV.idle])("refuses a malformed %s", (name) => {
+    expect(refusalOf({ ...FULL, [name]: "0" }).message).toMatch(
+      new RegExp(`^${name} is wrong\\.`),
+    );
+  });
+});
+
+function ONE_PERSON_NAMES(): string[] {
+  return [ENV.serverUrl, ENV.apiKey, ENV.syncId, ENV.encryptionPassword];
+}

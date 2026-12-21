@@ -1,8 +1,8 @@
 // The server's log: one JSON object per line, on stderr, since over
 // stdio stdout is the MCP channel. An entry takes only the fields
 // below, so tool arguments, tokens and Actual credentials have nowhere
-// to go: a log names the tool and the outcome (and, from phase 4, the
-// person), never what was asked or answered.
+// to go: a log names the person, the tool and the outcome, never what
+// was asked or answered.
 
 /**
  * What happened. A union, so a new kind of entry is a change here:
@@ -11,14 +11,24 @@
  * - `crash`: an unexpected error;
  * - `sweep`: stale budget copies removed at start;
  * - `tool`: one tool call; `sdk`: an MCP SDK warning;
- * - `transport`: the stdio transport failed.
+ * - `transport`: the stdio transport failed;
+ * - `worker`: a person's worker process started or ended.
  */
 export type LogEvent =
-  "start" | "stop" | "crash" | "sweep" | "tool" | "sdk" | "transport";
+  | "start"
+  | "stop"
+  | "crash"
+  | "sweep"
+  | "tool"
+  | "sdk"
+  | "transport"
+  | "worker";
 
 export interface LogEntry {
   readonly level: "info" | "warn" | "error";
   readonly event: LogEvent;
+  /** The principal's id, from the principal map: a name, never a credential. */
+  readonly principal?: string;
   readonly tool?: string;
   readonly outcome?: "ok" | "failed";
   /** A failure's short code: as the client sees it, or the startup check's. */
@@ -61,3 +71,8 @@ export function streamLog(
 
 /** A log that keeps nothing, for tests that don't look at it. */
 export const silentLog: Log = { write: () => undefined };
+
+/** A log whose every entry names `principal`. */
+export function withPrincipal(log: Log, principal: string): Log {
+  return { write: (entry) => log.write({ ...entry, principal }) };
+}

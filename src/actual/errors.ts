@@ -28,7 +28,15 @@ export type ActualErrorCode =
   /** The reader was closed. */
   | "closed"
   /** Anything else Actual's library threw. */
-  | "actual-error";
+  | "actual-error"
+  // Raised by a budget source over a worker process (src/principals/),
+  // which is a BudgetSource like this adapter's and fails the same way.
+  /** A worker could not read the person's credential from its file. */
+  | "credential-unreadable"
+  /** The person's worker process stopped before it answered. */
+  | "worker-failed"
+  /** The person's worker did not answer in time, and was stopped. */
+  | "timeout";
 
 const MESSAGES: Record<ActualErrorCode, string> = {
   "invalid-connection": "The Actual connection is invalid.",
@@ -45,13 +53,23 @@ const MESSAGES: Record<ActualErrorCode, string> = {
   "already-open": "A budget is already open in this process.",
   closed: "The budget was closed.",
   "actual-error": "Actual's library failed.",
+  "credential-unreadable": "The person's credential could not be read.",
+  "worker-failed": "The worker reading this budget stopped unexpectedly.",
+  timeout: "The worker reading this budget did not answer in time.",
 };
+
+/** Whether a value is one of the codes above (for one that came over IPC). */
+export function isActualErrorCode(value: unknown): value is ActualErrorCode {
+  return typeof value === "string" && Object.hasOwn(MESSAGES, value);
+}
 
 export class ActualError extends Error {
   override readonly name = "ActualError";
   readonly code: ActualErrorCode;
   /** Actual's own failure code, when it gave one (e.g. `invalid-password`). */
   readonly actualCode: string | undefined;
+  /** The fixed sentence after the code's message, if any: kept to rebuild the error across IPC. */
+  readonly reason: string | undefined;
 
   constructor(
     code: ActualErrorCode,
@@ -62,6 +80,7 @@ export class ActualError extends Error {
     );
     this.code = code;
     this.actualCode = detail?.actualCode;
+    this.reason = detail?.reason || undefined;
   }
 }
 

@@ -6,8 +6,11 @@ a new Actual release lands here and nowhere else.
 
 ## The interface
 
-`types.ts` is all the rest of the server knows: plain data, so that
-phase 4 can put a worker process behind the same interface.
+`types.ts` is all the rest of the server knows: plain data, so a
+worker process sits behind the same interface (`src/principals/`,
+decision 0007). Only a worker loads this adapter's `local.ts`; the
+main process imports `errors.ts`, `copies.ts`, `connection.ts` and the
+types, none of which loads the library.
 
 - `BudgetSource`: one person's budget, bound to their connection
   (server URL, API key, sync id, encryption password if any). `open()`
@@ -24,6 +27,8 @@ phase 4 can put a worker process behind the same interface.
   splits as their children. An unknown account id is `not-found`, a
   day that doesn't exist is `invalid-request`.
 - `ActualError`: every failure, with a `code` and a fixed message.
+  Three codes are a worker-backed source's (`credential-unreadable`,
+  `worker-failed`, `timeout`), so the tools see one kind of error.
   Nothing Actual's library says is passed on except a short code, so no
   URL, path or credential reaches a log through an error.
 

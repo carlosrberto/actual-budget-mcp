@@ -1,50 +1,115 @@
-// Wires the server for one person over stdio: configuration from the
-// environment, the adapter in this process, a check that the budget
-// opens, the tools, MCP over stdio, the log on stderr. `configure` and
-// `launch` do the wiring from what they are given, so a test hands in
-// fakes; `main` gives them the real things and owns the process: the
-// startup sweep of stale budget copies, the exit handlers and the exits.
+// Wires the server over stdio: configuration from the environment, the
+// principal map and a worker process per principal (decision 0007), a
+// check that the served person's budget opens, the tools, MCP over
+// stdio, the log on stderr. `configure` and `launch` do the wiring from
+// what they are given, so a test hands in fakes; `main` gives them the
+// real things and owns the process: the startup sweep of stale budget
+// copies, the exit handlers and the exits.
 //
-// Loaded by index.ts after the Node version check, since loading it
-// loads Actual's library.
+// This process never loads Actual's library: only a worker does
+// (src/worker.ts), and process-boundary.test.ts walks the imports here
+// to keep it so.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
-import {
-  type ActualConnection,
-  ActualError,
-  type BudgetSource,
-  createLocalBudgetSource,
-  sweepStaleCopies,
-} from "./actual/index.js";
+import { sweepStaleCopies } from "./actual/copies.js";
+import { ActualError } from "./actual/errors.js";
+import type { BudgetSource } from "./actual/types.js";
 import {
   ConfigError,
-  connectionFromEnv,
+  type ConfigFiles,
+  ENV,
   forgetEnv,
-  startTimeoutMsFromEnv,
+  type ServerConfig,
+  serverConfigFromEnv,
   unreadVariables,
 } from "./config.js";
-import { type Log, type LogEntry, streamLog } from "./log/index.js";
+import {
+  type Log,
+  type LogEntry,
+  streamLog,
+  withPrincipal,
+} from "./log/index.js";
 import { syncStderr } from "./log/stderr.js";
-import { checkBudget } from "./startup-check.js";
+import { forkWorker } from "./principals/fork.js";
+import type { Principal } from "./principals/map.js";
+import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
+import type { WorkerSpec } from "./principals/protocol.js";
+import { createWorkerSource } from "./principals/worker-source.js";
+import { checkBudget, type Hints, hintsFor } from "./startup-check.js";
 import { budgetAccess, TOOLS } from "./tools/index.js";
 import { createMcpServer } from "./transport/mcp-server.js";
 import { serveOverStdio } from "./transport/stdio.js";
 
 const NAME = "actual-budget-mcp";
 
+/** The worker's entry, next to this file in src/ and dist/. */
+const WORKER_ENTRY = new URL("./worker.js", import.meta.url);
+
+/** The longest a stop waits for the workers before exiting anyway. */
+const STOP_DEADLINE_MS = 5000;
+
 export interface ConfigureDeps {
   /** Read once, then the variables read are removed from it. */
   readonly env: Record<string, string | undefined>;
   readonly log: Log;
-  readonly createSource: (connection: ActualConnection) => BudgetSource;
+  readonly files: ConfigFiles;
+  /** Makes the pool from the map; no worker starts until a source opens. */
+  readonly createPool: (config: ServerConfig) => PrincipalPool;
 }
 
-/** What `configure` made: the person's budget source, and the check's limit. */
+/** What `configure` made: the pool, the served principal's source, and the check's settings. */
 export interface Configured {
+  readonly pool: PrincipalPool;
+  readonly principalId: string;
   readonly source: BudgetSource;
   readonly checkTimeoutMs: number;
+  readonly hints: Hints;
+}
+
+const REFUSED: Record<"unknown" | "ambiguous", string> = {
+  unknown: `${ENV.principal} names no principal in ${ENV.principalsFile}.`,
+  ambiguous: `${ENV.principal} matches more than one principal; each id must be unique.`,
+};
+
+/**
+ * Reads the configuration, makes the pool, and finds the served
+ * principal's source, or logs why not and returns null. Touches no
+ * network and starts no worker.
+ */
+export function configure(deps: ConfigureDeps): Configured | null {
+  const { log } = deps;
+  for (const message of unreadVariables(deps.env)) {
+    log.write({ level: "warn", event: "start", message });
+  }
+  const failed = (message: string) => {
+    log.write({ level: "error", event: "start", outcome: "failed", message });
+    return null;
+  };
+  let config: ServerConfig;
+  try {
+    config = serverConfigFromEnv(deps.env, deps.files);
+  } catch (thrown) {
+    // Both carry fixed messages that name no value.
+    return failed(
+      thrown instanceof ConfigError || thrown instanceof ActualError
+        ? thrown.message
+        : "The configuration could not be read.",
+    );
+  } finally {
+    forgetEnv(deps.env);
+  }
+  const pool = deps.createPool(config);
+  const answer = pool.sourceFor(config.principalId);
+  if (!answer.ok) return failed(REFUSED[answer.reason]);
+  return {
+    pool,
+    principalId: answer.principal.id,
+    source: answer.source,
+    checkTimeoutMs: config.checkTimeoutMs,
+    hints: hintsFor(config.form),
+  };
 }
 
 export interface LaunchDeps {
@@ -58,32 +123,6 @@ export interface LaunchDeps {
 
 export interface Started {
   close(): Promise<void>;
-}
-
-/**
- * Reads the configuration and makes the person's budget source, or
- * logs why not and returns null. Touches no network.
- */
-export function configure(deps: ConfigureDeps): Configured | null {
-  const { log } = deps;
-  for (const message of unreadVariables(deps.env)) {
-    log.write({ level: "warn", event: "start", message });
-  }
-  try {
-    const connection = connectionFromEnv(deps.env);
-    const checkTimeoutMs = startTimeoutMsFromEnv(deps.env);
-    return { source: deps.createSource(connection), checkTimeoutMs };
-  } catch (thrown) {
-    // Both carry fixed messages that name no value.
-    const message =
-      thrown instanceof ConfigError || thrown instanceof ActualError
-        ? thrown.message
-        : "The configuration could not be read.";
-    log.write({ level: "error", event: "start", outcome: "failed", message });
-    return null;
-  } finally {
-    forgetEnv(deps.env);
-  }
 }
 
 /**
@@ -134,10 +173,35 @@ function packageVersion(): string {
   return typeof manifest.version === "string" ? manifest.version : "0.0.0";
 }
 
+const FILES: ConfigFiles = {
+  readText: (path) => readFileSync(path, "utf8"),
+  isFile: (path) => {
+    try {
+      return statSync(path).isFile();
+    } catch {
+      return false;
+    }
+  },
+};
+
+/** What a principal's worker is sent: its secrets as refs, never read here when they are files. */
+function specOf(principal: Principal, tempRoot: string): WorkerSpec {
+  return {
+    serverUrl: principal.serverUrl,
+    syncId: principal.syncId,
+    apiKey: principal.apiKey,
+    ...(principal.encryptionPassword === undefined
+      ? {}
+      : { encryptionPassword: principal.encryptionPassword }),
+    tempRoot,
+  };
+}
+
 export async function main(): Promise<void> {
   const log = streamLog(syncStderr);
   const tempRoot = tmpdir();
-  const swept = sweepStaleCopies(tempRoot);
+  const sweep = () => sweepStaleCopies(tempRoot);
+  const swept = sweep();
   if (swept > 0) {
     log.write({
       level: "warn",
@@ -149,35 +213,48 @@ export async function main(): Promise<void> {
   const configured = configure({
     env: process.env,
     log,
-    createSource: (connection) =>
-      createLocalBudgetSource(connection, { tempRoot }),
+    files: FILES,
+    createPool: (config) =>
+      createPrincipalPool(config.map, (principal) =>
+        createWorkerSource({
+          spawn: () => forkWorker(WORKER_ENTRY, process.env),
+          spec: specOf(principal, tempRoot),
+          requestTimeoutMs: config.readTimeoutMs,
+          idleMs: config.idleMs,
+          sweep,
+          log: withPrincipal(log, principal.id),
+        }),
+      ),
   });
   if (configured === null) {
     process.exitCode = 1;
     return;
   }
-  const { source, checkTimeoutMs } = configured;
+  const { pool, source, checkTimeoutMs, hints } = configured;
+  const served = withPrincipal(log, configured.principalId);
 
-  // On a signal, a crash or a failed check, everything happens in one
-  // tick, synchronously: the budget's copy is removed, the line is
-  // logged (the log writes stderr synchronously, log/stderr.ts), and the
-  // process exits. Nothing else runs in between, so Actual's library
-  // can't write into the copy, or make it again, after it is removed.
-  // Installed before the startup check, which downloads a copy too.
-  // Neither the error's text nor its stack is logged: Actual's may name
-  // a URL or a path. A second signal or error does nothing, and never
-  // reaches Node's default handler, which would print it.
+  // On a signal, a crash or a failed check: stop every worker (each
+  // removes its copy as it ends; a killed one's is swept), sweep once
+  // more, log, exit. This process holds no copy, so the stop can wait
+  // for the workers, up to a deadline. Neither an error's text nor its
+  // stack is logged: it may name a URL or a path. A second signal or
+  // error does nothing, and never reaches Node's default handler, which
+  // would print it.
   let exiting = false;
-  const exitNow = (code: number, entry?: LogEntry) => {
+  const exitAfterStop = (code: number, entry?: LogEntry) => {
     if (exiting) return;
     exiting = true;
-    source.dispose();
-    if (entry !== undefined) log.write(entry);
-    process.exit(code);
+    const finish = () => {
+      sweep();
+      if (entry !== undefined) log.write(entry);
+      process.exit(code);
+    };
+    setTimeout(finish, STOP_DEADLINE_MS);
+    pool.stop().then(finish, finish);
   };
-  const onSignal = () => exitNow(0, { level: "info", event: "stop" });
+  const onSignal = () => exitAfterStop(0, { level: "info", event: "stop" });
   const onCrash = () =>
-    exitNow(1, {
+    exitAfterStop(1, {
       level: "error",
       event: "crash",
       message: "An unexpected error stopped the server.",
@@ -188,13 +265,12 @@ export async function main(): Promise<void> {
   process.on("unhandledRejection", onCrash);
 
   const started = await launch(source, {
-    log,
+    log: served,
     version: packageVersion(),
     serve: serveOverStdio,
     clock: () => performance.now(),
-    check: (checking) => checkBudget(checking, checkTimeoutMs),
+    check: (checking) => checkBudget(checking, checkTimeoutMs, hints),
   });
-  // The check failed: a timed-out open may still hold the process, so
-  // exit rather than wait for it.
-  if (started === null) exitNow(1);
+  // The check failed: a timed-out open may still hold its worker.
+  if (started === null) exitAfterStop(1);
 }

@@ -46,3 +46,4 @@ revisit it.
 | [0004](0004-opening-a-budget-never-writes.md) | Opening a budget never writes to it |
 | [0005](0005-per-person-api-keys-only.md) | A person's Actual credential is an API key scoped to their budgets |
 | [0006](0006-mcp-sdk-v2.md) | The MCP SDK is v2: `@modelcontextprotocol/server`, not `sdk` 1.x |
+| [0007](0007-a-worker-per-person.md) | A worker process per person, which reads its own credential |

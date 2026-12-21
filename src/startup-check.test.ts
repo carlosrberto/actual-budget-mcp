@@ -6,7 +6,13 @@ import {
   type BudgetSource,
 } from "./actual/index.js";
 import { ENV } from "./config.js";
-import { checkBudget, checkFailureOf, HINTS } from "./startup-check.js";
+import {
+  checkBudget,
+  checkFailureOf,
+  FILE_HINTS,
+  HINTS,
+  hintsFor,
+} from "./startup-check.js";
 
 function sourceOpening(open: () => Promise<BudgetReader>) {
   const source: BudgetSource = { open, dispose: () => undefined };
@@ -90,5 +96,37 @@ describe("checkFailureOf", () => {
     const failure = checkFailureOf(new Error("https://secret.example.test/x"));
     expect(failure.code).toBe("actual-error");
     expect(failure.message).not.toContain("secret");
+  });
+});
+
+describe("hints for the principals file", () => {
+  it("are chosen by form", () => {
+    expect(hintsFor("one person")).toBe(HINTS);
+    expect(hintsFor("principals file")).toBe(FILE_HINTS);
+  });
+
+  it.each<[ActualErrorCode, string]>([
+    ["auth-failed", "apiKeyFile"],
+    ["budget-not-found", "syncId"],
+    ["encryption-failed", "encryptionPasswordFile"],
+    ["credential-unreadable", "apiKeyFile"],
+    ["network-failure", "serverUrl"],
+  ])(
+    "point %s at the entry's %s, not at a one-person variable",
+    (code, field) => {
+      const failure = checkFailureOf(new ActualError(code), FILE_HINTS);
+      expect(failure.message).toContain(field);
+      expect(failure.message).toContain(ENV.principalsFile);
+      for (const name of [ENV.apiKey, ENV.syncId, ENV.encryptionPassword]) {
+        expect(failure.message).not.toContain(name);
+      }
+    },
+  );
+
+  it("time out naming the entry's serverUrl", async () => {
+    const { source } = sourceOpening(() => new Promise(() => undefined));
+    const failure = await checkBudget(source, 10, FILE_HINTS);
+    expect(failure?.message).toContain("serverUrl");
+    expect(failure?.message).not.toContain(ENV.serverUrl);
   });
 });

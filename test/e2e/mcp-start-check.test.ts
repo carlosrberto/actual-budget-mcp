@@ -43,9 +43,14 @@ async function failedStart(env: Record<string, string>, secrets: string[]) {
   expect(stdout).toBe("");
   expect(await readdir(dir)).toEqual([]);
   expect(leakedSecrets(stderr, [...SECRETS, ...secrets])).toEqual([]);
-  const lines = logLines(stderr);
+  const lines = serverLines(stderr);
   expect(lines).toHaveLength(1);
   return lines[0];
+}
+
+/** The log without the worker's start and stop lines (phase 4), which every run has. */
+function serverLines(stderr: string) {
+  return logLines(stderr).filter((line) => line.event !== "worker");
 }
 
 describe("a working configuration", () => {
@@ -54,7 +59,7 @@ describe("a working configuration", () => {
     const server = await startServer(envFor(ana, { TMPDIR: dir }));
     try {
       // Connected means the check passed: it ran before the first answer.
-      expect(logLines(server.stderr())).toEqual([
+      expect(serverLines(server.stderr())).toEqual([
         expect.objectContaining({
           event: "start",
           outcome: "ok",

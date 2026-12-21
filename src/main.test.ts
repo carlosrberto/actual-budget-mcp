@@ -1,10 +1,15 @@
 // `configure` and `launch` with fakes: the configuration is read once
-// and the variables removed; a refusal or a failed startup check logs
-// why, without a value, and serves nothing.
+// and the variables removed; a refusal (the configuration's, or a
+// principal that matches no one) logs why, without a value, and makes no
+// worker; a failed startup check logs why and serves nothing.
 
 import { describe, expect, it } from "vitest";
-import type { BudgetSource } from "./actual/index.js";
-import { ENV } from "./config.js";
+import {
+  type ConfigFiles,
+  ENV,
+  ONE_PERSON_ID,
+  type ServerConfig,
+} from "./config.js";
 import type { LogEntry } from "./log/index.js";
 import {
   type ConfigureDeps,
@@ -12,25 +17,63 @@ import {
   type LaunchDeps,
   launch,
 } from "./main.js";
-import type { CheckFailure } from "./startup-check.js";
+import type { PrincipalPool } from "./principals/pool.js";
+import type { WorkerSource } from "./principals/worker-source.js";
+import { type CheckFailure, FILE_HINTS, HINTS } from "./startup-check.js";
 
 const KEY = `actual_${"C".repeat(43)}`;
 
-const source: BudgetSource = {
+const source: WorkerSource = {
   open: async () => {
     throw new Error("not opened in these tests");
   },
   dispose: () => undefined,
+  stop: async () => undefined,
 };
 
-function configureDeps(env: Record<string, string | undefined>) {
+/** A pool over the real resolver, counting the sources it made. */
+function fakePool(config: ServerConfig) {
+  let made = 0;
+  const pool: PrincipalPool = {
+    sourceFor(id) {
+      const matches = config.map.principals.filter((p) => p.id === id);
+      const [principal] = matches;
+      if (principal === undefined) return { ok: false, reason: "unknown" };
+      if (matches.length > 1) return { ok: false, reason: "ambiguous" };
+      made += 1;
+      return { ok: true, principal, source };
+    },
+    stop: async () => undefined,
+  };
+  return { pool, made: () => made };
+}
+
+const NO_FILES: ConfigFiles = {
+  readText: () => {
+    throw new Error("no file in this test");
+  },
+  isFile: () => false,
+};
+
+function configureDeps(
+  env: Record<string, string | undefined>,
+  files: ConfigFiles = NO_FILES,
+) {
   const logged: LogEntry[] = [];
+  let made = () => 0;
+  let config: ServerConfig | undefined;
   const given: ConfigureDeps = {
     env,
     log: { write: (entry) => logged.push(entry) },
-    createSource: () => source,
+    files,
+    createPool: (read) => {
+      config = read;
+      const fake = fakePool(read);
+      made = fake.made;
+      return fake.pool;
+    },
   };
-  return { given, logged };
+  return { given, logged, made: () => made(), config: () => config };
 }
 
 function launchDeps(failure: CheckFailure | null) {
@@ -65,10 +108,17 @@ const FULL = {
 };
 
 describe("configure", () => {
-  it("makes the source and removes the variables it read", () => {
+  it("makes the one person's source and removes the variables it read", () => {
     const env: Record<string, string | undefined> = { ...FULL };
-    const { given, logged } = configureDeps(env);
-    expect(configure(given)).toEqual({ source, checkTimeoutMs: 12_000 });
+    const { given, logged, made, config } = configureDeps(env);
+    expect(configure(given)).toMatchObject({
+      source,
+      principalId: ONE_PERSON_ID,
+      checkTimeoutMs: 12_000,
+      hints: HINTS,
+    });
+    expect(made()).toBe(1);
+    expect(config()?.form).toBe("one person");
     expect(env).toEqual({ HOME: "/home/test" });
     expect(logged).toEqual([]);
   });
@@ -108,6 +158,68 @@ describe("configure", () => {
     ]);
     expect(JSON.stringify(logged)).not.toContain("invented-server-password");
     expect(env).toEqual({ HOME: "/home/test" });
+  });
+});
+
+describe("configure with a principals file", () => {
+  const FILE = JSON.stringify({
+    principals: [
+      {
+        id: "ana",
+        serverUrl: "https://actual.example.test",
+        syncId: "sync-ana",
+        apiKeyFile: "/secrets/ana",
+      },
+      {
+        id: "ben",
+        serverUrl: "https://actual.example.test",
+        syncId: "sync-ben",
+        apiKeyFile: "/secrets/ben",
+      },
+    ],
+  });
+  const files: ConfigFiles = { readText: () => FILE, isFile: () => true };
+
+  it("serves the principal named, with the file's hints", () => {
+    const env = {
+      [ENV.principalsFile]: "/etc/principals.json",
+      [ENV.principal]: "ben",
+    };
+    const { given, made } = configureDeps(env, files);
+    const configured = configure(given);
+    expect(configured?.principalId).toBe("ben");
+    expect(configured?.hints).toBe(FILE_HINTS);
+    expect(made()).toBe(1);
+    expect(env).toEqual({});
+  });
+
+  it("refuses a principal the file doesn't have, making no source", () => {
+    const env = {
+      [ENV.principalsFile]: "/etc/principals.json",
+      [ENV.principal]: "cleo",
+    };
+    const { given, logged, made } = configureDeps(env, files);
+    expect(configure(given)).toBeNull();
+    expect(made()).toBe(0);
+    expect(logged).toEqual([
+      expect.objectContaining({
+        outcome: "failed",
+        message: `${ENV.principal} names no principal in ${ENV.principalsFile}.`,
+      }),
+    ]);
+  });
+
+  it("refuses the file and the one-person variables together", () => {
+    const env = {
+      ...FULL,
+      [ENV.principalsFile]: "/etc/principals.json",
+      [ENV.principal]: "ana",
+    };
+    const { given, logged, made } = configureDeps(env, files);
+    expect(configure(given)).toBeNull();
+    expect(made()).toBe(0);
+    expect(logged[0]?.message).toMatch(/are both set/);
+    expect(JSON.stringify(logged)).not.toContain(KEY);
   });
 });
 

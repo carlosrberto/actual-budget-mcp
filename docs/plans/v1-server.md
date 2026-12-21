@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 2 done, phase 3 built, in review
+Status: in progress; phases 0 to 3 done, phase 4 built, in review
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -253,7 +253,7 @@ Done: someone asks Claude Code for their account balances from their
 own Actual and gets the right answer. **This is the first usable
 tool.**
 
-Built (#4), in review: the variables are one list in `src/config.ts`,
+Built (#4), reviewed, findings fixed: the variables are one list in `src/config.ts`,
 which the README's table follows (a test checks it); a malformed value
 is refused naming the variable, never echoing it, with the adapter's
 own shape checks (`src/actual/connection.ts`). Before serving, the
@@ -282,10 +282,84 @@ In stdio mode there is one person, so phases 1 to 3 run the adapter in
 the same process. It sits behind an interface so that phase 4 swaps in
 a worker per person without touching the tools.
 
+### Phase 4: a worker per person, and the principal map
+
+Status: built (#5), in review
+
+Still stdio, still no auth mode: a principal is chosen by
+configuration, so the machinery is built and proven before HTTP
+(phase 5) and `oidc` (phase 7) put a request in front of it. The
+process model and how credentials reach a worker are
+[0007](../decisions/0007-a-worker-per-person.md).
+
+What it builds:
+
+- **The principal map** (`src/principals/map.ts`), from one of two
+  configurations, never both:
+  - the **one-person form**, phase 3's variables unchanged
+    (`ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID`,
+    `ACTUAL_ENCRYPTION_PASSWORD`): a map of one;
+  - the **principals file** (`ACTUAL_PRINCIPALS_FILE`): JSON, per
+    person an id, the Actual server URL, the sync id, and the *paths*
+    of the files holding the API key and the encryption password. No
+    secret is in the file; a field that would hold one is refused.
+    Over stdio, `ACTUAL_PRINCIPAL` names the person served.
+  An empty, malformed or duplicated map refuses to start; an id that
+  matches no one, or two, is refused before any worker is touched.
+- **A worker process per principal** (`child_process.fork`, IPC):
+  `src/worker.ts` is its entry, the only process that loads Actual's
+  library; the main process never does. Started on first use, it reads
+  the person's secret files itself, opens and reads the budget, and
+  answers over IPC (`src/principals/protocol.ts`).
+- **A budget source over the worker** (`src/principals/worker-source.ts`),
+  the adapter's `BudgetSource` interface, so `BudgetAccess` and the
+  tools are unchanged. It restarts a worker that crashed or exited on
+  next use; kills one that doesn't answer a request in time
+  (`ACTUAL_READ_TIMEOUT_SECONDS`); stops one idle for
+  `ACTUAL_WORKER_IDLE_SECONDS`; and sweeps the copies a dead worker
+  left, at once.
+- **A pool** (`src/principals/pool.ts`): one source per principal,
+  made on first use, refusals before anything is made, and one `stop`
+  for all.
+- The log names the principal.
+
+Done means:
+
+- unit tests for the map, the resolver, the protocol, the worker's
+  loop and the source (crash, hang, idle, restart) with fakes;
+- end-to-end, with Ana and Ben and real workers: each sees only their
+  own budget, both at once; an unknown or ambiguous principal is
+  refused with no worker started; killing one person's worker mid-read
+  fails that read only, sweeps its copy, and the next read restarts
+  it; a hung worker is killed and swept; an idle one stops; no secret
+  is in a worker's start message (file form), its environment, or the
+  main process's log;
+- over stdio: the principals file serves the person named, each form
+  refuses the other, and phase 3's suite passes unchanged in the
+  one-person form;
+- mutation checks: removing each refusal or the sweep fails a test.
+
+Built (#5), in review. The main process never loads Actual's library
+(`src/process-boundary.test.ts` walks its imports). A worker starts in
+about 140 ms (fork to ready, macOS, Node 24.14). Each mutation of a
+refusal, the pool's keying, the sweep, the read timeout, the idle stop,
+the restart, the environment filter, the worker's `disconnect` exit
+and the main process's stop on a signal fails at least one test; the
+last only bites with the worker stuck (`SIGSTOP`), since a worker
+whose parent leaves exits by itself. A worker shares the main
+process's stderr, so a test (or client) waiting for that pipe waits
+for the workers too. The README's steps 4 and 5 were run again, for
+real, in a throwaway Claude Code 2.1.353 configuration against the
+seeded container: `Connected` for Ana and for Ben (encrypted). Run on
+Node 24.14 (whole suite) and 22.14 (the worker tests). Left out: no
+auth mode (a principal is chosen by `ACTUAL_PRINCIPAL`), no HTTP, and
+no separate OS user per worker (0007, Alternatives). On Linux the
+isolation test also reads a worker's environment from `/proc`; on
+macOS it can't, and `fork.test.ts` checks the filter instead.
+
 ### After the first tool
 
-4. **A worker per person** and the principal map, with the isolation
-   tests.
+4. **A worker per person** and the principal map: phase 4, above.
 5. **HTTP and `tokens`.** With the SDK's v2 handler, 2025-era HTTP
    clients get a stateless fallback (no sessions, `GET` and `DELETE`
    answered 405, no HTTP+SSE): decide whether that is enough, or wire

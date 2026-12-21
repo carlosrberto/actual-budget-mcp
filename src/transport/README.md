@@ -18,5 +18,7 @@ Knows MCP, nothing about people or Actual.
 - `stdio.ts` serves it over stdio with the SDK's `serveStdio`, which
   serves both the 2025 protocol and 2026-07-28.
 
-In phase 2 there is one person over stdio, so there is no auth yet:
-`main.ts` wires the one person's budget straight in.
+Over stdio there is one person and no auth mode yet: `main.ts` takes
+the principal from the configuration, asks the pool (`principals/`) for
+their source, and wires it in; the log it hands the server names that
+principal.

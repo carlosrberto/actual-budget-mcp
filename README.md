@@ -7,7 +7,9 @@ credentials, from Claude, Claude Code or ChatGPT.
 
 **Status:** in progress. One read-only tool, `list_accounts` (your
 accounts, their balances and the totals Actual shows), runs over stdio
-for one person, from Claude Code. The plan is
+from Claude Code, for one person or for one of several listed in a
+principals file. Each person's budget is read by a process of their
+own, which alone holds their key. The plan is
 [docs/plans/v1-server.md](docs/plans/v1-server.md).
 
 ## Running it from Claude Code
@@ -154,16 +156,77 @@ server's environment.
 
 | variable | required | what |
 | --- | --- | --- |
-| `ACTUAL_SERVER_URL` | yes | The Actual server's URL, as you open it in a browser, with http:// or https://. |
-| `ACTUAL_API_KEY` | yes | Your Actual API key, made while signed in as you (Settings, General, Security, API keys). A secret. |
-| `ACTUAL_SYNC_ID` | yes | The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID. |
+| `ACTUAL_SERVER_URL` | one person | The Actual server's URL, as you open it in a browser, with http:// or https://. |
+| `ACTUAL_API_KEY` | one person | Your Actual API key, made while signed in as you (Settings, General, Security, API keys). A secret. |
+| `ACTUAL_SYNC_ID` | one person | The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID. |
 | `ACTUAL_ENCRYPTION_PASSWORD` | no | Only for a budget with end-to-end encryption: its encryption password. Leave it out otherwise; set but empty is refused. A secret. |
+| `ACTUAL_PRINCIPALS_FILE` | principals file | Instead of the four above: the path of a principals file, which lists several people and where each one's secrets are (see "Several people"). Not with any of the four. |
+| `ACTUAL_PRINCIPAL` | principals file | With ACTUAL_PRINCIPALS_FILE: the id of the person this server is for. |
 | `ACTUAL_START_TIMEOUT_SECONDS` | no | How many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
+| `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |
+| `ACTUAL_WORKER_IDLE_SECONDS` | no | How many seconds the process that reads a person's budget stays up with nothing to read, before it stops (the next question starts it again): a whole number from 1 to 86400, 300 by default. |
 
 The server never takes Actual's server password: in Actual, that
 password opens every budget on the server, not one person's. Other
 `ACTUAL_` variables, such as `ACTUAL_PASSWORD` from another Actual
 tool, are not read: the server warns about them by name in its log, and removes them from its environment.
+
+### Several people: a principals file
+
+Instead of the four connection variables, the server can take a
+**principals file**: a list of people, each with their own Actual
+server, budget and key. It is the form a shared deployment will use
+(HTTP, later); over stdio it serves one of them, the one
+`ACTUAL_PRINCIPAL` names. The file holds no secret: each person's API
+key and encryption password are in files of their own, named by path,
+and only the process that reads that person's budget reads them.
+
+```json
+{
+  "principals": [
+    {
+      "id": "ana",
+      "serverUrl": "https://actual.example.com",
+      "syncId": "the budget's Sync ID",
+      "apiKeyFile": "/run/secrets/ana-actual-key"
+    },
+    {
+      "id": "ben",
+      "serverUrl": "https://actual.example.com",
+      "syncId": "the budget's Sync ID",
+      "apiKeyFile": "secrets/ben-actual-key",
+      "encryptionPasswordFile": "secrets/ben-encryption-password"
+    }
+  ]
+}
+```
+
+- `id`: a short name in lowercase letters, digits, `.`, `_` and `-`,
+  unique in the file. The log names the person by it.
+- `apiKeyFile`, `encryptionPasswordFile` (only for an encrypted
+  budget): a relative path is from the principals file's folder. The
+  key file holds the key alone (spaces and line breaks around it are
+  ignored); the password file holds the password, and only a final
+  line break is dropped. Make them readable by the server's user only
+  (`chmod 600`).
+- Any other field is refused, a key written into the file included: so
+  is an empty list, or two entries with one id. A refusal names the
+  entry and the field, never a value.
+
+Then set `ACTUAL_PRINCIPALS_FILE` to the file's path and
+`ACTUAL_PRINCIPAL` to an id, and none of `ACTUAL_SERVER_URL`,
+`ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and `ACTUAL_ENCRYPTION_PASSWORD`:
+the server refuses to start with both forms.
+
+**How it runs.** Whichever form, the server starts a separate process
+for the person on their first question, which reads the key, downloads
+the budget and answers; the server itself never loads Actual's
+library. That process stops after `ACTUAL_WORKER_IDLE_SECONDS` with
+nothing to read, and after a crash, or a read that takes longer than
+`ACTUAL_READ_TIMEOUT_SECONDS` (it is then stopped); the next question
+starts a new one. Its copy of the budget is removed as it stops, or by
+the server right after, if it was killed. Why it is built this way:
+[decision 0007](docs/decisions/0007-a-worker-per-person.md).
 
 ### Privacy
 
@@ -184,7 +247,8 @@ tool, are not read: the server warns about them by name in its log, and removes 
   that off (Claude Code's docs: "Sessions" and "The .claude
   directory").
 - **The server's log** goes to Claude Code, which keeps it (below). It
-  names the event, the tool, the outcome and how long it took; never
+  names the event, the person (`default`, or the principals file's
+  id), the tool, the outcome and how long it took; never
   the key, the encryption password, what was asked or what was
   answered.
 - **To stop using it,** revoke the key in Actual (**Settings**,
@@ -213,8 +277,10 @@ runs:
 Claude Code keeps the first under `debug` ("stderr of the stdio server
 before restarting it") and the second under `error` ("Server stderr").
 On Linux the same folder is likely under `~/.cache/claude-cli-nodejs/`
-(not checked). Each line of the server's log is JSON: `message` says
-what is wrong and which variable to check, `code` is one of these:
+(not checked). Lines with `"event":"worker"` only say when the process
+reading the budget started and stopped. Each line of the server's log
+is JSON: `message` says what is wrong and which variable to check,
+`code` is one of these:
 
 | `code` | what it means | what to do |
 | --- | --- | --- |
@@ -228,6 +294,8 @@ what is wrong and which variable to check, `code` is one of these:
 | `timeout` | the budget didn't open within the start timeout (12 seconds unless `ACTUAL_START_TIMEOUT_SECONDS` says otherwise) | as `network-failure`; for a large budget on a slow link, raise `ACTUAL_START_TIMEOUT_SECONDS`, and Claude Code's `MCP_TIMEOUT` with it (below) |
 | `rate-limited` | the Actual server is refusing requests from this address for now: it allows 500 a minute, and each start or question takes a few | wait (the message says how long, when the server does), then try again; the URL and the key are fine |
 | `actual-error` | Actual's library failed without saying why | check that the Actual server is 26.12 (Settings, General, About) |
+| `credential-unreadable` | with a principals file: a key or password file is missing, unreadable or empty | the message names the field; check the file and its permissions |
+| `worker-failed` | the process reading the budget stopped unexpectedly | start again; if it keeps happening, it is a bug in this server |
 
 A line with `"event":"crash"` ("An unexpected error stopped the
 server") means the server failed in a way it doesn't explain, so that

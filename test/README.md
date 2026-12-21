@@ -25,6 +25,14 @@ runs the unit tests only, without Docker.
   made after the upload, through a normal sync. New cases from "The
   seed budget" in `docs/plans/v1-server.md` are added there by the
   phase that needs them.
+- `e2e/workers-isolation.test.ts` plays the main process itself: Ana
+  and Ben in one principal map, real workers forked from the compiled
+  `worker.js`, read through the pool and the unchanged tools. Each sees
+  only their own budget; an unknown or ambiguous principal starts no
+  worker; one person's killed or hung worker fails that read only and
+  is swept; an idle one stops; no secret is in what a worker is sent.
+  `e2e/mcp-principals.test.ts` runs the built server with a principals
+  file over stdio.
 - `e2e/` is one file per process: each file runs in its own child
   process, and the adapter lets a process serve one connection only, so
   a test that needs another person or credential is another file.
@@ -35,7 +43,9 @@ runs the unit tests only, without Docker.
   message (the SDK's own stdio transport skips a line that isn't
   JSON). Each server is its own process, so one file can start
   several. `mcp-stop.test.ts` stops servers mid-read (signals,
-  SIGKILL) with their own `TMPDIR` to watch the budget's copy.
+  SIGKILL, of the server, its worker, or both; a worker stuck with
+  SIGSTOP) with their own `TMPDIR` to watch the budget's copy; it finds
+  a server's worker with `pgrep -P`.
   `mcp-start-check.test.ts` runs the startup check against the real
   server: a wrong key, sync id or encryption password, an unreachable
   or silent server, and a stub answering 429 as Actual's rate limit
