@@ -39,7 +39,7 @@
       ]
     },
     {
-      "description": "The MCP SDK's packages share a version.",
+      "description": "The MCP SDK's packages are released together.",
       "matchPackageNames": ["@modelcontextprotocol/**"],
       "groupName": "MCP SDK"
     },

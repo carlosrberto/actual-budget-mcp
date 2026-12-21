@@ -20,12 +20,11 @@
 // - Without `content`, the SDK fills in the JSON of
 //   `structuredContent` as one text block; it is given here anyway, so
 //   that what a client without structured output reads is ours.
-// - `logger` takes the SDK's own diagnostics; its default is
-//   `console`, whose `debug` writes to stdout, the MCP channel.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Log } from "../log/index.js";
 import { type Tool, type ToolContext, ToolFailure } from "../tools/index.js";
+import { sdkLogger } from "./sdk-logger.js";
 
 export interface McpServerDeps {
   readonly name: string;
@@ -46,16 +45,7 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
     { name: deps.name, version: deps.version },
     {
       instructions: INSTRUCTIONS,
-      logger: {
-        // Dropped: debug output is the SDK's own tracing.
-        debug: () => undefined,
-        warn: (first: unknown) =>
-          log.write({
-            level: "warn",
-            event: "sdk",
-            message: String(first).slice(0, 300),
-          }),
-      },
+      logger: sdkLogger(log),
     },
   );
   for (const tool of deps.tools) {

@@ -11,7 +11,9 @@
  * - `crash`: an unexpected error;
  * - `sweep`: stale budget copies removed at start;
  * - `tool`: one tool call; `sdk`: an MCP SDK warning;
- * - `transport`: the stdio transport failed;
+ * - `transport`: the transport failed, or the SDK's HTTP handler
+ *   refused or failed a request;
+ * - `request`: an HTTP request refused before any tool: `code` says why;
  * - `worker`: a person's worker process started or ended.
  */
 export type LogEvent =
@@ -22,6 +24,7 @@ export type LogEvent =
   | "tool"
   | "sdk"
   | "transport"
+  | "request"
   | "worker";
 
 export interface LogEntry {

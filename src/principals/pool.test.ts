@@ -18,18 +18,21 @@ function principal(id: string, syncId = `sync-${id}`): Principal {
 function setup(principals: Principal[]) {
   const made: Principal[] = [];
   let stopped = 0;
+  let disposed = 0;
   const pool = createPrincipalPool({ principals }, (p) => {
     made.push(p);
     const source: WorkerSource = {
       open: () => Promise.reject(new Error("not opened here")),
-      dispose: () => undefined,
+      dispose: () => {
+        disposed += 1;
+      },
       stop: async () => {
         stopped += 1;
       },
     };
     return source;
   });
-  return { pool, made, stopped: () => stopped };
+  return { pool, made, stopped: () => stopped, disposed: () => disposed };
 }
 
 describe("the principal pool", () => {
@@ -64,5 +67,13 @@ describe("the principal pool", () => {
     pool.sourceFor("ben");
     await pool.stop();
     expect(stopped()).toBe(2);
+  });
+
+  it("gives a source that opens nothing to a request after the stop", async () => {
+    const { pool, disposed } = setup([principal("ana")]);
+    await pool.stop();
+    expect(disposed()).toBe(0);
+    expect(pool.sourceFor("ana").ok).toBe(true);
+    expect(disposed()).toBe(1);
   });
 });

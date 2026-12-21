@@ -44,6 +44,12 @@ runs the unit tests only, without Docker.
 - `e2e/` is one file per process: each file runs in its own child
   process, and the adapter lets a process serve one connection only, so
   a test that needs another person or credential is another file.
+- `e2e/mcp-http.test.ts` runs the compiled server over HTTP
+  (`e2e/http.ts`): a principals file for Ana and Ben, tokens made with
+  the server's own `token` command, and the SDK's client with a header
+  token. Actual is behind the hold proxy, so a test can hold one
+  person's read while the other's goes on, and see that a refused
+  request asked Actual nothing.
 - `e2e/mcp-*.test.ts` run the compiled server as a child process and
   drive it with the MCP SDK's own client over its stdio (`e2e/mcp.ts`):
   configuration in its environment, its stderr kept to check the log,

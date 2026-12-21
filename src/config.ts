@@ -7,8 +7,12 @@
 // - one person: ACTUAL_SERVER_URL, ACTUAL_API_KEY, ACTUAL_SYNC_ID and
 //   ACTUAL_ENCRYPTION_PASSWORD, as in phase 3: a principal map of one;
 // - a principals file (ACTUAL_PRINCIPALS_FILE), whose secrets are paths
-//   the workers read, with ACTUAL_PRINCIPAL naming who is served over
-//   stdio.
+//   the workers read.
+//
+// And two transports: stdio, for one person (with a principals file,
+// ACTUAL_PRINCIPAL names them), or HTTP when ACTUAL_HTTP_PORT is set,
+// for everyone in the principals file who has a token (decision 0011).
+// A variable of the transport not chosen is refused, not ignored.
 //
 // `VARIABLES` is the one list of what is read; the README's table
 // follows it, and a test checks that it does.
@@ -23,12 +27,18 @@
 // dist/index.js, `init$1`); the adapter always passes one, and these
 // variables are removed once read (`forgetEnv`).
 
+import { isIP } from "node:net";
 import { dirname, resolve } from "node:path";
 import {
   type ConnectionField,
   connectionProblem,
 } from "./actual/connection.js";
 import type { ActualConnection } from "./actual/types.js";
+import {
+  parseTokensFile,
+  type TokenEntry,
+  TokensFileError,
+} from "./auth/tokens-file.js";
 import {
   isPrincipalId,
   type PrincipalMap,
@@ -39,7 +49,7 @@ import {
 export interface Variable {
   readonly name: string;
   /** "yes", "no", or the form it belongs to, as the README's table says. */
-  readonly required: "yes" | "no" | "one person" | "principals file";
+  readonly required: "yes" | "no" | "one person" | "principals file" | "HTTP";
   /** Its value is a secret: never logged, echoed or printed. */
   readonly secret: boolean;
   /** What it holds and where to find it, in one sentence. */
@@ -71,6 +81,10 @@ export const ENV = {
   principal: "ACTUAL_PRINCIPAL",
   startTimeout: "ACTUAL_START_TIMEOUT_SECONDS",
   readTimeout: "ACTUAL_READ_TIMEOUT_SECONDS",
+  httpPort: "ACTUAL_HTTP_PORT",
+  tokensFile: "ACTUAL_TOKENS_FILE",
+  httpAddress: "ACTUAL_HTTP_ADDRESS",
+  httpAllowedHosts: "ACTUAL_HTTP_ALLOWED_HOSTS",
 } as const;
 
 /** The one-person form's variables: none may be set with a principals file. */
@@ -80,6 +94,19 @@ const ONE_PERSON_VARIABLES = [
   ENV.syncId,
   ENV.encryptionPassword,
 ] as const;
+
+/** Read only when serving over HTTP. */
+const HTTP_VARIABLES = [
+  ENV.tokensFile,
+  ENV.httpAddress,
+  ENV.httpAllowedHosts,
+] as const;
+
+/** Read only when serving over stdio. */
+const STDIO_VARIABLES = [ENV.principal, ENV.startTimeout] as const;
+
+/** Where HTTP listens by default: this machine only, as MCP asks of a local server. */
+const DEFAULT_HTTP_ADDRESS = "127.0.0.1";
 
 export const VARIABLES: readonly Variable[] = [
   {
@@ -116,19 +143,43 @@ export const VARIABLES: readonly Variable[] = [
     name: ENV.principal,
     required: "principals file",
     secret: false,
-    what: `With ${ENV.principalsFile}: the id of the person this server is for.`,
+    what: `With ${ENV.principalsFile}, over stdio: the id of the person this server is for. Not over HTTP, where the token says who is asking.`,
   },
   {
     name: ENV.startTimeout,
     required: "no",
     secret: false,
-    what: `How many seconds the check at start waits for the budget to open: a whole number from 1 to ${MAX_START_TIMEOUT_SECONDS}, ${DEFAULT_START_TIMEOUT_SECONDS} by default. Above ${DEFAULT_START_TIMEOUT_SECONDS}, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds.`,
+    what: `Over stdio: how many seconds the check at start waits for the budget to open: a whole number from 1 to ${MAX_START_TIMEOUT_SECONDS}, ${DEFAULT_START_TIMEOUT_SECONDS} by default. Above ${DEFAULT_START_TIMEOUT_SECONDS}, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds.`,
   },
   {
     name: ENV.readTimeout,
     required: "no",
     secret: false,
     what: `How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to ${MAX_READ_TIMEOUT_SECONDS}, ${DEFAULT_READ_TIMEOUT_SECONDS} by default.`,
+  },
+  {
+    name: ENV.httpPort,
+    required: "HTTP",
+    secret: false,
+    what: `Serves over HTTP on this port instead of over stdio, to the people in ${ENV.principalsFile}: a whole number from 1 to 65535.`,
+  },
+  {
+    name: ENV.tokensFile,
+    required: "HTTP",
+    secret: false,
+    what: "The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token.",
+  },
+  {
+    name: ENV.httpAddress,
+    required: "no",
+    secret: false,
+    what: `Over HTTP: the IP address to listen on, ${DEFAULT_HTTP_ADDRESS} (this machine only) by default; 0.0.0.0 for every network, as in a container.`,
+  },
+  {
+    name: ENV.httpAllowedHosts,
+    required: "no",
+    secret: false,
+    what: "Over HTTP: the names clients reach this server by, separated by commas, without a scheme or port, such as mcp.example.com. A request for any other name is refused; localhost, 127.0.0.1 and [::1] are always allowed.",
   },
 ];
 
@@ -253,14 +304,30 @@ export function startTimeoutMsFromEnv(
 /** Which form the configuration takes (decision 0007). */
 export type ConfigForm = "one person" | "principals file";
 
-export interface ServerConfig {
+interface CommonConfig {
   readonly form: ConfigForm;
   readonly map: PrincipalMap;
-  /** The principal this server serves over stdio. */
-  readonly principalId: string;
-  readonly checkTimeoutMs: number;
   readonly readTimeoutMs: number;
 }
+
+export interface StdioConfig extends CommonConfig {
+  readonly transport: "stdio";
+  /** The one principal served. */
+  readonly principalId: string;
+  readonly checkTimeoutMs: number;
+}
+
+export interface HttpConfig extends CommonConfig {
+  readonly transport: "http";
+  readonly port: number;
+  readonly address: string;
+  /** The names a request may be for, besides this machine's own. */
+  readonly allowedHosts: readonly string[];
+  /** Read again for each request, so its path, not its entries. */
+  readonly tokensFile: string;
+}
+
+export type ServerConfig = StdioConfig | HttpConfig;
 
 /** How the principals file is read: passed in, so a test hands in its own. */
 export interface ConfigFiles {
@@ -300,29 +367,34 @@ function onePersonMap(
   };
 }
 
-/** The principals file form: the map from the file, and who is served. */
-function principalsFileMap(
+/** A file named by a variable, or a ConfigError naming that variable. */
+function readFileOf(
   env: Readonly<Record<string, string | undefined>>,
+  name: string,
   files: ConfigFiles,
-): { map: PrincipalMap; principalId: string } {
-  const both = ONE_PERSON_VARIABLES.filter((name) => env[name] !== undefined);
-  if (both.length > 0) {
-    throw new ConfigError(
-      `${ENV.principalsFile} and ${both.join(", ")} are both set; use the principals file or the one-person variables, not both.`,
-    );
+): { path: string; text: string } {
+  const value = env[name];
+  if (!isSet(value)) {
+    throw new ConfigError(`${name} is not set. ${whatOf(name)}`);
   }
-  const path = resolve((env[ENV.principalsFile] ?? "").trim());
-  let text: string;
+  const path = resolve(value.trim());
   try {
-    text = files.readText(path);
+    return { path, text: files.readText(path) };
   } catch {
     throw new ConfigError(
-      `${ENV.principalsFile} is wrong. The file could not be read: check the path, and that this server's user can read it.`,
+      `${name} is wrong. The file could not be read: check the path, and that this server's user can read it.`,
     );
   }
-  let map: PrincipalMap;
+}
+
+/** The principals file's map. */
+export function principalsFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  files: ConfigFiles,
+): PrincipalMap {
+  const { path, text } = readFileOf(env, ENV.principalsFile, files);
   try {
-    map = principalsFromFile(text, {
+    return principalsFromFile(text, {
       baseDir: dirname(path),
       isFile: files.isFile,
     });
@@ -334,6 +406,12 @@ function principalsFileMap(
     }
     throw thrown;
   }
+}
+
+/** Over stdio with a principals file: the id of the one person served. */
+function principalIdFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): string {
   const principalId = (env[ENV.principal] ?? "").trim();
   if (principalId === "") {
     throw new ConfigError(
@@ -345,43 +423,160 @@ function principalsFileMap(
       `${ENV.principal} is wrong. It must be one of the ids in ${ENV.principalsFile}: lowercase letters, digits, ".", "_" and "-".`,
     );
   }
-  return { map, principalId };
+  return principalId;
+}
+
+/** Refuses the variables of the transport that was not chosen. */
+function refuseSet(
+  env: Readonly<Record<string, string | undefined>>,
+  names: readonly string[],
+  why: string,
+): void {
+  const set = names.filter((name) => env[name] !== undefined);
+  if (set.length > 0) throw new ConfigError(`${set.join(", ")} ${why}`);
+}
+
+function portFromEnv(raw: string): number {
+  const value = raw.trim();
+  const port = /^\d{1,5}$/.test(value) ? Number(value) : Number.NaN;
+  if (!(port >= 1 && port <= 65_535)) {
+    throw new ConfigError(
+      `${ENV.httpPort} is wrong. It must be a whole number from 1 to 65535; unset it to serve over stdio.`,
+    );
+  }
+  return port;
+}
+
+/** Whether a name is a bare hostname: what is left of it as a URL's host is itself. */
+function isHostname(name: string): boolean {
+  try {
+    return !name.includes("*") && new URL(`http://${name}`).hostname === name;
+  } catch {
+    return false;
+  }
+}
+
+function allowedHostsFromEnv(raw: string | undefined): readonly string[] {
+  if (raw === undefined) return [];
+  const names = raw.split(",").map((name) => name.trim().toLowerCase());
+  if (!names.every(isHostname)) {
+    throw new ConfigError(
+      `${ENV.httpAllowedHosts} is wrong. It must be names separated by commas, each without a scheme, port, path or "*", such as mcp.example.com.`,
+    );
+  }
+  return names;
+}
+
+/** Refuses a tokens file that would let no one in, or someone unknown. */
+function checkTokens(text: string, map: PrincipalMap): void {
+  let entries: readonly TokenEntry[];
+  try {
+    entries = parseTokensFile(text);
+  } catch (thrown) {
+    if (thrown instanceof TokensFileError) {
+      throw new ConfigError(`${ENV.tokensFile} is wrong. ${thrown.message}`);
+    }
+    throw thrown;
+  }
+  if (entries.length === 0) {
+    throw new ConfigError(
+      `${ENV.tokensFile} has no tokens, so no one could be served; make one with the token command.`,
+    );
+  }
+  const known = new Set(map.principals.map((principal) => principal.id));
+  const stranger = entries.findIndex((entry) => !known.has(entry.principal));
+  if (stranger >= 0) {
+    throw new ConfigError(
+      `${ENV.tokensFile} is wrong. tokens[${stranger}] is for "${entries[stranger]?.principal}", who isn't in ${ENV.principalsFile}; revoke it, or add the person.`,
+    );
+  }
+}
+
+function httpConfig(
+  env: Readonly<Record<string, string | undefined>>,
+  files: ConfigFiles,
+  port: number,
+  readTimeoutMs: number,
+): HttpConfig {
+  refuseSet(
+    env,
+    STDIO_VARIABLES,
+    `can't be used with ${ENV.httpPort}: only stdio reads it.`,
+  );
+  const address = (env[ENV.httpAddress] ?? DEFAULT_HTTP_ADDRESS).trim();
+  if (isIP(address) === 0) {
+    throw new ConfigError(
+      `${ENV.httpAddress} is wrong. It must be an IP address, such as ${DEFAULT_HTTP_ADDRESS} or 0.0.0.0.`,
+    );
+  }
+  const allowedHosts = allowedHostsFromEnv(env[ENV.httpAllowedHosts]);
+  const map = principalsFromEnv(env, files);
+  const { path, text } = readFileOf(env, ENV.tokensFile, files);
+  checkTokens(text, map);
+  return {
+    transport: "http",
+    form: "principals file",
+    map,
+    readTimeoutMs,
+    port,
+    address,
+    allowedHosts,
+    tokensFile: path,
+  };
 }
 
 /**
  * The whole configuration, or a ConfigError naming the variable (and,
- * for the principals file, the entry and field) that is wrong.
+ * for a file, the entry and field) that is wrong.
  */
 export function serverConfigFromEnv(
   env: Readonly<Record<string, string | undefined>>,
   files: ConfigFiles,
 ): ServerConfig {
-  const timeouts = {
-    checkTimeoutMs: startTimeoutMsFromEnv(env),
-    readTimeoutMs: millisecondsFromEnv(
-      env,
-      ENV.readTimeout,
-      DEFAULT_READ_TIMEOUT_SECONDS,
-      MAX_READ_TIMEOUT_SECONDS,
-    ),
-  };
+  const readTimeoutMs = millisecondsFromEnv(
+    env,
+    ENV.readTimeout,
+    DEFAULT_READ_TIMEOUT_SECONDS,
+    MAX_READ_TIMEOUT_SECONDS,
+  );
   if (isSet(env[ENV.principalsFile])) {
-    return {
-      form: "principals file",
-      ...principalsFileMap(env, files),
-      ...timeouts,
-    };
-  }
-  if (env[ENV.principalsFile] !== undefined) {
+    refuseSet(
+      env,
+      ONE_PERSON_VARIABLES,
+      `and ${ENV.principalsFile} are both set; use the principals file or the one-person variables, not both.`,
+    );
+  } else if (env[ENV.principalsFile] !== undefined) {
     throw new ConfigError(
       `${ENV.principalsFile} is set but empty; unset it for one person.`,
     );
   }
+  const port = env[ENV.httpPort];
+  if (port !== undefined) {
+    return httpConfig(env, files, portFromEnv(port), readTimeoutMs);
+  }
+  refuseSet(
+    env,
+    HTTP_VARIABLES,
+    `can't be used without ${ENV.httpPort}: only HTTP reads it.`,
+  );
+  const common = {
+    transport: "stdio",
+    checkTimeoutMs: startTimeoutMsFromEnv(env),
+    readTimeoutMs,
+  } as const;
+  if (isSet(env[ENV.principalsFile])) {
+    return {
+      ...common,
+      form: "principals file",
+      map: principalsFromEnv(env, files),
+      principalId: principalIdFromEnv(env),
+    };
+  }
   return {
+    ...common,
     form: "one person",
     map: onePersonMap(env),
     principalId: ONE_PERSON_ID,
-    ...timeouts,
   };
 }
 

@@ -1,30 +1,40 @@
-// Wires the server over stdio: configuration from the environment, the
-// principal map and a worker process per principal (decision 0007), a
-// check that the served person's budget opens, the tools, MCP over
-// stdio, the log on stderr. `configure` and `launch` do the wiring from
-// what they are given, so a test hands in fakes; `main` gives them the
-// real things and owns the process: the startup sweep of stale budget
+// Wires the server: configuration from the environment, the principal
+// map and a worker process per read (decisions 0007 and 0010), the
+// tools, the log on stderr, and one of two transports: stdio, for one
+// person, whose budget is first checked to open; or HTTP, for everyone
+// with a token (decisions 0011 and 0012), where one person's broken
+// entry must not stop the others, so nothing is opened at start.
+// `configure`, `launch` and `launchHttp` do the wiring from what they
+// are given, so a test hands in fakes; `main` gives them the real
+// things and owns the process: the startup sweep of stale budget
 // copies, the exit handlers and the exits.
 //
 // This process never loads Actual's library: only a worker does
 // (src/worker.ts), and process-boundary.test.ts walks the imports here
 // to keep it so.
 
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
 import { sweepStaleCopies } from "./actual/copies.js";
 import { ActualError } from "./actual/errors.js";
 import type { BudgetSource } from "./actual/types.js";
+import { createTokenAuthenticator } from "./auth/tokens.js";
+import { parseTokensFile } from "./auth/tokens-file.js";
+import type { Authenticator } from "./auth/types.js";
 import {
   ConfigError,
   type ConfigFiles,
   ENV,
   forgetEnv,
+  type HttpConfig,
   type ServerConfig,
   serverConfigFromEnv,
   unreadVariables,
 } from "./config.js";
+import { CONFIG_FILES } from "./config-files.js";
+import { createAccess } from "./http-access.js";
 import {
   type Log,
   type LogEntry,
@@ -39,6 +49,7 @@ import type { WorkerSpec } from "./principals/protocol.js";
 import { createWorkerSource } from "./principals/worker-source.js";
 import { checkBudget, type Hints, hintsFor } from "./startup-check.js";
 import { budgetAccess, TOOLS } from "./tools/index.js";
+import { createHttpHandler, serveOverHttp } from "./transport/http.js";
 import { createMcpServer } from "./transport/mcp-server.js";
 import { serveOverStdio } from "./transport/stdio.js";
 
@@ -59,8 +70,16 @@ export interface ConfigureDeps {
   readonly createPool: (config: ServerConfig) => PrincipalPool;
 }
 
-/** What `configure` made: the pool, the served principal's source, and the check's settings. */
-export interface Configured {
+/** Over HTTP: the pool, and what to serve it with. */
+export interface HttpConfigured {
+  readonly transport: "http";
+  readonly pool: PrincipalPool;
+  readonly config: HttpConfig;
+}
+
+/** Over stdio: the pool, the served principal's source, and the check's settings. */
+export interface StdioConfigured {
+  readonly transport: "stdio";
   readonly pool: PrincipalPool;
   readonly principalId: string;
   readonly source: BudgetSource;
@@ -74,11 +93,13 @@ const REFUSED: Record<"unknown" | "ambiguous", string> = {
 };
 
 /**
- * Reads the configuration, makes the pool, and finds the served
- * principal's source, or logs why not and returns null. Touches no
- * network and starts no worker.
+ * Reads the configuration, makes the pool and, over stdio, finds the
+ * served principal's source; or logs why not and returns null. Touches
+ * no network and starts no worker.
  */
-export function configure(deps: ConfigureDeps): Configured | null {
+export function configure(
+  deps: ConfigureDeps,
+): StdioConfigured | HttpConfigured | null {
   const { log } = deps;
   for (const message of unreadVariables(deps.env)) {
     log.write({ level: "warn", event: "start", message });
@@ -101,9 +122,11 @@ export function configure(deps: ConfigureDeps): Configured | null {
     forgetEnv(deps.env);
   }
   const pool = deps.createPool(config);
+  if (config.transport === "http") return { transport: "http", pool, config };
   const answer = pool.sourceFor(config.principalId);
   if (!answer.ok) return failed(REFUSED[answer.reason]);
   return {
+    transport: "stdio",
     pool,
     principalId: answer.principal.id,
     source: answer.source,
@@ -148,21 +171,74 @@ export async function launch(
     });
     return null;
   }
-  const context = { budget: budgetAccess(source) };
-  const handle = deps.serve(
-    () =>
-      createMcpServer({
-        name: NAME,
-        version: deps.version,
-        tools: TOOLS,
-        context,
-        log,
-        clock: deps.clock,
-      }),
-    log,
-  );
+  const handle = deps.serve(serverFactory(source, deps), log);
   log.write({ level: "info", event: "start", outcome: "ok", durationMs });
   return { close: () => handle.close() };
+}
+
+/** Makes MCP servers whose tools reach one budget source, and no other. */
+function serverFactory(
+  source: BudgetSource,
+  deps: Pick<LaunchDeps, "log" | "version" | "clock">,
+) {
+  const context = { budget: budgetAccess(source) };
+  return () =>
+    createMcpServer({
+      name: NAME,
+      version: deps.version,
+      tools: TOOLS,
+      context,
+      log: deps.log,
+      clock: deps.clock,
+    });
+}
+
+export interface LaunchHttpDeps {
+  readonly log: Log;
+  readonly version: string;
+  readonly clock: () => number;
+  readonly authenticator: Authenticator;
+  readonly serve: typeof serveOverHttp;
+}
+
+/** Listens for everyone's requests; or logs why it can't and returns null. */
+export async function launchHttp(
+  { pool, config }: HttpConfigured,
+  deps: LaunchHttpDeps,
+): Promise<Started | null> {
+  const { log } = deps;
+  const access = createAccess({
+    authenticator: deps.authenticator,
+    pool,
+    makeHandler: (principalId, source) => {
+      const named = withPrincipal(log, principalId);
+      return createHttpHandler(
+        serverFactory(source, { ...deps, log: named }),
+        named,
+      );
+    },
+  });
+  try {
+    const { port, address, allowedHosts } = config;
+    const handle = await deps.serve({
+      port,
+      address,
+      allowedHosts,
+      access,
+      log,
+    });
+    log.write({ level: "info", event: "start", outcome: "ok" });
+    return handle;
+  } catch {
+    log.write({
+      level: "error",
+      event: "start",
+      outcome: "failed",
+      code: "listen-failed",
+      message: `The server can't listen there: check that nothing else uses ${ENV.httpPort}, and that ${ENV.httpAddress} is an address of this machine.`,
+    });
+    return null;
+  }
 }
 
 function packageVersion(): string {
@@ -172,17 +248,6 @@ function packageVersion(): string {
   ) as { version?: unknown };
   return typeof manifest.version === "string" ? manifest.version : "0.0.0";
 }
-
-const FILES: ConfigFiles = {
-  readText: (path) => readFileSync(path, "utf8"),
-  isFile: (path) => {
-    try {
-      return statSync(path).isFile();
-    } catch {
-      return false;
-    }
-  },
-};
 
 /** What a principal's worker is sent: its secrets as refs, never read here when they are files. */
 function specOf(principal: Principal, tempRoot: string): WorkerSpec {
@@ -213,7 +278,7 @@ export async function main(): Promise<void> {
   const configured = configure({
     env: process.env,
     log,
-    files: FILES,
+    files: CONFIG_FILES,
     createPool: (config) =>
       createPrincipalPool(config.map, (principal) =>
         createWorkerSource({
@@ -229,8 +294,8 @@ export async function main(): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const { pool, source, checkTimeoutMs, hints } = configured;
-  const served = withPrincipal(log, configured.principalId);
+  const { pool } = configured;
+  let started: Started | null = null;
 
   // On a signal, a crash or a failed check: stop every worker (each
   // removes its copy as it ends; a killed one's is swept), sweep once
@@ -249,6 +314,9 @@ export async function main(): Promise<void> {
       process.exit(code);
     };
     setTimeout(finish, STOP_DEADLINE_MS);
+    // Over HTTP, takes no new connection; not waited for, as a request
+    // under way ends with its worker.
+    if (configured.transport === "http") void started?.close();
     pool.stop().then(finish, finish);
   };
   const onSignal = () => exitAfterStop(0, { level: "info", event: "stop" });
@@ -266,13 +334,26 @@ export async function main(): Promise<void> {
   process.on("uncaughtException", onCrash);
   process.on("unhandledRejection", onCrash);
 
-  const started = await launch(source, {
-    log: served,
-    version: packageVersion(),
-    serve: serveOverStdio,
-    clock: () => performance.now(),
-    check: (checking) => checkBudget(checking, checkTimeoutMs, hints),
-  });
-  // The check failed: a timed-out open may still hold its worker.
+  const common = { version: packageVersion(), clock: () => performance.now() };
+  if (configured.transport === "http") {
+    const { tokensFile } = configured.config;
+    started = await launchHttp(configured, {
+      ...common,
+      log,
+      authenticator: createTokenAuthenticator(async () =>
+        parseTokensFile(await readFile(tokensFile, "utf8")),
+      ),
+      serve: serveOverHttp,
+    });
+  } else {
+    const { source, principalId, checkTimeoutMs, hints } = configured;
+    started = await launch(source, {
+      ...common,
+      log: withPrincipal(log, principalId),
+      serve: serveOverStdio,
+      check: (checking) => checkBudget(checking, checkTimeoutMs, hints),
+    });
+  }
+  // A check that timed out may still hold its worker.
   if (started === null) exitAfterStop(1);
 }

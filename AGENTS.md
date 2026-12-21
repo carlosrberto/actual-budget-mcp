@@ -131,19 +131,21 @@ issue closes: one that did not write the code.
 
 ```
 src/
-  transport/      MCP over stdio, later Streamable HTTP; nothing about people
+  transport/      MCP over stdio or Streamable HTTP; nothing about people
   auth/           a request to a principal or a refusal; one module per mode
   principals/     the principal map, the pool, a worker process per person
   actual/         the Actual adapter: the only code that uses @actual-app/api
   tools/          the read-only MCP tools; nothing about auth or MCP
+  cli/            the `token` command: makes, lists and revokes tokens
   log/            the log: JSON lines on stderr, typed fields only
   config.ts       configuration from the environment, read once; the
                   one list of variables, which the README's table follows
   startup-check.ts  opens the budget once before serving; hints per error
+  http-access.ts  an HTTP request's person, then the handler over their budget
   main.ts         wires the server; the only place that picks implementations;
                   never loads Actual's library (process-boundary.test.ts)
   worker.ts       a person's worker process: the adapter, their credential
-  index.ts        the entry point: checks Node, then loads main.ts
+  index.ts        the entry point: checks Node, then loads main.ts or cli/
 test/             end-to-end tests against a real Actual (from phase 1)
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records

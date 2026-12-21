@@ -4,6 +4,7 @@ Date: 2026-12-21
 Status: accepted
 Refined by [0002](0002-supported-node-versions.md), then [0008](0008-one-node-line.md): which Node versions are supported (one line, 26, and a `node:26-slim` image).
 Refined by [0006](0006-mcp-sdk-v2.md): the MCP SDK is v2's split packages, not `sdk` 1.x.
+Refined by [0012](0012-stateless-http-on-node-http.md): HTTP is `node:http` with the SDK's adapter, not Express.
 
 ## Context
 

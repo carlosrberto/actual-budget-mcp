@@ -1,4 +1,5 @@
-// The server's entry point. It checks the Node version first: on an
+// The entry point: with no argument, the server; with `token`, the
+// command that administers tokens (cli/). It checks the Node version first: on an
 // unsupported one it says why on stderr and exits, before anything
 // loads Actual's library. Then it starts the server (main.ts), loaded
 // only now, as a static import would load Actual's library first.
@@ -14,5 +15,16 @@ if (problem !== null) {
   process.exit(1);
 }
 
-const { main } = await import("./main.js");
-await main();
+const [command, ...args] = process.argv.slice(2);
+if (command === undefined) {
+  const { main } = await import("./main.js");
+  await main();
+} else if (command === "token") {
+  const { tokenMain } = await import("./cli/index.js");
+  process.exitCode = tokenMain(args);
+} else {
+  syncStderr.write(
+    "Unknown command. Run it with no argument to serve, or with `token` to administer tokens.\n",
+  );
+  process.exitCode = 1;
+}

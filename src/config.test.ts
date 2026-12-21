@@ -248,6 +248,7 @@ describe("serverConfigFromEnv", () => {
       NO_FILES,
     );
     expect(config).toEqual({
+      transport: "stdio",
       form: "one person",
       principalId: ONE_PERSON_ID,
       map: {
@@ -270,7 +271,7 @@ describe("serverConfigFromEnv", () => {
     const config = serverConfigFromEnv(FILE_ENV, files);
     expect(read.at(-1)).toBe("/etc/mcp/principals.json");
     expect(config.form).toBe("principals file");
-    expect(config.principalId).toBe("ana");
+    expect(config).toMatchObject({ transport: "stdio", principalId: "ana" });
     expect(config.map.principals[0]?.apiKey).toEqual({
       file: "/etc/mcp/keys/ana",
     });
@@ -332,6 +333,159 @@ describe("serverConfigFromEnv", () => {
     expect(refusalOf({ ...FULL, [ENV.readTimeout]: "0" }).message).toMatch(
       new RegExp(`^${ENV.readTimeout} is wrong\\.`),
     );
+  });
+});
+
+describe("serverConfigFromEnv over HTTP", () => {
+  const PRINCIPALS = JSON.stringify({
+    principals: ["ana", "ben"].map((id) => ({
+      id,
+      serverUrl: "https://actual.example.test",
+      syncId: `sync-${id}`,
+      apiKeyFile: `keys/${id}`,
+    })),
+  });
+  const token = (principal: string, digit: string) => ({
+    principal,
+    name: "laptop",
+    sha256: digit.repeat(64),
+    createdAt: "2026-12-21T10:00:00Z",
+  });
+  const filesWith = (tokens: string): ConfigFiles => ({
+    readText: (path) => (path === "/etc/mcp/tokens.json" ? tokens : PRINCIPALS),
+    isFile: () => true,
+  });
+  const TOKENS = JSON.stringify({ tokens: [token("ana", "a")] });
+  const HTTP_ENV = {
+    [ENV.principalsFile]: "/etc/mcp/principals.json",
+    [ENV.httpPort]: "8080",
+    [ENV.tokensFile]: "/etc/mcp/tokens.json",
+  };
+
+  function refusalOf(
+    env: Record<string, string | undefined>,
+    tokens = TOKENS,
+  ): string {
+    try {
+      serverConfigFromEnv(env, filesWith(tokens));
+    } catch (thrown) {
+      expect(thrown).toBeInstanceOf(ConfigError);
+      return (thrown as Error).message;
+    }
+    throw new Error("expected a refusal");
+  }
+
+  it("serves everyone in the principals file, on this machine only by default", () => {
+    const config = serverConfigFromEnv(HTTP_ENV, filesWith(TOKENS));
+    expect(config).toMatchObject({
+      transport: "http",
+      form: "principals file",
+      port: 8080,
+      address: "127.0.0.1",
+      allowedHosts: [],
+      tokensFile: "/etc/mcp/tokens.json",
+      readTimeoutMs: 60_000,
+    });
+    expect(config.map.principals.map((p) => p.id)).toEqual(["ana", "ben"]);
+  });
+
+  it("reads the address and the allowed names", () => {
+    expect(
+      serverConfigFromEnv(
+        {
+          ...HTTP_ENV,
+          [ENV.httpAddress]: "0.0.0.0",
+          [ENV.httpAllowedHosts]: "MCP.example.com, 192.0.2.7",
+        },
+        filesWith(TOKENS),
+      ),
+    ).toMatchObject({
+      address: "0.0.0.0",
+      allowedHosts: ["mcp.example.com", "192.0.2.7"],
+    });
+  });
+
+  it.each(["", "0", "65536", "http", "80.5", "-1"])(
+    "refuses the port %j",
+    (port) => {
+      expect(refusalOf({ ...HTTP_ENV, [ENV.httpPort]: port })).toMatch(
+        new RegExp(`^${ENV.httpPort} is wrong\\.`),
+      );
+    },
+  );
+
+  it.each(["", "localhost", "example.com", "1.2.3"])(
+    "refuses the address %j",
+    (address) => {
+      expect(refusalOf({ ...HTTP_ENV, [ENV.httpAddress]: address })).toMatch(
+        new RegExp(`^${ENV.httpAddress} is wrong\\.`),
+      );
+    },
+  );
+
+  it.each([
+    "",
+    "*",
+    "*.example.com",
+    "https://mcp.example.com",
+    "mcp.example.com:8080",
+    "mcp.example.com/mcp",
+    "mcp.example.com,",
+  ])("refuses the allowed names %j", (hosts) => {
+    expect(refusalOf({ ...HTTP_ENV, [ENV.httpAllowedHosts]: hosts })).toMatch(
+      new RegExp(`^${ENV.httpAllowedHosts} is wrong\\.`),
+    );
+  });
+
+  it.each([ENV.tokensFile, ENV.principalsFile])("needs %s", (name) => {
+    expect(refusalOf({ ...HTTP_ENV, [name]: undefined })).toMatch(
+      new RegExp(`^${name} is not set\\.`),
+    );
+  });
+
+  it.each([ENV.principal, ENV.startTimeout])(
+    "refuses %s, which only stdio reads",
+    (name) => {
+      expect(refusalOf({ ...HTTP_ENV, [name]: "ana" })).toBe(
+        `${name} can't be used with ${ENV.httpPort}: only stdio reads it.`,
+      );
+    },
+  );
+
+  it.each(ONE_PERSON_NAMES())("refuses %s beside the file", (name) => {
+    expect(refusalOf({ ...HTTP_ENV, [name]: "x" })).toMatch(/are both set/);
+  });
+
+  it.each([ENV.tokensFile, ENV.httpAddress, ENV.httpAllowedHosts])(
+    "refuses %s over stdio, which doesn't read it",
+    (name) => {
+      expect(refusalOf({ ...FULL, [name]: "x" })).toBe(
+        `${name} can't be used without ${ENV.httpPort}: only HTTP reads it.`,
+      );
+    },
+  );
+
+  it("refuses to serve no one: a tokens file with no tokens", () => {
+    expect(refusalOf(HTTP_ENV, '{"tokens":[]}')).toMatch(/has no tokens/);
+  });
+
+  it("refuses a token for someone the principals file doesn't have", () => {
+    const tokens = JSON.stringify({
+      tokens: [token("ana", "a"), token("cleo", "c")],
+    });
+    expect(refusalOf(HTTP_ENV, tokens)).toMatch(
+      /tokens\[1\] is for "cleo", who isn't in/,
+    );
+  });
+
+  it("refuses a malformed tokens file, or one token for two people", () => {
+    expect(refusalOf(HTTP_ENV, "abm_secret")).toBe(
+      `${ENV.tokensFile} is wrong. It is not valid JSON.`,
+    );
+    const tokens = JSON.stringify({
+      tokens: [token("ana", "a"), token("ben", "a")],
+    });
+    expect(refusalOf(HTTP_ENV, tokens)).toMatch(/are the same token/);
   });
 });
 

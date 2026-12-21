@@ -50,3 +50,5 @@ revisit it.
 | [0008](0008-one-node-line.md) | One supported Node line, 26; replaces 0002 and 0003 |
 | [0009](0009-no-free-text-from-the-library.md) | No free text from Actual's library reaches the log, and no write outlives a copy |
 | [0010](0010-a-worker-per-read.md) | A worker per read, and a person's reads take turns in the main process |
+| [0011](0011-tokens-as-hashes-in-a-file.md) | A person's tokens are hashes in a file, administered with a CLI |
+| [0012](0012-stateless-http-on-node-http.md) | HTTP is stateless, on `node:http`, and checks everything before the body |

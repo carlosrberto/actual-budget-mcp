@@ -5,6 +5,7 @@ Status: accepted
 
 Refines [0001](0001-typescript-on-node.md), which named
 `@modelcontextprotocol/sdk` (1.32.x); the rest of 0001 stands.
+Refined by [0012](0012-stateless-http-on-node-http.md): HTTP is stateless, on `node:http`.
 
 ## Context
 

@@ -1,0 +1,173 @@
+// Runs the built server over HTTP for Ana and Ben, as a deployment
+// would: a principals file, tokens made with the server's own `token`
+// command, and the MCP SDK's client with a header token, as Claude Code
+// connects. Actual is reached through a proxy (harness/hold-proxy.ts),
+// so a test can hold a read, or see that nothing was asked.
+
+import { type ChildProcess, execFile } from "node:child_process";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import { ENV } from "../../src/config.js";
+import { context } from "./helpers.js";
+import { spawnServer } from "./mcp.js";
+
+export interface Deployment {
+  readonly dir: string;
+  /** The server's environment, HTTP's port included. */
+  readonly env: Record<string, string>;
+  readonly tokensPath: string;
+  /** Runs `token <args>`; rejects when it fails. */
+  token(...args: string[]): Promise<{ stdout: string; stderr: string }>;
+  /** Makes a token for a person and returns it. */
+  tokenFor(person: string): Promise<string>;
+}
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  if (address === null || typeof address === "string") throw new Error("port");
+  return address.port;
+}
+
+/** A principals file for Ana and Ben, their secrets, and no tokens yet. */
+export async function deployment(actualUrl: string): Promise<Deployment> {
+  const { ana, ben, serverEntry } = context();
+  const dir = await mkdtemp(join(tmpdir(), "e2e-http-"));
+  const write = (name: string, text: string) =>
+    writeFile(join(dir, name), text, { mode: 0o600 });
+  await write("ana-key", ana.apiKey);
+  await write("ben-key", ben.apiKey);
+  await write("ben-password", ben.encryptionPassword ?? "");
+  const entry = (id: string, syncId: string) => ({
+    id,
+    serverUrl: actualUrl,
+    syncId,
+    apiKeyFile: `${id}-key`,
+  });
+  await write(
+    "principals.json",
+    JSON.stringify({
+      principals: [
+        entry("ana", ana.syncId),
+        {
+          ...entry("ben", ben.syncId),
+          encryptionPasswordFile: "ben-password",
+        },
+      ],
+    }),
+  );
+  const tokensPath = join(dir, "tokens.json");
+  const env = {
+    [ENV.principalsFile]: join(dir, "principals.json"),
+    [ENV.tokensFile]: tokensPath,
+    [ENV.httpPort]: String(await freePort()),
+  };
+  const token = (...args: string[]) =>
+    promisify(execFile)(process.execPath, [serverEntry, "token", ...args], {
+      env: { PATH: process.env.PATH ?? "", ...env },
+    });
+  return {
+    dir,
+    env,
+    tokensPath,
+    token,
+    tokenFor: async (person) => (await token("create", person)).stdout.trim(),
+  };
+}
+
+export interface HttpServer {
+  readonly url: string;
+  readonly child: ChildProcess;
+  stdout(): string;
+  stderr(): string;
+  readonly exited: Promise<number | null>;
+  stop(): Promise<number | null>;
+}
+
+/** Starts the server; resolves once it says it is serving. */
+export async function startHttp(
+  env: Record<string, string>,
+): Promise<HttpServer> {
+  const child = spawnServer(env);
+  let stdout = "";
+  let stderr = "";
+  const exited = new Promise<number | null>((resolve) => {
+    child.on("close", (code) => resolve(code));
+  });
+  child.stdout?.on("data", (chunk: Buffer) => {
+    stdout += chunk.toString("utf8");
+  });
+  await new Promise<void>((resolve, reject) => {
+    child.stderr?.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString("utf8");
+      if (/"event":"start","outcome":"ok"/.test(stderr)) resolve();
+    });
+    exited.then(() =>
+      reject(new Error(`The server exited at start. Its log:\n${stderr}`)),
+    );
+  });
+  return {
+    url: `http://127.0.0.1:${env[ENV.httpPort]}/mcp`,
+    child,
+    stdout: () => stdout,
+    stderr: () => stderr,
+    exited,
+    stop: () => {
+      child.kill("SIGTERM");
+      return exited;
+    },
+  };
+}
+
+/** The SDK's client with a fixed header token, of either protocol era. */
+export async function connect(
+  url: string,
+  token: string,
+  options: { readonly modern?: boolean } = {},
+): Promise<Client> {
+  const client = new Client(
+    { name: "e2e", version: "0.0.0" },
+    options.modern
+      ? { versionNegotiation: { mode: { pin: "2026-07-28" } } }
+      : {},
+  );
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(url), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    }),
+  );
+  return client;
+}
+
+/** A bare `tools/call` of list_accounts, with exactly these headers. */
+export function rawCall(
+  url: string,
+  headers: Record<string, string>,
+  body?: string,
+): Promise<Response> {
+  return fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      ...headers,
+    },
+    body:
+      body ??
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "list_accounts", arguments: {} },
+      }),
+  });
+}

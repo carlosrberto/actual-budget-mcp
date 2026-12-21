@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ConfigFiles,
   ENV,
+  type HttpConfig,
   ONE_PERSON_ID,
   type ServerConfig,
 } from "./config.js";
@@ -15,11 +16,14 @@ import {
   type ConfigureDeps,
   configure,
   type LaunchDeps,
+  type LaunchHttpDeps,
   launch,
+  launchHttp,
 } from "./main.js";
 import type { PrincipalPool } from "./principals/pool.js";
 import type { WorkerSource } from "./principals/worker-source.js";
 import { type CheckFailure, FILE_HINTS, HINTS } from "./startup-check.js";
+import type { HttpDeps } from "./transport/http.js";
 
 const KEY = `actual_${"C".repeat(43)}`;
 
@@ -107,6 +111,13 @@ const FULL = {
   HOME: "/home/test",
 };
 
+/** `configure`, when it must answer for stdio. */
+function configureStdio(given: ConfigureDeps) {
+  const configured = configure(given);
+  if (configured?.transport !== "stdio") throw new Error("not over stdio");
+  return configured;
+}
+
 describe("configure", () => {
   it("makes the one person's source and removes the variables it read", () => {
     const env: Record<string, string | undefined> = { ...FULL };
@@ -148,7 +159,7 @@ describe("configure", () => {
       ACTUAL_PASSWORD: "invented-server-password",
     };
     const { given, logged } = configureDeps(env);
-    expect(configure(given)?.source).toBe(source);
+    expect(configureStdio(given).source).toBe(source);
     expect(logged).toEqual([
       expect.objectContaining({
         level: "warn",
@@ -186,9 +197,9 @@ describe("configure with a principals file", () => {
       [ENV.principal]: "ben",
     };
     const { given, made } = configureDeps(env, files);
-    const configured = configure(given);
-    expect(configured?.principalId).toBe("ben");
-    expect(configured?.hints).toBe(FILE_HINTS);
+    const configured = configureStdio(given);
+    expect(configured.principalId).toBe("ben");
+    expect(configured.hints).toBe(FILE_HINTS);
     expect(made()).toBe(1);
     expect(env).toEqual({});
   });
@@ -226,7 +237,9 @@ describe("configure with a principals file", () => {
 describe("configure's startup check limit", () => {
   it("is read from the environment", () => {
     const env = { ...FULL, [ENV.startTimeout]: "45" };
-    expect(configure(configureDeps(env).given)?.checkTimeoutMs).toBe(45_000);
+    expect(configureStdio(configureDeps(env).given).checkTimeoutMs).toBe(
+      45_000,
+    );
   });
 
   it("refuses a malformed one, naming it", () => {
@@ -267,6 +280,75 @@ describe("launch", () => {
         durationMs: 1234,
         message: failure.message,
       },
+    ]);
+  });
+});
+
+describe("launchHttp", () => {
+  const config: HttpConfig = {
+    transport: "http",
+    form: "principals file",
+    map: { principals: [] },
+    readTimeoutMs: 1000,
+    port: 8080,
+    address: "127.0.0.1",
+    allowedHosts: ["mcp.example.com"],
+    tokensFile: "/tokens.json",
+  };
+  const pool: PrincipalPool = {
+    sourceFor: () => ({ ok: false, reason: "unknown" }),
+    stop: async () => undefined,
+  };
+
+  async function launched(serve: LaunchHttpDeps["serve"]) {
+    const logged: LogEntry[] = [];
+    const started = await launchHttp(
+      { transport: "http", pool, config },
+      {
+        log: { write: (entry) => logged.push(entry) },
+        version: "0.0.0",
+        clock: () => 0,
+        authenticator: {
+          authenticate: async () => ({ kind: "person", principalId: "ana" }),
+        },
+        serve,
+      },
+    );
+    return { started, logged };
+  }
+
+  it("listens where configured, with the auth mode in front", async () => {
+    const given: HttpDeps[] = [];
+    const handle = { port: 8080, close: async () => undefined };
+    const { started, logged } = await launched(async (deps) => {
+      given.push(deps);
+      return handle;
+    });
+    expect(started).toBe(handle);
+    expect(given[0]).toMatchObject({
+      port: 8080,
+      address: "127.0.0.1",
+      allowedHosts: ["mcp.example.com"],
+    });
+    expect(await given[0]?.access({})).toEqual({
+      kind: "forbidden",
+      code: "unknown-principal",
+    });
+    expect(logged).toEqual([{ level: "info", event: "start", outcome: "ok" }]);
+  });
+
+  it("logs why it can't listen, and serves nothing", async () => {
+    const { started, logged } = await launched(() =>
+      Promise.reject(new Error("EADDRINUSE 127.0.0.1:8080")),
+    );
+    expect(started).toBeNull();
+    expect(logged).toEqual([
+      expect.objectContaining({
+        event: "start",
+        outcome: "failed",
+        code: "listen-failed",
+        message: expect.stringContaining(ENV.httpPort),
+      }),
     ]);
   });
 });

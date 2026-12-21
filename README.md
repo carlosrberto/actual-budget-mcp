@@ -6,9 +6,9 @@ each person reaches only their own budgets, with their own Actual
 credentials, from Claude, Claude Code or ChatGPT.
 
 **Status:** in progress. One read-only tool, `list_accounts` (your
-accounts, their balances and the totals Actual shows), runs over stdio
-from Claude Code, for one person or for one of several listed in a
-principals file. Each person's budget is read by a process of their
+accounts, their balances and the totals Actual shows), runs from Claude
+Code: over stdio for one person, or over HTTP for several, each with a
+token of their own. Each person's budget is read by a process of their
 own, which alone holds their key. The plan is
 [docs/plans/v1-server.md](docs/plans/v1-server.md).
 
@@ -165,9 +165,13 @@ server's environment.
 | `ACTUAL_SYNC_ID` | one person | The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID. |
 | `ACTUAL_ENCRYPTION_PASSWORD` | no | Only for a budget with end-to-end encryption: its encryption password. Leave it out otherwise; set but empty is refused. A secret. |
 | `ACTUAL_PRINCIPALS_FILE` | principals file | Instead of the four above: the path of a principals file, which lists several people and where each one's secrets are (see "Several people"). Not with any of the four. |
-| `ACTUAL_PRINCIPAL` | principals file | With ACTUAL_PRINCIPALS_FILE: the id of the person this server is for. |
-| `ACTUAL_START_TIMEOUT_SECONDS` | no | How many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
+| `ACTUAL_PRINCIPAL` | principals file | With ACTUAL_PRINCIPALS_FILE, over stdio: the id of the person this server is for. Not over HTTP, where the token says who is asking. |
+| `ACTUAL_START_TIMEOUT_SECONDS` | no | Over stdio: how many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
 | `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |
+| `ACTUAL_HTTP_PORT` | HTTP | Serves over HTTP on this port instead of over stdio, to the people in ACTUAL_PRINCIPALS_FILE: a whole number from 1 to 65535. |
+| `ACTUAL_TOKENS_FILE` | HTTP | The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. |
+| `ACTUAL_HTTP_ADDRESS` | no | Over HTTP: the IP address to listen on, 127.0.0.1 (this machine only) by default; 0.0.0.0 for every network, as in a container. |
+| `ACTUAL_HTTP_ALLOWED_HOSTS` | no | Over HTTP: the names clients reach this server by, separated by commas, without a scheme or port, such as mcp.example.com. A request for any other name is refused; localhost, 127.0.0.1 and [::1] are always allowed. |
 
 The server never takes Actual's server password: in Actual, that
 password opens every budget on the server, not one person's. Other
@@ -178,9 +182,9 @@ tool, are not read: the server warns about them by name in its log, and removes 
 
 Instead of the four connection variables, the server can take a
 **principals file**: a list of people, each with their own Actual
-server, budget and key. It is the form a shared deployment will use
-(HTTP, later); over stdio it serves one of them, the one
-`ACTUAL_PRINCIPAL` names. The file holds no secret: each person's API
+server, budget and key. Over HTTP it serves all of them (see "Serving
+several people over HTTP"); over stdio, one: the one `ACTUAL_PRINCIPAL`
+names. The file holds no secret: each person's API
 key and encryption password are in files of their own, named by path,
 and only the process that reads that person's budget reads them.
 
@@ -216,7 +220,7 @@ and only the process that reads that person's budget reads them.
   is an empty list, or two entries with one id. A refusal names the
   entry and the field, never a value.
 
-Then set `ACTUAL_PRINCIPALS_FILE` to the file's path and
+Over stdio, set `ACTUAL_PRINCIPALS_FILE` to the file's path and
 `ACTUAL_PRINCIPAL` to an id, and none of `ACTUAL_SERVER_URL`,
 `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and `ACTUAL_ENCRYPTION_PASSWORD`:
 the server refuses to start with both forms.
@@ -224,9 +228,9 @@ the server refuses to start with both forms.
 **How it runs.** Whichever form, the server never loads Actual's
 library itself. For each read it starts a separate process for the
 person, which reads the key, downloads the budget, answers and ends,
-removing its copy of the budget as it goes: the first one at the check
-the server makes as it starts, then one per question. A person's
-questions are read one at a time, up to 8 waiting (one more gets
+removing its copy of the budget as it goes: over stdio, the first one at
+the check the server makes as it starts, then one per question. A person's
+questions are read one at a time, up to 20 waiting (one more gets
 `busy`); one whose turn is held longer than
 `ACTUAL_READ_TIMEOUT_SECONDS` by the one before it fails with
 `timeout`, as does a read that takes longer (its process is then
@@ -235,6 +239,88 @@ server right after. Why it is built this way:
 [decision 0007](docs/decisions/0007-a-worker-per-person.md) and
 [decision 0009](docs/decisions/0009-no-free-text-from-the-library.md).
 
+### Serving several people over HTTP
+
+One server for everyone in the principals file. Each person's client
+sends a **token**, which says who is asking; a request without a good
+one is refused before any budget is touched.
+
+**1. Name the files.** The server and the `token` command read the same
+variables. In the folder where you built it, in zsh or bash, with
+your own paths:
+
+```sh
+export ACTUAL_PRINCIPALS_FILE=/etc/actual-budget-mcp/principals.json
+export ACTUAL_TOKENS_FILE=/etc/actual-budget-mcp/tokens.json
+```
+
+**2. Make a token for each person,** or one for each of their devices:
+
+```sh
+node dist/index.js token create ana --name "Ana's laptop"
+```
+
+It prints the token (`abm_` and 43 more characters) **once**. Give it to
+that person only, as you would a password: whoever has it reads their
+budget. The tokens file keeps only its hash, so a lost one is replaced,
+not recovered.
+
+```sh
+node dist/index.js token list          # id, person, time, name
+node dist/index.js token revoke <id>   # stops working at once
+```
+
+Neither needs a restart. A change to the principals file does.
+
+**3. Start it:**
+
+```sh
+ACTUAL_HTTP_PORT=8080 node dist/index.js
+```
+
+It serves MCP at `http://127.0.0.1:8080/mcp`, to this machine only. It
+refuses to start if there are no tokens, or if one is for a person who
+isn't in the principals file.
+
+To reach it from elsewhere, put a reverse proxy with TLS in front: the
+server speaks plain HTTP, and a token sent over it can be read on the
+way. Set `ACTUAL_HTTP_ALLOWED_HOSTS` to the name people use, such as
+`mcp.example.com`, and have the proxy pass the original `Host` header.
+If the proxy isn't on the same machine, or the server is in a container,
+also set `ACTUAL_HTTP_ADDRESS` to `0.0.0.0`. In a container, mount the
+*folder* the tokens file is in, not the file alone: the `token` command
+replaces the file.
+
+**4. Connect Claude Code,** on each person's machine, with their own
+token. This asks for the address and the token, and keeps the token out
+of your shell history and off the command line (run it in a terminal,
+not from inside a Claude Code session):
+
+```sh
+printf 'MCP address (https://…/mcp): '; IFS= read -r url
+printf 'Token: '; IFS= read -rs token; echo
+token="$token" jq -n --arg url "$url" \
+  '{type: "http", url: $url,
+    headers: {Authorization: ("Bearer " + $ENV.token)}}' \
+  | claude mcp add-json --scope user actual-budget-mcp -
+unset token
+```
+
+Then check it as in step 5 above. **Connected here means the token is
+good, not that the budget opens:** the server opens no budget until a
+question comes. If it fails, `claude mcp get actual-budget-mcp` says:
+
+| it says | what to do |
+| --- | --- |
+| `HTTP 401` | the token is mistyped or revoked: make another |
+| `HTTP 403`, "This Host is not allowed" | add the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`; check that the proxy passes `Host` on |
+| `HTTP 403`, "This server doesn't serve you" | the token is for someone added to the principals file since the server started: restart it |
+| `HTTP 503`, "can't check tokens now" | the server can't read the tokens file, or it is malformed: check it with `token list`. The token may be fine |
+| `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |
+
+The server's log, on its stderr, says why it refused a request
+(`"event":"request"` and a `code`), never the token.
+
 ### Privacy
 
 - **What a tool returns goes to your AI provider.** The answers (your
@@ -242,6 +328,9 @@ server right after. Why it is built this way:
   the model that Claude Code uses: Anthropic's, or the provider you
   configured Claude Code to use. Running the server on your machine
   changes where it runs, not where its answers go.
+- **Over HTTP, whoever runs the server can read everyone's budget** it
+  serves: it holds their keys. Claude Code keeps your token in plain
+  text, as it does a key (next).
 - **Your key is stored in plain text** in Claude Code's configuration
   (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR` if you
   set it), as every server's environment is. Anyone who can

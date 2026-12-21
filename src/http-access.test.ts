@@ -1,0 +1,74 @@
+// Access with a fake auth mode over the real pool: a person's requests
+// reach their own source's handler, and a refusal makes no source.
+
+import { describe, expect, it } from "vitest";
+import type { Authentication } from "./auth/types.js";
+import { createAccess } from "./http-access.js";
+import type { Principal } from "./principals/map.js";
+import { createPrincipalPool } from "./principals/pool.js";
+import type { WorkerSource } from "./principals/worker-source.js";
+
+const principal = (id: string): Principal => ({
+  id,
+  serverUrl: "https://actual.example.test",
+  syncId: `sync-${id}`,
+  apiKey: { file: `/secrets/${id}` },
+});
+
+function setup(ids: string[], answer: Authentication) {
+  const sources = new Map<WorkerSource, string>();
+  const handlers: string[] = [];
+  const pool = createPrincipalPool({ principals: ids.map(principal) }, (p) => {
+    const source: WorkerSource = {
+      open: () => Promise.reject(new Error("not opened here")),
+      dispose: () => undefined,
+      stop: async () => undefined,
+    };
+    sources.set(source, p.id);
+    return source;
+  });
+  const access = createAccess({
+    authenticator: { authenticate: async () => answer },
+    pool,
+    makeHandler: (id, source) => {
+      handlers.push(`${id} over ${sources.get(source as WorkerSource)}`);
+      return { handle: async () => undefined, close: async () => undefined };
+    },
+  });
+  return { access, handlers, made: () => sources.size };
+}
+
+describe("access over HTTP", () => {
+  it("gives a person one handler, over their own source, and keeps it", async () => {
+    const { access, handlers } = setup(["ana", "ben"], {
+      kind: "person",
+      principalId: "ben",
+    });
+    const first = await access({});
+    expect(first.kind).toBe("allowed");
+    expect(await access({})).toEqual(first);
+    expect(handlers).toEqual(["ben over ben"]);
+  });
+
+  it.each([
+    { kind: "refused", code: "unknown-token", challenge: "Bearer" },
+    { kind: "unavailable", code: "tokens-file-unusable" },
+  ] as const)("passes on $kind, making no source", async (answer) => {
+    const { access, handlers, made } = setup(["ana"], answer);
+    expect(await access({})).toEqual(answer);
+    expect(made()).toBe(0);
+    expect(handlers).toEqual([]);
+  });
+
+  it.each([
+    [["ana"], "unknown-principal"],
+    [["cleo", "cleo"], "ambiguous-principal"],
+  ])("forbids a person who is in %j not once", async (ids, code) => {
+    const { access, made } = setup(ids, {
+      kind: "person",
+      principalId: "cleo",
+    });
+    expect(await access({})).toEqual({ kind: "forbidden", code });
+    expect(made()).toBe(0);
+  });
+});

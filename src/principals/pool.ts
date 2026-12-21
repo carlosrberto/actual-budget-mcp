@@ -20,7 +20,10 @@ export type PoolAnswer =
 export interface PrincipalPool {
   /** The principal's source, made on first use, or why there is none. */
   sourceFor(id: string): PoolAnswer;
-  /** Stops every source made so far, and waits for their workers. */
+  /**
+   * Stops every source, and waits for their workers. One asked for
+   * afterwards (a request still arriving over HTTP) opens nothing.
+   */
   stop(): Promise<void>;
 }
 
@@ -29,6 +32,7 @@ export function createPrincipalPool(
   makeSource: (principal: Principal) => WorkerSource,
 ): PrincipalPool {
   const sources = new Map<string, WorkerSource>();
+  let stopped = false;
   return {
     sourceFor(id) {
       const resolution = resolvePrincipal(map, id);
@@ -38,10 +42,12 @@ export function createPrincipalPool(
       if (source === undefined) {
         source = makeSource(principal);
         sources.set(principal.id, source);
+        if (stopped) source.dispose();
       }
       return { ok: true, principal, source };
     },
     async stop() {
+      stopped = true;
       await Promise.all([...sources.values()].map((source) => source.stop()));
     },
   };
