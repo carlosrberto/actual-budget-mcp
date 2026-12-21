@@ -2,6 +2,7 @@
 
 Date: 2026-12-21
 Status: accepted
+Floor superseded by [0003](0003-node-floor-22-14.md): 22.14, not 22.12.
 
 Refines [0001](0001-typescript-on-node.md), which said "Node LTS (22
 or newer)".

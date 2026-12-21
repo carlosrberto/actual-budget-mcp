@@ -1,0 +1,125 @@
+// Starts a real Actual server in a container, and the few calls to its
+// HTTP API that the harness needs: bootstrap, login, and making API
+// keys. Read in @actual-app/sync-server 26.12.0 (the image's /app):
+//
+// - POST /account/bootstrap `{ password }` sets the server password once
+//   (src/app-account.js, account-db.js `bootstrap`).
+// - POST /account/login `{ loginMethod: "password", password }` answers
+//   `{ status: "ok", data: { token } }`. Failed logins are rate limited:
+//   5 per 15 minutes (`authRateLimiter`), so tests fail one at most.
+// - POST /api-keys `{ name, fileIds }` with `X-ACTUAL-TOKEN` makes a key
+//   `actual_<43 base64url chars>` scoped to those files (cloud file ids,
+//   not sync ids), and answers it once; only its SHA-256 is stored
+//   (src/app-api-keys.ts). A key is accepted wherever a session token
+//   is, but `/sync/list-user-files` and every file request are limited
+//   to the key's files (validate-budget-session.ts).
+//
+// In password mode the server has one user. Two people are two budgets
+// of that user, each with an API key scoped to one budget: the server,
+// not this code, keeps each key to its own budget. Real multi-user
+// (OpenID) is not exercised here.
+
+import {
+  GenericContainer,
+  type StartedTestContainer,
+  Wait,
+} from "testcontainers";
+
+/**
+ * The image, pinned by tag and digest. Its version must match
+ * @actual-app/api's (the global setup checks), because the library and
+ * the server move together.
+ */
+export const ACTUAL_SERVER_VERSION = "26.12.0";
+export const ACTUAL_SERVER_IMAGE = `actualbudget/actual-server:${ACTUAL_SERVER_VERSION}@sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316`;
+
+const PORT = 5006;
+
+export interface RunningActual {
+  readonly url: string;
+  stop(): Promise<void>;
+}
+
+export async function startActualServer(): Promise<RunningActual> {
+  const container: StartedTestContainer = await new GenericContainer(
+    ACTUAL_SERVER_IMAGE,
+  )
+    .withExposedPorts(PORT)
+    .withWaitStrategy(Wait.forHttp("/health", PORT).forStatusCode(200))
+    .withStartupTimeout(120_000)
+    .start();
+  return {
+    url: `http://${container.getHost()}:${container.getMappedPort(PORT)}`,
+    async stop() {
+      await container.stop();
+    },
+  };
+}
+
+/** Posts JSON and returns `data` of an `{ status: "ok" }` answer. */
+async function post(
+  url: string,
+  body: unknown,
+  token?: string,
+): Promise<unknown> {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
+  if (token !== undefined) headers["x-actual-token"] = token;
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  const answer = (await response.json()) as {
+    status?: string;
+    reason?: string;
+    data?: unknown;
+  };
+  if (answer.status !== "ok") {
+    // The reason is the server's short code; the body sent (which may
+    // hold a password) is never part of the error.
+    throw new Error(
+      `Actual server refused ${new URL(url).pathname}: ${String(answer.reason)} (${response.status})`,
+    );
+  }
+  return answer.data;
+}
+
+export async function bootstrap(
+  serverUrl: string,
+  password: string,
+): Promise<void> {
+  await post(`${serverUrl}/account/bootstrap`, { password });
+}
+
+export async function login(
+  serverUrl: string,
+  password: string,
+): Promise<string> {
+  const data = (await post(`${serverUrl}/account/login`, {
+    loginMethod: "password",
+    password,
+  })) as { token?: unknown };
+  if (typeof data.token !== "string")
+    throw new Error("Actual server login returned no token");
+  return data.token;
+}
+
+export async function createApiKey(
+  serverUrl: string,
+  token: string,
+  name: string,
+  cloudFileIds: readonly string[],
+): Promise<string> {
+  const data = (await post(
+    `${serverUrl}/api-keys`,
+    { name, fileIds: cloudFileIds },
+    token,
+  )) as {
+    key?: unknown;
+  };
+  if (typeof data.key !== "string")
+    throw new Error("Actual server returned no API key");
+  return data.key;
+}

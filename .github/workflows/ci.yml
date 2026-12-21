@@ -21,9 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Exactly the lines package.json's engines lists (decision 0002):
-        # the lowest supported release, then each later LTS line.
-        node: ["22.12", "24", "26"]
+        # Exactly the lines package.json's engines lists (decisions 0002
+        # and 0003): the lowest supported release, then each later LTS
+        # line.
+        node: ["22.14", "24", "26"]
     steps:
       # Pinned by commit; the comment names the release it was taken from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,5 +37,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      # Unit tests, then the end-to-end tests against a real Actual
+      # server, which Testcontainers starts in the runner's Docker.
       - run: pnpm test
       - run: pnpm build

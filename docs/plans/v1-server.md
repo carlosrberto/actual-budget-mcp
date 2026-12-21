@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phase 0 built, in review
+Status: in progress; phase 0 done, phase 1 built, in review
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -212,6 +212,8 @@ with invented data whose right answers are known: several accounts
 grows toward the cases in "The seed budget" below; phase 1 needs the
 ones its read touches, and each later tool adds the ones it depends on. The Actual
 server image and `@actual-app/api` are pinned to matching versions.
+Actual's API has no hidden flag on accounts (only off budget and
+closed), so the seed has a closed account.
 
 Done: an end-to-end test opens the seeded budget through the adapter
 and reads it back correctly; it runs in CI.
@@ -265,6 +267,9 @@ a worker per person without touching the tools.
 - The name, the license, and when the repo becomes public.
 - How a person's Actual credential is provided: an API key made while
   signed in as that person, or a password; and how it is rotated.
+  Found in phase 1: Actual 26.12 has server API keys, made per user and
+  scoped by the server to chosen budgets; the adapter takes either, and
+  the tests use both. Which one the docs recommend is still open.
 
 ## Done means
 

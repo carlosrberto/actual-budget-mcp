@@ -1,0 +1,254 @@
+// The seed budgets and their right answers. Invented people, places and
+// amounts. The expected values are worked out by hand from the rows
+// below (the sums are written out), not computed by code, so a test
+// that compares against them checks Actual and the adapter, not itself.
+//
+// Cases from "The seed budget" (docs/plans/v1-server.md) covered so far:
+//   1. amounts scaled by Actual's own amountToInteger: 8.115 becomes
+//      812 (8.115 * 100 is exactly 811.5 as a double, rounded up), and
+//      1.005 becomes 100, not 101 (1.005 * 100 is 100.49999999999999);
+//      and 19.99 three times, summed in integer cents;
+//   2. a split across two categories, one with no other rows that month;
+//   4. a transfer between on-budget accounts, made with runTransfers;
+//   5. a categorized transfer from on-budget to off-budget;
+//   6. an off-budget account with its own activity;
+//   7. a closed account with history in a past month;
+//   9. a starting balance on each account.
+// The rest are added by the phases whose tools need them.
+
+import { utils } from "@actual-app/api";
+import type { SeedBudget } from "./model.js";
+
+/** Amounts as Actual scales them: Math.round(amount * 100). */
+const EIGHT_115 = utils.amountToInteger(8.115);
+const ONE_005 = utils.amountToInteger(1.005);
+
+export const ANA: SeedBudget = {
+  name: "Ana Household",
+  groups: [
+    {
+      name: "Living",
+      categories: [
+        { key: "groceries", name: "Groceries" },
+        { key: "dining", name: "Dining Out" },
+        { key: "household", name: "Household" },
+      ],
+    },
+    {
+      name: "Saving",
+      categories: [{ key: "investments", name: "Investments" }],
+    },
+    {
+      name: "Income",
+      income: true,
+      categories: [{ key: "salary", name: "Salary" }],
+    },
+  ],
+  accounts: [
+    {
+      key: "checking",
+      name: "Everyday Checking",
+      startingBalance: { amount: 250000, date: "2026-09-01" },
+    },
+    {
+      key: "card",
+      name: "Travel Card",
+      startingBalance: { amount: -12050, date: "2026-09-01" },
+    },
+    {
+      key: "savings",
+      name: "Rainy Day Savings",
+      startingBalance: { amount: 100000, date: "2026-09-01" },
+    },
+    {
+      key: "brokerage",
+      name: "Index Fund Brokerage",
+      offBudget: true,
+      startingBalance: { amount: 1000000, date: "2026-09-01" },
+    },
+    {
+      key: "wallet",
+      name: "Old Cash Wallet",
+      startingBalance: { amount: 4000, date: "2026-09-01" },
+      closeAtEnd: true,
+    },
+  ],
+  transactions: [
+    // September: the wallet's history, then it is emptied and closed.
+    {
+      account: "wallet",
+      date: "2026-09-10",
+      amount: -1999,
+      payee: "Corner Market",
+      category: "groceries",
+    },
+    {
+      account: "wallet",
+      date: "2026-09-30",
+      amount: -2001,
+      transferTo: "checking",
+      notes: "Emptying the wallet",
+    },
+    // October.
+    {
+      account: "checking",
+      date: "2026-10-01",
+      amount: 320000,
+      payee: "Acme Payroll",
+      category: "salary",
+    },
+    {
+      account: "checking",
+      date: "2026-10-03",
+      amount: -1999,
+      payee: "Corner Market",
+      category: "groceries",
+    },
+    {
+      account: "checking",
+      date: "2026-10-05",
+      amount: -EIGHT_115,
+      payee: "Corner Market",
+      category: "groceries",
+    },
+    {
+      account: "checking",
+      date: "2026-10-06",
+      amount: -ONE_005,
+      payee: "Corner Market",
+      category: "groceries",
+    },
+    {
+      account: "checking",
+      date: "2026-10-10",
+      amount: -6000,
+      payee: "Big Box Store",
+      splits: [
+        { amount: -4500, category: "household", notes: "Shelves" },
+        { amount: -1500, category: "dining", notes: "Food court" },
+      ],
+    },
+    {
+      account: "checking",
+      date: "2026-10-12",
+      amount: -50000,
+      transferTo: "savings",
+    },
+    {
+      account: "checking",
+      date: "2026-10-20",
+      amount: -12050,
+      transferTo: "card",
+      notes: "Card payment",
+    },
+    {
+      account: "card",
+      date: "2026-10-07",
+      amount: -1999,
+      payee: "Corner Market",
+      category: "groceries",
+    },
+    {
+      account: "card",
+      date: "2026-10-15",
+      amount: -2500,
+      payee: "Hardware Hut",
+      category: "household",
+    },
+    // November.
+    {
+      account: "checking",
+      date: "2026-11-02",
+      amount: -100000,
+      transferTo: "brokerage",
+      category: "investments",
+    },
+    {
+      account: "brokerage",
+      date: "2026-11-15",
+      amount: 2575,
+      payee: "Index Fund Dividend",
+    },
+  ],
+};
+
+export const BEN: SeedBudget = {
+  name: "Ben Personal",
+  groups: [{ name: "Everyday", categories: [{ key: "food", name: "Food" }] }],
+  accounts: [
+    {
+      key: "main",
+      name: "Main Account",
+      startingBalance: { amount: 80000, date: "2026-09-01" },
+    },
+    {
+      key: "fund",
+      name: "Emergency Fund",
+      offBudget: true,
+      startingBalance: { amount: 300000, date: "2026-09-01" },
+    },
+  ],
+  transactions: [
+    {
+      account: "main",
+      date: "2026-10-04",
+      amount: -4250,
+      payee: "Bakery",
+      category: "food",
+    },
+  ],
+};
+
+/** The right answers for Ana's budget. */
+export const ANA_EXPECTED = {
+  /** Every account, by name, as the adapter reports it. */
+  accounts: [
+    // 250000 + 2001 (from the wallet) + 320000 - 1999 - 812 - 100
+    // - 6000 - 50000 - 12050 - 100000
+    {
+      name: "Everyday Checking",
+      offBudget: false,
+      closed: false,
+      balance: 401040,
+    },
+    // 1000000 + 100000 (from checking) + 2575
+    {
+      name: "Index Fund Brokerage",
+      offBudget: true,
+      closed: false,
+      balance: 1102575,
+    },
+    // 4000 - 1999 - 2001
+    { name: "Old Cash Wallet", offBudget: false, closed: true, balance: 0 },
+    // 100000 + 50000 (from checking)
+    {
+      name: "Rainy Day Savings",
+      offBudget: false,
+      closed: false,
+      balance: 150000,
+    },
+    // -12050 - 1999 - 2500 + 12050 (from checking)
+    { name: "Travel Card", offBudget: false, closed: false, balance: -4499 },
+  ],
+  /** Everyday Checking, 2026-10-01 to 2026-10-31, splits inlined. */
+  checkingOctober: {
+    // 320000, -1999, -812, -100, -4500 and -1500 (the split's
+    // children, not the -6000 parent), -50000, -12050. The +2001 from
+    // the wallet is on 2026-09-30, the day before the range.
+    amounts: [-50000, -12050, -4500, -1999, -1500, -812, -100, 320000],
+    // 320000 - 1999 - 812 - 100 - 4500 - 1500 - 50000 - 12050
+    sum: 249039,
+  },
+  /** What 8.115 and 1.005 become in Actual, in cents. */
+  eight115: 812,
+  one005: 100,
+} as const;
+
+/** The right answers for Ben's budget. */
+export const BEN_EXPECTED = {
+  accounts: [
+    { name: "Emergency Fund", offBudget: true, closed: false, balance: 300000 },
+    // 80000 - 4250
+    { name: "Main Account", offBudget: false, closed: false, balance: 75750 },
+  ],
+} as const;

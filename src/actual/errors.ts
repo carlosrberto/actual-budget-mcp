@@ -1,0 +1,106 @@
+// Errors the adapter throws. Their messages are fixed strings chosen
+// here, never text taken from Actual's library or server: those can
+// name a URL, a budget or a file path, and a future release could add a
+// credential. What Actual said is kept only as a short code, and only
+// if it looks like one.
+
+export type ActualErrorCode =
+  /** The connection was refused before reaching Actual. */
+  | "invalid-connection"
+  /** A read was asked with malformed arguments. */
+  | "invalid-request"
+  /** Actual refused the credential. */
+  | "auth-failed"
+  /** The server can't be reached, or answered with something else. */
+  | "network-failure"
+  /** No budget with that sync id is reachable with this credential. */
+  | "budget-not-found"
+  /** The budget is encrypted and the encryption password is missing or wrong. */
+  | "encryption-failed"
+  /** Another person's budget source already claimed this process. */
+  | "process-claimed"
+  /** A reader is already open; Actual's library holds one budget per process. */
+  | "already-open"
+  /** The reader was closed. */
+  | "closed"
+  /** Anything else Actual's library threw. */
+  | "actual-error";
+
+const MESSAGES: Record<ActualErrorCode, string> = {
+  "invalid-connection": "The Actual connection is invalid.",
+  "invalid-request": "The read request is invalid.",
+  "auth-failed": "Actual refused the credential.",
+  "network-failure": "The Actual server could not be reached.",
+  "budget-not-found":
+    "No budget with that sync id is reachable with this credential.",
+  "encryption-failed": "The budget's encryption password is missing or wrong.",
+  "process-claimed": "This process already serves another Actual connection.",
+  "already-open": "A budget is already open in this process.",
+  closed: "The budget was closed.",
+  "actual-error": "Actual's library failed.",
+};
+
+export class ActualError extends Error {
+  override readonly name = "ActualError";
+  readonly code: ActualErrorCode;
+  /** Actual's own failure code, when it gave one (e.g. `invalid-password`). */
+  readonly actualCode: string | undefined;
+
+  constructor(
+    code: ActualErrorCode,
+    detail?: { actualCode?: string | undefined; reason?: string },
+  ) {
+    super(
+      detail?.reason ? `${MESSAGES[code]} ${detail.reason}` : MESSAGES[code],
+    );
+    this.code = code;
+    this.actualCode = detail?.actualCode;
+  }
+}
+
+/** A code Actual attached to an error, if it is a short lowercase slug. */
+export function actualCodeOf(thrown: unknown): string | undefined {
+  if (typeof thrown !== "object" || thrown === null || !("code" in thrown))
+    return undefined;
+  const { code } = thrown;
+  return typeof code === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(code)
+    ? code
+    : undefined;
+}
+
+/**
+ * Maps what Actual threw while opening a budget to an ActualError.
+ * Codes read in @actual-app/api 26.12.0 (dist/index.js): `init` tags
+ * sign-in failures with the server's reason (`invalid-password`, ...)
+ * or `token-expired` / `network-failure`; `api/download-budget` tags
+ * `network-failure`, `budget-not-found`, `missing-key` and the key
+ * test's reason (`network`, `decrypt-failure`, `old-key-style`);
+ * download failures carry their `reason` (`network`,
+ * `download-failure`, ...).
+ */
+export function toOpenError(thrown: unknown): ActualError {
+  if (thrown instanceof ActualError) return thrown;
+  const actualCode = actualCodeOf(thrown);
+  switch (actualCode) {
+    case "invalid-password":
+    case "unauthorized":
+    case "token-expired":
+    case "user-not-found":
+    case "invalid-header":
+      return new ActualError("auth-failed", { actualCode });
+    case "network-failure":
+    case "network":
+    case "download-failure":
+    case "too-many-requests":
+      return new ActualError("network-failure", { actualCode });
+    case "budget-not-found":
+    case "file-access-denied":
+      return new ActualError("budget-not-found", { actualCode });
+    case "missing-key":
+    case "decrypt-failure":
+    case "old-key-style":
+      return new ActualError("encryption-failed", { actualCode });
+    default:
+      return new ActualError("actual-error", { actualCode });
+  }
+}

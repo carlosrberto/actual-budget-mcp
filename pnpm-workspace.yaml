@@ -1,0 +1,9 @@
+# Install scripts pnpm may run. None is needed: better-sqlite3 (through
+# @actual-app/api) ships prebuilt binaries and has no install script.
+# These three come with Testcontainers' Docker client (dockerode): ssh2
+# and cpu-features build optional native speedups for SSH, which the
+# harness doesn't use, and protobufjs' script is a version check.
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
