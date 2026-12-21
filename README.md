@@ -246,6 +246,58 @@ One server for everyone in the principals file. Each person's client
 sends a **token**, which says who is asking; a request without a good
 one is refused before any budget is touched.
 
+What happens to one question:
+
+```mermaid
+sequenceDiagram
+    participant C as Ana's client
+    participant H as HTTP handler
+    participant A as auth (tokens)
+    participant Q as Ana's queue
+    participant W as Ana's worker
+    participant B as Actual server
+    C->>H: POST /mcp, with a token
+    H->>A: whose token is it?
+    alt no token, or malformed, unknown or for two people
+        A-->>H: refused
+        H-->>C: 401
+    else the tokens file can't be used
+        A-->>H: can't tell
+        H-->>C: 503
+    else the token's person isn't in the principals file
+        A-->>H: a person this server doesn't have
+        H-->>C: 403
+    else one person, Ana
+        A-->>H: Ana
+        Note over H: Takes the token off the request,<br/>then reads its body
+        H->>Q: a read, please
+        alt 20 reads already waiting
+            Q-->>H: busy
+            H-->>C: 200, with the tool's error, busy
+        else her turn, now or after the reads before it
+            Q->>W: start, for Ana's budget
+            W->>B: open the budget, with Ana's Actual key
+            B-->>W: Ana's budget
+            W-->>H: the accounts
+            Note over W: Removes its copy of the budget and exits
+            H-->>C: 200, with the answer
+        end
+    end
+```
+
+- **The token is checked first,** against the tokens file as it is at
+  that moment. With no token, or one that is malformed, unknown or
+  listed for two people, the answer is `401`; if the file can't be used,
+  `503`; if the token's person isn't among those the server started
+  with, `403`. The request's body hasn't been read yet, and no budget
+  has been touched.
+- **Each person has a queue of their own.** One of Ana's questions is
+  read at a time, and up to 20 more wait. One past that gets the error
+  `busy` as the tool's answer. Ben's don't wait for hers.
+- **Each read has a process of its own, the worker,** and only it reads
+  that person's Actual key. It opens the budget, gives its answer,
+  removes its copy and exits.
+
 **1. Name the files.** The server and the `token` command read the same
 variables. In the folder where you built it, in zsh or bash, with
 your own paths:

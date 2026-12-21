@@ -23,6 +23,38 @@ Knows MCP, nothing about people or Actual.
   checks `Host`, `Origin` and the path, asks the `access` it is given
   who may go on, and only then lets the SDK's handler read the body.
 
+The checks of `http.ts`, in order; the first that fails is the answer:
+
+```mermaid
+flowchart TD
+    R[request] --> H{Host allowed?}
+    H -- no --> E1[403]
+    H -- yes --> O{Origin absent or allowed?}
+    O -- no --> E2[403]
+    O -- yes --> P{path is /mcp?}
+    P -- no --> D{GET of a document the auth mode publishes?}
+    D -- yes --> E3[200, the document]
+    D -- no --> E4[404, not logged]
+    P -- yes --> A{access: who is it?}
+    A -- refused --> E5[401 and a challenge]
+    A -- forbidden --> E6[403]
+    A -- can't tell --> E7[503]
+    A -- allowed --> T[remove the token from the request]
+    T --> S{declared size within 256 KiB?}
+    S -- no --> E8[413]
+    S -- yes --> K[the person's SDK handler reads the body]
+```
+
+- `Host`, then `Origin`: 403 if not allowed. No `Origin` is fine: only
+  browsers send one.
+- The path: anything but `/mcp` is a 404, the one refusal not logged,
+  unless it is a `GET` of a document the auth mode publishes.
+- `access`: 401 with the mode's challenge for no good credential, 403
+  for someone not allowed, 503 when it can't tell.
+- The token is then removed from the request, and a body that declares
+  more than 256 KiB is a 413. The SDK's handler stops one that didn't
+  declare its size, and answers what isn't MCP (400, 405, 406, 415).
+
 Over HTTP, `src/http-access.ts` is that `access`: the auth mode, then
 the pool, then one handler per person over their source.
 
