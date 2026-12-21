@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 3 done, phase 4 built, in review
+Status: in progress; phases 0 to 4 done, phase 5 in progress
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -39,8 +39,8 @@ into a *principal* (a person) or a refusal:
 | --- | --- | --- |
 | `stdio` | yes | one person, local; no network, no login |
 | `oidc` | yes | an OAuth 2.1 resource server: verifies JWT access tokens from any standard OIDC provider (discovery and JWKS), serves the protected-resource metadata (RFC 9728) and the `401` challenge clients start from |
-| `tokens` | yes | one bearer token per person, from configuration: for a deployment behind a gateway that already authenticated the person and forwards a per-person token |
-| token store + CLI | next | tokens issued, listed and revoked with a CLI, kept hashed in SQLite, per device, with expiry and last use |
+| `tokens` | yes | bearer tokens, each one person's: made, listed and revoked with a CLI, kept as hashes in a tokens file. For clients that send a fixed header (Claude Code), or behind a gateway that forwards a per-person token |
+| token expiry and last use | next | what the tokens file leaves out; may move it to SQLite |
 | `trusted-header` | later | behind a login proxy that sets a user header, from listed addresses only |
 | introspection | later | providers whose access tokens are not JWTs (RFC 7662) |
 | web admin | later | after the CLI, with its own login |
@@ -284,7 +284,7 @@ a worker per person without touching the tools.
 
 ### Phase 4: a worker per person, and the principal map
 
-Status: built (#5), in review
+Status: done (#5)
 
 Still stdio, still no auth mode: a principal is chosen by
 configuration, so the machinery is built and proven before HTTP
@@ -345,7 +345,7 @@ Done means:
   one-person form;
 - mutation checks: removing each refusal or the sweep fails a test.
 
-Built (#5), in review. The main process never loads Actual's library
+Built (#5), reviewed, findings fixed. The main process never loads Actual's library
 (`src/process-boundary.test.ts` walks its imports). A worker starts in
 about 140 ms (fork to ready, macOS, Node 24.14 and 26.15 alike). Each
 mutation of a refusal, the pool's keying, the sweep, the read timeout,
@@ -370,25 +370,69 @@ separate OS user per worker (0007, Alternatives). The test reading a
 worker's environment from `/proc` runs on Linux only (`skipIf`); on
 macOS `fork.test.ts` checks the filter instead.
 
+### Phase 5: HTTP and tokens
+
+Status: in progress (#6)
+
+The first form several people share: one server, Streamable HTTP, a
+bearer token per person (or per device). stdio stays as it is.
+
+What it builds:
+
+- **The auth interface** (`src/auth/types.ts`): the request's headers
+  in; a principal's id, a refusal (a log code and the
+  `WWW-Authenticate` challenge to answer with) or "can't tell now"
+  out. `oidc` (phase 7) is another module behind it.
+- **The `tokens` mode** (`src/auth/tokens.ts`) over a **tokens file**
+  (`ACTUAL_TOKENS_FILE`, [0011](../decisions/0011-tokens-as-hashes-in-a-file.md)):
+  the SHA-256 of each token and the principal it is for, never a
+  token. Read again for each request, so a revoked token stops at
+  once, without a restart.
+- **A CLI** (`src/cli/`), the only way to administer tokens:
+  `token create <person>`, `token list`, `token revoke <id>`. No HTTP
+  endpoint makes, lists or revokes one.
+- **The HTTP transport** (`src/transport/http.ts`,
+  [0012](../decisions/0012-stateless-http-on-node-http.md)): one path,
+  `/mcp`, on `node:http`, with the SDK's handler. In order, each step
+  before anything later runs: Host, Origin, path, token, principal,
+  and only then the body, with a size limit.
+- **Configuration:** `ACTUAL_HTTP_PORT` serves HTTP instead of stdio;
+  it needs a principals file and a tokens file, and refuses
+  `ACTUAL_PRINCIPAL`, which is stdio's choice of person.
+
+Decided here, left open by earlier phases:
+
+- **Stateless is enough** (0006 left it open): the tools are read-only
+  and nothing is sent outside an answer.
+- **The line for one person** (`src/principals/turns.ts`): whether 8
+  waiting fits what clients send at once is measured with Claude Code.
+
+Done means:
+
+- unit tests, with fakes: the tokens file, the authenticator, the CLI,
+  the configuration's two transports, the pool after a stop;
+- end-to-end, over real HTTP with real workers, both protocol eras:
+  Ana's and Ben's tokens each reach only their own budget, both at
+  once; one person's reads take turns while the other's go on; a full
+  line answers `busy`;
+- refused with no worker started and no request to Actual: no token, a
+  malformed one, an unknown one, a revoked one, two `Authorization`
+  headers, a token for a person not served, a foreign Host or Origin;
+  a body over the limit is a 413;
+- a missing or bad token is a 401 with a challenge; a tokens file that
+  became unreadable is a 503, so a client can tell the two apart;
+- refuses to start: no tokens file, one with no tokens, a malformed
+  one, one hash twice, a token for a person the principals file
+  doesn't have;
+- no token in the log, the tokens file, or the answers;
+- Claude Code connects over HTTP with a header token, following the
+  README, for real; phase 3's and 4's stdio suites pass unchanged;
+- mutation checks: removing each refusal fails a test.
+
 ### After the first tool
 
 4. **A worker per person** and the principal map: phase 4, above.
-5. **HTTP and `tokens`.** With the SDK's v2 handler, 2025-era HTTP
-   clients get a stateless fallback (no sessions, `GET` and `DELETE`
-   answered 405, no HTTP+SSE): decide whether that is enough, or wire
-   sessions by hand, and check each client in scope against it
-   ([0006](../decisions/0006-mcp-sdk-v2.md), Consequences).
-   **A burst of requests for one person** meets the source's line
-   (`src/principals/turns.ts`, [0010](../decisions/0010-a-worker-per-read.md)):
-   reads run one at a time, each with its own worker and download;
-   up to 8 wait, in order, and a ninth is refused at once with `busy`;
-   the head of the line gets `timeout` only if the read ahead of it
-   holds the turn past `ACTUAL_READ_TIMEOUT_SECONDS`. So the last of 8
-   quick reads answers after all 8 downloads, never times out for the
-   queue's length, and one person can hold at most one worker. Decide
-   in this phase whether 8 fits the clients' concurrent calls (to be
-   measured) and whether the limit becomes a setting; other people's
-   reads are never in that line.
+5. **HTTP and `tokens`**: phase 5, above.
 6. **Packaging:** a Docker image on `node:26-slim`, non-root, production
    dependencies only, built by GitHub Actions on a version tag (never
    by hand) for amd64 and arm64, and pushed to GitHub's container
