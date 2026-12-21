@@ -10,7 +10,14 @@ import { request } from "node:http";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Client } from "@modelcontextprotocol/client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
 import { ENV } from "../../src/config.js";
 import { DEFAULT_MAX_WAITING } from "../../src/principals/worker-source.js";
@@ -344,6 +351,8 @@ describe("stopped in the middle of a read", () => {
     const other = await deployment(proxy.url);
     const token = await other.tokenFor("ana");
     const stopping = await startHttp({ ...other.env, TMPDIR: dir });
+    // Runs after a timeout too, when a `finally` never comes.
+    onTestFinished(() => void stopping.child.kill("SIGKILL"));
     const copies = async () =>
       (await readdir(dir)).filter((name) => name.startsWith(COPY_PREFIX));
     let worker: number | undefined;
@@ -397,6 +406,7 @@ describe("a log nobody reads", () => {
       env: { PATH: process.env.PATH ?? "", ...other.env },
       stdio: ["ignore", "ignore", log],
     });
+    onTestFinished(() => void child.kill("SIGKILL"));
     const exited = new Promise((resolve) => child.on("exit", resolve));
     const url = `http://127.0.0.1:${other.env[ENV.httpPort]}/mcp`;
     try {
