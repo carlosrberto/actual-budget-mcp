@@ -1,7 +1,7 @@
 # 0003. The Node floor is 22.14, the first with Node-API 10
 
 Date: 2026-12-21
-Status: accepted
+Status: superseded by [0008](0008-one-node-line.md)
 
 Supersedes the floor of [0002](0002-supported-node-versions.md)
 (22.12); the rest of 0002 stands.

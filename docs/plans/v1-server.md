@@ -365,7 +365,7 @@ macOS it can't, and `fork.test.ts` checks the filter instead.
    answered 405, no HTTP+SSE): decide whether that is enough, or wire
    sessions by hand, and check each client in scope against it
    ([0006](../decisions/0006-mcp-sdk-v2.md), Consequences).
-6. **Packaging:** a Docker image on `node:24-slim`, non-root, production
+6. **Packaging:** a Docker image on `node:26-slim`, non-root, production
    dependencies only, built by GitHub Actions on a version tag (never
    by hand) for amd64 and arm64, and pushed to GitHub's container
    registry with the exact and minor version as tags and no `latest`;

@@ -1,14 +1,11 @@
 // Which Node versions the server runs on: package.json's `engines`
-// (decisions 0002 and 0003), checked at startup. npm only warns on
-// `engines`, and on Node 22.12 or 22.13 Actual's SQLite driver crashes
-// the process with no message, so the server refuses first, saying why.
+// (decision 0008: one LTS line, the one the image runs), checked at
+// startup. npm only warns on `engines`, and on an older Node Actual's
+// SQLite driver can crash the process with no message, so the server
+// refuses first, saying why.
 
-/** The supported ranges, as `engines` lists them: `^22.14.0 || ^24.0.0 || ^26.0.0`. */
-export const SUPPORTED_NODE = [
-  { major: 22, minor: 14 },
-  { major: 24, minor: 0 },
-  { major: 26, minor: 0 },
-] as const;
+/** The supported ranges, as `engines` lists them: `^26.0.0`. */
+export const SUPPORTED_NODE = [{ major: 26, minor: 0 }] as const;
 
 export const ENGINES_NODE = SUPPORTED_NODE.map(
   ({ major, minor }) => `^${major}.${minor}.0`,
@@ -28,5 +25,5 @@ export function isSupportedNode(version: string): boolean {
 /** The refusal for an unsupported version, or null when it is supported. */
 export function nodeVersionProblem(version: string): string | null {
   if (isSupportedNode(version)) return null;
-  return `actual-budget-mcp needs Node ${ENGINES_NODE}; this is Node ${version}. On Node 22.12 and 22.13 Actual's SQLite driver crashes without a message (it needs Node-API 10, from 22.14).\n`;
+  return `actual-budget-mcp needs Node ${ENGINES_NODE}; this is Node ${version}. A Node version manager can install it; the repo's .node-version names the line.\n`;
 }

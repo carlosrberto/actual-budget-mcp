@@ -15,14 +15,12 @@ describe("the Node version check", () => {
   });
 
   it.each([
-    ["22.14.0", true],
-    ["22.24.0", true],
-    ["24.0.0", true],
+    ["26.0.0", true],
     ["26.15.1", true],
-    ["22.13.1", false],
-    ["22.12.0", false],
-    ["23.11.0", false],
-    ["25.0.0", false],
+    ["22.14.0", false],
+    ["24.14.0", false],
+    ["25.9.0", false],
+    ["27.0.0", false],
     ["28.0.0", false],
     ["garbage", false],
   ])("says %s is supported: %s", (version, supported) => {

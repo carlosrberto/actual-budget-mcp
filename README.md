@@ -22,8 +22,12 @@ never writes to it.
 
 - An Actual server, version **26.12 or later** (API keys are new in
   26.12), and an account on it. This server is tested with 26.12.0.
-- **Node** 22.14 or later on the 22 line, or 24, or 26
-  (`node --version`). On 22.12 and 22.13 it refuses to start.
+- **Node 26** (`node --version`); on any other line it refuses to
+  start. If your system has another Node, a version manager installs 26
+  beside it: the repo's `.node-version` names the line for fnm, mise,
+  nodenv and similar, and `package.json` pins it for Volta, so in this
+  folder `node` is 26. Step 4 records that Node's full path, so Claude
+  Code runs it wherever it starts.
 - **Claude Code** (these steps were checked with 2.1.353), and `git`
   and `jq`.
 

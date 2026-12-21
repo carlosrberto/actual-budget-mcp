@@ -15,16 +15,9 @@ concurrency:
 
 jobs:
   check:
-    name: lint, typecheck, test (node ${{ matrix.node }})
+    name: lint, typecheck, test
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        # Exactly the lines package.json's engines lists (decisions 0002
-        # and 0003): the lowest supported release, then each later LTS
-        # line.
-        node: ["22.14", "24", "26"]
     steps:
       # Pinned by commit; the comment names the release it was taken from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,7 +25,8 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          # The one supported line (decision 0008), as the repo names it.
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint

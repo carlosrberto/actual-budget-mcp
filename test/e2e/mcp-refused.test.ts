@@ -63,9 +63,9 @@ describe("a missing or malformed configuration", () => {
 
 describe("an unsupported Node", () => {
   it("is refused with the whole message on a piped stderr, before anything loads", () => {
-    // Node 22.12 as the version check sees it; the real one runs.
+    // Node 24.14 as the version check sees it; the real one runs.
     const pretend =
-      'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"22.12.0"})';
+      'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"24.14.0"})';
     const result = spawnSync(
       process.execPath,
       ["--import", pretend, context().serverEntry],
@@ -77,7 +77,7 @@ describe("an unsupported Node", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toMatch(
-      /^actual-budget-mcp needs Node .*this is Node 22\.12\.0\..*from 22\.14\)\.\n$/,
+      /^actual-budget-mcp needs Node \^26\.0\.0; this is Node 24\.14\.0\..*\.node-version.*\n$/,
     );
   });
 });

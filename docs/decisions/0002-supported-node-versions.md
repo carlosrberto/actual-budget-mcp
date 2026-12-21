@@ -1,7 +1,7 @@
 # 0002. Supported Node: the LTS lines from 22.12, each one tested
 
 Date: 2026-12-21
-Status: accepted
+Status: superseded by [0008](0008-one-node-line.md)
 Floor superseded by [0003](0003-node-floor-22-14.md): 22.14, not 22.12.
 
 Refines [0001](0001-typescript-on-node.md), which said "Node LTS (22

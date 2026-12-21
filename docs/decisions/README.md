@@ -41,9 +41,10 @@ revisit it.
 | # | decision |
 | --- | --- |
 | [0001](0001-typescript-on-node.md) | TypeScript on Node, with the official MCP SDK |
-| [0002](0002-supported-node-versions.md) | Supported Node: the LTS lines from 22.12, each one tested |
-| [0003](0003-node-floor-22-14.md) | The Node floor is 22.14, the first with Node-API 10 |
+| [0002](0002-supported-node-versions.md) | Supported Node: the LTS lines from 22.12, each one tested (superseded by 0008) |
+| [0003](0003-node-floor-22-14.md) | The Node floor is 22.14, the first with Node-API 10 (superseded by 0008) |
 | [0004](0004-opening-a-budget-never-writes.md) | Opening a budget never writes to it |
 | [0005](0005-per-person-api-keys-only.md) | A person's Actual credential is an API key scoped to their budgets |
 | [0006](0006-mcp-sdk-v2.md) | The MCP SDK is v2: `@modelcontextprotocol/server`, not `sdk` 1.x |
 | [0007](0007-a-worker-per-person.md) | A worker process per person, which reads its own credential |
+| [0008](0008-one-node-line.md) | One supported Node line, 26; replaces 0002 and 0003 |
