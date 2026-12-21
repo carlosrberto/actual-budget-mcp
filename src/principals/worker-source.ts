@@ -87,8 +87,11 @@ interface Running {
 }
 
 const DEFAULT_STOP_GRACE_MS = 2000;
-/** Enough for a person's client asking a few things at once. */
-const DEFAULT_MAX_WAITING = 8;
+/**
+ * Claude Code 2.1.354 was measured sending more calls at once than one
+ * running and 8 waiting: this leaves room for two such clients.
+ */
+export const DEFAULT_MAX_WAITING = 20;
 
 function failureOf(running: Running): ActualError {
   return new ActualError(

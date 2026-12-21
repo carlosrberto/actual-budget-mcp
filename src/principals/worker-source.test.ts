@@ -14,7 +14,11 @@ import { budgetAccess } from "../tools/budget-access.js";
 import type { WorkerHandle } from "./fork.js";
 import type { ToWorker, WorkerSpec } from "./protocol.js";
 import { createWorkerLoop } from "./worker-loop.js";
-import { createWorkerSource, type WorkerSource } from "./worker-source.js";
+import {
+  createWorkerSource,
+  DEFAULT_MAX_WAITING,
+  type WorkerSource,
+} from "./worker-source.js";
 
 const KEY = `actual_${"S".repeat(43)}`;
 const SPEC: WorkerSpec = {
@@ -323,7 +327,9 @@ describe("one read at a time per person", () => {
   it("refuses an open past the line's limit, at once", async () => {
     const { source } = setup();
     const first = await opened(source);
-    const waiting = Array.from({ length: 8 }, () => source.open());
+    const waiting = Array.from({ length: DEFAULT_MAX_WAITING }, () =>
+      source.open(),
+    );
     for (const open of waiting) open.catch(() => undefined);
     const { error } = await settle(source.open());
     expect(error).toMatchObject({ code: "busy" });
