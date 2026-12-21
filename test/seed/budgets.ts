@@ -98,6 +98,16 @@ export const ANA: SeedBudget = {
       transferTo: "checking",
       notes: "Emptying the wallet",
     },
+    // Found after closing: a closed account that holds -5.00, so the
+    // totals' closed-account filters change the numbers.
+    {
+      account: "wallet",
+      date: "2026-09-20",
+      amount: -500,
+      payee: "Corner Market",
+      category: "groceries",
+      afterClose: true,
+    },
     // October.
     {
       account: "checking",
@@ -271,7 +281,8 @@ export const ANA_EXPECTED = {
       balance: 1102575,
     },
     // 4000 - 1999 - 2001
-    { name: "Old Cash Wallet", offBudget: false, closed: true, balance: 0 },
+    // 4000 - 1999 - 2001 - 500 (after closing)
+    { name: "Old Cash Wallet", offBudget: false, closed: true, balance: -500 },
     // 100000 + 50000 (from checking)
     {
       name: "Rainy Day Savings",
@@ -293,7 +304,9 @@ export const ANA_EXPECTED = {
   },
   /**
    * The sidebar's totals. The only split's children add up to its
-   * parent, so they equal the sums of the balances above.
+   * parent, so they equal the sums of the balances above. The closed
+   * wallet's -500 is in `closed` only: counted in the others, on
+   * budget would be 546041 and all 1648616.
    */
   totals: {
     // 401040 + 150000 - 4499
@@ -301,13 +314,13 @@ export const ANA_EXPECTED = {
     offBudget: 1102575,
     // 546541 + 1102575
     all: 1649116,
-    closed: 0,
+    closed: -500,
   },
   /** The balances as Actual's app writes them: euros, "dot-comma", after. */
   formatted: {
     "Everyday Checking": "4.010,40\u202F€",
     "Index Fund Brokerage": "11.025,75\u202F€",
-    "Old Cash Wallet": "0,00\u202F€",
+    "Old Cash Wallet": "-5,00\u202F€",
     "Rainy Day Savings": "1.500,00\u202F€",
     "Travel Card": "-44,99\u202F€",
   },

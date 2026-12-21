@@ -61,6 +61,12 @@ export interface SeedTransaction {
    * way most of a real budget's changes are stored.
    */
   readonly afterUpload?: true;
+  /**
+   * Added after the account is closed (`closeAtEnd`), which Actual's
+   * API allows: a closed account can then hold money, so leaving
+   * closed accounts out of a total changes it.
+   */
+  readonly afterClose?: true;
 }
 
 /**

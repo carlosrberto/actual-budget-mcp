@@ -3,6 +3,7 @@
 // and the 2026-07-28 protocol era, which serveStdio also serves.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TOOLS } from "../../src/tools/index.js";
 import { BEN_EXPECTED } from "../seed/budgets.js";
 import { context } from "./helpers.js";
 import {
@@ -69,7 +70,7 @@ describe("over the 2025 protocol, as today's clients connect", () => {
     });
     expect(result.isError).toBeFalsy();
     expectBensAnswer(result.structuredContent as Answer);
-    expect(server.transportErrors).toEqual([]);
+    expect(server.stdoutProblems()).toEqual([]);
     const secrets = [ben.apiKey, ben.encryptionPassword ?? "unset"];
     expect(
       leakedSecrets(`${server.stderr()}\n${JSON.stringify(result)}`, secrets),
@@ -89,13 +90,13 @@ describe("over the 2026-07-28 protocol", () => {
   it("negotiates it, and answers the same", async () => {
     expect(server.client.getNegotiatedProtocolVersion()).toBe("2026-07-28");
     const { tools } = await server.client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["list_accounts"]);
+    expect(tools.map((tool) => tool.name)).toEqual(TOOLS.map((t) => t.name));
     const result = await server.client.callTool({
       name: "list_accounts",
       arguments: {},
     });
     expect(result.isError).toBeFalsy();
     expectBensAnswer(result.structuredContent as Answer);
-    expect(server.transportErrors).toEqual([]);
+    expect(server.stdoutProblems()).toEqual([]);
   });
 });

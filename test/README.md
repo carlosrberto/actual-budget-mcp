@@ -25,10 +25,13 @@ runs the unit tests only, without Docker.
   process, and the adapter lets a process serve one connection only, so
   a test that needs another person or credential is another file.
 - `e2e/mcp-*.test.ts` run the compiled server as a child process and
-  drive it with the MCP SDK's own client over stdio (`e2e/mcp.ts`):
+  drive it with the MCP SDK's own client over its stdio (`e2e/mcp.ts`):
   configuration in its environment, its stderr kept to check the log,
-  anything on its stdout that isn't MCP reported as a transport error.
-  Each server is its own process, so one file can start several.
+  and its stdout read raw, so every line is checked to be a JSON-RPC
+  message (the SDK's own stdio transport skips a line that isn't
+  JSON). Each server is its own process, so one file can start
+  several. `mcp-stop.test.ts` stops servers mid-read (signals,
+  SIGKILL) with their own `TMPDIR` to watch the budget's copy.
 
 ## Actual runs as in production
 

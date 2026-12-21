@@ -8,5 +8,11 @@ import type { Tool } from "./types.js";
 export const TOOLS: readonly Tool[] = [listAccounts];
 
 export { budgetAccess } from "./budget-access.js";
-export type { BudgetAccess, Tool, ToolContext, ToolHints } from "./types.js";
+export type {
+  BudgetAccess,
+  BudgetView,
+  Tool,
+  ToolContext,
+  ToolHints,
+} from "./types.js";
 export { ToolFailure } from "./types.js";

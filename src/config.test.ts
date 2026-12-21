@@ -40,10 +40,19 @@ describe("connectionFromEnv", () => {
     },
   );
 
-  it("refuses an encryption password that is set but empty", () => {
+  it.each([
+    ["empty", ""],
+    ["blank", " \t "],
+  ])("refuses an encryption password that is set but %s", (_, value) => {
     expect(() =>
-      connectionFromEnv({ ...FULL, [ENV.encryptionPassword]: "" }),
+      connectionFromEnv({ ...FULL, [ENV.encryptionPassword]: value }),
     ).toThrow(ConfigError);
+  });
+
+  it("keeps spaces inside an encryption password as they are", () => {
+    expect(
+      connectionFromEnv({ ...FULL, [ENV.encryptionPassword]: " two words " }),
+    ).toMatchObject({ encryptionPassword: " two words " });
   });
 });
 

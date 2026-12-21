@@ -2,9 +2,12 @@
 // accounts list in Actual's sidebar shows them (26.12.0,
 // packages/desktop-client/src/components/sidebar/Accounts.tsx): on-
 // budget accounts, then off-budget ones, then, folded away, the closed
-// ones; each with its balance, and the "All accounts", "On budget",
-// "Off budget" and "Closed accounts" totals. The order within each is
-// the adapter's, which is Actual's (`sort_order`, then name).
+// ones; each with its balance, and the sidebar's "All accounts", "On
+// budget" and "Off budget" totals. The closed accounts' total is the
+// app's too, but shown on its mobile accounts page
+// (mobile/accounts/AccountsPage.tsx), not in the sidebar, where
+// "Closed accounts" is a heading with no balance. The order within each
+// is the adapter's, which is Actual's (`sort_order`, then name).
 //
 // Closed accounts are left out unless asked for, as the sidebar folds
 // them away, and the answer says how many were left out and why.

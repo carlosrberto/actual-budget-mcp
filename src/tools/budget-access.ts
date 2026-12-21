@@ -5,16 +5,26 @@
 // stale. The adapter holds one reader at a time, hence the queue.
 
 import type { BudgetReader, BudgetSource } from "../actual/index.js";
-import type { BudgetAccess } from "./types.js";
+import type { BudgetAccess, BudgetView } from "./types.js";
+
+/** The reader's reads only, so a tool can't close what it was lent. */
+function viewOf(reader: BudgetReader): BudgetView {
+  return {
+    accounts: () => reader.accounts(),
+    accountTotals: () => reader.accountTotals(),
+    format: () => reader.format(),
+    transactions: (range) => reader.transactions(range),
+  };
+}
 
 export function budgetAccess(source: BudgetSource): BudgetAccess {
   let queue: Promise<unknown> = Promise.resolve();
   return {
-    read<T>(use: (reader: BudgetReader) => Promise<T>): Promise<T> {
+    read<T>(use: (budget: BudgetView) => Promise<T>): Promise<T> {
       const run = async () => {
         const reader = await source.open();
         try {
-          return await use(reader);
+          return await use(viewOf(reader));
         } finally {
           await reader.close();
         }

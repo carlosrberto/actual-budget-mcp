@@ -228,13 +228,16 @@ seed.
 
 Done: the end-to-end test passes through real MCP.
 
-Built (#3): the MCP SDK is v2
+Built (#3), reviewed, findings fixed: the MCP SDK is v2
 ([0006](../decisions/0006-mcp-sdk-v2.md)). Each call opens a fresh
 copy of the budget, so answers are current. Balances are the app's
 (splits as their parent); the totals are the app's sidebar totals,
 which count split children, so they can differ from the sum of the
 balances (Ben's seed pins it). Closed accounts are left out unless
-asked for, and the answer says so. Amounts are integer cents plus the
+asked for, and the answer says so; the closed wallet holds money, so
+the totals' closed filters are pinned. A signal or a crash removes the
+budget's local copy before the exit, even mid-read, and each start
+sweeps copies a killed run left. Amounts are integer cents plus the
 app's own formatting of them (currency, number format, symbol position;
 the seed has a budget in euros and one in yen). Account groups (new in
 26.12) are left out: the app's sidebar doesn't show them yet.
@@ -258,7 +261,11 @@ a worker per person without touching the tools.
 
 4. **A worker per person** and the principal map, with the isolation
    tests.
-5. **HTTP and `tokens`.**
+5. **HTTP and `tokens`.** With the SDK's v2 handler, 2025-era HTTP
+   clients get a stateless fallback (no sessions, `GET` and `DELETE`
+   answered 405, no HTTP+SSE): decide whether that is enough, or wire
+   sessions by hand, and check each client in scope against it
+   ([0006](../decisions/0006-mcp-sdk-v2.md), Consequences).
 6. **Packaging:** a Docker image on `node:24-slim`, non-root, production
    dependencies only, built by GitHub Actions on a version tag (never
    by hand) for amd64 and arm64, and pushed to GitHub's container

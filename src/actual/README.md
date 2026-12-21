@@ -33,6 +33,12 @@ table, copied because the library doesn't export it, and checked
 against the installed library by its test. Neither imports the
 library, so the tools import `format.ts` directly.
 
+`copies.ts` makes each open's private temporary directory (owner-only,
+a fixed prefix, a marker naming the process) and sweeps the ones a
+killed run left: only directories it can prove it made, whose process
+is gone. `BudgetSource.dispose()` removes the copy at once, even
+mid-read, for a process about to exit on a signal or a crash.
+
 `local.ts` implements it in the current process with
 `createLocalBudgetSource(connection)`. Actual's library keeps one
 server, one token and one open budget per process, so a process gets

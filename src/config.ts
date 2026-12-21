@@ -35,9 +35,10 @@ export function connectionFromEnv(
   const syncId = required(ENV.syncId);
   // Optional, but set and empty is a mistake, not "no encryption".
   const encryptionPassword = env[ENV.encryptionPassword];
-  if (encryptionPassword !== undefined && encryptionPassword === "") {
+  // Only checked, never trimmed: spaces may be part of a password.
+  if (encryptionPassword !== undefined && encryptionPassword.trim() === "") {
     throw new ConfigError(
-      `${ENV.encryptionPassword} is set but empty; unset it for a budget without end-to-end encryption.`,
+      `${ENV.encryptionPassword} is set but empty or blank; unset it for a budget without end-to-end encryption.`,
     );
   }
   return {

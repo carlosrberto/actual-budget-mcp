@@ -1,43 +1,54 @@
-// The MCP server built from the registry, driven by the SDK's own
-// client over its in-memory transport, with a fake budget: how tools
-// are listed, called, refused and logged. The end-to-end tests do the
-// same over stdio against a real Actual.
+// The MCP server built from a registry, driven by the SDK's own client
+// over its in-memory transport. The tools are this test's own fakes,
+// so nothing here changes when a real tool is added; the real tools
+// are checked in tools/index.test.ts and end to end.
 
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
-import { ActualError } from "../actual/errors.js";
-import { budgetFormatFromPrefs } from "../actual/format.js";
-import type { BudgetReader } from "../actual/index.js";
+import * as z from "zod";
 import type { LogEntry } from "../log/index.js";
-import { TOOLS } from "../tools/index.js";
-import type { BudgetAccess } from "../tools/types.js";
+import { defineTool } from "../tools/define-tool.js";
+import { type Tool, ToolFailure } from "../tools/types.js";
 import { createMcpServer } from "./mcp-server.js";
 
-const reader = {
-  accounts: async () => [
-    {
-      id: "a1",
-      name: "Checking",
-      offBudget: false,
-      closed: false,
-      balance: 1050,
-    },
-  ],
-  accountTotals: async () => ({
-    all: 1050,
-    onBudget: 1050,
-    offBudget: 0,
-    closed: 0,
-  }),
-  format: async () => budgetFormatFromPrefs({ defaultCurrencyCode: "GBP" }),
-} as unknown as BudgetReader;
+const HINTS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
 
-const working: BudgetAccess = { read: (use) => use(reader) };
-const refusing: BudgetAccess = {
-  read: async () => {
-    throw new ActualError("auth-failed");
+const output = z.strictObject({ value: z.int() });
+
+/** A tool whose `run` is the test's; built as real tools are. */
+function fake(name: string, run: (input: { n: number }) => Promise<unknown>) {
+  return defineTool({
+    name,
+    title: `Fake ${name}`,
+    description: `The ${name} fake.`,
+    input: z.strictObject({ n: z.int().default(1) }),
+    output,
+    hints: HINTS,
+    run: run as (input: { n: number }) => Promise<{ value: number }>,
+  });
+}
+
+/** A registry Tool that throws past defineTool's mapping. */
+const raw: Tool = {
+  ...fake("raw", async () => ({ value: 0 })),
+  run: async () => {
+    throw new Error("/a/path/with secret words");
   },
 };
+
+const TOOLS: readonly Tool[] = [
+  fake("echo", async ({ n }) => ({ value: n })),
+  fake("refuses", async () => {
+    throw new ToolFailure("not-found", "The budget has no such item.");
+  }),
+  fake("breaks_schema", async () => ({ value: 1.5 })),
+  raw,
+];
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -45,14 +56,14 @@ afterEach(async () => {
   close = undefined;
 });
 
-async function connect(budget: BudgetAccess) {
+async function connect() {
   const logged: LogEntry[] = [];
   let tick = 0;
   const server = createMcpServer({
     name: "test",
     version: "0.0.0",
     tools: TOOLS,
-    context: { budget },
+    context: { budget: { read: async () => undefined as never } },
     log: { write: (entry) => logged.push(entry) },
     clock: () => (tick += 7),
   });
@@ -68,46 +79,41 @@ async function connect(budget: BudgetAccess) {
 }
 
 describe("tools/list", () => {
-  it("lists list_accounts as read-only, with strict input and an output schema", async () => {
-    const { client } = await connect(working);
+  it("lists every tool of the registry given, with its title, hints and schemas", async () => {
+    const { client } = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["list_accounts"]);
-    const [tool] = tools;
-    expect(tool?.annotations).toMatchObject({
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
-    expect(tool?.inputSchema).toMatchObject({
-      type: "object",
-      additionalProperties: false,
-      properties: { includeClosed: { type: "boolean" } },
-    });
-    expect(tool?.inputSchema.required ?? []).toEqual([]);
-    expect(tool?.outputSchema).toMatchObject({ type: "object" });
+    expect(tools.map((tool) => tool.name)).toEqual(TOOLS.map((t) => t.name));
+    for (const tool of tools) {
+      expect(tool.title).toBe(`Fake ${tool.name}`);
+      expect(tool.annotations).toMatchObject(HINTS);
+      expect(tool.inputSchema).toMatchObject({
+        type: "object",
+        additionalProperties: false,
+        properties: { n: { type: "integer" } },
+      });
+      expect(tool.outputSchema).toMatchObject({
+        type: "object",
+        properties: { value: { type: "integer" } },
+      });
+    }
   });
 });
 
 describe("tools/call", () => {
-  it("answers with structured content and the same JSON as text, and logs no argument", async () => {
-    const { client, logged } = await connect(working);
+  it("answers with structured content and the same JSON as text, logging no argument", async () => {
+    const { client, logged } = await connect();
     const result = await client.callTool({
-      name: "list_accounts",
-      arguments: { includeClosed: false },
+      name: "echo",
+      arguments: { n: 41 },
     });
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toMatchObject({
-      accounts: [{ id: "a1", balance: { cents: 1050, formatted: "£10.50" } }],
-    });
-    expect(result.content).toEqual([
-      { type: "text", text: JSON.stringify(result.structuredContent) },
-    ]);
+    expect(result.structuredContent).toEqual({ value: 41 });
+    expect(result.content).toEqual([{ type: "text", text: '{"value":41}' }]);
     expect(logged).toEqual([
       {
         level: "info",
         event: "tool",
-        tool: "list_accounts",
+        tool: "echo",
         outcome: "ok",
         durationMs: 7,
       },
@@ -115,37 +121,64 @@ describe("tools/call", () => {
   });
 
   it.each([
-    ["an unknown argument", { accountId: "a1" }],
-    ["a wrong type", { includeClosed: "yes" }],
+    ["an unknown argument", { n: 1, other: true }],
+    ["a wrong type", { n: "one" }],
   ])("answers %s with an error, not an empty result", async (_, args) => {
-    const { client } = await connect(working);
+    const { client } = await connect();
+    const result = await client.callTool({ name: "echo", arguments: args });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toBeUndefined();
+  });
+
+  it("answers a ToolFailure with its code and message, and logs the code", async () => {
+    const { client, logged } = await connect();
+    const result = await client.callTool({ name: "refuses", arguments: {} });
+    expect(result).toMatchObject({
+      isError: true,
+      content: [
+        { type: "text", text: "not-found: The budget has no such item." },
+      ],
+    });
+    expect(logged).toEqual([
+      expect.objectContaining({
+        tool: "refuses",
+        outcome: "failed",
+        code: "not-found",
+      }),
+    ]);
+  });
+
+  it("answers anything else a tool throws with one fixed failure, never its message", async () => {
+    const { client, logged } = await connect();
+    const result = await client.callTool({ name: "raw", arguments: {} });
+    expect(result).toMatchObject({
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: "internal-error: The tool failed unexpectedly.",
+        },
+      ],
+    });
+    expect(JSON.stringify(result)).not.toContain("secret");
+    expect(JSON.stringify(logged)).not.toContain("secret");
+    expect(logged).toEqual([
+      expect.objectContaining({ outcome: "failed", code: "internal-error" }),
+    ]);
+  });
+
+  it("refuses an answer that doesn't match the tool's output schema", async () => {
+    const { client } = await connect();
     const result = await client.callTool({
-      name: "list_accounts",
-      arguments: args,
+      name: "breaks_schema",
+      arguments: {},
     });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("answers an adapter refusal with its code and fixed message, and logs the code", async () => {
-    const { client, logged } = await connect(refusing);
-    const result = await client.callTool({
-      name: "list_accounts",
-      arguments: {},
-    });
-    expect(result).toMatchObject({
-      isError: true,
-      content: [
-        { type: "text", text: "auth-failed: Actual refused the credential." },
-      ],
-    });
-    expect(logged).toEqual([
-      expect.objectContaining({ outcome: "failed", code: "auth-failed" }),
-    ]);
-  });
-
   it("refuses an unknown tool", async () => {
-    const { client } = await connect(working);
+    const { client } = await connect();
     await expect(
       client.callTool({ name: "delete_budget", arguments: {} }),
     ).rejects.toThrow();

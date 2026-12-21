@@ -10,6 +10,7 @@ function fakeSource() {
   let open = 0;
   let opened = 0;
   const source: BudgetSource = {
+    dispose: () => undefined,
     async open() {
       if (open > 0) throw new Error("two readers open at once");
       open += 1;
@@ -28,6 +29,19 @@ function fakeSource() {
 }
 
 describe("budgetAccess", () => {
+  it("lends the tool the reads only, not close", async () => {
+    const { source } = fakeSource();
+    const keys = await budgetAccess(source).read(async (budget) =>
+      Object.keys(budget).sort(),
+    );
+    expect(keys).toEqual([
+      "accountTotals",
+      "accounts",
+      "format",
+      "transactions",
+    ]);
+  });
+
   it("runs concurrent reads one after another, each with its own open and close", async () => {
     const { source, events } = fakeSource();
     const access = budgetAccess(source);
@@ -66,6 +80,7 @@ describe("budgetAccess", () => {
   it("passes on a failed open, and serves the next", async () => {
     let calls = 0;
     const source: BudgetSource = {
+      dispose: () => undefined,
       async open() {
         calls += 1;
         if (calls === 1) throw new Error("open failed");

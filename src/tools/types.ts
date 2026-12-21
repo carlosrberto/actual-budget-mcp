@@ -7,6 +7,9 @@
 import type * as z from "zod";
 import type { BudgetReader } from "../actual/index.js";
 
+/** What a tool may do with an open budget: read it. Closing is not its job. */
+export type BudgetView = Omit<BudgetReader, "close">;
+
 /**
  * One person's budget, for the length of one read. `read` opens the
  * budget, runs `use` on it, and closes it, whatever `use` does; reads
@@ -14,7 +17,7 @@ import type { BudgetReader } from "../actual/index.js";
  * process behind the same interface.
  */
 export interface BudgetAccess {
-  read<T>(use: (reader: BudgetReader) => Promise<T>): Promise<T>;
+  read<T>(use: (budget: BudgetView) => Promise<T>): Promise<T>;
 }
 
 /** What every tool's `run` is given. */

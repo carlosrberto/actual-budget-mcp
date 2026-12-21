@@ -47,8 +47,10 @@ export interface Account {
 }
 
 /**
- * The account totals Actual's app shows in its sidebar (`bindings.ts`
- * in its web build, 26.12.0), integer cents. Each one is the app's own
+ * The account totals Actual's app shows (`bindings.ts` in its web
+ * build, 26.12.0), integer cents: the first three in its sidebar, the
+ * closed one on its mobile accounts page (the sidebar's "Closed
+ * accounts" is a heading with no balance). Each one is the app's own
  * query, which, unlike an account's balance, reads splits inlined: a
  * split counts as its children. So a total differs from the sum of the
  * balances by exactly the splits whose children don't add up to their
@@ -61,7 +63,7 @@ export interface AccountTotals {
   readonly onBudget: number;
   /** Open, off-budget accounts ("Off budget"). */
   readonly offBudget: number;
-  /** Closed accounts ("Closed accounts"). */
+  /** Closed accounts (`closedAccountBalance`, on the mobile accounts page). */
   readonly closed: number;
 }
 
@@ -148,4 +150,11 @@ export interface BudgetReader {
  */
 export interface BudgetSource {
   open(): Promise<BudgetReader>;
+  /**
+   * Ends the source for good, at once, for a process about to exit: the
+   * local copy of an open in progress or open now is removed, even mid-
+   * read (that read then fails), and a later `open` is refused.
+   * Synchronous, so nothing runs between it and the exit.
+   */
+  dispose(): void;
 }

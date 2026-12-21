@@ -15,8 +15,9 @@
 // - The user token lives in an in-memory store (`persist: false`), but
 //   loading a budget saves it as the budget's `userId` pref, in
 //   `metadata.json` under `dataDir`. So each open uses a fresh private
-//   temporary directory (mode 0700), removed on close and on a failed
-//   open, and the token is cleared from memory once the budget is open.
+//   temporary directory (mode 0700, copies.ts), removed on close, on a
+//   failed open and on `dispose`, and the token is cleared from memory
+//   once the budget is open.
 // - `downloadBudget(syncId, { password })` lists the files the token
 //   can reach (`/sync/list-user-files`, which the server filters by an
 //   API key's budgets), downloads the one with that `groupId`, loads
@@ -59,7 +60,8 @@
 // - `preferences/get` (`getSyncedPrefs`) answers the budget's synced
 //   prefs, every row of its `preferences` table, as ids to strings:
 //   what the app's `useSyncedPref` reads for formatting (format.ts).
-// - The sidebar totals, from the app's web build
+// - The app's account totals (the sidebar's three, and the mobile
+//   accounts page's closed one), from the app's web build
 //   (packages/desktop-client/src/spreadsheet/bindings.ts, v26.12.0):
 //   `allAccountBalance` filters `account.closed: false`,
 //   `onBudgetAccountBalance` and `offBudgetAccountBalance` add
@@ -68,10 +70,9 @@
 //   (`execTransactions` in dist/index.js), so they count split
 //   children, where an account's balance counts the parent.
 
-import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import * as api from "@actual-app/api";
+import { makeCopyDir, removeCopyDir } from "./copies.js";
 import { ActualError, toOpenError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
 import type {
@@ -176,19 +177,30 @@ class LocalBudgetSource implements BudgetSource {
   readonly #connection: ActualConnection;
   readonly #tempRoot: string;
   #busy = false;
+  #disposed = false;
+  /** The copy of the open in progress or open now, if any. */
+  #dataDir: string | undefined;
 
   constructor(connection: ActualConnection, tempRoot: string) {
     this.#connection = connection;
     this.#tempRoot = tempRoot;
   }
 
+  dispose(): void {
+    this.#disposed = true;
+    if (this.#dataDir !== undefined) removeCopyDir(this.#dataDir);
+    this.#dataDir = undefined;
+  }
+
   async open(): Promise<BudgetReader> {
+    if (this.#disposed) throw new ActualError("closed");
     if (this.#busy) throw new ActualError("already-open");
     this.#busy = true;
     let dataDir: string | undefined;
     let library: Library | undefined;
     try {
-      dataDir = await mkdtemp(join(this.#tempRoot, "actual-budget-mcp-"));
+      dataDir = makeCopyDir(this.#tempRoot);
+      this.#dataDir = dataDir;
       const { serverUrl, credential, syncId, encryptionPassword } =
         this.#connection;
       library = await api.init({
@@ -217,12 +229,16 @@ class LocalBudgetSource implements BudgetSource {
         opening = false;
       }
       await lib.send("subscribe-set-token", { token: "" });
+      // Disposed during the download: the copy is gone already.
+      if (this.#disposed) throw new ActualError("closed");
       return new LocalBudgetReader(lib, dataDir, () => {
+        this.#dataDir = undefined;
         this.#busy = false;
       });
     } catch (thrown) {
       const error = toOpenError(thrown);
       await cleanUp(library, dataDir);
+      this.#dataDir = undefined;
       this.#busy = false;
       throw error;
     }
@@ -240,9 +256,7 @@ async function cleanUp(
       .catch(() => undefined);
     await library.send("close-budget").catch(() => undefined);
   }
-  if (dataDir !== undefined) {
-    await rm(dataDir, { recursive: true, force: true }).catch(() => undefined);
-  }
+  if (dataDir !== undefined) removeCopyDir(dataDir);
 }
 
 class LocalBudgetReader implements BudgetReader {

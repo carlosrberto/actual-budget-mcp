@@ -164,7 +164,7 @@ describe("Ana's transactions", () => {
       end: "2026-09-30",
     });
     expect(rows.map((row) => row.amount).sort((a, b) => a - b)).toEqual([
-      -2001, -1999, 4000,
+      -2001, -1999, -500, 4000,
     ]);
   });
 

@@ -1,29 +1,107 @@
 // Runs the built server as a child process and connects the MCP SDK's
-// own client to it over stdio, as Claude Code would: the server gets
-// its configuration from environment variables, and its stderr is kept
-// so a test can read the log.
+// own client to it over the child's stdio, as Claude Code would: the
+// server gets its configuration from environment variables, and its
+// stdout and stderr are both kept, raw, for the test to check.
 //
-// Read in @modelcontextprotocol/client 2.6.0 (dist/stdio.mjs):
-// `StdioClientTransport` spawns `command` with `args`, an environment
-// made of a few inherited variables (HOME, PATH, ...) plus `env`, and
-// `stderr: "pipe"` exposes the child's stderr as a stream. Each line on
-// the child's stdout is parsed as a JSON-RPC message; a line that
-// isn't one reaches the transport's `onerror`, which is how a test
-// sees anything but MCP on stdout.
+// The transport is this file's, not the SDK's StdioClientTransport:
+// that one's `ReadBuffer` (client 2.6.0, dist/src-*.mjs) skips a
+// stdout line that isn't JSON (`if (error instanceof SyntaxError)
+// continue;`), so a stray print from the server or a dependency would
+// go unseen. Here every line the server writes is kept as it came, and
+// `stdoutProblems` lists each one that isn't a JSON-RPC message. The
+// framing is the SDK's: one JSON message per line, `\n`-terminated.
 
-import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { type ChildProcess, spawn } from "node:child_process";
+import {
+  Client,
+  isJSONRPCErrorResponse,
+  isJSONRPCNotification,
+  isJSONRPCRequest,
+  isJSONRPCResponse,
+  type JSONRPCMessage,
+  type Transport,
+} from "@modelcontextprotocol/client";
 import { ENV } from "../../src/config.js";
 import type { SeededPerson } from "../global-setup.js";
 import { context } from "./helpers.js";
 
 export interface RunningServer {
   readonly client: Client;
+  readonly child: ChildProcess;
   /** What the server wrote on stderr so far. */
   stderr(): string;
-  /** Anything the client could not read as MCP on the server's stdout. */
-  readonly transportErrors: Error[];
+  /** Every line the server wrote on stdout so far, as written. */
+  stdoutLines(): readonly string[];
+  /** The stdout lines that aren't JSON-RPC messages, by index: none, ever. */
+  stdoutProblems(): readonly string[];
+  /** Resolves with the exit code (or null on a signal) once the child exits. */
+  readonly exited: Promise<number | null>;
   close(): Promise<void>;
+}
+
+function isJsonRpc(value: unknown): boolean {
+  const message = value as JSONRPCMessage;
+  return (
+    isJSONRPCRequest(message) ||
+    isJSONRPCNotification(message) ||
+    isJSONRPCResponse(message) ||
+    isJSONRPCErrorResponse(message)
+  );
+}
+
+/** A Transport over a child process's stdio that keeps its raw stdout. */
+class RawStdioTransport implements Transport {
+  onclose?: () => void;
+  onerror?: (error: Error) => void;
+  onmessage?: (message: JSONRPCMessage) => void;
+  readonly lines: string[] = [];
+  readonly problems: string[] = [];
+  #pending = "";
+
+  constructor(readonly child: ChildProcess) {}
+
+  async start(): Promise<void> {
+    this.child.stdout?.setEncoding("utf8");
+    this.child.stdout?.on("data", (chunk: string) => {
+      this.#pending += chunk;
+      let end = this.#pending.indexOf("\n");
+      while (end >= 0) {
+        this.#line(this.#pending.slice(0, end));
+        this.#pending = this.#pending.slice(end + 1);
+        end = this.#pending.indexOf("\n");
+      }
+    });
+    this.child.on("close", () => {
+      if (this.#pending !== "") this.#line(this.#pending);
+      this.#pending = "";
+      this.onclose?.();
+    });
+  }
+
+  #line(raw: string): void {
+    this.lines.push(raw);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      this.problems.push(`line ${this.lines.length}: not JSON`);
+      return;
+    }
+    if (!isJsonRpc(parsed)) {
+      this.problems.push(`line ${this.lines.length}: not JSON-RPC`);
+      return;
+    }
+    this.onmessage?.(parsed as JSONRPCMessage);
+  }
+
+  async send(message: JSONRPCMessage): Promise<void> {
+    this.child.stdin?.write(`${JSON.stringify(message)}\n`);
+  }
+
+  async close(): Promise<void> {
+    // As an MCP client stops a stdio server: end its stdin.
+    this.child.stdin?.end();
+  }
 }
 
 /** The server's environment for a person: their key, budget and password. */
@@ -42,37 +120,43 @@ export function envFor(
   };
 }
 
+/** Starts the server with `env` (plus PATH and NODE_ENV) and connects. */
 export async function startServer(
   env: Record<string, string>,
   options: { readonly modern?: boolean } = {},
 ): Promise<RunningServer> {
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [context().serverEntry],
+  const child = spawn(process.execPath, [context().serverEntry], {
     // As a deployment runs Actual's library (test/README.md).
-    env: { NODE_ENV: "production", ...env },
-    stderr: "pipe",
+    env: { PATH: process.env.PATH ?? "", NODE_ENV: "production", ...env },
+    stdio: ["pipe", "pipe", "pipe"],
   });
   let stderr = "";
-  transport.stderr?.on("data", (chunk: Buffer) => {
-    stderr += chunk.toString("utf8");
+  child.stderr?.setEncoding("utf8");
+  child.stderr?.on("data", (chunk: string) => {
+    stderr += chunk;
   });
-  const transportErrors: Error[] = [];
+  const exited = new Promise<number | null>((resolve) => {
+    child.on("close", (code) => resolve(code));
+  });
+  const transport = new RawStdioTransport(child);
   const client = new Client(
     { name: "e2e", version: "0.0.0" },
     options.modern
       ? { versionNegotiation: { mode: { pin: "2026-07-28" } } }
       : {},
   );
-  client.onerror = (error) => {
-    transportErrors.push(error);
-  };
   await client.connect(transport);
   return {
     client,
+    child,
     stderr: () => stderr,
-    transportErrors,
-    close: () => client.close(),
+    stdoutLines: () => transport.lines,
+    stdoutProblems: () => transport.problems,
+    exited,
+    close: async () => {
+      await client.close();
+      await exited;
+    },
   };
 }
 

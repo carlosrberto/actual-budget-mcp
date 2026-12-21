@@ -41,6 +41,7 @@ describe("a key Actual doesn't know", () => {
           unknownKey,
         ]),
       ).toEqual([]);
+      expect(server.stdoutProblems()).toEqual([]);
     } finally {
       await server.close();
     }

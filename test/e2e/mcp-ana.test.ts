@@ -3,6 +3,7 @@
 // tools/list then tools/call, the numbers checked against the seed.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TOOLS } from "../../src/tools/index.js";
 import { ANA_EXPECTED } from "../seed/budgets.js";
 import { context } from "./helpers.js";
 import {
@@ -61,17 +62,17 @@ function expectedAccount(name: string) {
 }
 
 describe("tools/list", () => {
-  it("offers list_accounts, read-only, with its schemas", async () => {
+  it("offers every tool of the registry, read-only, with its schemas", async () => {
     const { tools } = await server.client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["list_accounts"]);
-    expect(tools[0]?.annotations).toMatchObject({
-      readOnlyHint: true,
-      destructiveHint: false,
-    });
-    expect(tools[0]?.inputSchema).toMatchObject({
-      additionalProperties: false,
-    });
-    expect(tools[0]?.outputSchema).toBeDefined();
+    expect(tools.map((tool) => tool.name)).toEqual(TOOLS.map((t) => t.name));
+    for (const tool of tools) {
+      expect(tool.annotations).toMatchObject({
+        readOnlyHint: true,
+        destructiveHint: false,
+      });
+      expect(tool.inputSchema).toMatchObject({ additionalProperties: false });
+      expect(tool.outputSchema).toBeDefined();
+    }
   });
 });
 
@@ -132,8 +133,8 @@ describe("tools/call list_accounts", () => {
       expectedAccount("Old Cash Wallet"),
     );
     expect(answer.totals.closed).toEqual({
-      cents: 0,
-      formatted: "0,00\u202F€",
+      cents: ANA_EXPECTED.totals.closed,
+      formatted: "-5,00\u202F€",
     });
     expect(answer.leftOut).toEqual([]);
   });
@@ -149,8 +150,9 @@ describe("tools/call list_accounts", () => {
 });
 
 describe("the channel and the log", () => {
-  it("put nothing but MCP on stdout", () => {
-    expect(server.transportErrors).toEqual([]);
+  it("put nothing but JSON-RPC on stdout, line by line", () => {
+    expect(server.stdoutLines().length).toBeGreaterThan(0);
+    expect(server.stdoutProblems()).toEqual([]);
   });
 
   it("log on stderr as JSON lines naming the tool and outcome, never a secret or an argument", () => {

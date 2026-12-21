@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { budgetFormatFromPrefs } from "../actual/format.js";
 import type { Account, AccountTotals } from "../actual/index.js";
-import { describeAccounts } from "./list-accounts.js";
+import { describeAccounts, listAccounts } from "./list-accounts.js";
 
 const usd = budgetFormatFromPrefs({ defaultCurrencyCode: "USD" });
 
@@ -80,5 +80,17 @@ describe("describeAccounts", () => {
       decimalPlaces: 2,
     });
     expect(answer.accounts).toEqual([]);
+  });
+});
+
+describe("list_accounts' output schema", () => {
+  it("refuses cents that aren't an integer", () => {
+    const answer = describeAccounts(ACCOUNTS, TOTALS, usd, false);
+    expect(listAccounts.output.safeParse(answer).success).toBe(true);
+    const broken = structuredClone(answer);
+    const first = broken.accounts[0];
+    if (first === undefined) throw new Error("no account");
+    first.balance.cents = 12.5;
+    expect(listAccounts.output.safeParse(broken).success).toBe(false);
   });
 });

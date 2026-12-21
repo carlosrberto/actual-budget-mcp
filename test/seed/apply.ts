@@ -181,7 +181,7 @@ async function fill(budget: SeedBudget): Promise<Ids> {
 
   const ids = { accountIds, categoryIds, payeeIds: {} };
   await addRows(
-    budget.transactions.filter((row) => !row.afterUpload),
+    budget.transactions.filter((row) => !row.afterUpload && !row.afterClose),
     ids,
   );
 
@@ -210,6 +210,10 @@ async function fill(budget: SeedBudget): Promise<Ids> {
     if (account.closeAtEnd)
       await api.closeAccount(lookup(accountIds, account.key, "account"));
   }
+  await addRows(
+    budget.transactions.filter((row) => row.afterClose),
+    ids,
+  );
   return { ...ids, payeeIds: await namedPayees() };
 }
 

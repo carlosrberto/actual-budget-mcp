@@ -67,6 +67,10 @@
                   {
                     "group": ["**/auth", "**/auth/**", "**/auth.js"],
                     "message": "Tools know nothing about auth."
+                  },
+                  {
+                    "group": ["**/actual/local.js", "**/actual/copies.js"],
+                    "message": "Tools reach the budget through BudgetAccess, never the in-process adapter."
                   }
                 ]
               }
