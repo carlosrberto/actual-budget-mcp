@@ -1,0 +1,78 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository. `CLAUDE.md` is a
+symlink to this file, so Claude Code reads the same content.
+
+## What this is
+
+An [MCP](https://modelcontextprotocol.io) server for
+[Actual Budget](https://actualbudget.org), built for **several people
+on one deployment**. Each person reaches only their own budgets, with
+their own Actual credentials, whichever AI client they use (Claude,
+Claude Code, ChatGPT first). Read-only first.
+
+The repo is private for now and in its design phase. Start with
+[docs/plans/](docs/plans/README.md): the v1 plan says what is being
+built and in what order. Decisions already taken are in
+[docs/decisions/](docs/decisions/README.md).
+
+## The invariants
+
+These hold in every version, and a change that weakens one needs a
+decision record first:
+
+- **A person reaches only their own credential and budgets.** Each
+  person's Actual credential is used only for that person's requests,
+  and never shared between people in the same process state.
+- **Fail closed.** Anyone not listed is refused. An empty or invalid
+  configuration refuses to start; it never means "everyone".
+- **Never guess who someone is.** A request matching no person, or more
+  than one, is refused.
+- **Read-only by default.** Write tools, if they ever exist, are off
+  unless configured on, per person.
+- **No secret in a log, an error or a test fixture.** Tokens, Actual
+  credentials and tool arguments are never logged; a log names the
+  person, the tool and the outcome.
+- **Modules, not special cases.** An auth mode, an AI client's quirk or
+  a tool is a module behind an interface. Adding one must not change
+  the others.
+
+## Working rules
+
+- **English only** in code, comments, docs and commit messages.
+  Conversation may be in any language.
+- **Read the source of the version actually used.** Actual's API, the
+  MCP SDK, an OAuth library: check the code or docs at the pinned
+  version before relying on a behaviour, and say in a comment or
+  commit what was read. Never guess a behaviour.
+- **Prove it against a real Actual.** Tests that matter run against a
+  real Actual server in a container, seeded with test budgets for at
+  least two people. Unit tests are for logic, not for "it works".
+- **No real data.** Fixtures, examples and docs use invented budgets,
+  people and amounts. Never paste a real budget, account name or
+  transaction into the repo.
+- **Never print a secret** while working: not an env file, not a
+  credential, not a token. Check one with a length or a hash.
+- **Plans and decisions.** Work that is designed but not built is a
+  file in `docs/plans/`, with its status kept current while working on
+  it; a finished plan is deleted. A choice that is costly to reverse
+  (a language, a library, an auth design, a storage format) is a
+  numbered record in `docs/decisions/`, in the same commit as the
+  change it explains.
+- **Commit messages follow
+  [Conventional Commits](https://www.conventionalcommits.org/):**
+  `type(scope): summary`, imperative and lowercase, no final period,
+  under about 72 characters; the why in the body, wrapped at 72. A
+  breaking change gets a `!` and a `BREAKING CHANGE:` line.
+- **Linear history on `main`.** Branches are rebased onto `main` and
+  merged with a fast-forward; no merge commits.
+- **Commit or push only when asked.**
+
+## Layout
+
+```
+docs/plans/       what is designed but not built (start here)
+docs/decisions/   numbered decision records
+```
+
+The source layout comes with the stack decision.

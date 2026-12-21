@@ -1,0 +1,43 @@
+# Decisions
+
+Numbered records of choices that are costly to reverse: a language, a
+library, an auth design, a storage format, an invariant. A record is
+written in the same commit as the change it explains, and never
+rewritten afterwards: a later decision that changes it is a new record
+that says "Supersedes NNNN", and the old one gets a line "Superseded
+by NNNN".
+
+## Template
+
+Copy to `NNNN-short-title.md`, the next number, lowercase words joined
+by `-`:
+
+```markdown
+# NNNN. <The decision, as a statement>
+
+Date: YYYY-MM-DD
+Status: accepted | superseded by NNNN
+
+## Context
+
+What forced a choice, and the constraints that mattered.
+
+## Decision
+
+What was chosen.
+
+## Alternatives
+
+What else was considered, and why not.
+
+## Consequences
+
+What this makes easy, what it makes hard, and what would make us
+revisit it.
+```
+
+## Records
+
+| # | decision |
+| --- | --- |
+| | none yet |
