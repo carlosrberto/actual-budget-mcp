@@ -246,10 +246,19 @@ a worker per person without touching the tools.
 4. **A worker per person** and the principal map, with the isolation
    tests.
 5. **HTTP and `tokens`.**
-6. **`oidc`**, tested against at least two different providers; then
+6. **Packaging:** a Docker image on `node:24-slim`, non-root, production
+   dependencies only, built by GitHub Actions on a version tag (never
+   by hand) for amd64 and arm64, and pushed to GitHub's container
+   registry with the exact and minor version as tags and no `latest`;
+   signed with a build provenance attestation; old untagged images
+   pruned. The npm package for stdio, published the same way, once the
+   repo is public. The registry and tagging become a decision record.
+   Done: a tag produces an image that starts, passes a smoke test
+   against a seeded Actual, and verifies with `gh attestation verify`.
+7. **`oidc`**, tested against at least two different providers; then
    claude.ai, Claude Code and ChatGPT connected for real.
-7. **The rest of the v1 tools**, each with its numbers checked.
-8. **Docs:** per auth mode, per client, and the mistakes each invites.
+8. **The rest of the v1 tools**, each with its numbers checked.
+9. **Docs:** per auth mode, per client, and the mistakes each invites.
 
 ## Open questions
 
