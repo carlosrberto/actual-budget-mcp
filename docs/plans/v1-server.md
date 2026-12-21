@@ -315,8 +315,10 @@ What it builds:
   ([0010](../decisions/0010-a-worker-per-read.md)).
 - **A budget source over the worker** (`src/principals/worker-source.ts`),
   the adapter's `BudgetSource` interface, so `BudgetAccess` and the
-  tools are unchanged. It queues a person's reads, whoever asks, with
-  the wait under `ACTUAL_READ_TIMEOUT_SECONDS`; kills a worker that
+  tools are unchanged. It queues a person's reads, whoever asks
+  (`turns.ts`: the head of the line waits at most
+  `ACTUAL_READ_TIMEOUT_SECONDS` for the read ahead, and at most 8
+  wait); ends a worker whose open failed; kills a worker that
   doesn't answer a request in time (the same setting, its start
   included); and sweeps the copies a dead worker left, at once.
 - **A pool** (`src/principals/pool.ts`): one source per principal,
@@ -376,6 +378,17 @@ macOS `fork.test.ts` checks the filter instead.
    answered 405, no HTTP+SSE): decide whether that is enough, or wire
    sessions by hand, and check each client in scope against it
    ([0006](../decisions/0006-mcp-sdk-v2.md), Consequences).
+   **A burst of requests for one person** meets the source's line
+   (`src/principals/turns.ts`, [0010](../decisions/0010-a-worker-per-read.md)):
+   reads run one at a time, each with its own worker and download;
+   up to 8 wait, in order, and a ninth is refused at once with `busy`;
+   the head of the line gets `timeout` only if the read ahead of it
+   holds the turn past `ACTUAL_READ_TIMEOUT_SECONDS`. So the last of 8
+   quick reads answers after all 8 downloads, never times out for the
+   queue's length, and one person can hold at most one worker. Decide
+   in this phase whether 8 fits the clients' concurrent calls (to be
+   measured) and whether the limit becomes a setting; other people's
+   reads are never in that line.
 6. **Packaging:** a Docker image on `node:26-slim`, non-root, production
    dependencies only, built by GitHub Actions on a version tag (never
    by hand) for amd64 and arm64, and pushed to GitHub's container

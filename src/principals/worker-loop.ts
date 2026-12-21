@@ -11,7 +11,8 @@
 // the process exits in one tick, so nothing Actual's library still has
 // under way (a write it didn't await) runs against a removed copy. The
 // adapter's own close, which removes the copy while the process lives
-// on, is never called here.
+// on, is never called here. A failed open ends the worker the same way,
+// once its error has left.
 
 import { ActualError } from "../actual/errors.js";
 import type {
@@ -153,7 +154,15 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
       }
       deps.send({ type: "result", id: message.id, value });
     } catch (thrown) {
-      deps.send({ type: "error", id: message.id, error: toWire(thrown) });
+      const error = toWire(thrown);
+      // This worker's one open failed: the adapter removed the copy, so
+      // the worker ends as on close, with no library code after it.
+      if (message.method === "open" && opened && reader === undefined) {
+        finished = true;
+        deps.send({ type: "error", id: message.id, error }, deps.finish);
+        return;
+      }
+      deps.send({ type: "error", id: message.id, error });
     }
   };
 

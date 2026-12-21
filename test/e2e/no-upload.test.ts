@@ -11,7 +11,6 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { inflateRawSync } from "node:zlib";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { sweepStaleCopies } from "../../src/actual/copies.js";
@@ -93,8 +92,8 @@ it("gets no upload, nor any other change, when read", async () => {
         budget: budgetAccess(source),
       });
     }
-    // The library's upload isn't awaited: give one time to show.
-    await sleep(2000);
+    // No wait for a late upload: each worker is gone with its read,
+    // and the library with it.
   } finally {
     await source.stop();
   }

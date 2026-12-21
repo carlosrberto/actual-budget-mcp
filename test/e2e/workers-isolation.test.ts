@@ -342,6 +342,25 @@ describe("a worker per read", () => {
     expect(logged.filter((entry) => entry.event === "sweep")).toEqual([]);
   });
 
+  it("is gone, with its copy, when the open fails: it held the person's key", async () => {
+    // Ana's key, for Ben's budget: Actual refuses it.
+    const { pool, started, tempRoot } = await poolOf(
+      twoPeople([
+        {
+          id: "cleo",
+          serverUrl: proxy.url,
+          syncId: ben.syncId,
+          apiKeyFile: "ana-key",
+        },
+      ]),
+    );
+    await expect(accountsOf(pool, "cleo")).rejects.toMatchObject({
+      code: "budget-not-found",
+    });
+    expect(running(pidOf(started[0]?.handle))).toBe(false);
+    expect(await copiesIn(tempRoot)).toEqual([]);
+  });
+
   it("serves two overlapping reads for one person in turn, one worker at a time", async () => {
     const { pool, started } = await poolOf(twoPeople());
     const { held } = proxy.holdNext(DOWNLOAD_PATH);

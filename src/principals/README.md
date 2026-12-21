@@ -17,11 +17,15 @@ Knows nothing of MCP or auth; never loads Actual's library.
   refusals come before anything is made. `stop` ends them all.
 - `worker-source.ts`: one person's `BudgetSource` over workers, so
   `BudgetAccess` and the tools don't change. Queues the person's
-  opens, whoever asks, the wait under the request timeout; starts a
-  worker per open, which the reader's close ends; kills one that
+  opens, whoever asks (`turns.ts`); starts a worker per open, which
+  the reader's close or the open's failure ends, the turn passing on
+  only once that worker is gone; kills one that
   doesn't start or answer in time; sweeps dead workers' copies after
   every exit, before failing what waited on it. The IPC channel holds
   the main process open only while a worker starts, answers or ends.
+- `turns.ts`: one person's line of reads, plain logic over timers:
+  one holds the turn; only the head of the line is timed, against that
+  holder (`timeout`); a full line refuses at once (`busy`).
 - `protocol.ts`: the IPC messages, checked on arrival on both sides.
   An error crosses as `ActualError`'s parts, never as text.
 - `worker-loop.ts`: what a worker does with its messages, over what it

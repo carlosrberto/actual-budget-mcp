@@ -37,6 +37,8 @@ interface FakeOptions {
   readonly hungFromStart?: boolean;
   /** It ignores SIGTERM and never ends by itself: only SIGKILL ends it. */
   readonly stubborn?: boolean;
+  /** Its budget's open fails, as with a refused key. */
+  readonly openFails?: boolean;
 }
 
 /** A fake worker process: the real loop, over a budget whose open can be held. */
@@ -50,6 +52,7 @@ class FakeWorker implements WorkerHandle {
   /** Opens wait for this, when set. */
   openGate: Promise<void> | undefined;
   readonly #stubborn: boolean;
+  readonly #openFails: boolean;
   #message: ((message: unknown) => void)[] = [];
   #exit: (() => void)[] = [];
   #output: ((lines: number) => void)[] = [];
@@ -72,6 +75,7 @@ class FakeWorker implements WorkerHandle {
     makeSource: (): BudgetSource => ({
       open: async () => {
         await this.openGate;
+        if (this.#openFails) throw new ActualError("auth-failed");
         return {
           accounts: async () => [CHECKING],
           accountTotals: async () => ({
@@ -94,6 +98,7 @@ class FakeWorker implements WorkerHandle {
   constructor(options: FakeOptions = {}) {
     this.hung = options.hungFromStart ?? false;
     this.#stubborn = options.stubborn ?? false;
+    this.#openFails = options.openFails ?? false;
   }
 
   send(message: ToWorker): boolean {
@@ -142,12 +147,15 @@ function setup(
   options: FakeOptions = {},
 ) {
   const workers: FakeWorker[] = [];
+  /** For each start: whether every worker before it was gone by then. */
+  const startedClean: boolean[] = [];
   const logged: LogEntry[] = [];
   const order: string[] = [];
   let sweeps = 0;
   let toSweep = 0;
   const source: WorkerSource = createWorkerSource({
     spawn: () => {
+      startedClean.push(workers.every((worker) => worker.gone));
       const worker = new FakeWorker(options);
       workers.push(worker);
       return worker;
@@ -167,6 +175,7 @@ function setup(
   return {
     source,
     workers,
+    startedClean,
     logged,
     order,
     sweeps: () => sweeps,
@@ -279,7 +288,52 @@ describe("a worker per read", () => {
   });
 });
 
+describe("a failed open", () => {
+  it("ends its worker, which holds the person's credential, even one that won't end by itself", async () => {
+    const { source, workers } = setup({}, { stubborn: true, openFails: true });
+    const { error } = await settle(source.open());
+    expect(error).toMatchObject({ code: "auth-failed" });
+    expect(workers[0]?.signals).toEqual(["SIGTERM", "SIGKILL"]);
+    expect(workers[0]?.gone).toBe(true);
+  });
+});
+
 describe("one read at a time per person", () => {
+  it("gives the turn up only once the worker before is gone", async () => {
+    const { source, startedClean } = setup({}, { stubborn: true });
+    const first = await opened(source);
+    const second = source.open();
+    await settle(first.close());
+    await settle(second);
+    expect(startedClean).toEqual([true, true]);
+  });
+
+  it("after a failed open too", async () => {
+    const { source, startedClean } = setup(
+      {},
+      { stubborn: true, openFails: true },
+    );
+    const first = source.open();
+    const second = source.open();
+    await settle(first);
+    await settle(second);
+    expect(startedClean).toEqual([true, true]);
+  });
+
+  it("refuses an open past the line's limit, at once", async () => {
+    const { source } = setup();
+    const first = await opened(source);
+    const waiting = Array.from({ length: 8 }, () => source.open());
+    for (const open of waiting) open.catch(() => undefined);
+    const { error } = await settle(source.open());
+    expect(error).toMatchObject({ code: "busy" });
+    await settle(first.close());
+    for (const open of waiting) {
+      const { value } = await settle(open);
+      await settle(value?.close() ?? Promise.resolve());
+    }
+  });
+
   it("queues a second open, from another access, until the first reader closes", async () => {
     const { source, workers } = setup();
     const events: string[] = [];

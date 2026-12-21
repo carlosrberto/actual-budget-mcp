@@ -226,8 +226,9 @@ library itself. For each read it starts a separate process for the
 person, which reads the key, downloads the budget, answers and ends,
 removing its copy of the budget as it goes: the first one at the check
 the server makes as it starts, then one per question. A person's
-questions are read one at a time; one waiting longer than
-`ACTUAL_READ_TIMEOUT_SECONDS` for the one before it fails with
+questions are read one at a time, up to 8 waiting (one more gets
+`busy`); one whose turn is held longer than
+`ACTUAL_READ_TIMEOUT_SECONDS` by the one before it fails with
 `timeout`, as does a read that takes longer (its process is then
 stopped). A process killed or crashed has its copy removed by the
 server right after. Why it is built this way:
@@ -304,6 +305,7 @@ line per process, at its end. Each line of the server's log is JSON: `message` s
 | `actual-error` | Actual's library failed without saying why | check that the Actual server is 26.12 (Settings, General, About) |
 | `credential-unreadable` | with a principals file: a key or password file is missing, unreadable or empty | the message names the field; check the file and its permissions |
 | `worker-failed` | the process reading the budget stopped unexpectedly | start again; if it keeps happening, it is a bug in this server |
+| `busy` | too many questions for this budget were already waiting their turn (one is read at a time) | ask again once the answers before it have come |
 
 A line with `"event":"crash"` ("An unexpected error stopped the
 server") means the server failed in a way it doesn't explain, so that

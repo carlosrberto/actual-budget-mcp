@@ -39,7 +39,10 @@ function fakeReader(events: string[]): BudgetReader {
   };
 }
 
-function setup(files: Record<string, string> = {}) {
+function setup(
+  files: Record<string, string> = {},
+  options: { openFails?: boolean } = {},
+) {
   const sent: FromWorker[] = [];
   const events: string[] = [];
   const made: { connection: ActualConnection; tempRoot: string }[] = [];
@@ -61,6 +64,7 @@ function setup(files: Record<string, string> = {}) {
       return {
         open: async () => {
           events.push("open");
+          if (options.openFails) throw new ActualError("auth-failed");
           return fakeReader(events);
         },
         dispose: () => {
@@ -163,8 +167,8 @@ describe("init", () => {
 });
 
 describe("calls", () => {
-  async function ready() {
-    const fixture = setup({ "/s/key": KEY, "/s/password": "p" });
+  async function ready(options: { openFails?: boolean } = {}) {
+    const fixture = setup({ "/s/key": KEY, "/s/password": "p" }, options);
     await fixture.loop.handle({ type: "init", spec: SPEC });
     fixture.sent.length = 0;
     return fixture;
@@ -240,6 +244,18 @@ describe("calls", () => {
       { type: "result", id: 2, value: null },
       { type: "error", id: 3, error: { code: "already-open" } },
     ]);
+  });
+
+  it("answers a failed open, then finishes: the worker ends with it", async () => {
+    const { loop, sent, events } = await ready({ openFails: true });
+    events.length = 0;
+    await loop.handle({ type: "call", id: 1, method: "open" });
+    await loop.handle({ type: "call", id: 2, method: "open" });
+    // The second open is never answered: the worker is finishing.
+    expect(sent).toEqual([
+      { type: "error", id: 1, error: { code: "auth-failed" } },
+    ]);
+    expect(events).toEqual(["open", "sent error", "finish"]);
   });
 
   it("sends a failure that isn't the adapter's as a bare code", async () => {

@@ -36,7 +36,9 @@ export type ActualErrorCode =
   /** The person's worker process stopped before it answered. */
   | "worker-failed"
   /** The person's worker did not answer in time, and was stopped. */
-  | "timeout";
+  | "timeout"
+  /** Too many of the person's reads are already waiting their turn. */
+  | "busy";
 
 const MESSAGES: Record<ActualErrorCode, string> = {
   "invalid-connection": "The Actual connection is invalid.",
@@ -56,6 +58,7 @@ const MESSAGES: Record<ActualErrorCode, string> = {
   "credential-unreadable": "The person's credential could not be read.",
   "worker-failed": "The worker reading this budget stopped unexpectedly.",
   timeout: "The worker reading this budget did not answer in time.",
+  busy: "Too many reads of this budget are already waiting.",
 };
 
 /** Whether a value is one of the codes above (for one that came over IPC). */

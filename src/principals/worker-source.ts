@@ -2,10 +2,12 @@
 // interface, so BudgetAccess and the tools don't change (decision
 // 0007).
 //
-// - One read at a time per person, whoever asks: `open` waits for the
-//   reader before it to close, for at most `requestTimeoutMs`
-//   (`timeout`). Every access over this source shares the wait, so two
-//   concurrent requests for one person queue here, not in the caller.
+// - One read at a time per person, whoever asks: `open` waits its turn
+//   (`turns.ts`): at the head of the line for at most `requestTimeoutMs`
+//   (`timeout`), with at most `maxWaiting` in line (`busy`). Every
+//   access over this source shares the line, so concurrent requests for
+//   one person queue here, not in the caller. A turn is given up only
+//   once its worker is gone, so two copies of one budget never coexist.
 // - A worker per read (decision 0010): each `open` starts one, and its
 //   reader's `close` ends with that worker's exit, which also removes
 //   the copy. So nothing a read left under way in Actual's library can
@@ -39,12 +41,15 @@ import {
   parseFromWorker,
   type WorkerSpec,
 } from "./protocol.js";
+import { createTurns } from "./turns.js";
 
 export interface WorkerSourceDeps {
   readonly spawn: () => WorkerHandle;
   readonly spec: WorkerSpec;
   /** How long one request (the start, an open, a read, a wait for the reader before) may take. */
   readonly requestTimeoutMs: number;
+  /** How many reads may wait their turn; one past it is refused (`busy`). */
+  readonly maxWaiting?: number;
   /** How long a worker asked to end gets before SIGKILL. */
   readonly stopGraceMs?: number;
   /** Removes the copies of workers no longer running; returns how many. */
@@ -82,6 +87,8 @@ interface Running {
 }
 
 const DEFAULT_STOP_GRACE_MS = 2000;
+/** Enough for a person's client asking a few things at once. */
+const DEFAULT_MAX_WAITING = 8;
 
 function failureOf(running: Running): ActualError {
   return new ActualError(
@@ -89,30 +96,15 @@ function failureOf(running: Running): ActualError {
   );
 }
 
-/** Resolves after `previous`, or rejects with `timeout` after `ms`. */
-function waitTurn(previous: Promise<void>, ms: number): Promise<void> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () =>
-        reject(
-          new ActualError("timeout", {
-            reason: "Another read of this budget did not end in time.",
-          }),
-        ),
-      ms,
-    );
-  });
-  return Promise.race([previous, late]).finally(() => clearTimeout(timer));
-}
-
 export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
   const { log } = deps;
   const graceMs = deps.stopGraceMs ?? DEFAULT_STOP_GRACE_MS;
   /** Every worker not yet gone. */
   const alive = new Set<Running>();
-  /** Settles when the last reader asked for is closed: the queue's tail. */
-  let tail: Promise<void> = Promise.resolve();
+  const turns = createTurns({
+    timeoutMs: deps.requestTimeoutMs,
+    maxWaiting: deps.maxWaiting ?? DEFAULT_MAX_WAITING,
+  });
   let disposed = false;
   let nextId = 0;
 
@@ -342,22 +334,9 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
   return {
     async open() {
       if (disposed) throw new ActualError("closed");
-      let release: () => void = () => undefined;
-      const mine = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const previous = tail;
-      // The next open waits for this reader's close, or for this open's
-      // failure; this one waits for the previous.
-      tail = previous.then(() => mine);
-      try {
-        await waitTurn(previous, deps.requestTimeoutMs);
-      } catch (thrown) {
-        // The queue keeps its order anyway: `tail` chains each turn
-        // after the one before it, released or not.
-        release();
-        throw thrown;
-      }
+      // Given up by the reader's close, or by this open's failure, each
+      // once the worker is gone.
+      const release = await turns.acquire();
       let running: Running | undefined;
       try {
         if (disposed) throw new ActualError("closed");
@@ -367,6 +346,8 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
         if (disposed) throw new ActualError("closed");
         return readerOver(running, release);
       } catch (thrown) {
+        // A worker whose open failed holds the person's credential:
+        // nothing else would end it.
         if (running !== undefined) await finish(running);
         release();
         throw thrown;
