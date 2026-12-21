@@ -496,6 +496,10 @@ stateless HTTP in phase 7, with `oidc`.
      short; nothing automerges.
    - Done: a Renovate PR that bumps Actual opens with both pins changed
      and runs the end-to-end suite in CI.
+   **Order after phase 6: phase 8, then phase 7** (decided 2026-12-21).
+   The tools are what make the server useful, and a gate in front can
+   already do the OAuth login, so `oidc` waits; the numbers stay as
+   they are.
 7. **`oidc`**, tested against at least two different providers; then
    claude.ai, Claude Code and ChatGPT connected for real.
 8. **The rest of the v1 tools**, each with its numbers checked.
