@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: draft (the stack is not chosen yet)
+Status: agreed; phase 0 next
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -125,19 +125,69 @@ seeded budget whose right answers are known.
 
 ## Order of work
 
-1. **The stack**, as a decision record (next).
-2. **The skeleton:** the module boundaries above, one tool, stdio, the
-   end-to-end harness with a seeded Actual.
-3. **Workers per principal** and the principal map, with the isolation
+The stack is [decision 0001](../decisions/0001-typescript-on-node.md).
+Each phase is a GitHub issue; this section is what it builds and when
+it is done.
+
+### Phase 0: foundations
+
+`package.json` (pnpm), strict TypeScript (ESM), Biome, Vitest; `src/`
+laid out by the layers above (`transport/`, `auth/`, `principals/`,
+`actual/`, `tools/`); one CI job running lint, typecheck and tests. No
+behaviour yet.
+
+Done: an empty test passes locally and in CI; lint and typecheck are
+clean.
+
+### Phase 1: the Actual adapter and the end-to-end harness
+
+`actual/` wraps `@actual-app/api` behind a small interface: open a
+budget with a credential, run a read, close. The harness starts
+`actualbudget/actual-server` with Testcontainers and seeds a budget
+with invented data whose right answers are known: several accounts
+(one hidden or closed), transactions, a split, a transfer. The Actual
+server image and `@actual-app/api` are pinned to matching versions.
+
+Done: an end-to-end test opens the seeded budget through the adapter
+and reads it back correctly; it runs in CI.
+
+### Phase 2: the first tool, over stdio
+
+`list_accounts`: each account with its balance, hidden and closed
+accounts handled as Actual shows them, amounts converted from integer
+cents. The MCP server over stdio; tests drive it with the SDK's own
+client: `tools/list`, then `tools/call`, numbers checked against the
+seed.
+
+Done: the end-to-end test passes through real MCP.
+
+### Phase 3: first real use
+
+Configured by environment variables (server URL, credential, budget),
+never logged. A README section on running it from Claude Code over
+stdio, and the privacy note: what a tool returns goes to the client's
+model provider.
+
+Done: someone asks Claude Code for their account balances from their
+own Actual and gets the right answer. **This is the first usable
+tool.**
+
+In stdio mode there is one person, so phases 1 to 3 run the adapter in
+the same process. It sits behind an interface so that phase 4 swaps in
+a worker per person without touching the tools.
+
+### After the first tool
+
+4. **A worker per person** and the principal map, with the isolation
    tests.
-4. **HTTP and `tokens`.**
-5. **`oidc`**, tested against at least two different providers.
-6. **The v1 tools**, each with its numbers checked.
-7. **Docs:** per auth mode, per client, and the mistakes each invites.
+5. **HTTP and `tokens`.**
+6. **`oidc`**, tested against at least two different providers; then
+   claude.ai, Claude Code and ChatGPT connected for real.
+7. **The rest of the v1 tools**, each with its numbers checked.
+8. **Docs:** per auth mode, per client, and the mistakes each invites.
 
 ## Open questions
 
-- The stack: language, MCP SDK, test runner, packaging.
 - The name, the license, and when the repo becomes public.
 - How a person's Actual credential is provided: an API key made while
   signed in as that person, or a password; and how it is rotated.

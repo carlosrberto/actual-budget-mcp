@@ -11,7 +11,7 @@ on one deployment**. Each person reaches only their own budgets, with
 their own Actual credentials, whichever AI client they use (Claude,
 Claude Code, ChatGPT first). Read-only first.
 
-The repo is private for now and in its design phase. Start with
+The repo is private for now and in its first phases. Start with
 [docs/plans/](docs/plans/README.md): the v1 plan says what is being
 built and in what order. Decisions already taken are in
 [docs/decisions/](docs/decisions/README.md).
@@ -68,6 +68,23 @@ decision record first:
   merged with a fast-forward; no merge commits.
 - **Commit or push only when asked.**
 
+## Tracking work
+
+Files hold what is true; GitHub issues hold the work.
+
+- **In the repo:** the design and the order of work (`docs/plans/`),
+  the choices and their reasons (`docs/decisions/`), the rules (this
+  file). They change in the same commits as the code.
+- **In issues:** one per phase or per task that fits a session. An
+  issue links to its plan section instead of copying it, and has a
+  `## Done means` checklist and, when something waits on the user (an
+  Actual credential, connecting a client), a `## For the user`
+  checklist with the `waiting-on-user` label.
+- A commit or PR that finishes one ends its subject with `(#N)`.
+- **Agents open issues only when the user asks.** An idea that comes up
+  mid-task goes in a comment on the current issue.
+- Labels: `phase`, `bug`, `idea`, `waiting-on-user`.
+
 ## Layout
 
 ```
@@ -75,4 +92,5 @@ docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
 ```
 
-The source layout comes with the stack decision.
+The source layout (`src/` by layer) is set up in phase 0
+(docs/plans/v1-server.md).

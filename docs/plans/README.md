@@ -27,4 +27,4 @@ first.
 
 | plan | status |
 | --- | --- |
-| [v1-server.md](v1-server.md) | draft: the stack is not chosen yet |
+| [v1-server.md](v1-server.md) | agreed; phase 0 next |

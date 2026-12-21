@@ -40,4 +40,4 @@ revisit it.
 
 | # | decision |
 | --- | --- |
-| | none yet |
+| [0001](0001-typescript-on-node.md) | TypeScript on Node, with the official MCP SDK |
