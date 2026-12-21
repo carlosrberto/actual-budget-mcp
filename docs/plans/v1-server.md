@@ -275,6 +275,19 @@ a worker per person without touching the tools.
    repo is public. The registry and tagging become a decision record.
    Done: a tag produces an image that starts, passes a smoke test
    against a seeded Actual, and verifies with `gh attestation verify`.
+
+   **Dependency updates, with Renovate** (the GitHub app, config in the
+   repo), in the same phase since the image's base and the workflow's
+   actions are among what it follows:
+   - `@actual-app/api` and the `actualbudget/actual-server` image the
+     tests pin always move **together, in one PR**, so the pairing
+     never splits; CI's end-to-end suite, `no-write.test.ts` included
+     (decision 0004), is what says the new Actual is safe.
+   - the MCP SDK, the Node base image (by digest), GitHub Actions (by
+     commit SHA, as now) and dev tooling, grouped so the PR list stays
+     short; nothing automerges.
+   - Done: a Renovate PR that bumps Actual opens with both pins changed
+     and runs the end-to-end suite in CI.
 7. **`oidc`**, tested against at least two different providers; then
    claude.ai, Claude Code and ChatGPT connected for real.
 8. **The rest of the v1 tools**, each with its numbers checked.
