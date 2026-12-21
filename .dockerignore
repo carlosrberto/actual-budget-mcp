@@ -1,0 +1,11 @@
+# Only what the build reads gets into its context: a secret, a budget or
+# a local build lying in the folder never can.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!tsconfig.build.json
+!src
+src/**/*.test.ts
+src/**/README.md

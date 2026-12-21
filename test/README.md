@@ -72,6 +72,25 @@ runs the unit tests only, without Docker.
   and a signal during the check. The stop tests look again 1.5 seconds
   after the exit, to show nothing made the copy again.
 
+## The image
+
+`pnpm test:image` runs `test/image/` (Vitest project `image`) against
+the container image named by `IMAGE`, with the same seeded Actual. It
+isn't part of `pnpm test`, as the image has to be built first:
+
+```sh
+docker build -t actual-budget-mcp:dev .
+IMAGE=actual-budget-mcp:dev pnpm test:image
+```
+
+It tests what only the image can get wrong, run as the README says to:
+its user, what is in it, its health check, the mounted files, the
+`token` command inside it, a stop during a read. The container reaches
+Actual by its address on Docker's bridge network, not through the
+forwarder, which listens on this machine only. The read that gets
+stopped is held by pausing Actual's container, so nothing else can use
+that Actual meanwhile: the project is one file.
+
 ## Actual runs as in production
 
 Vitest sets `NODE_ENV=test`, and Actual's library branches on it: under

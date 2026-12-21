@@ -1,0 +1,202 @@
+// The built image, run as the README says to, against the seeded Actual:
+// what only the image can get wrong. What the server answers, refuses
+// and cleans up is tested in test/e2e/ without a container.
+
+import { randomBytes } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { COPY_PREFIX } from "../../src/actual/copies.js";
+import { connect, rawCall } from "../e2e/http.js";
+import { leakedSecrets, logLines } from "../e2e/mcp.js";
+import {
+  type Container,
+  copiesIn,
+  docker,
+  HARDENED,
+  image,
+  inspect,
+  makePlace,
+  type Place,
+  READ_ONLY,
+  serve,
+  token,
+  until,
+} from "./docker.js";
+
+const { ana, ben, containerId: actual } = inject("e2e");
+const run = `abm-image-${randomBytes(4).toString("hex")}`;
+const names = {
+  server: `${run}-server`,
+  stopped: `${run}-stopped`,
+  volume: `${run}-data`,
+};
+
+let place: Place;
+let options: readonly string[];
+let server: Container;
+let anas: string;
+let bens: string;
+
+beforeAll(async () => {
+  place = await makePlace();
+  options = [...HARDENED, ...READ_ONLY, ...place.mounts];
+  anas = await token(options, "create", "ana", "--name", "Ana's laptop");
+  bens = await token(options, "create", "ben");
+  server = await serve(names.server, options);
+});
+
+afterAll(async () => {
+  // Each may not be there, if a test failed before making it.
+  await docker("rm", "-f", names.server).catch(() => undefined);
+  await docker("rm", "-f", names.stopped).catch(() => undefined);
+  await docker("volume", "rm", names.volume).catch(() => undefined);
+  await place?.remove();
+});
+
+/** Every open account of a person's budget; Ana's wallet is closed. */
+const openIds = (person: typeof ana) =>
+  Object.entries(person.accountIds)
+    .filter(([key]) => key !== "wallet")
+    .map(([, id]) => id)
+    .sort();
+
+async function answeredIds(bearer: string): Promise<string[]> {
+  const client = await connect(server.url, bearer);
+  try {
+    const result = await client.callTool({
+      name: "list_accounts",
+      arguments: {},
+    });
+    expect(result.isError).toBeFalsy();
+    const { accounts } = result.structuredContent as unknown as {
+      accounts: { id: string }[];
+    };
+    return accounts.map((account) => account.id).sort();
+  } finally {
+    await client.close();
+  }
+}
+
+const statusWith = async (bearer: string) =>
+  (await rawCall(server.url, { Authorization: `Bearer ${bearer}` })).status;
+
+describe("the image", () => {
+  it("runs as a numbered user that isn't root, and owns none of its code", async () => {
+    expect(await inspect(image(), "{{.Config.User}}")).toBe("1000:1000");
+    const { stdout } = await docker(
+      ...["run", "--rm", "--entrypoint", "find", image()],
+      ...["/app", "-writable", "-not", "-type", "l"],
+    );
+    expect(stdout).toBe("");
+  });
+
+  it("holds production dependencies and compiled code only", async () => {
+    const { stdout } = await docker(
+      ...["run", "--rm", "--entrypoint", "sh", image(), "-c"],
+      "ls -A /app; ls -A /app/node_modules /app/node_modules/.pnpm",
+    );
+    const found = stdout.split("\n");
+    expect(found.slice(0, 3)).toEqual(["dist", "node_modules", "package.json"]);
+    expect(found).toContain("@actual-app");
+    expect(
+      found.filter((name) => /^(typescript|vitest|testcontainers)/.test(name)),
+    ).toEqual([]);
+  });
+});
+
+describe("serving", () => {
+  it("is asked for its health by the image's own check, and answers anyone", async () => {
+    // `serve` waited for Docker to call it healthy.
+    const answer = await fetch(`${server.origin}/health`);
+    expect([answer.status, await answer.text()]).toEqual([
+      200,
+      '{"status":"ok"}',
+    ]);
+  });
+
+  it("answers each token from its person's budget, and leaves no copy", async () => {
+    expect(await answeredIds(anas)).toEqual(openIds(ana));
+    expect(await answeredIds(bens)).toEqual(openIds(ben));
+    await until("the copies are gone", async () => {
+      return (await copiesIn(server.name)).length === 0;
+    });
+  });
+
+  it("refuses a wrong token, and one revoked by a command run inside it", async () => {
+    expect(await statusWith(`abm_${"x".repeat(43)}`)).toBe(401);
+    const phone = await token(options, "create", "ana", "--name", "phone");
+    expect(await statusWith(phone)).toBe(200);
+    const inside = (...args: string[]) =>
+      docker("exec", server.name, "node", "dist/index.js", "token", ...args);
+    const { stdout } = await inside("list");
+    const id = stdout
+      .split("\n")
+      .find((line) => line.endsWith("\tphone"))
+      ?.split("\t")[0];
+    await inside("revoke", id ?? "");
+    expect(await statusWith(phone)).toBe(401);
+    expect(await statusWith(anas)).toBe(200);
+  });
+
+  it("has no token, key or password in its log", async () => {
+    const log = await server.log();
+    expect(logLines(log).some((line) => line.event === "tool")).toBe(true);
+    const secrets = [anas, bens, ana.apiKey, ben.apiKey];
+    expect(
+      leakedSecrets(log, [...secrets, ben.encryptionPassword ?? "none"]),
+    ).toEqual([]);
+  });
+});
+
+describe("a new volume, as the image's own user", () => {
+  it("lets the token command make the tokens file", async () => {
+    // The people's names only: their secrets are another user's here.
+    const people = Buffer.from(
+      JSON.stringify({
+        principals: [
+          {
+            id: "ana",
+            serverUrl: "https://actual.example.com",
+            syncId: ana.syncId,
+            apiKeyFile: "key",
+          },
+        ],
+      }),
+    ).toString("base64");
+    const script = `echo ${people} | base64 -d > /tmp/p.json && ACTUAL_PRINCIPALS_FILE=/tmp/p.json node dist/index.js token create ana && stat -c '%u %a' /data/tokens.json`;
+    const { stdout } = await docker(
+      ...["run", "--rm", "-v", `${names.volume}:/data`],
+      ...["--entrypoint", "sh", image(), "-c", script],
+    );
+    expect(stdout.trim().split("\n")[1]).toBe("1000 600");
+  });
+});
+
+describe("docker stop during a read", () => {
+  it("ends at once with exit code 0, and leaves no copy behind", async () => {
+    // On the container's own disk this time, so what is left would show.
+    const stopping = await serve(names.stopped, [...HARDENED, ...place.mounts]);
+    // Actual stops answering, so the read is under way until the stop.
+    await docker("pause", actual);
+    try {
+      const call = rawCall(stopping.url, {
+        Authorization: `Bearer ${anas}`,
+      }).catch(() => undefined);
+      await until("the read has a copy", async () => {
+        return (await copiesIn(stopping.name)).length === 1;
+      });
+      const began = Date.now();
+      await docker("stop", "--time", "30", stopping.name);
+      // Docker kills it at 30 seconds, with 137.
+      expect(Date.now() - began).toBeLessThan(10_000);
+      expect(await inspect(stopping.name, "{{.State.ExitCode}}")).toBe("0");
+      await call;
+    } finally {
+      await docker("unpause", actual);
+    }
+    const { stdout } = await docker("diff", stopping.name);
+    expect(stdout).not.toContain(`/tmp/${COPY_PREFIX}`);
+    expect(logLines(await stopping.log()).at(-1)).toMatchObject({
+      event: "stop",
+    });
+  });
+});

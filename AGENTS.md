@@ -142,7 +142,8 @@ src/
   principals/     the principal map, the pool, a worker process per person
   actual/         the Actual adapter: the only code that uses @actual-app/api
   tools/          the read-only MCP tools; nothing about auth or MCP
-  cli/            the `token` command: makes, lists and revokes tokens
+  cli/            the `token` command: makes, lists and revokes tokens;
+                  and `health`, the image's health check
   log/            the log: JSON lines on stderr, typed fields only
   config.ts       configuration from the environment, read once; the
                   one list of variables, which the README's table follows
@@ -153,9 +154,14 @@ src/
   worker.ts       a person's worker process: the adapter, their credential
   index.ts        the entry point: checks Node, then loads main.ts or cli/
 test/             end-to-end tests against a real Actual (from phase 1)
+test/image/       the smoke test of the built container image
+Dockerfile        the image: HTTP, not root (decision 0013)
+docs/releasing.md how a release is made, and the settings it needs
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
-.github/workflows/ci.yml   lint, typecheck, test and build on push and PR
+.github/workflows/ci.yml        lint, typecheck, test, build, and the
+                                image's smoke test, on push and PR
+.github/workflows/release.yml   release-please, then the image
 ```
 
 Each layer folder has a `README.md` saying what belongs in it and what
@@ -177,6 +183,7 @@ pnpm install     install, from the lockfile
 pnpm lint        Biome: lint and format check; warnings fail too
 pnpm typecheck   tsc, strict, no emit
 pnpm test        Vitest, once
+pnpm test:image  the smoke test of the image named by IMAGE
 pnpm build       clean dist/, compile src/ to it; no output on a type error
 ```
 
