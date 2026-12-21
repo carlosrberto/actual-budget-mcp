@@ -253,10 +253,12 @@ sequenceDiagram
     participant C as Ana's client
     participant H as HTTP handler
     participant A as auth (tokens)
+    participant P as the people served (pool)
     participant Q as Ana's queue
     participant W as Ana's worker
     participant B as Actual server
     C->>H: POST /mcp, with a token
+    Note over H: Refuses a foreign Host or Origin (403)<br/>and any path but /mcp (404)
     H->>A: whose token is it?
     alt no token, or malformed, unknown or for two people
         A-->>H: refused
@@ -264,11 +266,14 @@ sequenceDiagram
     else the tokens file can't be used
         A-->>H: can't tell
         H-->>C: 503
-    else the token's person isn't in the principals file
-        A-->>H: a person this server doesn't have
-        H-->>C: 403
     else one person, Ana
         A-->>H: Ana
+        H->>P: Ana's budget?
+        opt she isn't among the people the server started with
+            P-->>H: nobody by that name
+            H-->>C: 403, and it ends here
+        end
+        P-->>H: her queue
         Note over H: Takes the token off the request,<br/>then reads its body
         H->>Q: a read, please
         alt 20 reads already waiting
@@ -285,8 +290,9 @@ sequenceDiagram
     end
 ```
 
-- **The token is checked first,** against the tokens file as it is at
-  that moment. With no token, or one that is malformed, unknown or
+- **First, where the request is for:** a `Host` or `Origin` this server
+  doesn't allow is a `403`, and any path but `/mcp` a `404`.
+- **Then the token,** against the tokens file as it is at that moment. With no token, or one that is malformed, unknown or
   listed for two people, the answer is `401`; if the file can't be used,
   `503`; if the token's person isn't among those the server started
   with, `403`. The request's body hasn't been read yet, and no budget

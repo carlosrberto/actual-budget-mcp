@@ -4,7 +4,7 @@
 // worker starts or Actual is asked.
 
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, openSync } from "node:fs";
+import { closeSync, constants, openSync, readSync } from "node:fs";
 import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { join } from "node:path";
@@ -393,8 +393,27 @@ describe("stopped in the middle of a read", () => {
   });
 });
 
+/** What a FIFO holds now, without waiting for more. */
+function readAvailable(path: string): string {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  const chunk = Buffer.alloc(64 * 1024);
+  const read: Buffer[] = [];
+  try {
+    for (;;) {
+      const count = readSync(fd, chunk);
+      if (count === 0) break;
+      read.push(Buffer.from(chunk.subarray(0, count)));
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EAGAIN") throw error;
+  } finally {
+    closeSync(fd);
+  }
+  return Buffer.concat(read).toString("utf8");
+}
+
 describe("a log nobody reads", () => {
-  it("doesn't stop the server: a flood of refusals, and Ben is still answered", async () => {
+  it("doesn't stop the server, and is written out if read as it exits", async () => {
     const other = await deployment(serverUrl);
     const token = await other.tokenFor("ben");
     // A pipe held open, both ways, and never read: it fills after a few
@@ -430,8 +449,26 @@ describe("a log nobody reads", () => {
       expect(body).toContain(openIds(ben)[0]);
       // A second a line, as the synchronous log would wait, is minutes.
       expect(performance.now() - began).toBeLessThan(20_000);
+
+      // Read once the exit is under way: the lines that waited come out,
+      // the last of them the stop's.
+      let ended = false;
+      exited.then(() => {
+        ended = true;
+      });
       child.kill("SIGTERM");
+      await sleep(200);
+      let text = "";
+      for (let last = false; !last; ) {
+        // Whatever it wrote is in the pipe once it is gone.
+        last = ended;
+        text += readAvailable(fifo);
+        await sleep(5);
+      }
       expect(await exited).toBe(0);
+      const lines = logLines(text);
+      expect(lines.length).toBeGreaterThan(1500);
+      expect(lines.at(-1)).toMatchObject({ event: "stop" });
     } finally {
       child.kill("SIGKILL");
       await exited;

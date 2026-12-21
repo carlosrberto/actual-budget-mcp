@@ -152,23 +152,27 @@ describe("Host", () => {
 });
 
 describe("Origin", () => {
-  it.each(["http://localhost:3000", "https://mcp.example.com"])(
-    "allows %s",
-    async (origin) => {
-      const { send } = await setup(fakeHandler().allowed);
-      expect((await send({ headers: { Origin: origin } })).status).toBe(200);
-    },
-  );
+  it.each([
+    "http://localhost:3000",
+    "https://mcp.example.com",
+    "http://[::1]:3000",
+  ])("allows %s", async (origin) => {
+    const { send } = await setup(fakeHandler().allowed);
+    expect((await send({ headers: { Origin: origin } })).status).toBe(200);
+  });
 
-  it.each(["https://evil.example", "null", "nonsense"])(
-    "refuses %s with a 403 before asking who it is",
-    async (origin) => {
-      const { send, asked, logged } = await setup(fakeHandler().allowed);
-      expect((await send({ headers: { Origin: origin } })).status).toBe(403);
-      expect(asked).toEqual([]);
-      expect(logged).toMatchObject([{ code: "origin-not-allowed" }]);
-    },
-  );
+  it.each([
+    "https://evil.example",
+    "null",
+    "nonsense",
+    "http://evil.example@localhost",
+    "http://localhost/x",
+  ])("refuses %s with a 403 before asking who it is", async (origin) => {
+    const { send, asked, logged } = await setup(fakeHandler().allowed);
+    expect((await send({ headers: { Origin: origin } })).status).toBe(403);
+    expect(asked).toEqual([]);
+    expect(logged).toMatchObject([{ code: "origin-not-allowed" }]);
+  });
 });
 
 describe("the path", () => {

@@ -54,7 +54,9 @@ and 2026-07-28 (Transports; Authorization):
   `ACTUAL_AUTH_MODE` (`src/auth/index.ts`, `AUTH_MODES` in
   `src/config.ts`), with its own variables, its own challenges for the
   401 and the 403, and the JSON documents it publishes. The transport
-  knows none of the modes.
+  knows none of the modes. `main.ts` names none either, but hands them
+  what they need of the outside world (`AuthDeps`): only reading a file
+  now, so `oidc` will add a fetch and a clock there.
 - **Limits:** 256 KiB a body (413), 10 seconds for the headers and 30
   for the whole request (408).
 - **No stream to hear of changes.** `subscriptions/listen` is refused,
@@ -103,5 +105,8 @@ and 2026-07-28 (Transports; Authorization):
 - Refusals aren't rate-limited here. A token can't be guessed; a flood,
   and the log it makes when something does read it, is the proxy's to
   stop.
-- A terminal paused with Ctrl-S still stops the server at its next log
-  line: Node writes to a terminal synchronously.
+- None of this holds when stderr is a terminal, of any kind: Node writes
+  to one synchronously. If nothing reads it (paused with Ctrl-S, or a
+  container given a tty whose log reader stalls), the server stops at a
+  log line once it is full, and SIGTERM doesn't end it. So a server
+  over HTTP logs to a file or a pipe, and a container gets no tty.

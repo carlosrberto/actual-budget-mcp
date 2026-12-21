@@ -13,8 +13,10 @@ matching no one, or more than one, is refused.
   which adds the JSON documents a mode publishes.
 - `index.ts`: the modes, in one place: what each is configured with, and
   `createAuth`, which makes it. A new mode is a module, a case here and
-  an entry of `AUTH_MODES` in `src/config.ts`; the transport and
-  `main.ts` don't change.
+  an entry of `AUTH_MODES` in `src/config.ts`; the transport doesn't
+  change. `main.ts` does only if the mode needs more of the outside
+  world than `AuthDeps` has (a file to read): `oidc` will need a fetch
+  and a clock.
 - `tokens-config.ts`: what the `tokens` mode is configured with, and
   what a tokens file must be for the server to start.
 - `tokens.ts`: the `tokens` mode, over the tokens file's entries

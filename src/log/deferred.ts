@@ -11,7 +11,9 @@
 // to a limit.
 //
 // It relies on the fd being non-blocking, where a full pipe answers
-// EAGAIN: `nonBlockingStderr` sees to that.
+// EAGAIN: `nonBlockingStderr` sees to that for a pipe or a socket. Not
+// for a terminal, which Node makes blocking (`tty.WriteStream`): one
+// nobody reads still stops the server (decision 0012).
 
 import { writeSync } from "node:fs";
 import type { LineSink } from "./index.js";

@@ -223,6 +223,8 @@ export function serveOverHttp(deps: HttpDeps): Promise<HttpServerHandle> {
  * read `evil.example@localhost` as localhost, as a URL does.
  */
 const HOST = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(:\d{1,5})?$/i;
+/** The same after a web scheme; its check of an Origin reads a URL too. */
+const ORIGIN = new RegExp(`^https?://${HOST.source.slice(1)}`, "i");
 
 function createListener(deps: HttpDeps) {
   const hosts = [...localhostAllowedHostnames(), ...deps.allowedHosts];
@@ -240,7 +242,10 @@ function createListener(deps: HttpDeps) {
     if (!HOST.test(host ?? "") || !validateHostHeader(host, hosts).ok) {
       return refused(403, "host-not-allowed", "This Host is not allowed.");
     }
-    if (!validateOriginHeader(origin, hosts).ok) {
+    if (
+      origin !== undefined &&
+      (!ORIGIN.test(origin) || !validateOriginHeader(origin, hosts).ok)
+    ) {
       return refused(403, "origin-not-allowed", "This Origin is not allowed.");
     }
     const path = (request.url ?? "").split("?", 1)[0] ?? "";
