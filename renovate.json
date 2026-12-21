@@ -1,0 +1,96 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependency updates. Nothing merges by itself; the reasons are in docs/plans/v1-server.md (phase 6) and decision 0008.",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "automerge": false,
+  "rangeStrategy": "pin",
+  "minimumReleaseAge": "3 days",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Actual server image the end-to-end tests run: a version constant, then the image with its digest.",
+      "managerFilePatterns": ["/^test/harness/actual-server\\.ts$/"],
+      "matchStrings": [
+        "ACTUAL_SERVER_VERSION = \"(?<currentValue>[^\"]+)\";\\s*export const ACTUAL_SERVER_IMAGE = `(?<depName>actualbudget/actual-server):\\$\\{ACTUAL_SERVER_VERSION\\}@(?<currentDigest>sha256:[a-f0-9]{64})`"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Testcontainers' reaper image, pinned by tag and digest.",
+      "managerFilePatterns": ["/^test/harness/actual-server\\.ts$/"],
+      "matchStrings": [
+        "\"(?<depName>testcontainers/ryuk):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Actual's library and server move together, in one PR, so the tested pair never splits; the harness refuses a split pair, and the end-to-end suite (no-write test included, decision 0004) is what says the new Actual is safe.",
+      "matchPackageNames": ["@actual-app/api", "actualbudget/actual-server"],
+      "groupName": "Actual",
+      "prBodyNotes": [
+        "Before merging: read what changed in Actual between the two versions where src/actual/ relies on it (the comments there say what was read), and update the table in src/actual/README.md."
+      ]
+    },
+    {
+      "description": "The MCP SDK's packages share a version.",
+      "matchPackageNames": ["@modelcontextprotocol/**"],
+      "groupName": "MCP SDK"
+    },
+    {
+      "description": "Node within the supported line (decision 0008): the Volta pin, and later the image.",
+      "matchDepNames": ["node"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Node",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "A new Node line is a deliberate move (decision 0008 lists what changes together): only from the dashboard, and only to an LTS line.",
+      "matchDepNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "@types/node follows the Node line, so it never changes major by itself.",
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "The engines range moves only with the Node line, by hand.",
+      "matchDepTypes": ["engines"],
+      "enabled": false
+    },
+    {
+      "description": "Development tools, in one weekly PR.",
+      "matchDepTypes": ["devDependencies", "packageManager"],
+      "matchPackageNames": ["!@modelcontextprotocol/**", "!@types/node"],
+      "groupName": "development tools",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "@types/node within its major, with the development tools.",
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "development tools",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "Testcontainers' reaper image moves with the development tools.",
+      "matchPackageNames": ["testcontainers/ryuk"],
+      "groupName": "development tools",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "GitHub Actions, pinned by commit, in one weekly PR.",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "schedule": ["* 0-5 * * 1"]
+    }
+  ]
+}

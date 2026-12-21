@@ -376,9 +376,13 @@ macOS it can't, and `fork.test.ts` checks the filter instead.
    Done: a tag produces an image that starts, passes a smoke test
    against a seeded Actual, and verifies with `gh attestation verify`.
 
-   **Dependency updates, with Renovate** (the GitHub app, config in the
-   repo), in the same phase since the image's base and the workflow's
-   actions are among what it follows:
+   **Dependency updates, with Renovate**: brought forward on 2026-12-21,
+   so Actual's monthly releases don't pile up while the server is built.
+   Renovate's public app (the repo will be public; no key or workflow to
+   keep), with the rules in `renovate.json`. Left for this phase: the
+   Dockerfile's base image, which Renovate finds by itself (check it
+   joins the "Node" group and is pinned by digest, `pinDigests`). The
+   rules:
    - `@actual-app/api` and the `actualbudget/actual-server` image the
      tests pin always move **together, in one PR**, so the pairing
      never splits; CI's end-to-end suite, `no-write.test.ts` included
