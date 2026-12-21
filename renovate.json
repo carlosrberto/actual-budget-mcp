@@ -8,6 +8,7 @@
   "automerge": false,
   "rangeStrategy": "pin",
   "minimumReleaseAge": "3 days",
+  "ignorePaths": ["**/node_modules/**"],
   "customManagers": [
     {
       "customType": "regex",
@@ -48,6 +49,11 @@
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "Node",
       "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": ".node-version names the Node line, not a release (decision 0008): only a new line changes it, from the dashboard.",
+      "matchManagers": ["nodenv"],
+      "rangeStrategy": "replace"
     },
     {
       "description": "A new Node line is a deliberate move (decision 0008 lists what changes together): only from the dashboard, and only to an LTS line.",
