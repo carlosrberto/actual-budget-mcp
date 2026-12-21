@@ -1,5 +1,13 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ConfigError, connectionFromEnv, ENV, forgetEnv } from "./config.js";
+import {
+  ConfigError,
+  connectionFromEnv,
+  ENV,
+  forgetEnv,
+  unreadVariables,
+  VARIABLES,
+} from "./config.js";
 
 const KEY = `actual_${"B".repeat(43)}`;
 const FULL = {
@@ -7,6 +15,15 @@ const FULL = {
   [ENV.apiKey]: KEY,
   [ENV.syncId]: "00000000-0000-4000-8000-000000000000",
 };
+
+function refusal(env: Record<string, string | undefined>): Error {
+  try {
+    connectionFromEnv(env);
+  } catch (thrown) {
+    return thrown as Error;
+  }
+  throw new Error("expected a refusal");
+}
 
 describe("connectionFromEnv", () => {
   it("reads the connection", () => {
@@ -17,6 +34,16 @@ describe("connectionFromEnv", () => {
     });
   });
 
+  it("trims what was pasted with spaces around it", () => {
+    expect(
+      connectionFromEnv({
+        [ENV.serverUrl]: " https://actual.example.test\n",
+        [ENV.apiKey]: ` ${KEY} `,
+        [ENV.syncId]: "\t00000000-0000-4000-8000-000000000000 ",
+      }),
+    ).toEqual(connectionFromEnv(FULL));
+  });
+
   it("takes the encryption password when set", () => {
     expect(
       connectionFromEnv({ ...FULL, [ENV.encryptionPassword]: "pw" }),
@@ -24,18 +51,38 @@ describe("connectionFromEnv", () => {
   });
 
   it.each([ENV.serverUrl, ENV.apiKey, ENV.syncId])(
-    "refuses to start without %s, naming it and no value",
+    "refuses to start without %s, naming it, saying what it is, and no value",
     (name) => {
-      const error = (() => {
-        try {
-          connectionFromEnv({ ...FULL, [name]: " " });
-        } catch (thrown) {
-          return thrown as Error;
-        }
-        throw new Error("expected a refusal");
-      })();
+      for (const value of [undefined, "", " "]) {
+        const error = refusal({ ...FULL, [name]: value });
+        expect(error).toBeInstanceOf(ConfigError);
+        expect(error.message).toMatch(new RegExp(`^${name} is not set\\. `));
+        expect(error.message).toContain(
+          VARIABLES.find((v) => v.name === name)?.what,
+        );
+        expect(error.message).not.toContain(KEY);
+      }
+    },
+  );
+
+  it.each([
+    [ENV.serverUrl, "actual.example.test", "http:// or https://"],
+    [
+      ENV.serverUrl,
+      `https://me:${KEY}@actual.example.test`,
+      "user or password",
+    ],
+    [ENV.apiKey, "my-server-password", "API key"],
+    [ENV.apiKey, `actual_${"B".repeat(40)}`, "API key"],
+    [ENV.syncId, "My Budget", "Sync ID"],
+  ])(
+    "refuses a malformed %s, naming it, without its value",
+    (name, value, says) => {
+      const error = refusal({ ...FULL, [name]: value });
       expect(error).toBeInstanceOf(ConfigError);
-      expect(error.message).toContain(name);
+      expect(error.message).toMatch(new RegExp(`^${name} is wrong\\. `));
+      expect(error.message).toContain(says);
+      expect(error.message).not.toContain(value);
       expect(error.message).not.toContain(KEY);
     },
   );
@@ -56,14 +103,72 @@ describe("connectionFromEnv", () => {
   });
 });
 
+describe("unreadVariables", () => {
+  it("is empty when only this server's variables are set", () => {
+    expect(
+      unreadVariables({
+        ...FULL,
+        [ENV.encryptionPassword]: "pw",
+        PATH: "/bin",
+      }),
+    ).toEqual([]);
+  });
+
+  it("names each ACTUAL_ variable not read, with what to set instead, never its value", () => {
+    const warnings = unreadVariables({
+      ...FULL,
+      ACTUAL_PASSWORD: "invented-server-password",
+      ACTUAL_BUDGET_SYNC_ID: "invented-id",
+      ACTUAL_SYNCID: "typo",
+    });
+    expect(warnings).toEqual([
+      expect.stringMatching(/^ACTUAL_BUDGET_SYNC_ID .*ACTUAL_SYNC_ID/),
+      expect.stringMatching(
+        /^ACTUAL_PASSWORD .*never takes the server password/,
+      ),
+      "ACTUAL_SYNCID is set but not read by this server.",
+    ]);
+    const text = warnings.join("\n");
+    for (const value of ["invented-server-password", "invented-id", "typo"]) {
+      expect(text).not.toContain(value);
+    }
+  });
+});
+
 describe("forgetEnv", () => {
-  it("removes the variables it read, and only those", () => {
+  it("removes the variables it read and the look-alikes, and nothing else", () => {
     const env: Record<string, string | undefined> = {
       ...FULL,
       [ENV.encryptionPassword]: "pw",
+      ACTUAL_PASSWORD: "invented-server-password",
       PATH: "/bin",
     };
     forgetEnv(env);
     expect(env).toEqual({ PATH: "/bin" });
+  });
+});
+
+describe("VARIABLES", () => {
+  it("lists exactly the variables read", () => {
+    expect(VARIABLES.map((v) => v.name).sort()).toEqual(
+      Object.values(ENV).sort(),
+    );
+  });
+
+  it("is the README's configuration table, row for row", () => {
+    const readme = readFileSync(
+      new URL("../README.md", import.meta.url),
+      "utf8",
+    );
+    const rows = readme
+      .split("\n")
+      .filter((line) => /^\| `ACTUAL_[A-Z_]+` \|/.test(line));
+    expect(rows.map((row) => row.split("`")[1])).toEqual(
+      VARIABLES.map((v) => v.name),
+    );
+    for (const variable of VARIABLES) {
+      const row = rows.find((r) => r.includes(`\`${variable.name}\``)) ?? "";
+      expect(row).toContain(variable.required ? "| yes |" : "| no |");
+    }
   });
 });

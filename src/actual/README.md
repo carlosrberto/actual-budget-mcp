@@ -33,6 +33,12 @@ table, copied because the library doesn't export it, and checked
 against the installed library by its test. Neither imports the
 library, so the tools import `format.ts` directly.
 
+`connection.ts` says whether a connection is well formed (the server
+URL, the API key's and the sync id's shapes, as Actual's server checks
+them), with a fixed reason and the field it is about. It doesn't
+import the library: configuration uses it to name the wrong variable,
+and `local.ts` checks the same again.
+
 `copies.ts` makes each open's private temporary directory (owner-only,
 a fixed prefix, a marker naming the process) and sweeps the ones a
 killed run left: only directories it can prove it made, whose process

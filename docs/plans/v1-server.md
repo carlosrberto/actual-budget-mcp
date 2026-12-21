@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 and 1 done, phase 2 built, in review
+Status: in progress; phases 0 to 2 done, phase 3 built, in review
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -252,6 +252,18 @@ model provider.
 Done: someone asks Claude Code for their account balances from their
 own Actual and gets the right answer. **This is the first usable
 tool.**
+
+Built (#4), in review: the variables are one list in `src/config.ts`,
+which the README's table follows (a test checks it); a malformed value
+is refused naming the variable, never echoing it, with the adapter's
+own shape checks (`src/actual/connection.ts`). Before serving, the
+server opens the budget once (`src/startup-check.ts`) and exits on a
+failure with the variable to check, within 20 seconds, under Claude
+Code's 30-second wait. The README's steps were run for real against
+the seeded container in a throwaway Claude Code 2.1.353 configuration
+(`claude mcp get` connected for both people, and failed with the
+reason in Claude Code's log for a wrong sync id). Left for the user:
+their own Actual, key and question.
 
 In stdio mode there is one person, so phases 1 to 3 run the adapter in
 the same process. It sits behind an interface so that phase 4 swaps in

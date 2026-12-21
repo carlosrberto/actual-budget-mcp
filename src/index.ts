@@ -12,4 +12,4 @@ if (problem !== null) {
 }
 
 const { main } = await import("./main.js");
-main();
+await main();

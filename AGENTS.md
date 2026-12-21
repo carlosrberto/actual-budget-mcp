@@ -128,7 +128,9 @@ src/
   actual/         the Actual adapter: the only code that uses @actual-app/api
   tools/          the read-only MCP tools; nothing about auth or MCP
   log/            the log: JSON lines on stderr, typed fields only
-  config.ts       configuration from the environment, read once
+  config.ts       configuration from the environment, read once; the
+                  one list of variables, which the README's table follows
+  startup-check.ts  opens the budget once before serving; hints per error
   main.ts         wires the server; the only place that picks implementations
   index.ts        the entry point: checks Node, then loads main.ts
 test/             end-to-end tests against a real Actual (from phase 1)

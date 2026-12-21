@@ -125,11 +125,7 @@ export async function startServer(
   env: Record<string, string>,
   options: { readonly modern?: boolean } = {},
 ): Promise<RunningServer> {
-  const child = spawn(process.execPath, [context().serverEntry], {
-    // As a deployment runs Actual's library (test/README.md).
-    env: { PATH: process.env.PATH ?? "", NODE_ENV: "production", ...env },
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  const child = spawnServer(env);
   let stderr = "";
   child.stderr?.setEncoding("utf8");
   child.stderr?.on("data", (chunk: string) => {
@@ -160,12 +156,52 @@ export async function startServer(
   };
 }
 
+/** Spawns the server with `env` (plus PATH and NODE_ENV), no client. */
+export function spawnServer(env: Record<string, string>): ChildProcess {
+  return spawn(process.execPath, [context().serverEntry], {
+    // As a deployment runs Actual's library (test/README.md).
+    env: { PATH: process.env.PATH ?? "", NODE_ENV: "production", ...env },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+}
+
+/**
+ * Runs the server with `env` and no client, as a client that started it
+ * and is still waiting would; resolves when it exits by itself.
+ */
+export function runToExit(env: Record<string, string>) {
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>(
+    (resolve, reject) => {
+      const child = spawnServer(env);
+      let stdout = "";
+      let stderr = "";
+      child.stdout?.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8");
+      });
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.on("error", reject);
+      child.on("close", (code) => resolve({ code, stdout, stderr }));
+    },
+  );
+}
+
 /** Every JSON line of a log, parsed; a line that isn't JSON fails the test. */
 export function logLines(stderr: string): Record<string, unknown>[] {
   return stderr
     .split("\n")
     .filter((line) => line.trim() !== "")
-    .map((line) => JSON.parse(line) as Record<string, unknown>);
+    .map((line, index) => {
+      try {
+        return JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        // Its length, not its text: a stray line could hold anything.
+        throw new Error(
+          `log line ${index + 1} (${line.length} characters) is not JSON`,
+        );
+      }
+    });
 }
 
 /** Whether any secret appears in a text, by index; never the secret itself. */

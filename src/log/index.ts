@@ -8,7 +8,9 @@ import type { Writable } from "node:stream";
 
 /**
  * What happened. A union, so a new kind of entry is a change here:
- * - `start`, `stop`: the server's life; `crash`: an unexpected error;
+ * - `start`, `stop`: the server's life (`start` also warns about the
+ *   configuration, and says why the startup check failed);
+ * - `crash`: an unexpected error;
  * - `sweep`: stale budget copies removed at start;
  * - `tool`: one tool call; `sdk`: an MCP SDK warning;
  * - `transport`: the stdio transport failed.
@@ -21,7 +23,7 @@ export interface LogEntry {
   readonly event: LogEvent;
   readonly tool?: string;
   readonly outcome?: "ok" | "failed";
-  /** A failure's short code, as the client sees it. */
+  /** A failure's short code: as the client sees it, or the startup check's. */
   readonly code?: string;
   readonly durationMs?: number;
   /** How many, for an event about several things (`sweep`). */

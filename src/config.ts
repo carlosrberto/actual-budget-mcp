@@ -1,13 +1,34 @@
 // The configuration for one person over stdio, from environment
-// variables, read once by the entry point and passed down. A plain
-// function over a plain record, so a test hands in its own.
+// variables, read once by the entry point and passed down. Plain
+// functions over a plain record, so a test hands in its own.
 //
-// A missing or empty variable refuses to start (fail closed). A
-// refusal names the variable, never its value; checking that a value
-// is well formed (a URL, an API key) is the adapter's, which refuses
-// with fixed messages too. Phase 3 documents these for real use.
+// `VARIABLES` is the one list of what is read; the README's table
+// follows it, and a test checks that it does.
+//
+// A missing, empty or malformed variable refuses to start (fail
+// closed). A refusal names the variable and says what to do, never its
+// value. The shape checks are the adapter's own (actual/connection.ts),
+// so configuration and the adapter refuse the same things.
+//
+// Actual's library reads ACTUAL_SERVER_URL and ACTUAL_DATA_DIR itself
+// only when `init` gets no config (@actual-app/api 26.12.0,
+// dist/index.js, `init$1`); the adapter always passes one, and these
+// variables are removed once read (`forgetEnv`).
 
-import type { ActualConnection } from "./actual/index.js";
+import {
+  type ConnectionField,
+  connectionProblem,
+} from "./actual/connection.js";
+import type { ActualConnection } from "./actual/types.js";
+
+export interface Variable {
+  readonly name: string;
+  readonly required: boolean;
+  /** Its value is a secret: never logged, echoed or printed. */
+  readonly secret: boolean;
+  /** What it holds and where to find it, in one sentence. */
+  readonly what: string;
+}
 
 export const ENV = {
   serverUrl: "ACTUAL_SERVER_URL",
@@ -16,8 +37,61 @@ export const ENV = {
   encryptionPassword: "ACTUAL_ENCRYPTION_PASSWORD",
 } as const;
 
+export const VARIABLES: readonly Variable[] = [
+  {
+    name: ENV.serverUrl,
+    required: true,
+    secret: false,
+    what: "The Actual server's URL, as you open it in a browser, with http:// or https://.",
+  },
+  {
+    name: ENV.apiKey,
+    required: true,
+    secret: true,
+    what: "Your Actual API key, made while signed in as you (Settings, General, Security, API keys).",
+  },
+  {
+    name: ENV.syncId,
+    required: true,
+    secret: false,
+    what: "The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID.",
+  },
+  {
+    name: ENV.encryptionPassword,
+    required: false,
+    secret: true,
+    what: "Only for a budget with end-to-end encryption: its encryption password.",
+  },
+];
+
+/** Which variable holds each part of a connection. */
+const FIELD_VARIABLE: Record<ConnectionField, string> = {
+  serverUrl: ENV.serverUrl,
+  credential: ENV.apiKey,
+  syncId: ENV.syncId,
+};
+
+/**
+ * Names other Actual tools use, which this server does not read, and
+ * what to set instead. ACTUAL_PASSWORD is the server password: refused
+ * by design (decision 0005).
+ */
+const LOOKALIKES: Readonly<Record<string, string>> = {
+  ACTUAL_PASSWORD: `this server never takes the server password; set ${ENV.apiKey} to an API key instead.`,
+  ACTUAL_BUDGET_SYNC_ID: `set ${ENV.syncId} instead.`,
+  ACTUAL_BUDGET_ID: `set ${ENV.syncId} to the budget's Sync ID instead.`,
+  ACTUAL_BUDGET_ENCRYPTION_PASSWORD: `set ${ENV.encryptionPassword} instead.`,
+  ACTUAL_ENCRYPTION_KEY: `set ${ENV.encryptionPassword} instead.`,
+  ACTUAL_TOKEN: `set ${ENV.apiKey} instead.`,
+  ACTUAL_URL: `set ${ENV.serverUrl} instead.`,
+};
+
 export class ConfigError extends Error {
   override readonly name = "ConfigError";
+}
+
+function whatOf(name: string): string {
+  return VARIABLES.find((variable) => variable.name === name)?.what ?? "";
 }
 
 export function connectionFromEnv(
@@ -26,7 +100,7 @@ export function connectionFromEnv(
   const required = (name: string): string => {
     const value = env[name];
     if (value === undefined || value.trim() === "") {
-      throw new ConfigError(`${name} is not set.`);
+      throw new ConfigError(`${name} is not set. ${whatOf(name)}`);
     }
     return value.trim();
   };
@@ -41,15 +115,47 @@ export function connectionFromEnv(
       `${ENV.encryptionPassword} is set but empty or blank; unset it for a budget without end-to-end encryption.`,
     );
   }
-  return {
+  const connection: ActualConnection = {
     serverUrl,
     credential: { kind: "api-key", key },
     syncId,
     ...(encryptionPassword === undefined ? {} : { encryptionPassword }),
   };
+  const problem = connectionProblem(connection);
+  if (problem !== null) {
+    throw new ConfigError(
+      `${FIELD_VARIABLE[problem.field]} is wrong. ${problem.reason}`,
+    );
+  }
+  return connection;
 }
 
-/** Removes the variables from an environment once read, so nothing later reads them. */
+/**
+ * A warning for each ACTUAL_ variable set that this server doesn't
+ * read: likely a typo, or a name from another Actual tool. Names only,
+ * never values. Not a refusal: a person's shell may export these for
+ * another tool, and the client passes its environment on.
+ */
+export function unreadVariables(
+  env: Readonly<Record<string, string | undefined>>,
+): string[] {
+  const read = new Set(VARIABLES.map((variable) => variable.name));
+  return Object.keys(env)
+    .filter((name) => name.startsWith("ACTUAL_") && !read.has(name))
+    .sort()
+    .map((name) => {
+      const instead = LOOKALIKES[name];
+      return instead === undefined
+        ? `${name} is set but not read by this server.`
+        : `${name} is set but not read by this server: ${instead}`;
+    });
+}
+
+/**
+ * Removes the variables from an environment once read, so nothing later
+ * reads them; the look-alikes too, since one may hold a server password.
+ */
 export function forgetEnv(env: Record<string, string | undefined>): void {
-  for (const name of Object.values(ENV)) delete env[name];
+  for (const { name } of VARIABLES) delete env[name];
+  for (const name of Object.keys(LOOKALIKES)) delete env[name];
 }

@@ -1,10 +1,16 @@
 // The Actual adapter's public surface. Code outside src/actual/ imports
 // from here, never from @actual-app/api. Importing a value from here
 // loads Actual's library (through local.ts), so code that must not
-// load it (the tools, so phase 4 can run them away from it) imports
-// the two modules that don't directly: format.ts and errors.ts; and
+// load it (the tools, so phase 4 can run them away from it, and the
+// configuration, read before anything loads it) imports the modules
+// that don't directly: format.ts, errors.ts and connection.ts; and
 // types from here. Lint keeps src/tools/ off local.ts and copies.ts.
 
+export {
+  type ConnectionField,
+  type ConnectionProblem,
+  connectionProblem,
+} from "./connection.js";
 export { COPY_PREFIX, sweepStaleCopies } from "./copies.js";
 export { ActualError, type ActualErrorCode } from "./errors.js";
 export { budgetFormatFromPrefs, formatAmount } from "./format.js";

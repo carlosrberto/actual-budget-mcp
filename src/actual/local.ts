@@ -72,6 +72,7 @@
 
 import { tmpdir } from "node:os";
 import * as api from "@actual-app/api";
+import { connectionProblem, normalizedServerUrl } from "./connection.js";
 import { makeCopyDir, removeCopyDir } from "./copies.js";
 import { ActualError, toOpenError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
@@ -85,10 +86,6 @@ import type {
   Transaction,
   TransactionRange,
 } from "./types.js";
-
-// The server's own check for an API key (sync-server 26.12.0,
-// src/util/validate-budget-session.ts).
-const API_KEY = /^actual_[A-Za-z0-9_-]{43}$/;
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
@@ -121,49 +118,16 @@ export function createLocalBudgetSource(
 }
 
 function checkConnection(connection: ActualConnection): ActualConnection {
-  let url: URL;
-  try {
-    url = new URL(connection.serverUrl);
-  } catch {
-    throw new ActualError("invalid-connection", {
-      reason: "The server URL does not parse.",
-    });
+  // The same checks configuration makes, again: a source may be made
+  // from a connection that never went through it.
+  const problem = connectionProblem(connection);
+  if (problem !== null) {
+    throw new ActualError("invalid-connection", { reason: problem.reason });
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new ActualError("invalid-connection", {
-      reason: "The server URL must be http or https.",
-    });
-  }
-  if (url.username !== "" || url.password !== "") {
-    throw new ActualError("invalid-connection", {
-      reason: "The server URL must not carry a user or password.",
-    });
-  }
-  if (url.search !== "" || url.hash !== "") {
-    throw new ActualError("invalid-connection", {
-      reason: "The server URL must not have a query or fragment.",
-    });
-  }
-  // The type allows API keys only; this is for configuration that
-  // reaches here untyped.
-  const credential = connection.credential as { kind?: unknown; key?: unknown };
-  if (credential.kind !== "api-key") {
-    throw new ActualError("invalid-connection", {
-      reason:
-        "Only an Actual API key is accepted: a server password opens every budget on the server, not one person's. Make an API key for this person's budget while signed in as them.",
-    });
-  }
-  if (typeof credential.key !== "string" || !API_KEY.test(credential.key)) {
-    throw new ActualError("invalid-connection", {
-      reason: "The API key is malformed.",
-    });
-  }
-  if (connection.syncId.trim() === "") {
-    throw new ActualError("invalid-connection", {
-      reason: "The sync id is empty.",
-    });
-  }
-  return { ...connection, serverUrl: url.href.replace(/\/+$/, "") };
+  return {
+    ...connection,
+    serverUrl: normalizedServerUrl(connection.serverUrl),
+  };
 }
 
 /** Today as Actual's `currentDay()` writes it: local time, yyyy-MM-dd. */

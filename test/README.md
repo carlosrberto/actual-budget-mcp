@@ -32,6 +32,10 @@ runs the unit tests only, without Docker.
   JSON). Each server is its own process, so one file can start
   several. `mcp-stop.test.ts` stops servers mid-read (signals,
   SIGKILL) with their own `TMPDIR` to watch the budget's copy.
+  `mcp-start-check.test.ts` runs the startup check against the real
+  server: a wrong key, sync id or encryption password, an unreachable
+  or silent server, each an exit at start with one log line naming the
+  variable; and a signal during the check.
 
 ## Actual runs as in production
 
