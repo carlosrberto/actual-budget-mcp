@@ -435,8 +435,10 @@ Done means:
 Built (#6), reviewed, findings fixed (0012 has what changed: a log that
 never waits, refusals answered before the connection closes, no
 subscription streams, auth modes chosen by configuration). Each refusal,
-limit and timeout above removed by itself fails a test. Claude Code 2.1.354 was run for real against the
-seeded container: in a throwaway configuration, `claude mcp get`
+limit and timeout above removed by itself fails a test, but the SDK's
+two settings for a body of undeclared size, which back each other:
+removed together, they do. Claude Code 2.1.354 was run for real against
+the seeded container: in a throwaway configuration, `claude mcp get`
 connected with Ana's and with Ben's token, and named the 401 of an
 unknown token and the 503 of a broken tokens file; with a configuration
 given for one run, it asked `list_accounts` and answered from Ana's
@@ -444,9 +446,9 @@ budget. Not run: the README's step that pipes the configuration to
 `claude mcp add-json`, which Claude Code refuses inside a session; the
 same configuration was added with `claude mcp add`. Left out: token
 expiry and last use, taking a read out of the line when its client goes
-away, rate limits on refusals (0012), and a health endpoint, which
-phase 6 may want for its image. claude.ai and ChatGPT are checked
-against stateless HTTP in phase 7, with `oidc`.
+away, rate limits on refusals (0012), and a health endpoint, which phase
+6 may want for its image. claude.ai and ChatGPT are checked against
+stateless HTTP in phase 7, with `oidc`.
 
 ### After the first tool
 
