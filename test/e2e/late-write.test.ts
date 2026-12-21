@@ -5,6 +5,11 @@
 // a write still under way at close would fail against a removed copy,
 // and the library would retry it and print its path (`Failed to write
 // to ...`). The adapter must wait for its own writes instead.
+//
+// Ben's budget, not Ana's: Ana's was renamed after its upload, and the
+// library's own write of the new name is one no caller can wait for.
+// A worker ends with its read for that one
+// (workers-late-write.test.ts, decision 0010).
 
 import { promises as fsPromises } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -12,7 +17,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { createLocalBudgetSource } from "../../src/actual/index.js";
 import { connectionFor, context, entries, tempRoot } from "./helpers.js";
 
-const { ana } = context();
+const { ben } = context();
 const DELAY_MS = 1500;
 
 const printed: string[] = [];
@@ -23,16 +28,17 @@ beforeAll(() => {
   const writeFile = fsPromises.writeFile;
   fsPromises.writeFile = (async (...args: Parameters<typeof writeFile>) => {
     const path = String(args[0]);
-    // Only the write that sets lastScheduleRun, which the adapter starts
-    // from the sync's start event without the download waiting for it
-    // (src/actual/local.ts): slowing the download's own writes would
-    // only make the download slower.
-    // Later writes save the whole prefs, so they carry it too: only the
-    // first is that one.
+    // Only the adapter's own write, its `save-prefs` of
+    // lastScheduleRun, which it starts from the sync's start event
+    // without the download waiting for it (src/actual/local.ts):
+    // slowing the download's own writes would only make the download
+    // slower. Every write saves the whole prefs, so the content can't
+    // tell them apart; the async stack can: only that one runs through
+    // `saveMetadataPrefs`, the `save-prefs` handler (dist/index.js).
     if (
       writes.length > 0 ||
       !path.includes("metadata.json") ||
-      !String(args[1]).includes("lastScheduleRun")
+      !(new Error().stack ?? "").includes("saveMetadataPrefs")
     ) {
       return writeFile(...args);
     }
@@ -69,7 +75,7 @@ afterAll(() => {
 
 it("waits for the library's writes into the copy before removing it", async () => {
   const root = await tempRoot();
-  const reader = await createLocalBudgetSource(connectionFor(ana), {
+  const reader = await createLocalBudgetSource(connectionFor(ben), {
     tempRoot: root,
   }).open();
   expect(writes.length).toBeGreaterThan(0);

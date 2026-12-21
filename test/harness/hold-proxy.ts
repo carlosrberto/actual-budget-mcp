@@ -24,6 +24,8 @@ export interface HoldProxy {
   readonly url: string;
   /** Holds the next request for `path`; resolves once it has arrived. */
   holdNext(path: string): { readonly held: Promise<void> };
+  /** Every request it has seen, as "METHOD /path", oldest first. */
+  readonly requests: readonly string[];
   /** Forwards the held request, if any. */
   release(): void;
   close(): Promise<void>;
@@ -33,6 +35,7 @@ export async function startHoldProxy(target: string): Promise<HoldProxy> {
   const targetUrl = new URL(target);
   let holding: { path: string; arrived: () => void } | undefined;
   let waiting: (() => void) | undefined;
+  const requests: string[] = [];
 
   const forward = (incoming: IncomingMessage, outgoing: ServerResponse) => {
     const upstream = request(
@@ -55,6 +58,7 @@ export async function startHoldProxy(target: string): Promise<HoldProxy> {
 
   const server = createServer((incoming, outgoing) => {
     const path = new URL(incoming.url ?? "/", "http://proxy").pathname;
+    requests.push(`${incoming.method} ${path}`);
     if (holding !== undefined && path === holding.path) {
       const { arrived } = holding;
       holding = undefined;
@@ -72,6 +76,7 @@ export async function startHoldProxy(target: string): Promise<HoldProxy> {
 
   return {
     url: `http://127.0.0.1:${address.port}`,
+    requests,
     holdNext(path) {
       const held = new Promise<void>((resolve) => {
         holding = { path, arrived: resolve };

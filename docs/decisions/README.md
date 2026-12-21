@@ -49,3 +49,4 @@ revisit it.
 | [0007](0007-a-worker-per-person.md) | A worker process per person, which reads its own credential |
 | [0008](0008-one-node-line.md) | One supported Node line, 26; replaces 0002 and 0003 |
 | [0009](0009-no-free-text-from-the-library.md) | No free text from Actual's library reaches the log, and no write outlives a copy |
+| [0010](0010-a-worker-per-read.md) | A worker per read, and a person's reads take turns in the main process |

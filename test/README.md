@@ -21,8 +21,9 @@ runs the unit tests only, without Docker.
   and file inside the container, to check that nothing wrote to it.
 - `seed/` is the seed budgets as data (`budgets.ts`, with their right
   answers written by hand) and the code that writes them through
-  Actual's library (`apply.ts`): imported as a file, then one change
-  made after the upload, through a normal sync. New cases from "The
+  Actual's library (`apply.ts`): imported as a file, then changes made
+  after the upload, through a normal sync (Ben's row, Ana's rename),
+  and Ana's file uploaded again first with an old `lastUploaded`. New cases from "The
   seed budget" in `docs/plans/v1-server.md` are added there by the
   phase that needs them.
 - `e2e/workers-isolation.test.ts` plays the main process itself: Ana
@@ -30,7 +31,14 @@ runs the unit tests only, without Docker.
   `worker.js`, read through the pool and the unchanged tools. Each sees
   only their own budget; an unknown or ambiguous principal starts no
   worker; one person's killed or hung worker fails that read only and
-  is swept; an idle one stops; no secret is in what a worker is sent.
+  is swept; each read's worker is gone with its copy once answered,
+  and two reads for one person take turns; no secret is in what a
+  worker is sent. `e2e/workers-late-write.test.ts` holds the library's
+  own unawaited write (Ana's budget is renamed after its upload) past
+  the read's end (0010); `e2e/no-upload.test.ts` reads a budget whose
+  file says it was last uploaded long ago and sees no upload (0004);
+  `e2e/fork.test.ts` forks small scripts to check a fork's stdout,
+  stderr, backlog and channel hold.
   `e2e/mcp-principals.test.ts` runs the built server with a principals
   file over stdio.
 - `e2e/` is one file per process: each file runs in its own child

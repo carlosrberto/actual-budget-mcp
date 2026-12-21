@@ -308,16 +308,17 @@ What it builds:
   matches no one, or two, is refused before any worker is touched.
 - **A worker process per principal** (`child_process.fork`, IPC):
   `src/worker.ts` is its entry, the only process that loads Actual's
-  library; the main process never does. Started on first use, it reads
-  the person's secret files itself, opens and reads the budget, and
-  answers over IPC (`src/principals/protocol.ts`).
+  library; the main process never does. Started for one read, it
+  reads the person's secret files itself, opens and reads the budget,
+  answers over IPC (`src/principals/protocol.ts`), and ends with the
+  read, its copy removed as it exits
+  ([0010](../decisions/0010-a-worker-per-read.md)).
 - **A budget source over the worker** (`src/principals/worker-source.ts`),
   the adapter's `BudgetSource` interface, so `BudgetAccess` and the
-  tools are unchanged. It restarts a worker that crashed or exited on
-  next use; kills one that doesn't answer a request in time
-  (`ACTUAL_READ_TIMEOUT_SECONDS`); stops one idle for
-  `ACTUAL_WORKER_IDLE_SECONDS`; and sweeps the copies a dead worker
-  left, at once.
+  tools are unchanged. It queues a person's reads, whoever asks, with
+  the wait under `ACTUAL_READ_TIMEOUT_SECONDS`; kills a worker that
+  doesn't answer a request in time (the same setting, its start
+  included); and sweeps the copies a dead worker left, at once.
 - **A pool** (`src/principals/pool.ts`): one source per principal,
   made on first use, refusals before anything is made, and one `stop`
   for all.
@@ -326,12 +327,15 @@ What it builds:
 Done means:
 
 - unit tests for the map, the resolver, the protocol, the worker's
-  loop and the source (crash, hang, idle, restart) with fakes;
+  loop and the source (crash, hang, a worker per read, the queue)
+  with fakes;
 - end-to-end, with Ana and Ben and real workers: each sees only their
   own budget, both at once; an unknown or ambiguous principal is
   refused with no worker started; killing one person's worker mid-read
   fails that read only, sweeps its copy, and the next read restarts
-  it; a hung worker is killed and swept; an idle one stops; no secret
+  it; a hung worker is killed and swept; each read's worker is gone
+  with its copy once answered, and two reads for one person take
+  turns; no secret
   is in a worker's start message (file form), its environment, or the
   main process's log;
 - over stdio: the principals file serves the person named, each form
@@ -341,22 +345,28 @@ Done means:
 
 Built (#5), in review. The main process never loads Actual's library
 (`src/process-boundary.test.ts` walks its imports). A worker starts in
-about 140 ms (fork to ready, macOS, Node 24.14 and 26.15 alike). Each mutation of a
-refusal, the pool's keying, the sweep, the read timeout, the idle stop,
-the restart, the environment filter, the worker's `disconnect` exit
-and the main process's stop on a signal fails at least one test; the
-last only bites with the worker stuck (`SIGSTOP`), since a worker
+about 140 ms (fork to ready, macOS, Node 24.14 and 26.15 alike). Each
+mutation of a refusal, the pool's keying, the sweep, the read timeout,
+the start timeout, the queue and its timeout, the restart, the
+environment filter, the worker's `disconnect` and `SIGHUP` exits, the
+main process's stop on a signal (`SIGTERM`, `SIGHUP`), the stdout and
+stderr of a fork, and the channel's hold fails at least one test; the
+stop only bites with the worker stuck (`SIGSTOP`), since a worker
 whose parent leaves exits by itself. A worker's stderr is piped and
 its text never logged, and the adapter waits for its own writes before
 removing a copy ([0009](../decisions/0009-no-free-text-from-the-library.md),
-from a CI failure on main). The README's steps 4 and 5 were run again, for
-real, in a throwaway Claude Code 2.1.353 configuration against the
-seeded container: `Connected` for Ana and for Ben (encrypted). Run on
-Node 26.15 (whole suite, three runs in a row), after 0008. Left out: no
-auth mode (a principal is chosen by `ACTUAL_PRINCIPAL`), no HTTP, and
-no separate OS user per worker (0007, Alternatives). On Linux the
-isolation test also reads a worker's environment from `/proc`; on
-macOS it can't, and `fork.test.ts` checks the filter instead.
+from a CI failure on main). The library's own unawaited write, which a
+budget renamed since its upload triggers, ends with the worker: a
+worker per read ([0010](../decisions/0010-a-worker-per-read.md), from
+the review). A budget whose file says it was last uploaded long ago
+gets no upload when read (`test/e2e/no-upload.test.ts`, 0004). The
+README's steps 4 and 5 were run again, for real, in a throwaway Claude
+Code 2.1.353 configuration against the seeded container: `Connected`
+for Ana and for Ben (encrypted). Run on Node 26.15. Left out: no auth
+mode (a principal is chosen by `ACTUAL_PRINCIPAL`), no HTTP, and no
+separate OS user per worker (0007, Alternatives). The test reading a
+worker's environment from `/proc` runs on Linux only (`skipIf`); on
+macOS `fork.test.ts` checks the filter instead.
 
 ### After the first tool
 

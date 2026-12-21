@@ -1,22 +1,25 @@
-// One person's BudgetSource, served by their worker process: the
-// adapter's interface, so BudgetAccess and the tools don't change
-// (decision 0007). The worker is started on first use and again after
-// it ended, whatever ended it:
+// One person's BudgetSource, served by worker processes: the adapter's
+// interface, so BudgetAccess and the tools don't change (decision
+// 0007).
 //
-// - a crash or any exit fails the requests waiting on it
-//   (`worker-failed`);
-// - a request not answered within `requestTimeoutMs`, the start
-//   included, gets the worker killed with SIGKILL (`timeout`);
-// - no reader open for `idleMs` stops it (SIGTERM, then SIGKILL after a
-//   grace period).
+// - One read at a time per person, whoever asks: `open` waits for the
+//   reader before it to close, for at most `requestTimeoutMs`
+//   (`timeout`). Every access over this source shares the wait, so two
+//   concurrent requests for one person queue here, not in the caller.
+// - A worker per read (decision 0010): each `open` starts one, and its
+//   reader's `close` ends with that worker's exit, which also removes
+//   the copy. So nothing a read left under way in Actual's library can
+//   reach the next read, or outlive the copy.
+// - A request not answered within `requestTimeoutMs`, the worker's start
+//   included, gets the worker killed with SIGKILL (`timeout`); any other
+//   exit fails what waited on it (`worker-failed`).
+// - After every exit, and before any waiting request is failed, `sweep`
+//   removes the copies dead workers left, so a killed worker's decrypted
+//   copy is gone by the time anyone hears it failed.
 //
-// After every exit, and before any waiting request is failed, `sweep`
-// removes the copies dead workers left, so a killed worker's decrypted
-// copy is gone by the time anyone hears it failed.
-//
-// The channel holds the main process open only while a request waits,
-// so the process still exits once its client is gone and nothing is
-// being read, as in phase 3.
+// The channel holds the main process open only while a worker starts,
+// answers or ends, so the process still exits once its client is gone
+// and nothing is being read, as in phase 3.
 
 import { ActualError } from "../actual/errors.js";
 import type {
@@ -40,11 +43,9 @@ import {
 export interface WorkerSourceDeps {
   readonly spawn: () => WorkerHandle;
   readonly spec: WorkerSpec;
-  /** How long one request (the start, an open, a read) may take. */
+  /** How long one request (the start, an open, a read, a wait for the reader before) may take. */
   readonly requestTimeoutMs: number;
-  /** How long a worker with no reader open lives on. */
-  readonly idleMs: number;
-  /** How long a worker asked to stop gets before SIGKILL. */
+  /** How long a worker asked to end gets before SIGKILL. */
   readonly stopGraceMs?: number;
   /** Removes the copies of workers no longer running; returns how many. */
   readonly sweep: () => number;
@@ -52,13 +53,14 @@ export interface WorkerSourceDeps {
   readonly log: Log;
 }
 
-/** A BudgetSource over a worker, which can also be stopped and waited for. */
+/** A BudgetSource over workers, which can also be stopped and waited for. */
 export interface WorkerSource extends BudgetSource {
-  /** Ends the source: stops the worker, if any, and waits until it is gone. */
+  /** Ends the source: stops every worker, and waits until they are gone. */
   stop(): Promise<void>;
 }
 
-type EndReason = "timeout" | "idle" | "stop" | "init-failed" | "lost";
+/** Why the main process ended a worker, when it did. */
+type EndReason = "done" | "timeout" | "stop" | "init-failed" | "lost";
 
 interface Pending {
   readonly resolve: (value: unknown) => void;
@@ -73,9 +75,10 @@ interface Running {
   readonly pending: Map<number, Pending>;
   isReady: boolean;
   gone: boolean;
-  /** Why the main process ended it, when it did. */
   endedFor: EndReason | undefined;
   stopTimer: NodeJS.Timeout | undefined;
+  /** Lines the worker wrote on stderr: logged once, as a count, at its exit. */
+  outputLines: number;
 }
 
 const DEFAULT_STOP_GRACE_MS = 2000;
@@ -86,15 +89,31 @@ function failureOf(running: Running): ActualError {
   );
 }
 
+/** Resolves after `previous`, or rejects with `timeout` after `ms`. */
+function waitTurn(previous: Promise<void>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new ActualError("timeout", {
+            reason: "Another read of this budget did not end in time.",
+          }),
+        ),
+      ms,
+    );
+  });
+  return Promise.race([previous, late]).finally(() => clearTimeout(timer));
+}
+
 export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
   const { log } = deps;
   const graceMs = deps.stopGraceMs ?? DEFAULT_STOP_GRACE_MS;
-  let worker: Running | undefined;
-  /** Every worker not yet gone, the current one and any still ending. */
+  /** Every worker not yet gone. */
   const alive = new Set<Running>();
-  let readerOpen = false;
+  /** Settles when the last reader asked for is closed: the queue's tail. */
+  let tail: Promise<void> = Promise.resolve();
   let disposed = false;
-  let idleTimer: NodeJS.Timeout | undefined;
   let nextId = 0;
 
   const hold = (running: Running) =>
@@ -102,40 +121,43 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       !running.gone &&
         (!running.isReady ||
           running.pending.size > 0 ||
-          running.endedFor === "stop"),
+          running.endedFor !== undefined),
     );
 
   const end = (running: Running, reason: EndReason) => {
     if (running.gone) return;
+    const asked = running.endedFor !== undefined;
     running.endedFor ??= reason;
-    if (worker === running) worker = undefined;
     if (reason === "timeout" || reason === "lost") {
       running.handle.kill("SIGKILL");
       return;
     }
+    // Asked once is enough: the grace timer is already running.
+    if (asked) return;
     running.handle.kill("SIGTERM");
     running.stopTimer ??= setTimeout(
       () => running.handle.kill("SIGKILL"),
       graceMs,
     );
-    // Only `stop` waits for the exit; an idle worker whose main process
-    // exits first sees `disconnect` and ends itself.
-    if (reason === "stop") running.stopTimer.ref();
-    else running.stopTimer.unref();
     hold(running);
   };
 
   const logExit = (running: Running) => {
+    if (running.outputLines > 0) {
+      log.write({
+        level: "warn",
+        event: "worker",
+        code: "worker-output",
+        count: running.outputLines,
+        message:
+          "The worker wrote to stderr (Actual's library, likely); its text is not logged.",
+      });
+    }
     switch (running.endedFor) {
-      case "idle":
-        log.write({
-          level: "info",
-          event: "worker",
-          message: "Stopped an idle worker.",
-        });
+      case "done":
+      case "init-failed":
         return;
       case "stop":
-      case "init-failed":
         log.write({
           level: "info",
           event: "worker",
@@ -166,7 +188,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     const handle = deps.spawn();
     let readyOutcome: {
       resolve: () => void;
-      reject: (e: ActualError) => void;
+      reject: (error: ActualError) => void;
     } = { resolve: () => undefined, reject: () => undefined };
     let markExited: () => void = () => undefined;
     const running: Running = {
@@ -182,6 +204,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       gone: false,
       endedFor: undefined,
       stopTimer: undefined,
+      outputLines: 0,
     };
     // Whoever awaits it handles it; this keeps an unawaited one quiet.
     running.ready.catch(() => undefined);
@@ -219,14 +242,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     });
 
     handle.onOutput((lines) => {
-      log.write({
-        level: "warn",
-        event: "worker",
-        code: "worker-output",
-        count: lines,
-        message:
-          "The worker wrote to stderr (Actual's library, likely); its text is not logged.",
-      });
+      running.outputLines += lines;
     });
 
     handle.onExit(() => {
@@ -234,10 +250,6 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       alive.delete(running);
       clearTimeout(startTimer);
       clearTimeout(running.stopTimer);
-      if (worker === running) {
-        worker = undefined;
-        clearTimeout(idleTimer);
-      }
       // First the copies, then the news.
       const swept = deps.sweep();
       logExit(running);
@@ -259,7 +271,6 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       markExited();
     });
 
-    worker = running;
     alive.add(running);
     hold(running);
     log.write({ level: "info", event: "worker", message: "Started a worker." });
@@ -294,18 +305,13 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     });
   };
 
-  const scheduleIdle = () => {
-    clearTimeout(idleTimer);
-    const running = worker;
-    if (disposed || readerOpen || running === undefined) return;
-    idleTimer = setTimeout(() => {
-      if (!readerOpen && worker === running) end(running, "idle");
-    }, deps.idleMs);
-    // An idle worker never keeps the main process running.
-    idleTimer.unref();
+  /** Ends a worker whose read is over, and waits until it is gone. */
+  const finish = async (running: Running) => {
+    end(running, "done");
+    await running.exited;
   };
 
-  const readerOver = (running: Running): BudgetReader => {
+  const readerOver = (running: Running, release: () => void): BudgetReader => {
     let closed = false;
     const read = <T>(method: Method, range?: TransactionRange): Promise<T> => {
       if (closed) return Promise.reject(new ActualError("closed"));
@@ -321,10 +327,14 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       async close() {
         if (closed) return;
         closed = true;
-        // A worker that is gone took its reader with it; nothing to close.
-        await call(running, "close").catch(() => undefined);
-        readerOpen = false;
-        scheduleIdle();
+        try {
+          // The worker answers, then removes the copy and exits; a worker
+          // that is gone took its reader with it.
+          await call(running, "close").catch(() => undefined);
+          await finish(running);
+        } finally {
+          release();
+        }
       },
     };
   };
@@ -332,29 +342,42 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
   return {
     async open() {
       if (disposed) throw new ActualError("closed");
-      if (readerOpen) throw new ActualError("already-open");
-      readerOpen = true;
-      clearTimeout(idleTimer);
+      let release: () => void = () => undefined;
+      const mine = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const previous = tail;
+      // The next open waits for this reader's close, or for this open's
+      // failure; this one waits for the previous.
+      tail = previous.then(() => mine);
       try {
-        const running = worker ?? start();
+        await waitTurn(previous, deps.requestTimeoutMs);
+      } catch (thrown) {
+        // The queue keeps its order anyway: `tail` chains each turn
+        // after the one before it, released or not.
+        release();
+        throw thrown;
+      }
+      let running: Running | undefined;
+      try {
+        if (disposed) throw new ActualError("closed");
+        running = start();
         await running.ready;
         await call(running, "open");
         if (disposed) throw new ActualError("closed");
-        return readerOver(running);
+        return readerOver(running, release);
       } catch (thrown) {
-        readerOpen = false;
-        scheduleIdle();
+        if (running !== undefined) await finish(running);
+        release();
         throw thrown;
       }
     },
     dispose() {
       disposed = true;
-      clearTimeout(idleTimer);
-      if (worker !== undefined) end(worker, "stop");
+      for (const running of alive) end(running, "stop");
     },
     async stop() {
       disposed = true;
-      clearTimeout(idleTimer);
       const ending = [...alive];
       for (const running of ending) end(running, "stop");
       await Promise.all(ending.map((running) => running.exited));

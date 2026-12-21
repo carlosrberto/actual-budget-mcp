@@ -45,7 +45,12 @@ function setup(files: Record<string, string> = {}) {
   const made: { connection: ActualConnection; tempRoot: string }[] = [];
   let disposed = 0;
   const loop = createWorkerLoop({
-    send: (message) => sent.push(message),
+    send: (message, afterSent) => {
+      sent.push(message);
+      events.push(`sent ${message.type}`);
+      afterSent?.();
+    },
+    finish: () => events.push("finish"),
     readFile: (path) => {
       const text = files[path];
       if (text === undefined) throw new Error(`ENOENT: ${path}`);
@@ -130,6 +135,7 @@ describe("init", () => {
     const sent: FromWorker[] = [];
     const loop = createWorkerLoop({
       send: (message) => sent.push(message),
+      finish: () => undefined,
       readFile: () => "not-a-key",
       makeSource: () => {
         throw new ActualError("invalid-connection", { reason: "Not a key." });
@@ -164,8 +170,9 @@ describe("calls", () => {
     return fixture;
   }
 
-  it("opens, reads and closes, answering each by id", async () => {
+  it("opens and reads, answering each by id, then answers close and finishes", async () => {
     const { loop, sent, events } = await ready();
+    events.length = 0;
     await loop.handle({ type: "call", id: 1, method: "open" });
     await loop.handle({ type: "call", id: 2, method: "accountTotals" });
     await loop.handle({
@@ -185,24 +192,45 @@ describe("calls", () => {
       { type: "result", id: 3, value: [] },
       { type: "result", id: 4, value: null },
     ]);
+    // The reader's own close (which removes the copy with the process
+    // still running) is never called: the worker finishes instead,
+    // once the answer has left.
     expect(events).toEqual([
       "open",
+      "sent result",
+      "sent result",
       "transactions 2026-01-01..2026-01-31",
-      "close",
+      "sent result",
+      "sent result",
+      "finish",
     ]);
+  });
+
+  it("answers nothing once finished", async () => {
+    const { loop, sent } = await ready();
+    await loop.handle({ type: "call", id: 1, method: "open" });
+    await loop.handle({ type: "call", id: 2, method: "close" });
+    sent.length = 0;
+    await loop.handle({ type: "call", id: 3, method: "open" });
+    expect(sent).toEqual([]);
   });
 
   it("runs calls one at a time, in the order they came", async () => {
     const { loop, events } = await ready();
+    events.length = 0;
     await Promise.all([
       loop.handle({ type: "call", id: 1, method: "open" }),
       loop.handle({ type: "call", id: 2, method: "accounts" }),
       loop.handle({ type: "call", id: 3, method: "close" }),
     ]);
-    expect(events).toEqual(["open", "accounts", "close"]);
+    expect(events.filter((e) => !e.startsWith("sent"))).toEqual([
+      "open",
+      "accounts",
+      "finish",
+    ]);
   });
 
-  it("refuses a read with no budget open, and a second open", async () => {
+  it("refuses a read with no budget open, and a second open: one per worker", async () => {
     const { loop, sent } = await ready();
     await loop.handle({ type: "call", id: 1, method: "accounts" });
     await loop.handle({ type: "call", id: 2, method: "open" });

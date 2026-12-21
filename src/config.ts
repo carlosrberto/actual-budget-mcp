@@ -58,9 +58,6 @@ const MAX_START_TIMEOUT_SECONDS = 600;
 /** One read, opening the budget included; a download of a large budget fits. */
 export const DEFAULT_READ_TIMEOUT_SECONDS = 60;
 const MAX_READ_TIMEOUT_SECONDS = 600;
-/** How long a worker with nothing to read lives on. */
-export const DEFAULT_IDLE_SECONDS = 300;
-const MAX_IDLE_SECONDS = 86_400;
 
 /** The one principal's id in the one-person form, as the log names it. */
 export const ONE_PERSON_ID = "default";
@@ -74,7 +71,6 @@ export const ENV = {
   principal: "ACTUAL_PRINCIPAL",
   startTimeout: "ACTUAL_START_TIMEOUT_SECONDS",
   readTimeout: "ACTUAL_READ_TIMEOUT_SECONDS",
-  idle: "ACTUAL_WORKER_IDLE_SECONDS",
 } as const;
 
 /** The one-person form's variables: none may be set with a principals file. */
@@ -133,12 +129,6 @@ export const VARIABLES: readonly Variable[] = [
     required: "no",
     secret: false,
     what: `How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to ${MAX_READ_TIMEOUT_SECONDS}, ${DEFAULT_READ_TIMEOUT_SECONDS} by default.`,
-  },
-  {
-    name: ENV.idle,
-    required: "no",
-    secret: false,
-    what: `How many seconds the process that reads a person's budget stays up with nothing to read, before it stops (the next question starts it again): a whole number from 1 to ${MAX_IDLE_SECONDS}, ${DEFAULT_IDLE_SECONDS} by default.`,
   },
 ];
 
@@ -270,7 +260,6 @@ export interface ServerConfig {
   readonly principalId: string;
   readonly checkTimeoutMs: number;
   readonly readTimeoutMs: number;
-  readonly idleMs: number;
 }
 
 /** How the principals file is read: passed in, so a test hands in its own. */
@@ -374,12 +363,6 @@ export function serverConfigFromEnv(
       ENV.readTimeout,
       DEFAULT_READ_TIMEOUT_SECONDS,
       MAX_READ_TIMEOUT_SECONDS,
-    ),
-    idleMs: millisecondsFromEnv(
-      env,
-      ENV.idle,
-      DEFAULT_IDLE_SECONDS,
-      MAX_IDLE_SECONDS,
     ),
   };
   if (isSet(env[ENV.principalsFile])) {

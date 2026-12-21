@@ -263,7 +263,6 @@ describe("serverConfigFromEnv", () => {
       },
       checkTimeoutMs: 12_000,
       readTimeoutMs: 60_000,
-      idleMs: 300_000,
     });
   });
 
@@ -322,18 +321,16 @@ describe("serverConfigFromEnv", () => {
     );
   });
 
-  it.each([
-    [ENV.readTimeout, "readTimeoutMs", "90", 90_000],
-    [ENV.idle, "idleMs", "5", 5000],
-  ] as const)("reads %s", (name, field, value, ms) => {
+  it("reads ACTUAL_READ_TIMEOUT_SECONDS", () => {
     expect(
-      serverConfigFromEnv({ ...FULL, [name]: value }, NO_FILES)[field],
-    ).toBe(ms);
+      serverConfigFromEnv({ ...FULL, [ENV.readTimeout]: "90" }, NO_FILES)
+        .readTimeoutMs,
+    ).toBe(90_000);
   });
 
-  it.each([ENV.readTimeout, ENV.idle])("refuses a malformed %s", (name) => {
-    expect(refusalOf({ ...FULL, [name]: "0" }).message).toMatch(
-      new RegExp(`^${name} is wrong\\.`),
+  it("refuses a malformed ACTUAL_READ_TIMEOUT_SECONDS", () => {
+    expect(refusalOf({ ...FULL, [ENV.readTimeout]: "0" }).message).toMatch(
+      new RegExp(`^${ENV.readTimeout} is wrong\\.`),
     );
   });
 });

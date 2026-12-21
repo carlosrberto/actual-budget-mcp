@@ -5,6 +5,13 @@
 //
 // On `init` it reads the person's secrets itself (decision 0007) and
 // makes their source; then it answers calls, one at a time, in order.
+//
+// A worker serves one open (decision 0010). Its `close` is answered
+// first and then the worker ends (`finish`): the copy is removed and
+// the process exits in one tick, so nothing Actual's library still has
+// under way (a write it didn't await) runs against a removed copy. The
+// adapter's own close, which removes the copy while the process lives
+// on, is never called here.
 
 import { ActualError } from "../actual/errors.js";
 import type {
@@ -22,7 +29,10 @@ import {
 } from "./protocol.js";
 
 export interface WorkerLoopDeps {
-  send(message: FromWorker): void;
+  /** Sends a message; `sent`, if given, runs once it has left. */
+  send(message: FromWorker, sent?: () => void): void;
+  /** Ends the worker: removes the copy and exits, in one tick. */
+  finish(): void;
   /** A secret file's whole text; throws if it can't be read. */
   readFile(path: string): string;
   makeSource(connection: ActualConnection, tempRoot: string): BudgetSource;
@@ -84,20 +94,24 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
   let source: BudgetSource | undefined;
   let reader: BudgetReader | undefined;
   let queue: Promise<void> = Promise.resolve();
+  let opened = false;
+  let finished = false;
 
   const call = async (
     message: Extract<ToWorker, { type: "call" }>,
   ): Promise<unknown> => {
     if (source === undefined) throw new ActualError("closed");
     if (message.method === "open") {
-      if (reader !== undefined) throw new ActualError("already-open");
+      // One open per worker, ever: a second one would share the
+      // library's state with whatever the first left under way.
+      if (opened) throw new ActualError("already-open");
+      opened = true;
       reader = await source.open();
       return null;
     }
     if (message.method === "close") {
-      const closing = reader;
+      // Answered by `handleOne`, which then finishes the worker.
       reader = undefined;
-      await closing?.close();
       return null;
     }
     if (reader === undefined) throw new ActualError("closed");
@@ -116,7 +130,7 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
 
   const handleOne = async (raw: unknown): Promise<void> => {
     const message = parseToWorker(raw);
-    if (message === null) return;
+    if (message === null || finished) return;
     if (message.type === "init") {
       if (source !== undefined) return;
       try {
@@ -132,6 +146,11 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
     }
     try {
       const value = await call(message);
+      if (message.method === "close") {
+        finished = true;
+        deps.send({ type: "result", id: message.id, value }, deps.finish);
+        return;
+      }
       deps.send({ type: "result", id: message.id, value });
     } catch (thrown) {
       deps.send({ type: "error", id: message.id, error: toWire(thrown) });

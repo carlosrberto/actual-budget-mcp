@@ -1,7 +1,8 @@
 # principals
 
-Who may be served, and a worker process per person
-([decision 0007](../../docs/decisions/0007-a-worker-per-person.md)).
+Who may be served, and a worker process per person and per read
+([decisions 0007](../../docs/decisions/0007-a-worker-per-person.md)
+and [0010](../../docs/decisions/0010-a-worker-per-read.md)).
 Knows nothing of MCP or auth; never loads Actual's library.
 
 - `map.ts`: the principal map, plain data. Per person an id, the Actual
@@ -14,16 +15,18 @@ Knows nothing of MCP or auth; never loads Actual's library.
   one, whatever built the map.
 - `pool.ts`: one source per principal, made on first use and kept;
   refusals come before anything is made. `stop` ends them all.
-- `worker-source.ts`: one person's `BudgetSource` over their worker,
-  so `BudgetAccess` and the tools don't change. Starts the worker on
-  first use and again after it ended; kills one that doesn't answer a
-  request in time; stops one left idle; sweeps dead workers' copies
-  after every exit, before failing what waited on it. The IPC channel
-  holds the main process open only while a request waits.
+- `worker-source.ts`: one person's `BudgetSource` over workers, so
+  `BudgetAccess` and the tools don't change. Queues the person's
+  opens, whoever asks, the wait under the request timeout; starts a
+  worker per open, which the reader's close ends; kills one that
+  doesn't start or answer in time; sweeps dead workers' copies after
+  every exit, before failing what waited on it. The IPC channel holds
+  the main process open only while a worker starts, answers or ends.
 - `protocol.ts`: the IPC messages, checked on arrival on both sides.
   An error crosses as `ActualError`'s parts, never as text.
 - `worker-loop.ts`: what a worker does with its messages, over what it
-  is given (send, read a file, make the source): tested with fakes.
+  is given (send, finish, read a file, make the source): one open,
+  then, on close, the answer and `finish`. Tested with fakes.
 - `fork.ts`: the only code that touches `child_process`: forks
   `src/worker.ts` with an environment free of `ACTUAL_` variables,
   stdout ignored, and stderr piped here and reduced to a count of lines
@@ -31,5 +34,6 @@ Knows nothing of MCP or auth; never loads Actual's library.
   text.
 
 `src/worker.ts`, the worker's entry, wires the loop to the adapter and
-owns the worker's exits: on `SIGTERM`, `SIGINT`, a crash or its parent
-going away (`disconnect`), it removes the copy and exits in one tick.
+owns the worker's exits: when its read is closed, on `SIGTERM`,
+`SIGINT` or `SIGHUP`, on a crash or its parent going away
+(`disconnect`), it removes the copy and exits in one tick.

@@ -5,6 +5,8 @@ Status: accepted
 
 Refines [0007](0007-a-worker-per-person.md), which gave a worker the
 main process's stderr.
+Refined by [0010](0010-a-worker-per-read.md): the library's own
+unawaited write, which no caller can wait for, ends with the worker.
 
 ## Context
 

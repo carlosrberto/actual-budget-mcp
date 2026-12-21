@@ -61,8 +61,16 @@ function workerPids(server: RunningServer): number[] {
   }
 }
 
-function running(pid: number | undefined): boolean {
-  if (pid === undefined) return false;
+/** The server's one worker, while a read is held; none fails the test. */
+function workerOf(server: RunningServer): number {
+  const pids = workerPids(server);
+  expect(pids).toHaveLength(1);
+  const [pid] = pids;
+  if (pid === undefined) throw new Error("the server has no worker");
+  return pid;
+}
+
+function running(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
@@ -127,21 +135,38 @@ describe("stopped in the middle of a read", () => {
     },
   );
 
+  it("by SIGHUP to it and its worker at once, as a closed terminal sends it, each ends cleanly", async () => {
+    const dir = await freshTmp();
+    const server = await startServer(viaProxy(ana, dir));
+    await heldRead(server, dir);
+    const worker = workerOf(server);
+    process.kill(worker, "SIGHUP");
+    server.child.kill("SIGHUP");
+    expect(await server.exited).toBe(0);
+    proxy.release();
+    expect(running(worker)).toBe(false);
+    expect(await readdir(dir)).toEqual([]);
+    // The worker removed its own copy: nothing was left to sweep.
+    expect(logLines(server.stderr())).not.toContainEqual(
+      expect.objectContaining({ event: "sweep" }),
+    );
+  });
+
   it("by SIGTERM with its worker stuck, it kills the worker and sweeps the copy before exiting", async () => {
     const dir = await freshTmp();
     const server = await startServer(viaProxy(ana, dir));
     await heldRead(server, dir);
-    const [worker] = workerPids(server);
+    const worker = workerOf(server);
     // Stopped, the worker can act neither on SIGTERM nor on its parent
     // going away: only the server's own stop can end it.
-    process.kill(worker ?? 0, "SIGSTOP");
+    process.kill(worker, "SIGSTOP");
     try {
       server.child.kill("SIGTERM");
       expect(await server.exited).toBe(0);
       expect(running(worker)).toBe(false);
       expect(await readdir(dir)).toEqual([]);
     } finally {
-      if (running(worker)) process.kill(worker ?? 0, "SIGKILL");
+      if (running(worker)) process.kill(worker, "SIGKILL");
       proxy.release();
     }
   });
@@ -169,12 +194,11 @@ describe("killed in the middle of a read", () => {
         arguments: {},
       });
       await held;
-      const [worker] = workerPids(server);
-      expect(worker).toBeDefined();
+      const worker = workerOf(server);
       expect(
         (await readdir(dir)).filter((n) => n.startsWith(COPY_PREFIX)),
       ).toHaveLength(1);
-      process.kill(worker ?? 0, "SIGKILL");
+      process.kill(worker, "SIGKILL");
       const result = await reading;
       proxy.release();
       expect(result.isError).toBe(true);
@@ -189,7 +213,8 @@ describe("killed in the middle of a read", () => {
         arguments: {},
       });
       expect(next.isError).toBeFalsy();
-      expect(workerPids(server)).not.toContain(worker);
+      // The new read had its own worker, gone with its answer.
+      expect(workerPids(server)).toEqual([]);
     } finally {
       await server.close();
     }
@@ -200,10 +225,10 @@ describe("killed in the middle of a read", () => {
     const dir = await freshTmp();
     const killed = await startServer(viaProxy(ana, dir));
     await heldRead(killed, dir);
-    const [worker] = workerPids(killed);
+    const worker = workerOf(killed);
     killed.child.kill("SIGKILL");
     expect(await killed.exited).toBeNull();
-    await gone(worker ?? 0);
+    await gone(worker);
     proxy.release();
     expect(await readdir(dir)).toEqual([]);
   });
@@ -212,15 +237,14 @@ describe("killed in the middle of a read", () => {
     const dir = await freshTmp();
     const killed = await startServer(viaProxy(ana, dir));
     const copy = await heldRead(killed, dir);
-    const [worker] = workerPids(killed);
+    const worker = workerOf(killed);
     // Stopped first, so it can't see the server go; then both killed.
-    process.kill(worker ?? 0, "SIGSTOP");
+    process.kill(worker, "SIGSTOP");
     killed.child.kill("SIGKILL");
-    // The worker shares the server's stderr, so `exited` (on its close)
-    // waits for the worker too.
-    process.kill(worker ?? 0, "SIGKILL");
+    // Then the worker, which, stopped, would never go by itself.
+    process.kill(worker, "SIGKILL");
     expect(await killed.exited).toBeNull();
-    await gone(worker ?? 0);
+    await gone(worker);
     proxy.release();
     // SIGKILL can't be handled: the copy is still there.
     expect(await readdir(dir)).toEqual([copy]);

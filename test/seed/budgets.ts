@@ -23,6 +23,10 @@
 // Also: Ben's budget is end-to-end encrypted, has a row made after the
 // upload (a sync message, not part of the file), and a split whose
 // children don't add up to its parent.
+// Also: Ana's budget is renamed after its upload, so every download
+// gets a `prefs` message whose write the library doesn't await (0010),
+// and its file on the server says it was last uploaded long ago, which
+// would make the library upload it, were the date kept (0004).
 // The rest are added by the phases whose tools need them.
 
 import { utils } from "@actual-app/api";
@@ -34,6 +38,8 @@ const ONE_005 = utils.amountToInteger(1.005);
 
 export const ANA: SeedBudget = {
   name: "Ana Household",
+  renamedAfterUpload: "Ana and Family Household",
+  uploadedLongAgo: true,
   groups: [
     {
       name: "Living",

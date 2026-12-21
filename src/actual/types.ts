@@ -147,6 +147,8 @@ export interface BudgetReader {
  * One person's budget, bound to that person's connection when it is
  * made. `open` downloads the budget, with every change synced to the
  * server so far, and opens it; at most one reader is open at a time.
+ * The adapter's own source refuses a second (`already-open`); the
+ * server's, over workers, makes it wait its turn (src/principals/).
  */
 export interface BudgetSource {
   open(): Promise<BudgetReader>;

@@ -14,7 +14,10 @@ import type { ToWorker } from "./protocol.js";
 export interface WorkerHandle {
   /** The process id, once started: for tests and tools that inspect processes. */
   readonly pid: number | undefined;
-  /** False when the message could not be handed to the channel. */
+  /**
+   * False when the message could not be handed to the channel: the
+   * channel is closed, or sending threw. A backlog is not a failure.
+   */
   send(message: ToWorker): boolean;
   onMessage(listener: (message: unknown) => void): void;
   /** Called once, when the process is gone (or never started). */
@@ -90,7 +93,12 @@ export function forkWorker(
     send(message) {
       if (gone || !child.connected) return false;
       try {
-        return child.send(message, undefined, undefined, () => undefined);
+        // `send` also returns false when the channel's backlog is high,
+        // with the message still queued (Node's child_process docs): not
+        // lost, so not reported as lost. A failure to deliver comes as
+        // an `error` or a closed channel, which end the worker.
+        child.send(message, undefined, undefined, () => undefined);
+        return true;
       } catch {
         return false;
       }

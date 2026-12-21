@@ -97,6 +97,19 @@ export interface SeedBudget {
    * for the run (never a fixture).
    */
   readonly encrypted?: true;
+  /**
+   * Renamed after the upload, through a normal sync: every later
+   * download then gets a `prefs` message, which Actual's library applies
+   * with a `metadata.json` write nobody waits for (decision 0010).
+   */
+  readonly renamedAfterUpload?: string;
+  /**
+   * Uploaded again, before any change after the upload, with its
+   * `lastUploaded` pref long past: the file on the server then says so
+   * in its `metadata.json`, the date Actual's library checks before
+   * uploading a budget it loads (`possiblyUpload`, decision 0004).
+   */
+  readonly uploadedLongAgo?: true;
 }
 
 /** What the seed made on the server, by key. */

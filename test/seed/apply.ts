@@ -38,6 +38,14 @@
 // - `preferences/save` (`saveSyncedPrefs`) writes one synced pref, a
 //   row of the `preferences` table, which is part of the budget file
 //   and its sync messages like any other row.
+// - `upload-budget` (`uploadBudget`, `upload`) uploads the budget file,
+//   its local metadata.json included as it is (`exportBuffer`), then
+//   saves `lastUploaded` as today locally.
+// - `save-prefs` with `budgetName` (`saveMetadataPrefs`) renames the
+//   file on the server (`/update-user-filename`) and saves the pref
+//   with a sync message of dataset `prefs`; a later download receives
+//   it in its sync, and `_applyMessages` calls `savePrefs` for it
+//   without awaiting (`dist/index.js`, `_applyMessages`).
 // - `createSchedule` takes a payee id, an account id, an amount, an
 //   `amountOp` and a date (a string date is a one-off schedule).
 
@@ -53,6 +61,9 @@ export function today(): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+/** A `lastUploaded` date far past Actual's upload frequency (7 days). */
+export const LONG_AGO = "2001-01-01";
 
 type Ids = Omit<SeededBudget, "syncId" | "cloudFileId">;
 
@@ -94,10 +105,24 @@ export async function seedBudgets(
           throw new Error("key-make failed");
         }
       }
+      if (budget.uploadedLongAgo) {
+        // `upload-budget` exports the local metadata.json, this date in
+        // it, then sets the date to today locally only.
+        await actual.send("save-prefs", { lastUploaded: LONG_AGO });
+        const uploaded = await actual.send("upload-budget");
+        if (uploaded && typeof uploaded === "object" && "error" in uploaded) {
+          throw new Error("upload-budget failed");
+        }
+      }
       await addRows(
         budget.transactions.filter((row) => row.afterUpload),
         ids,
       );
+      if (budget.renamedAfterUpload !== undefined) {
+        await actual.send("save-prefs", {
+          budgetName: budget.renamedAfterUpload,
+        });
+      }
       await api.sync();
       await actual.send("close-budget");
       seeded.push(ids);
@@ -105,7 +130,9 @@ export async function seedBudgets(
     const files = await api.getBudgets();
     const result = budgets.map((budget, index) => {
       const remote = files.filter(
-        (file) => file.state === "remote" && file.name === budget.name,
+        (file) =>
+          file.state === "remote" &&
+          file.name === (budget.renamedAfterUpload ?? budget.name),
       );
       if (remote.length !== 1 || !remote[0]?.groupId) {
         throw new Error(

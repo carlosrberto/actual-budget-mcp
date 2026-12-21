@@ -10,7 +10,10 @@
 // - killing one person's worker mid-read fails that read only, its copy
 //   is swept before the failure is heard, the other person's read goes
 //   on, and the next read starts a new worker;
-// - a hung read is killed and swept; an idle worker stops;
+// - a hung read is killed and swept;
+// - every read has its own worker, gone with its copy once the read is
+//   answered, and two reads for one person, from two accesses, take
+//   turns (decision 0010);
 // - no secret is in a worker's start message, its environment, or the
 //   log, and a worker gets only its own person's files.
 
@@ -108,7 +111,7 @@ afterEach(async () => {
 /** A pool over real workers, recording each start and what it was sent. */
 async function poolOf(
   map: PrincipalMap,
-  options: { requestTimeoutMs?: number; idleMs?: number } = {},
+  options: { requestTimeoutMs?: number } = {},
 ): Promise<Fixture> {
   const tempRoot = await mkdtemp(join(tmpdir(), "e2e-workers-"));
   const started: Started[] = [];
@@ -144,7 +147,6 @@ async function poolOf(
         tempRoot,
       },
       requestTimeoutMs: options.requestTimeoutMs ?? 30_000,
-      idleMs: options.idleMs ?? 60_000,
       sweep: () => sweepStaleCopies(tempRoot),
       log: withPrincipal(log, principal.id),
     }),
@@ -183,21 +185,19 @@ async function copiesIn(dir: string): Promise<string[]> {
   return (await readdir(dir)).filter((name) => name.startsWith(COPY_PREFIX));
 }
 
-function running(pid: number | undefined): boolean {
-  if (pid === undefined) return false;
+/** A worker's pid; a worker without one fails the test, before any kill. */
+function pidOf(handle: WorkerHandle | undefined): number {
+  const pid = handle?.pid;
+  if (pid === undefined) throw new Error("the worker has no pid");
+  return pid;
+}
+
+function running(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch {
     return false;
-  }
-}
-
-async function until(check: () => boolean, ms = 5000): Promise<void> {
-  const deadline = Date.now() + ms;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error("timed out waiting");
-    await sleep(20);
   }
 }
 
@@ -217,9 +217,14 @@ describe("each person sees only their own budget", () => {
     ]);
     expect(idsOf(anaAgain)).toEqual(anaIds);
     expect(idsOf(benAgain)).toEqual(benIds);
-    // One worker each, kept between reads.
-    expect(started.map((s) => s.principal)).toEqual(["ana", "ben"]);
-    expect(started[0]?.handle.pid).not.toBe(started[1]?.handle.pid);
+    // A worker per read, each the person's own.
+    expect(started.map((s) => s.principal).sort()).toEqual([
+      "ana",
+      "ana",
+      "ben",
+      "ben",
+    ]);
+    expect(new Set(started.map((s) => pidOf(s.handle))).size).toBe(4);
   });
 });
 
@@ -267,17 +272,16 @@ describe("a principal that matches no one, or two", () => {
 describe("one person's worker killed in the middle of a read", () => {
   it("fails that read only, is swept first, and the next read starts a new worker", async () => {
     const { pool, started, logged, tempRoot } = await poolOf(twoPeople());
-    // Ben's worker up and idle, Ana's read held at the download.
-    await accountsOf(pool, "ben");
+    // Ana's read held at the download; Ben reads meanwhile.
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
     const anaRead = accountsOf(pool, "ana");
     anaRead.catch(() => undefined);
     await held;
-    const anaWorker = started.find((s) => s.principal === "ana")?.handle;
-    const benWorker = started.find((s) => s.principal === "ben")?.handle;
+    expect(idsOf(await accountsOf(pool, "ben"))).toEqual(openIds(ben, []));
+    const anaWorker = pidOf(started.find((s) => s.principal === "ana")?.handle);
     expect(await copiesIn(tempRoot)).toHaveLength(1);
 
-    process.kill(anaWorker?.pid ?? 0, "SIGKILL");
+    process.kill(anaWorker, "SIGKILL");
     await expect(anaRead).rejects.toMatchObject({ code: "worker-failed" });
     // Swept before the read was failed.
     expect(await copiesIn(tempRoot)).toEqual([]);
@@ -286,25 +290,23 @@ describe("one person's worker killed in the middle of a read", () => {
     );
     proxy.release();
 
-    // Ben's worker is the same process, and reads on.
-    expect(running(benWorker?.pid)).toBe(true);
+    // Ben reads on; Ana's next read starts a new worker.
     expect(idsOf(await accountsOf(pool, "ben"))).toEqual(openIds(ben, []));
-    expect(started.filter((s) => s.principal === "ben")).toHaveLength(1);
-
-    // Ana's next read starts a new worker.
     expect(idsOf(await accountsOf(pool, "ana"))).toEqual(
       openIds(ana, ["wallet"]),
     );
     const anaWorkers = started.filter((s) => s.principal === "ana");
     expect(anaWorkers).toHaveLength(2);
-    expect(anaWorkers[1]?.handle.pid).not.toBe(anaWorker?.pid);
+    expect(pidOf(anaWorkers[1]?.handle)).not.toBe(anaWorker);
   });
 });
 
 describe("a worker that hangs", () => {
   it("is killed at the read timeout, its copy swept, and replaced on the next read", async () => {
+    // Long enough for the next read, a fresh worker and a download, to
+    // fit in it under the whole suite's load.
     const { pool, started, logged, tempRoot } = await poolOf(twoPeople(), {
-      requestTimeoutMs: 2000,
+      requestTimeoutMs: 5000,
     });
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
     const anaRead = accountsOf(pool, "ana");
@@ -312,7 +314,7 @@ describe("a worker that hangs", () => {
     await held;
     expect(await copiesIn(tempRoot)).toHaveLength(1);
     await expect(anaRead).rejects.toMatchObject({ code: "timeout" });
-    expect(running(started[0]?.handle.pid)).toBe(false);
+    expect(running(pidOf(started[0]?.handle))).toBe(false);
     expect(await copiesIn(tempRoot)).toEqual([]);
     expect(logged).toContainEqual(
       expect.objectContaining({
@@ -329,23 +331,34 @@ describe("a worker that hangs", () => {
   });
 });
 
-describe("an idle worker", () => {
-  it("stops after the idle time, and the next read starts it again", async () => {
-    const { pool, started, logged } = await poolOf(twoPeople(), {
-      idleMs: 300,
-    });
+describe("a worker per read", () => {
+  it("is gone, with its copy, once the read is answered", async () => {
+    const { pool, started, logged, tempRoot } = await poolOf(twoPeople());
     await accountsOf(pool, "ana");
-    const first = started[0]?.handle.pid;
-    await until(() => !running(first));
-    expect(logged).toContainEqual(
-      expect.objectContaining({
-        event: "worker",
-        principal: "ana",
-        message: "Stopped an idle worker.",
-      }),
-    );
-    await accountsOf(pool, "ana");
+    expect(running(pidOf(started[0]?.handle))).toBe(false);
+    expect(await copiesIn(tempRoot)).toEqual([]);
+    // An ordinary end: no failure, no sweep, no library text.
+    expect(logged.filter((entry) => entry.code !== undefined)).toEqual([]);
+    expect(logged.filter((entry) => entry.event === "sweep")).toEqual([]);
+  });
+
+  it("serves two overlapping reads for one person in turn, one worker at a time", async () => {
+    const { pool, started } = await poolOf(twoPeople());
+    const { held } = proxy.holdNext(DOWNLOAD_PATH);
+    // Two reads, two accesses over the person's one source.
+    const first = accountsOf(pool, "ana");
+    const second = accountsOf(pool, "ana");
+    await held;
+    await sleep(300);
+    // The second waits its turn: no second worker while the first reads.
+    expect(started).toHaveLength(1);
+    proxy.release();
+    const [one, two] = await Promise.all([first, second]);
+    expect(idsOf(one)).toEqual(openIds(ana, ["wallet"]));
+    expect(idsOf(two)).toEqual(idsOf(one));
     expect(started).toHaveLength(2);
+    expect(running(pidOf(started[0]?.handle))).toBe(false);
+    expect(running(pidOf(started[1]?.handle))).toBe(false);
   });
 });
 
@@ -383,21 +396,28 @@ describe("credentials", () => {
     });
   });
 
-  it("a worker's environment has no ACTUAL_ variable", async () => {
-    // Read back from the process itself, where the OS lets us: Linux's
-    // /proc. On macOS the environment can't be read from outside, and
-    // fork.test.ts checks the filter that builds it.
-    const { pool, started } = await poolOf(twoPeople());
-    await accountsOf(pool, "ana");
-    const pid = started[0]?.handle.pid;
-    const { readFile } = await import("node:fs/promises");
-    const environ = await readFile(`/proc/${pid}/environ`, "utf8").catch(
-      () => null,
-    );
-    if (environ === null) return;
-    expect(environ.split("\0").some((line) => line.startsWith("ACTUAL_"))).toBe(
-      false,
-    );
-    expect(environ.includes(ana.apiKey)).toBe(false);
-  });
+  // Read back from the process itself, where the OS lets us: Linux's
+  // /proc. On macOS the environment can't be read from outside, and
+  // fork.test.ts checks the filter that builds it.
+  it.skipIf(process.platform !== "linux")(
+    "a worker's environment has no ACTUAL_ variable",
+    async () => {
+      const { pool, started } = await poolOf(twoPeople());
+      // Held at the download, so the worker is still there to read.
+      const { held } = proxy.holdNext(DOWNLOAD_PATH);
+      const read = accountsOf(pool, "ana");
+      await held;
+      const { readFile } = await import("node:fs/promises");
+      const environ = await readFile(
+        `/proc/${pidOf(started[0]?.handle)}/environ`,
+        "utf8",
+      );
+      proxy.release();
+      await read;
+      expect(
+        environ.split("\0").some((line) => line.startsWith("ACTUAL_")),
+      ).toBe(false);
+      expect(environ.includes(ana.apiKey)).toBe(false);
+    },
+  );
 });

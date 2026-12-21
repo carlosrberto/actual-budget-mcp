@@ -220,7 +220,6 @@ export async function main(): Promise<void> {
           spawn: () => forkWorker(WORKER_ENTRY, process.env),
           spec: specOf(principal, tempRoot),
           requestTimeoutMs: config.readTimeoutMs,
-          idleMs: config.idleMs,
           sweep,
           log: withPrincipal(log, principal.id),
         }),
@@ -261,6 +260,9 @@ export async function main(): Promise<void> {
     });
   process.on("SIGINT", onSignal);
   process.on("SIGTERM", onSignal);
+  // A closed terminal hangs up the whole process group: the workers
+  // stop on it too, and this process stops them all.
+  process.on("SIGHUP", onSignal);
   process.on("uncaughtException", onCrash);
   process.on("unhandledRejection", onCrash);
 

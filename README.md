@@ -168,7 +168,6 @@ server's environment.
 | `ACTUAL_PRINCIPAL` | principals file | With ACTUAL_PRINCIPALS_FILE: the id of the person this server is for. |
 | `ACTUAL_START_TIMEOUT_SECONDS` | no | How many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
 | `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |
-| `ACTUAL_WORKER_IDLE_SECONDS` | no | How many seconds the process that reads a person's budget stays up with nothing to read, before it stops (the next question starts it again): a whole number from 1 to 86400, 300 by default. |
 
 The server never takes Actual's server password: in Actual, that
 password opens every budget on the server, not one person's. Other
@@ -222,15 +221,18 @@ Then set `ACTUAL_PRINCIPALS_FILE` to the file's path and
 `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and `ACTUAL_ENCRYPTION_PASSWORD`:
 the server refuses to start with both forms.
 
-**How it runs.** Whichever form, the server starts a separate process
-for the person on their first question, which reads the key, downloads
-the budget and answers; the server itself never loads Actual's
-library. That process stops after `ACTUAL_WORKER_IDLE_SECONDS` with
-nothing to read, and after a crash, or a read that takes longer than
-`ACTUAL_READ_TIMEOUT_SECONDS` (it is then stopped); the next question
-starts a new one. Its copy of the budget is removed as it stops, or by
-the server right after, if it was killed. Why it is built this way:
-[decision 0007](docs/decisions/0007-a-worker-per-person.md).
+**How it runs.** Whichever form, the server never loads Actual's
+library itself. For each read it starts a separate process for the
+person, which reads the key, downloads the budget, answers and ends,
+removing its copy of the budget as it goes: the first one at the check
+the server makes as it starts, then one per question. A person's
+questions are read one at a time; one waiting longer than
+`ACTUAL_READ_TIMEOUT_SECONDS` for the one before it fails with
+`timeout`, as does a read that takes longer (its process is then
+stopped). A process killed or crashed has its copy removed by the
+server right after. Why it is built this way:
+[decision 0007](docs/decisions/0007-a-worker-per-person.md) and
+[decision 0009](docs/decisions/0009-no-free-text-from-the-library.md).
 
 ### Privacy
 
@@ -284,8 +286,8 @@ On Linux the same folder is likely under `~/.cache/claude-cli-nodejs/`
 (not checked). Lines with `"event":"worker"` say when the process
 reading the budget started and stopped, and, as `worker-output`, that
 it wrote something on stderr (Actual's library's warnings): only how
-many lines, never what they said, as it may name a path. Each line of the server's log
-is JSON: `message` says what is wrong and which variable to check,
+many lines, never what they said, as it may name a path; one such
+line per process, at its end. Each line of the server's log is JSON: `message` says what is wrong and which variable to check,
 `code` is one of these:
 
 | `code` | what it means | what to do |

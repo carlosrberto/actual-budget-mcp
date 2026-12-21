@@ -1,5 +1,5 @@
-// budgetAccess with a fake source: one read at a time, each opened and
-// closed, a failed read closing too and not blocking the next.
+// budgetAccess with a fake source: each read opened and closed, a failed
+// read closing too. Taking turns is the source's (worker-source.test.ts).
 
 import { describe, expect, it } from "vitest";
 import type { BudgetReader, BudgetSource } from "../actual/index.js";
@@ -42,27 +42,12 @@ describe("budgetAccess", () => {
     ]);
   });
 
-  it("runs concurrent reads one after another, each with its own open and close", async () => {
+  it("opens and closes once per read", async () => {
     const { source, events } = fakeSource();
     const access = budgetAccess(source);
-    const slow = (label: string) => async () => {
-      events.push(`use ${label}`);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      return label;
-    };
-    const results = await Promise.all([
-      access.read(slow("a")),
-      access.read(slow("b")),
-    ]);
-    expect(results).toEqual(["a", "b"]);
-    expect(events).toEqual([
-      "open 1",
-      "use a",
-      "close 1",
-      "open 2",
-      "use b",
-      "close 2",
-    ]);
+    expect(await access.read(async () => "a")).toBe("a");
+    expect(await access.read(async () => "b")).toBe("b");
+    expect(events).toEqual(["open 1", "close 1", "open 2", "close 2"]);
   });
 
   it("closes after a failed read, passes the failure on, and serves the next", async () => {
@@ -71,9 +56,8 @@ describe("budgetAccess", () => {
     const failed = access.read(async () => {
       throw new Error("read failed");
     });
-    const next = access.read(async () => "ok");
     await expect(failed).rejects.toThrow("read failed");
-    await expect(next).resolves.toBe("ok");
+    await expect(access.read(async () => "ok")).resolves.toBe("ok");
     expect(events).toEqual(["open 1", "close 1", "open 2", "close 2"]);
   });
 
