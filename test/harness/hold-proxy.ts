@@ -31,7 +31,15 @@ export interface HoldProxy {
   close(): Promise<void>;
 }
 
-export async function startHoldProxy(target: string): Promise<HoldProxy> {
+export interface HoldProxyOptions {
+  /** The client address to give for each request, as `X-Forwarded-For`. */
+  readonly clientAddress?: () => string;
+}
+
+export async function startHoldProxy(
+  target: string,
+  options: HoldProxyOptions = {},
+): Promise<HoldProxy> {
   const targetUrl = new URL(target);
   let holding: { path: string; arrived: () => void } | undefined;
   let waiting: (() => void) | undefined;
@@ -45,7 +53,13 @@ export async function startHoldProxy(target: string): Promise<HoldProxy> {
         port: targetUrl.port,
         path: incoming.url,
         method: incoming.method,
-        headers: { ...incoming.headers, host: targetUrl.host },
+        headers: {
+          ...incoming.headers,
+          host: targetUrl.host,
+          ...(options.clientAddress === undefined
+            ? {}
+            : { "x-forwarded-for": options.clientAddress() }),
+        },
       },
       (answer) => {
         outgoing.writeHead(answer.statusCode ?? 502, answer.headers);

@@ -43,7 +43,7 @@ import {
   type HoldProxy,
   startHoldProxy,
 } from "../harness/hold-proxy.js";
-import { context } from "./helpers.js";
+import { context, heldDuring } from "./helpers.js";
 
 const { ana, ben } = context();
 const SECRETS = [ana.apiKey, ben.apiKey, ben.encryptionPassword ?? ""];
@@ -276,7 +276,7 @@ describe("one person's worker killed in the middle of a read", () => {
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
     const anaRead = accountsOf(pool, "ana");
     anaRead.catch(() => undefined);
-    await held;
+    await heldDuring(held, anaRead);
     expect(idsOf(await accountsOf(pool, "ben"))).toEqual(openIds(ben, []));
     const anaWorker = pidOf(started.find((s) => s.principal === "ana")?.handle);
     expect(await copiesIn(tempRoot)).toHaveLength(1);
@@ -311,7 +311,7 @@ describe("a worker that hangs", () => {
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
     const anaRead = accountsOf(pool, "ana");
     anaRead.catch(() => undefined);
-    await held;
+    await heldDuring(held, anaRead);
     expect(await copiesIn(tempRoot)).toHaveLength(1);
     await expect(anaRead).rejects.toMatchObject({ code: "timeout" });
     expect(running(pidOf(started[0]?.handle))).toBe(false);
@@ -367,7 +367,7 @@ describe("a worker per read", () => {
     // Two reads, two accesses over the person's one source.
     const first = accountsOf(pool, "ana");
     const second = accountsOf(pool, "ana");
-    await held;
+    await heldDuring(held, first);
     await sleep(300);
     // The second waits its turn: no second worker while the first reads.
     expect(started).toHaveLength(1);
@@ -425,7 +425,7 @@ describe("credentials", () => {
       // Held at the download, so the worker is still there to read.
       const { held } = proxy.holdNext(DOWNLOAD_PATH);
       const read = accountsOf(pool, "ana");
-      await held;
+      await heldDuring(held, read);
       const { readFile } = await import("node:fs/promises");
       const environ = await readFile(
         `/proc/${pidOf(started[0]?.handle)}/environ`,

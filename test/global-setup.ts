@@ -19,6 +19,7 @@ import {
   login,
   startActualServer,
 } from "./harness/actual-server.js";
+import { startHoldProxy } from "./harness/hold-proxy.js";
 import { seedBudgets } from "./seed/apply.js";
 import { ANA, BEN } from "./seed/budgets.js";
 import type { SeededBudget } from "./seed/model.js";
@@ -85,6 +86,24 @@ function buildServer(): string {
   return `${outDir}index.js`;
 }
 
+/**
+ * A new client address for each request, from the documentation ranges
+ * (RFC 5737): three times 254 of them. Actual allows 500 requests a
+ * minute from one address (sync-server 26.12.0, `app.use(rateLimit(`),
+ * and the whole suite makes about that many; past it, a test fails with
+ * `rate-limited`, or waits for a request that never comes. Actual takes
+ * the address from `X-Forwarded-For` when a private address sends it
+ * (`trustedProxies`), so the server under test stays as it ships.
+ */
+function addresses(): () => string {
+  const networks = ["192.0.2", "198.51.100", "203.0.113"];
+  let count = 0;
+  return () => {
+    count += 1;
+    return `${networks[count % 3]}.${1 + (count % 254)}`;
+  };
+}
+
 export default async function setup(
   project: TestProject,
 ): Promise<() => Promise<void>> {
@@ -97,6 +116,7 @@ export default async function setup(
   const previousNodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
   const server = await startActualServer();
+  let forwarder: Awaited<ReturnType<typeof startHoldProxy>> | undefined;
   try {
     const password = randomBytes(24).toString("base64url");
     const benEncryption = randomBytes(24).toString("base64url");
@@ -114,18 +134,23 @@ export default async function setup(
       payeeIds: seeded.payeeIds,
       apiKey: await createApiKey(server.url, token, name, [seeded.cloudFileId]),
     });
+    forwarder = await startHoldProxy(server.url, {
+      clientAddress: addresses(),
+    });
     project.provide("e2e", {
       serverEntry,
-      serverUrl: server.url,
+      serverUrl: forwarder.url,
       containerId: server.containerId,
       ana: await person("ana", ana),
       ben: { ...(await person("ben", ben)), encryptionPassword: benEncryption },
     });
   } catch (error) {
+    await forwarder?.close();
     await server.stop();
     throw error;
   }
   return async () => {
+    await forwarder?.close();
     await server.stop();
     process.env.NODE_ENV = previousNodeEnv;
   };

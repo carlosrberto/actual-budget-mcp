@@ -11,6 +11,11 @@ runs the unit tests only, without Docker.
   the server URL, the container id, the ids, the keys and Ben's
   encryption password. The server password, keys and encryption
   password are made fresh each run and are never printed.
+- Everything reaches Actual through a forwarder in the global setup that
+  gives each request another client address. Actual allows 500 requests
+  a minute from one, about what the suite makes: past it, tests failed
+  with `rate-limited`, or waited for a held request that never came
+  (`heldDuring` in `e2e/helpers.ts` now fails at once for that).
 - `harness/hold-proxy.ts` sits between a server under test and Actual,
   passing everything through until a test holds the next request for
   one path (the budget download): the stop tests use it so a signal

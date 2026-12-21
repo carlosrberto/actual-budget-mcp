@@ -77,6 +77,22 @@ export async function refusal(run: () => Promise<unknown>): Promise<unknown> {
   throw new Error("expected a refusal, but the call succeeded");
 }
 
+/**
+ * Resolves once the held request has arrived. If the read it belongs to
+ * ends first, it never will: fails at once with what the read gave.
+ */
+export async function heldDuring(
+  held: Promise<void>,
+  read: Promise<unknown>,
+): Promise<void> {
+  const ended = read.then((answer) => {
+    throw new Error(
+      `The read ended before its held request: ${JSON.stringify(answer).slice(0, 500)}`,
+    );
+  });
+  await Promise.race([held, ended]);
+}
+
 /** A fresh directory for the adapter's temporary copies, to watch it. */
 export function tempRoot(): Promise<string> {
   return mkdtemp(join(tmpdir(), "e2e-root-"));

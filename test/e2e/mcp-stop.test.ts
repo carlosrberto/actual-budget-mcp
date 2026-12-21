@@ -20,7 +20,7 @@ import {
   type HoldProxy,
   startHoldProxy,
 } from "../harness/hold-proxy.js";
-import { context } from "./helpers.js";
+import { context, heldDuring } from "./helpers.js";
 import { envFor, logLines, type RunningServer, startServer } from "./mcp.js";
 
 const { ana, ben } = context();
@@ -98,10 +98,10 @@ async function gone(pid: number): Promise<void> {
  */
 async function heldRead(server: RunningServer, dir: string): Promise<string> {
   const { held } = proxy.holdNext(DOWNLOAD_PATH);
-  server.client
-    .callTool({ name: "list_accounts", arguments: {} })
-    .catch(() => undefined);
-  await held;
+  await heldDuring(
+    held,
+    server.client.callTool({ name: "list_accounts", arguments: {} }),
+  );
   const copies = (await readdir(dir)).filter((name) =>
     name.startsWith(COPY_PREFIX),
   );
@@ -193,7 +193,7 @@ describe("killed in the middle of a read", () => {
         name: "list_accounts",
         arguments: {},
       });
-      await held;
+      await heldDuring(held, reading);
       const worker = workerOf(server);
       expect(
         (await readdir(dir)).filter((n) => n.startsWith(COPY_PREFIX)),
