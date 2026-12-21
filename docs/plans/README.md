@@ -27,4 +27,4 @@ first.
 
 | plan | status |
 | --- | --- |
-| [v1-server.md](v1-server.md) | agreed; phase 0 next |
+| [v1-server.md](v1-server.md) | in progress; phase 0 built, in review |

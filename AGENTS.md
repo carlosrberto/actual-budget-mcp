@@ -105,9 +105,33 @@ issue closes: one that did not write the code.
 ## Layout
 
 ```
+src/
+  transport/      MCP over stdio, later Streamable HTTP; nothing about people
+  auth/           a request to a principal or a refusal; one module per mode
+  principals/     the principal map, later a worker process per person
+  actual/         the Actual adapter: the only code that uses @actual-app/api
+  tools/          the read-only MCP tools; nothing about auth
+  index.ts        the entry point
+test/             end-to-end tests against a real Actual (from phase 1)
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
+.github/workflows/ci.yml   lint, typecheck, test and build on push and PR
 ```
 
-The source layout (`src/` by layer) is set up in phase 0
-(docs/plans/v1-server.md).
+Each layer folder has a `README.md` saying what belongs in it and what
+it must not know. Unit tests sit next to the code as `*.test.ts`.
+
+## Commands
+
+pnpm's version is pinned in `package.json` (`packageManager`). If the
+installed pnpm can't switch to it, run it as `npx pnpm@<version>`.
+
+```
+pnpm install     install, from the lockfile
+pnpm lint        Biome: lint and format check (pnpm format to fix)
+pnpm typecheck   tsc, strict, no emit
+pnpm test        Vitest, once
+pnpm build       compile src/ to dist/
+```
+
+Biome doesn't format Markdown here: the docs are wrapped by hand.

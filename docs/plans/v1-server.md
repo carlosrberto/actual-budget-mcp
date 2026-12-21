@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: agreed; phase 0 next
+Status: in progress; phase 0 built, in review
 Updated: 2026-12-21
 
 ## Why another Actual MCP
