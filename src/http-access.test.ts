@@ -2,7 +2,7 @@
 // reach their own source's handler, and a refusal makes no source.
 
 import { describe, expect, it } from "vitest";
-import type { Authentication } from "./auth/types.js";
+import type { Authentication, RequestHeaders } from "./auth/types.js";
 import { createAccess } from "./http-access.js";
 import type { Principal } from "./principals/map.js";
 import { createPrincipalPool } from "./principals/pool.js";
@@ -15,7 +15,10 @@ const principal = (id: string): Principal => ({
   apiKey: { file: `/secrets/${id}` },
 });
 
-function setup(ids: string[], answer: Authentication) {
+function setup(
+  ids: string[],
+  answer: Authentication | ((headers: RequestHeaders) => Authentication),
+) {
   const sources = new Map<WorkerSource, string>();
   const handlers: string[] = [];
   const pool = createPrincipalPool({ principals: ids.map(principal) }, (p) => {
@@ -28,7 +31,10 @@ function setup(ids: string[], answer: Authentication) {
     return source;
   });
   const access = createAccess({
-    authenticator: { authenticate: async () => answer },
+    authenticator: {
+      authenticate: async (headers) =>
+        typeof answer === "function" ? answer(headers) : answer,
+    },
     pool,
     makeHandler: (id, source) => {
       handlers.push(`${id} over ${sources.get(source as WorkerSource)}`);
@@ -48,6 +54,22 @@ describe("access over HTTP", () => {
     expect(first.kind).toBe("allowed");
     expect(await access({})).toEqual(first);
     expect(handlers).toEqual(["ben over ben"]);
+  });
+
+  it("never gives one person the handler made for another", async () => {
+    const { access, handlers } = setup(["ana", "ben"], (headers) => ({
+      kind: "person",
+      principalId: headers.who?.[0] ?? "",
+    }));
+    const asked = [];
+    for (const who of ["ana", "ben", "ana"]) {
+      const answer = await access({ who: [who] });
+      if (answer.kind !== "allowed") throw new Error("refused");
+      asked.push(answer.handler);
+    }
+    expect(handlers).toEqual(["ana over ana", "ben over ben"]);
+    expect(asked[1]).not.toBe(asked[0]);
+    expect(asked[2]).toBe(asked[0]);
   });
 
   it.each([

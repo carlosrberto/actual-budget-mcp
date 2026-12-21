@@ -285,18 +285,30 @@ describe("the MCP handler", () => {
 });
 
 describe("a slow client", () => {
-  it("is cut off when its headers don't end in time", async () => {
-    const { handle } = await setup(fakeHandler().allowed, {
-      limits: {
-        headersTimeoutMs: 100,
-        requestTimeoutMs: 100,
-        checkIntervalMs: 50,
+  it.each([
+    [
+      "headers don't",
+      "",
+      { headersTimeoutMs: 100, requestTimeoutMs: 60_000, checkIntervalMs: 50 },
+    ],
+    [
+      "body doesn't",
+      "Content-Length: 100\r\n\r\n{",
+      { headersTimeoutMs: 100, requestTimeoutMs: 200, checkIntervalMs: 50 },
+    ],
+  ])("is cut off when its %s end in time", async (_what, rest, limits) => {
+    const handler: McpHttpHandler = {
+      // Reads the body, as the SDK's handler does; it never ends.
+      handle: async (incoming) => {
+        for await (const _ of incoming);
       },
-    });
+      close: async () => undefined,
+    };
+    const { handle } = await setup({ kind: "allowed", handler }, { limits });
     const received = await new Promise<string>((resolve, reject) => {
       let text = "";
       const socket = connect(handle.port, "127.0.0.1", () => {
-        socket.write("POST /mcp HTTP/1.1\r\nHost: localhost\r\n");
+        socket.write(`POST /mcp HTTP/1.1\r\nHost: localhost\r\n${rest}`);
       });
       socket.setEncoding("utf8");
       socket.on("data", (chunk: string) => {
