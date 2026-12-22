@@ -96,8 +96,9 @@ export interface BudgetFormat {
 }
 
 /**
- * A transaction row, with splits inlined: a split purchase appears as
- * its children (each with `parentId` set) and never as its parent, so
+ * A transaction row. A read of several gives a split purchase as its
+ * children (each with `parentId` set) or, when asked for `whole` ones,
+ * as its parent, which looks like a plain row here; never as both, so
  * summing rows never counts the same money twice. Amounts are integer
  * cents; dates are `YYYY-MM-DD`.
  */
