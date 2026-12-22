@@ -123,6 +123,16 @@ export async function createApiKey(
   return data.key;
 }
 
+/** Gives a budget another name, as the server lists it; not in the budget. */
+export async function renameBudget(
+  serverUrl: string,
+  token: string,
+  fileId: string,
+  name: string,
+): Promise<void> {
+  await post(`${serverUrl}/sync/update-user-filename`, { fileId, name }, token);
+}
+
 /** Revokes the keys of that name (`GET /api-keys`, `DELETE /api-keys/:id`). */
 export async function revokeApiKey(
   serverUrl: string,

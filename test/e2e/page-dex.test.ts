@@ -2,7 +2,7 @@
 // one, and who may is by their verified address. A person is known by the
 // id inside `federated_claims`, as at `/mcp`.
 
-import { afterAll, beforeAll, describe } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
 import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 import { createCleanup } from "../harness/cleanup.js";
@@ -13,7 +13,7 @@ import {
   startDex,
 } from "../harness/oidc-providers.js";
 import { freePort } from "./http.js";
-import { type PageServer, startPageServer } from "./page.js";
+import { type PageServer, signedIn, startPageServer } from "./page.js";
 import { itAdministers } from "./page-admin.js";
 import { itEnrollsPeople } from "./page-enroll.js";
 import { itSignsPeopleIn } from "./page-sign-in.js";
@@ -42,6 +42,13 @@ afterAll(() => cleanup.stop(), CONTAINER_HOOK_MS);
 
 describe("the page, signed in to at Dex", () => {
   itSignsPeopleIn(() => page);
+
+  it("shows the name the provider gives as text", async () => {
+    const { html } = (await signedIn(page, "user-c")).page;
+    expect(html).toContain("&#60;script&#62;alert(1)");
+    expect(html).not.toContain("<script");
+  });
+
   itEnrollsPeople(() => page, []);
   itAdministers(() => page);
 });

@@ -6,13 +6,19 @@
 
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { request } from "node:http";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { Client } from "@modelcontextprotocol/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SeededPerson } from "../global-setup.js";
-import { createApiKey } from "../harness/actual-server.js";
-import { CLIENT_ID, type PersonName } from "../harness/oidc-providers.js";
+import { createApiKey, renameBudget } from "../harness/actual-server.js";
+import {
+  CLIENT_ID,
+  idOf,
+  ODD_NAME,
+  type PersonName,
+} from "../harness/oidc-providers.js";
 import type { Browser } from "./browser.js";
 import { context } from "./helpers.js";
 import { leakedSecrets, logLines } from "./mcp.js";
@@ -40,6 +46,20 @@ export async function enroll(
     "/budget",
   );
 }
+
+/** A POST with exactly these headers, `Host` too; its status. */
+const rawPost = (url: string, headers: Record<string, string>, body: string) =>
+  new Promise<number | undefined>((resolve, reject) => {
+    request(url, { method: "POST", headers }, (answer) => {
+      answer.resume();
+      answer.on("end", () => resolve(answer.statusCode));
+    })
+      .on("error", reject)
+      .end(body);
+  });
+
+const formTokenOf = ({ page }: Browser) =>
+  /name="form_token" value="([^"]+)"/.exec(page.html)?.[1] ?? "?";
 
 /** An MCP client, signed in at the provider from the server's address. */
 export async function clientOf(
@@ -74,7 +94,8 @@ export function itEnrollsPeople(
   providerSecrets: readonly string[],
 ): void {
   describe("enrolling", () => {
-    const { userA, userB, userD, serverUrl, session, serverEntry } = context();
+    const { userA, userB, userD, userE, serverUrl, session, serverEntry } =
+      context();
     const browsers: Browser[] = [];
     const tokens: string[] = [];
     let a: Browser;
@@ -110,10 +131,6 @@ export function itEnrollsPeople(
       expect(stranger.page.status).toBe(403);
       expect(stranger.page.html).not.toContain("api_key");
       const { pageUrl, proxy } = running();
-      const token = /name="form_token" value="([^"]+)"/.exec(
-        stranger.page.html,
-      )?.[1];
-      expect(token).toBeDefined();
       const before = proxy.requests.length;
       const forged = await fetch(`${pageUrl}/key`, {
         method: "POST",
@@ -126,7 +143,7 @@ export function itEnrollsPeople(
             .join("; "),
         },
         body: new URLSearchParams({
-          form_token: token ?? "",
+          form_token: formTokenOf(stranger),
           api_key: userA.apiKey,
         }),
       });
@@ -168,6 +185,83 @@ export function itEnrollsPeople(
       clientB = await connect("user-b");
       expect(isOnlyOf(await accountsOf(clientB), userB, userA)).toBe(true);
       expect(isOnlyOf(await accountsOf(clientA), userA, userB)).toBe(true);
+    });
+
+    it("a request with one check failing changes nothing", async () => {
+      const { pageUrl } = running();
+      await b.open(pageUrl);
+      await a.open(pageUrl);
+      const before = rows();
+      const { host, origin } = new URL(pageUrl);
+      const good = {
+        host,
+        origin,
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/x-www-form-urlencoded",
+        cookie: [...b.cookiesOf(pageUrl)]
+          .map(([name, value]) => `${name}=${value}`)
+          .join("; "),
+      };
+      const token = `form_token=${formTokenOf(b)}`;
+      const without = (name: keyof typeof good) =>
+        Object.fromEntries(
+          Object.entries(good).filter(([key]) => key !== name),
+        );
+      const forged: [string, Record<string, string>, string, number][] = [
+        ["Host", { ...good, host: "other.example" }, token, 403],
+        ["no Origin", without("origin"), token, 403],
+        ["null Origin", { ...good, origin: "null" }, token, 403],
+        ["Origin", { ...good, origin: "https://other.example" }, token, 403],
+        ["site", { ...good, "sec-fetch-site": "cross-site" }, token, 403],
+        ["no session", without("cookie"), token, 303],
+        ["another's token", good, `form_token=${formTokenOf(a)}`, 403],
+        ["a field twice", good, `${token}&${token}`, 403],
+        ["too large", good, `${token}&x=${"x".repeat(9000)}`, 413],
+      ];
+      for (const [what, headers, body, status] of forged) {
+        const answer = await rawPost(`${pageUrl}/remove`, headers, body);
+        expect([what, answer]).toEqual([what, status]);
+      }
+      expect(rows()).toEqual(before);
+    });
+
+    it("someone in the file can't enroll, and is refused when in both", async () => {
+      const { files, pageUrl, proxy } = running();
+      const admin = await enter("admin-d");
+      expect(admin.page.html).toContain("set it up");
+      expect(admin.page.html).not.toContain("api_key");
+      const client = await connect("admin-d");
+      expect(isOnlyOf(await accountsOf(client), userD, userA, userB)).toBe(
+        true,
+      );
+      const { issuer, claim } = rows()[0] ?? { issuer: "?", claim: "?" };
+      const who = { issuer, claim, identity: idOf("admin-d") };
+      files.withPeople((people) =>
+        people.enroll(who, {
+          label: "",
+          serverUrl: proxy.url,
+          syncId: userA.syncId,
+          credential: { apiKey: userA.apiKey },
+        }),
+      );
+      await expect(accountsOf(client)).rejects.toThrow();
+      expect(isOnlyOf(await accountsOf(clientB), userB, userA)).toBe(true);
+      await admin.open(pageUrl);
+      expect(admin.page.html).toContain("You have access twice");
+      await admin.submit({}, "/remove");
+      expect(isOnlyOf(await accountsOf(client), userD, userA)).toBe(true);
+    });
+
+    it("a budget's name, and a person's, are shown as text", async () => {
+      await renameBudget(serverUrl, session, userE.cloudFileId, ODD_NAME);
+      await b.open(running().pageUrl);
+      await b.submit({ api_key: userE.apiKey }, "/key");
+      expect(b.page.html).toContain("&#60;script&#62;alert(1)");
+      for (const { page } of browsers) {
+        expect(page.html).not.toContain("<script");
+      }
+      // Forgets that key; the one enrolled stays.
+      await b.submit({ api_key: userB.apiKey }, "/key");
     });
 
     it("a wrong key is refused, and changes nothing", async () => {

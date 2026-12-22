@@ -19,7 +19,8 @@ import {
   readStoredBudget,
   revokeApiKey,
 } from "../harness/actual-server.js";
-import { context, tempRoot } from "./helpers.js";
+import { startHoldProxy } from "../harness/hold-proxy.js";
+import { context, heldDuring, tempRoot } from "./helpers.js";
 import { freePort } from "./http.js";
 
 const { userA, userB, serverUrl, serverEntry, session, containerId } =
@@ -94,6 +95,19 @@ it("says that the server is away, not that the key is wrong", async () => {
   await expect(list(userA.apiKey, away)).rejects.toMatchObject({
     code: "network-failure",
   });
+});
+
+it("says that the list couldn't be had, not that it is empty", async () => {
+  const proxy = await startHoldProxy(serverUrl);
+  try {
+    const { held } = proxy.holdNext("/sync/list-user-files");
+    const listing = list(userA.apiKey, proxy.url);
+    await heldDuring(held, listing);
+    proxy.refuse();
+    await expect(listing).rejects.toMatchObject({ code: "network-failure" });
+  } finally {
+    await proxy.close();
+  }
 });
 
 it("refuses what isn't an API key, without asking", async () => {

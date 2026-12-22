@@ -11,6 +11,7 @@ import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 import type { Cleanup } from "../harness/cleanup.js";
 import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
 import {
+  idOf,
   type OidcProvider,
   PAGE_CLIENT_ID,
   type PersonName,
@@ -40,6 +41,22 @@ export interface PageAddresses {
   readonly callback: string;
 }
 
+/** A principals file with the admin alone, whose budget is user D's. */
+async function fileWithAdmin(dir: string, serverUrl: string): Promise<string> {
+  const { userD } = context();
+  await writeFile(join(dir, "admin-key"), userD.apiKey, { mode: 0o600 });
+  const path = join(dir, "principals.json");
+  const entry = {
+    id: "admin-d",
+    oidcIdentity: idOf("admin-d"),
+    serverUrl,
+    syncId: userD.syncId,
+    apiKeyFile: "admin-key",
+  };
+  await writeFile(path, JSON.stringify({ principals: [entry] }));
+  return path;
+}
+
 /** Starts both; `settings` are what differs with the provider. */
 export async function startPageServer(
   cleanup: Cleanup,
@@ -62,6 +79,10 @@ export async function startPageServer(
     [OIDC_ENV.oidcPublicUrl]: at.publicUrl,
     [ENROLL_ENV.clientId]: PAGE_CLIENT_ID,
     ...files.env,
+    [ENV.principalsFile]: await fileWithAdmin(
+      dirname(files.keyPath),
+      proxy.url,
+    ),
     ...settings(at),
   };
   if (details !== undefined) {

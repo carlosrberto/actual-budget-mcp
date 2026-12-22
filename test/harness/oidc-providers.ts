@@ -50,6 +50,12 @@ export const PAGE_CLIENT_SECRET = "the page's own: secret";
 
 /** The people both providers know. The principals file has only the first two. */
 const PEOPLE = ["user-a", "user-b", "user-c", "admin-d"] as const;
+/**
+ * What Dex calls user C, to see it shown as text. Keycloak takes no such
+ * name.
+ */
+export const ODD_NAME = "<script>alert(1)</script>";
+
 export type PersonName = (typeof PEOPLE)[number];
 
 /** Whom Keycloak has in a group; user C is in none. */
@@ -102,7 +108,7 @@ export async function startDex(
     staticPasswords: PEOPLE.map((name) => ({
       email: emailOf(name),
       hash: PASSWORD_HASH,
-      username: name,
+      username: name === "user-c" ? ODD_NAME : name,
       userID: idOf(name),
     })),
   };
