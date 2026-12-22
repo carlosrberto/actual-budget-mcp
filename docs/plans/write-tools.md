@@ -1,6 +1,7 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: in progress (#11); the choices marked "to confirm" wait for the user
+Status: built (#11), waiting for its review; the choices "To confirm" wait
+for the user
 Updated: 2026-12-22
 
 ## Why a phase of its own
