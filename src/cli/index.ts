@@ -3,17 +3,18 @@
 // server and both see the same variables.
 
 import { resolve } from "node:path";
-import { ENV, principalsFromEnv } from "../config.js";
+import { TOKENS_ENV } from "../auth/tokens-mode.js";
+import { principalsFromEnv } from "../config.js";
 import { CONFIG_FILES } from "../config-files.js";
 import { syncStderr } from "../log/stderr.js";
 import { lockedFile } from "./locked-file.js";
 import { runTokenCommand } from "./token-command.js";
 
 export function tokenMain(args: readonly string[]): number {
-  const path = process.env[ENV.tokensFile]?.trim();
+  const path = process.env[TOKENS_ENV.tokensFile]?.trim();
   if (path === undefined || path === "") {
     syncStderr.write(
-      `${ENV.tokensFile} is not set: set it to the tokens file's path, which \`token create\` makes if there is none.\n`,
+      `${TOKENS_ENV.tokensFile} is not set: set it to the tokens file's path, which \`token create\` makes if there is none.\n`,
     );
     return 1;
   }

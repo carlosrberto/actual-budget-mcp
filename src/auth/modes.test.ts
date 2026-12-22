@@ -1,0 +1,68 @@
+// The modes as a list: what keeps one from having to know another.
+
+import { describe, expect, it } from "vitest";
+import {
+  DISCOVERY_URL,
+  fakeProvider,
+  ISSUER,
+  PUBLIC_URL,
+  signingKey,
+} from "../testing/oidc-provider.js";
+import { AUTH_MODES, createAuth } from "./modes.js";
+
+describe("the auth modes", () => {
+  it("have a name and variables of their own", () => {
+    const names = AUTH_MODES.map(({ name }) => name);
+    expect(names).toEqual(["tokens", "oidc"]);
+    const variables = AUTH_MODES.flatMap((mode) =>
+      mode.variables.map(({ name }) => name),
+    );
+    expect(new Set(variables).size).toBe(variables.length);
+  });
+
+  it("are made from the configuration each gave", async () => {
+    const readFile = async () => '{"tokens":[]}';
+    const provider = fakeProvider();
+    const tokens = createAuth(
+      { mode: "tokens", tokensFile: "/tokens.json" },
+      { readFile, ...provider },
+    );
+    expect(tokens.publicDocuments.size).toBe(0);
+    expect(tokens.warnAtStart).toBeUndefined();
+  });
+});
+
+describe("the oidc mode's word at start", () => {
+  const made = (provider: ReturnType<typeof fakeProvider>) =>
+    createAuth(
+      {
+        mode: "oidc",
+        issuer: ISSUER,
+        publicUrl: PUBLIC_URL,
+        audiences: [PUBLIC_URL],
+        claim: ["sub"],
+        scopes: ["openid"],
+        people: new Map([["subject-a", "user-a"]]),
+      },
+      { readFile: async () => "", ...provider },
+    );
+
+  it("is nothing when the provider answers as it should", async () => {
+    const auth = made(fakeProvider(await signingKey("one")));
+    expect(await auth.warnAtStart?.()).toBeNull();
+  });
+
+  it("names the setting to check, for a provider that is down or another", async () => {
+    const provider = fakeProvider(await signingKey("one"));
+    provider.answers[DISCOVERY_URL] = new Error("ECONNREFUSED");
+    expect(await made(provider).warnAtStart?.()).toEqual({
+      code: "provider-unreachable",
+      message: expect.stringContaining("ACTUAL_OIDC_ISSUER"),
+    });
+    provider.answers[DISCOVERY_URL] = { issuer: `${ISSUER}/` };
+    expect(await made(provider).warnAtStart?.()).toEqual({
+      code: "provider-misconfigured",
+      message: expect.stringContaining("to the last slash"),
+    });
+  });
+});

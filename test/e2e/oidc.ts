@@ -3,6 +3,7 @@
 // people who sign in from its address alone.
 
 import { expect, it } from "vitest";
+import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
 import { ENV } from "../../src/config.js";
 import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
 import {
@@ -46,7 +47,7 @@ export async function startOidcServer(
     // The tokens file it names doesn't exist: this mode doesn't read it.
     ...env,
     [ENV.authMode]: "oidc",
-    [ENV.oidcPublicUrl]: publicUrl,
+    [OIDC_ENV.oidcPublicUrl]: publicUrl,
     ...(await settings(publicUrl)),
   });
   return {

@@ -41,4 +41,12 @@ export interface HttpAuth {
    * clients find where to sign in (RFC 9728).
    */
   readonly publicDocuments: ReadonlyMap<string, unknown>;
+  /**
+   * Looks, once the server listens, for what would refuse everyone but
+   * may mend itself; never rejects. A wrong setting refuses to start.
+   */
+  warnAtStart?(): Promise<{
+    readonly code: string;
+    readonly message: string;
+  } | null>;
 }

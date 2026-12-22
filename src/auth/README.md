@@ -11,11 +11,15 @@ matching no one, or more than one, is refused.
   principal's id, a refusal (its code for the log, and the 401's
   challenge), "not allowed" or "can't tell now" out; and `HttpAuth`,
   which adds the JSON documents a mode publishes.
-- `index.ts`: the modes, in one place: what each is configured with, and
-  `createAuth`, which makes it. A new mode is a module, a case here and
-  an entry of `AUTH_MODES` in `src/config.ts`; the transport doesn't
-  change. `main.ts` does only if the mode needs more of the outside
-  world than `AuthDeps` has (a file to read, a fetch, a clock).
+- `mode.ts`: what a mode is to the rest of the server, `AuthMode`: its
+  name, its own variables, how it is configured and how it is made.
+- `modes.ts`: the list of them, the one place that names them all. A new
+  mode is a module like `tokens-mode.ts` and an entry there: the settings,
+  the README's table and what is refused with which mode follow from it.
+  `main.ts` changes only if the mode needs more of the outside world than
+  `AuthDeps` has (a file to read, a fetch, a clock).
+- `tokens-mode.ts`, `oidc-mode.ts`: the two there are, each with its
+  variables.
 - `tokens-config.ts`: what the `tokens` mode is configured with, and
   what a tokens file must be for the server to start.
 - `tokens.ts`: the `tokens` mode, over the tokens file's entries
@@ -28,6 +32,7 @@ matching no one, or more than one, is refused.
   sign in.
 - `provider-keys.ts`: the keys the provider signs with: found, kept, and
   read again when they may have changed.
+- `limited-text.ts`: a provider's answer, up to a size.
 - `access-token.ts`: a token to its claims, or why not: all that is
   checked of a JWT.
 - `claim.ts`: the claims to one person, or a refusal.

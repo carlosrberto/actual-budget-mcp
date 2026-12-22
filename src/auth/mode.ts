@@ -1,0 +1,58 @@
+// What an auth mode is to the rest of the server: its name, the
+// variables that are its own, and how it is configured and made.
+// `modes.ts` lists them; no mode knows another.
+
+import type { PrincipalMap } from "../principals/map.js";
+import type { Env } from "../variables.js";
+import type { HttpAuth } from "./types.js";
+
+/** A variable only this mode reads; set with another mode, the server refuses to start. */
+export interface ModeVariable {
+  readonly name: string;
+  /** Whether the mode needs it. */
+  readonly required: boolean;
+  /** What it holds and where to find it, in one sentence. */
+  readonly what: string;
+  /**
+   * Let be, not refused, with another mode: for one that the container
+   * image sets whatever the mode.
+   */
+  readonly mayBeLeftSet?: true;
+}
+
+/** What a mode may need to know of the rest of the configuration. */
+export interface ModeContext {
+  readonly env: Env;
+  readonly map: PrincipalMap;
+  /** The path this server answers MCP at. */
+  readonly mcpPath: string;
+  /** Whether a request for this name is let in at all. */
+  readonly hostAllowed: (hostname: string) => boolean;
+  /** The file a variable names, or a ConfigError that names the variable. */
+  readonly readFileOf: (name: string) => {
+    readonly path: string;
+    readonly text: string;
+  };
+  /** What a variable is, to end a refusal with. */
+  readonly whatOf: (name: string) => string;
+}
+
+/** The outside world, as a mode may use it once the server runs. */
+export interface AuthDeps {
+  /** A file's text as it is now. */
+  readonly readFile: (path: string) => Promise<string>;
+  /** For a mode that asks a provider something. */
+  readonly fetch: typeof globalThis.fetch;
+  readonly now: () => Date;
+}
+
+/** `Config` is plain data, so a test reads it. */
+export interface AuthMode<Config extends { readonly mode: string }> {
+  readonly name: Config["mode"];
+  /** How it knows who is asking, to follow its name in a list. */
+  readonly how: string;
+  readonly variables: readonly ModeVariable[];
+  /** Reads the mode's variables; throws a ConfigError when one is wrong. */
+  readonly configure: (context: ModeContext) => Config;
+  readonly create: (config: Config, deps: AuthDeps) => HttpAuth;
+}

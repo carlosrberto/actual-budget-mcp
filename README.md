@@ -117,7 +117,7 @@ own.
 | `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |
 | `ACTUAL_HTTP_PORT` | HTTP | Serves over HTTP on this port instead of over stdio, to the people in ACTUAL_PRINCIPALS_FILE: a whole number from 1 to 65535. |
 | `ACTUAL_AUTH_MODE` | no | Over HTTP: how the server knows who is asking: `tokens`, the default, by a token you made for them; `oidc`, by their signing in at your OAuth provider. |
-| `ACTUAL_TOKENS_FILE` | HTTP, `tokens` | The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. The `oidc` mode doesn't read it. |
+| `ACTUAL_TOKENS_FILE` | HTTP, `tokens` | The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. No other mode reads it. |
 | `ACTUAL_OIDC_ISSUER` | HTTP, `oidc` | The OAuth provider people sign in at: its issuer, exactly as its discovery document has it, with https://. |
 | `ACTUAL_OIDC_PUBLIC_URL` | HTTP, `oidc` | This server's address as people give it to their client, such as https://mcp.example.com/mcp. Its name must be in ACTUAL_HTTP_ALLOWED_HOSTS too. |
 | `ACTUAL_OIDC_AUDIENCE` | no | With the `oidc` mode: what the provider puts in a token's `aud` for this server, and for nothing else; several are separated by commas. ACTUAL_OIDC_PUBLIC_URL by default. |

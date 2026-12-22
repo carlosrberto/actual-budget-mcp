@@ -1,18 +1,22 @@
 // The oidc mode with Keycloak: the token is for this server's address, and
 // `sub` is the person's id there, which are the defaults.
 
-import { afterAll, beforeAll, describe } from "vitest";
-import { ENV } from "../../src/config.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
 import {
+  CLIENT_ID,
   idOf,
   type OidcProvider,
   startKeycloak,
 } from "../harness/oidc-providers.js";
 import {
+  askWith,
   itServesWhoSignsIn,
+  lastCode,
   type OidcServer,
   startOidcServer,
 } from "./oidc.js";
+import { signIn } from "./sign-in.js";
 
 let provider: OidcProvider;
 let oidc: OidcServer;
@@ -22,7 +26,7 @@ beforeAll(async () => {
     { "user-a": idOf("user-a"), "user-b": idOf("user-b") },
     async (publicUrl) => {
       provider = await startKeycloak(publicUrl);
-      return { [ENV.oidcIssuer]: provider.issuer };
+      return { [OIDC_ENV.oidcIssuer]: provider.issuer };
     },
   );
 });
@@ -34,4 +38,13 @@ afterAll(async () => {
 
 describe("signed in at Keycloak", () => {
   itServesWhoSignsIn(() => ({ oidc, provider }));
+
+  it("an ID token is refused: it is for the client, not for this server", async () => {
+    const { idToken = "" } = await signIn(oidc.server.url, {
+      clientId: CLIENT_ID,
+      form: provider.form("user-a"),
+    });
+    expect((await askWith(oidc, idToken)).status).toBe(401);
+    expect(lastCode(oidc.server)).toBe("wrong-audience");
+  });
 });

@@ -21,7 +21,7 @@ import { sweepStaleCopies } from "./actual/copies.js";
 import { dayOf } from "./actual/days.js";
 import { ActualError } from "./actual/errors.js";
 import type { BudgetSource } from "./actual/types.js";
-import { createAuth } from "./auth/index.js";
+import { createAuth } from "./auth/modes.js";
 import type { HttpAuth } from "./auth/types.js";
 import {
   ConfigError,
@@ -238,6 +238,11 @@ export async function launchHttp(
       log,
     });
     log.write({ level: "info", event: "start", outcome: "ok" });
+    // Not waited for: it serves whether or not someone else answers.
+    void deps.auth.warnAtStart?.().then((warning) => {
+      if (warning === null) return;
+      log.write({ level: "warn", event: "start", ...warning });
+    });
     return handle;
   } catch {
     log.write({

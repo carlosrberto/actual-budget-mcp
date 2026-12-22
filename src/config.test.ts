@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { OIDC_ENV } from "./auth/oidc-mode.js";
+import { TOKENS_ENV } from "./auth/tokens-mode.js";
 import {
   ConfigError,
   type ConfigFiles,
@@ -179,7 +181,9 @@ describe("forgetEnv", () => {
 describe("VARIABLES", () => {
   it("lists exactly the variables read", () => {
     expect(VARIABLES.map((v) => v.name).sort()).toEqual(
-      Object.values(ENV).sort(),
+      [ENV, TOKENS_ENV, OIDC_ENV]
+        .flatMap((names) => Object.values(names))
+        .sort(),
     );
   });
 
@@ -359,7 +363,7 @@ describe("serverConfigFromEnv over HTTP", () => {
   const HTTP_ENV = {
     [ENV.principalsFile]: "/etc/mcp/principals.json",
     [ENV.httpPort]: "8080",
-    [ENV.tokensFile]: "/etc/mcp/tokens.json",
+    [TOKENS_ENV.tokensFile]: "/etc/mcp/tokens.json",
   };
 
   function refusalOf(
@@ -462,7 +466,7 @@ describe("serverConfigFromEnv over HTTP", () => {
     );
   });
 
-  it.each([ENV.tokensFile, ENV.principalsFile])("needs %s", (name) => {
+  it.each([TOKENS_ENV.tokensFile, ENV.principalsFile])("needs %s", (name) => {
     expect(refusalOf({ ...HTTP_ENV, [name]: undefined })).toMatch(
       new RegExp(`^${name} is not set\\.`),
     );
@@ -497,12 +501,12 @@ describe("serverConfigFromEnv over HTTP", () => {
 
   it.each([
     ENV.authMode,
-    ENV.tokensFile,
-    ENV.oidcIssuer,
-    ENV.oidcPublicUrl,
-    ENV.oidcAudience,
-    ENV.oidcClaim,
-    ENV.oidcScopes,
+    TOKENS_ENV.tokensFile,
+    OIDC_ENV.oidcIssuer,
+    OIDC_ENV.oidcPublicUrl,
+    OIDC_ENV.oidcAudience,
+    OIDC_ENV.oidcClaim,
+    OIDC_ENV.oidcScopes,
     ENV.httpAddress,
     ENV.httpAllowedHosts,
     ENV.httpAllowedOrigins,
@@ -522,13 +526,13 @@ describe("serverConfigFromEnv over HTTP", () => {
           },
         ],
       });
-    const OIDC_ENV = {
+    const SIGNED_IN = {
       [ENV.principalsFile]: "/etc/mcp/principals.json",
       [ENV.httpPort]: "8080",
       [ENV.httpAllowedHosts]: "mcp.example.com",
       [ENV.authMode]: "oidc",
-      [ENV.oidcIssuer]: "https://id.example.test",
-      [ENV.oidcPublicUrl]: "https://mcp.example.com/mcp",
+      [OIDC_ENV.oidcIssuer]: "https://id.example.test",
+      [OIDC_ENV.oidcPublicUrl]: "https://mcp.example.com/mcp",
     };
     const configOf = (
       env: Record<string, string | undefined>,
@@ -543,7 +547,10 @@ describe("serverConfigFromEnv over HTTP", () => {
       });
 
     it("reads its settings, and no tokens file though the image names one", () => {
-      const env = { ...OIDC_ENV, [ENV.tokensFile]: "/data/tokens.json" };
+      const env = {
+        ...SIGNED_IN,
+        [TOKENS_ENV.tokensFile]: "/data/tokens.json",
+      };
       expect(configOf(env)).toMatchObject({
         transport: "http",
         auth: {
@@ -559,39 +566,42 @@ describe("serverConfigFromEnv over HTTP", () => {
     it("may be tried on this machine, by any of its own names", () => {
       for (const name of ["localhost", "127.0.0.1", "[::1]"]) {
         const env = {
-          ...OIDC_ENV,
-          [ENV.oidcPublicUrl]: `http://${name}:8080/mcp`,
+          ...SIGNED_IN,
+          [OIDC_ENV.oidcPublicUrl]: `http://${name}:8080/mcp`,
         };
         expect(configOf(env)).toMatchObject({ transport: "http" });
       }
     });
 
     it.each([
-      [ENV.oidcIssuer, undefined, /is not set\. The OAuth provider/],
-      [ENV.oidcIssuer, "http://id.example.test", /is wrong/],
-      [ENV.oidcPublicUrl, undefined, /is not set/],
-      [ENV.oidcPublicUrl, "https://other.example.com/mcp", /names a host/],
-      [ENV.oidcPublicUrl, "https://mcp.example.com/", /must end in \/mcp/],
-      [ENV.oidcAudience, "", /is wrong/],
-      [ENV.oidcClaim, "", /is wrong/],
-      [ENV.oidcScopes, "", /is wrong/],
+      [OIDC_ENV.oidcIssuer, undefined, /is not set\. The OAuth provider/],
+      [OIDC_ENV.oidcIssuer, "http://id.example.test", /is wrong/],
+      [OIDC_ENV.oidcPublicUrl, undefined, /is not set/],
+      [OIDC_ENV.oidcPublicUrl, "https://other.example.com/mcp", /names a host/],
+      [OIDC_ENV.oidcPublicUrl, "https://mcp.example.com/", /must end in \/mcp/],
+      [OIDC_ENV.oidcAudience, "", /is wrong/],
+      [OIDC_ENV.oidcClaim, "", /is wrong/],
+      [OIDC_ENV.oidcScopes, "", /is wrong/],
     ])("refuses %s as %j, by its name", (name, value, why) => {
-      const wrong = () => configOf({ ...OIDC_ENV, [name]: value });
+      const wrong = () => configOf({ ...SIGNED_IN, [name]: value });
       expect(wrong).toThrow(ConfigError);
       expect(wrong).toThrow(new RegExp(`^${name} `));
       expect(wrong).toThrow(why);
     });
 
     it("refuses a principals file where no one can sign in", () => {
-      expect(() => configOf(OIDC_ENV, people())).toThrow(
+      expect(() => configOf(SIGNED_IN, people())).toThrow(
         new RegExp(`^${ENV.principalsFile} has no oidcIdentity`),
       );
     });
 
     it("refuses its settings in the tokens mode: the mode was forgotten", () => {
-      const env = { ...HTTP_ENV, [ENV.oidcIssuer]: "https://id.example.test" };
+      const env = {
+        ...HTTP_ENV,
+        [OIDC_ENV.oidcIssuer]: "https://id.example.test",
+      };
       expect(refusalOf(env)).toBe(
-        `${ENV.oidcIssuer} can't be used with the tokens mode; to sign in at a provider, set ${ENV.authMode} to oidc.`,
+        `${OIDC_ENV.oidcIssuer} can't be used with the tokens mode, only with oidc: set ${ENV.authMode} to oidc, or unset it.`,
       );
     });
   });
@@ -611,7 +621,7 @@ describe("serverConfigFromEnv over HTTP", () => {
 
   it("refuses a malformed tokens file, or one token for two people", () => {
     expect(refusalOf(HTTP_ENV, "abm_secret")).toBe(
-      `${ENV.tokensFile} is wrong. It is not valid JSON.`,
+      `${TOKENS_ENV.tokensFile} is wrong. It is not valid JSON.`,
     );
     const tokens = JSON.stringify({
       tokens: [token("user-a", "a"), token("user-b", "a")],

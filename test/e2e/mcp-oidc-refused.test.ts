@@ -9,14 +9,15 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { type JWTPayload, SignJWT } from "jose";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
 import { FAILED_PAUSE_MS } from "../../src/auth/provider-keys.js";
-import { ENV } from "../../src/config.js";
 import {
   type SigningKey,
   signingKey,
 } from "../../src/testing/oidc-provider.js";
 import { rawCall } from "./http.js";
+import { logLines } from "./mcp.js";
 import {
   askWith,
   lastCode,
@@ -46,7 +47,7 @@ beforeAll(async () => {
   await new Promise<void>((ready) => web.listen(0, "127.0.0.1", ready));
   issuer = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
   oidc = await startOidcServer({ "user-a": "subject-a" }, async () => ({
-    [ENV.oidcIssuer]: issuer,
+    [OIDC_ENV.oidcIssuer]: issuer,
   }));
 });
 
@@ -72,7 +73,17 @@ const encoded = (value: unknown) =>
   Buffer.from(JSON.stringify(value)).toString("base64url");
 
 describe("the provider", () => {
-  it("may be down when the server starts: a 503, then it recovers", async () => {
+  it("may be down when the server starts: a warning, a 503, then it recovers", async () => {
+    await vi.waitFor(() =>
+      expect(logLines(oidc.server.stderr())).toContainEqual(
+        expect.objectContaining({
+          level: "warn",
+          event: "start",
+          code: "provider-unreachable",
+          message: expect.stringContaining(OIDC_ENV.oidcIssuer),
+        }),
+      ),
+    );
     const good = await token();
     await untouched(oidc, async () => {
       expect((await askWith(oidc, good)).status).toBe(503);
@@ -124,11 +135,6 @@ describe("refused before any worker or Actual", () => {
       async () => token({}, await signingKey("one")),
     ],
     [
-      "signed by an unknown key",
-      "unknown-key",
-      async () => token({}, await signingKey("two")),
-    ],
-    [
       "not signed",
       "algorithm-not-allowed",
       async () => {
@@ -154,6 +160,17 @@ describe("refused before any worker or Actual", () => {
       expect(lastCode(oidc.server)).toBe(code);
     });
     // The good one still works after it.
+    expect((await askWith(oidc, await token())).status).toBe(200);
+  });
+
+  it("a token signed by an unknown key, whether or not it is too soon to look for it", async () => {
+    const bad = await token({}, await signingKey("two"));
+    await untouched(oidc, async () => {
+      const { status } = await askWith(oidc, bad);
+      expect([status, lastCode(oidc.server)]).toEqual(
+        status === 401 ? [401, "unknown-key"] : [503, "key-not-known-yet"],
+      );
+    });
     expect((await askWith(oidc, await token())).status).toBe(200);
   });
 });

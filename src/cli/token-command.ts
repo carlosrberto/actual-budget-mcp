@@ -17,6 +17,7 @@ import {
   TokensFileError,
   tokenId,
 } from "../auth/tokens-file.js";
+import { TOKENS_ENV } from "../auth/tokens-mode.js";
 import { ConfigError, ENV } from "../config.js";
 import { FileLockedError, type LockedFile } from "./locked-file.js";
 
@@ -34,7 +35,7 @@ export const USAGE = `Usage:
   token list                              each token's id, person, name and when it was made
   token revoke <id>                       remove a token; it stops working at once
 
-${ENV.tokensFile} names the tokens file, and ${ENV.principalsFile} the principals file.
+${TOKENS_ENV.tokensFile} names the tokens file, and ${ENV.principalsFile} the principals file.
 `;
 
 /** A refusal whose message is for the person running the command. */
@@ -157,7 +158,7 @@ function messageOf(thrown: unknown): string {
     return thrown.message;
   }
   if (thrown instanceof TokensFileError) {
-    return `${ENV.tokensFile} is wrong. ${thrown.message}`;
+    return `${TOKENS_ENV.tokensFile} is wrong. ${thrown.message}`;
   }
   if (thrown instanceof FileLockedError) {
     return "The tokens file is being changed by another command. If none is running, one was cut short: remove the .lock file next to it.";

@@ -4,7 +4,7 @@
 // the id as it is, inside another claim, or the encoded `sub` as it is.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ENV } from "../../src/config.js";
+import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
 import {
   CLIENT_ID,
   idOf,
@@ -29,10 +29,10 @@ beforeAll(async () => {
   oidc = await startOidcServer(
     { "user-a": idOf("user-a"), "user-b": idOf("user-b") },
     async () => ({
-      [ENV.oidcIssuer]: provider.issuer,
-      [ENV.oidcAudience]: CLIENT_ID,
-      [ENV.oidcClaim]: "/federated_claims/user_id",
-      [ENV.oidcScopes]: "openid federated:id",
+      [OIDC_ENV.oidcIssuer]: provider.issuer,
+      [OIDC_ENV.oidcAudience]: CLIENT_ID,
+      [OIDC_ENV.oidcClaim]: "/federated_claims/user_id",
+      [OIDC_ENV.oidcScopes]: "openid federated:id",
     }),
   );
 });
@@ -45,6 +45,21 @@ afterAll(async () => {
 describe("signed in at Dex", () => {
   itServesWhoSignsIn(() => ({ oidc, provider }));
 
+  // For the same client, so for the same audience: decision 0016.
+  it("the ID token of a sign-in is refused, by the one claim that tells", async () => {
+    const { accessToken, idToken = "" } = await signIn(oidc.server.url, {
+      clientId: CLIENT_ID,
+      form: provider.form("user-a"),
+    });
+    const names = (token: string) => Object.keys(claimsOf(token));
+    const only = names(idToken).filter(
+      (name) => !names(accessToken).includes(name),
+    );
+    expect(only).toEqual(["c_hash"]);
+    expect((await askWith(oidc, idToken)).status).toBe(401);
+    expect(lastCode(oidc.server)).toBe("id-token");
+  });
+
   it("a person is known by an encoded sub too, compared as it is", async () => {
     const { accessToken } = await signIn(oidc.server.url, {
       clientId: CLIENT_ID,
@@ -53,8 +68,8 @@ describe("signed in at Dex", () => {
     const { sub } = claimsOf(accessToken) as { sub: string };
     expect(sub).not.toContain(idOf("user-a"));
     const bySub = await startOidcServer({ "user-a": sub }, async () => ({
-      [ENV.oidcIssuer]: provider.issuer,
-      [ENV.oidcAudience]: CLIENT_ID,
+      [OIDC_ENV.oidcIssuer]: provider.issuer,
+      [OIDC_ENV.oidcAudience]: CLIENT_ID,
     }));
     try {
       expect((await askWith(bySub, accessToken)).status).toBe(200);

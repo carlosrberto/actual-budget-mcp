@@ -304,7 +304,10 @@ describe("launchHttp", () => {
 
   const publicDocuments = new Map([["/doc", {}]]);
 
-  async function launched(serve: LaunchHttpDeps["serve"]) {
+  async function launched(
+    serve: LaunchHttpDeps["serve"],
+    more: Partial<LaunchHttpDeps["auth"]> = {},
+  ) {
     const logged: LogEntry[] = [];
     const started = await launchHttp(
       { transport: "http", pool, config },
@@ -321,6 +324,7 @@ describe("launchHttp", () => {
             }),
           },
           publicDocuments,
+          ...more,
         },
         serve,
       },
@@ -348,6 +352,30 @@ describe("launchHttp", () => {
       code: "unknown-principal",
     });
     expect(logged).toEqual([{ level: "info", event: "start", outcome: "ok" }]);
+  });
+
+  it("serves at once, and warns later of what the auth mode found", async () => {
+    let found: (warning: { code: string; message: string }) => void = () =>
+      undefined;
+    const { started, logged } = await launched(
+      async () => ({ port: 8080, close: async () => undefined }),
+      {
+        warnAtStart: () =>
+          new Promise((resolve) => {
+            found = resolve;
+          }),
+      },
+    );
+    expect(started).not.toBeNull();
+    expect(logged).toHaveLength(1);
+    found({ code: "provider-unreachable", message: "Check it." });
+    await new Promise(setImmediate);
+    expect(logged[1]).toEqual({
+      level: "warn",
+      event: "start",
+      code: "provider-unreachable",
+      message: "Check it.",
+    });
   });
 
   it("logs why it can't listen, and serves nothing", async () => {

@@ -21,6 +21,8 @@ export interface SignIn {
 
 export interface SignedIn {
   readonly accessToken: string;
+  /** What says to the client who signed in; never meant for this server. */
+  readonly idToken: string | undefined;
   /** Where the client was sent to sign in. */
   readonly authorizationUrl: URL;
   /** Connects with the token; rejects when the server refuses it. */
@@ -72,6 +74,7 @@ export async function signIn(
   if (accessToken === undefined) throw new Error("The client got no token");
   return {
     accessToken,
+    idToken: tokens?.id_token,
     authorizationUrl: sentTo,
     async connect(options = {}) {
       const client = new Client(

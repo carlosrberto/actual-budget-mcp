@@ -14,6 +14,7 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import { TOKENS_ENV } from "../../src/auth/tokens-mode.js";
 import { ENV } from "../../src/config.js";
 import { context } from "./helpers.js";
 import { spawnServer } from "./mcp.js";
@@ -75,7 +76,7 @@ export async function deployment(
   const tokensPath = join(dir, "tokens.json");
   const env = {
     [ENV.principalsFile]: join(dir, "principals.json"),
-    [ENV.tokensFile]: tokensPath,
+    [TOKENS_ENV.tokensFile]: tokensPath,
     [ENV.httpPort]: String(await freePort()),
   };
   const token = (...args: string[]) =>

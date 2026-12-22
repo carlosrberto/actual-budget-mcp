@@ -14,10 +14,10 @@
 // for everyone in the principals file whom the auth mode recognises: by
 // a token of ours (decision 0011), or signed in at a provider (0016).
 // A variable of the transport or the auth mode not chosen is refused, not
-// ignored, but for ACTUAL_TOKENS_FILE, which the container image sets.
+// ignored, but for one the container image sets (`mayBeLeftSet`).
 //
-// `VARIABLES` is the one list of what is read; the README's table
-// follows it, and a test checks that it does.
+// `VARIABLES` is the one list of what is read, each auth mode's own
+// included; the README's table follows it, and a test checks that it does.
 //
 // A missing, empty or malformed variable refuses to start (fail
 // closed). A refusal names the variable and says what to do, never its
@@ -36,13 +36,7 @@ import {
   connectionProblem,
 } from "./actual/connection.js";
 import type { ActualConnection } from "./actual/types.js";
-import type { AuthConfig } from "./auth/index.js";
-import {
-  OidcConfigError,
-  type OidcSettings,
-  oidcConfigFrom,
-} from "./auth/oidc-config.js";
-import { tokensFileProblem } from "./auth/tokens-config.js";
+import { AUTH_MODES, type AuthConfig } from "./auth/modes.js";
 import {
   isPrincipalId,
   type PrincipalMap,
@@ -50,6 +44,9 @@ import {
   principalsFromFile,
 } from "./principals/map.js";
 import { MCP_PATH } from "./transport/paths.js";
+import { ConfigError, ENV, type Env } from "./variables.js";
+
+export { ConfigError, ENV } from "./variables.js";
 
 export interface Variable {
   readonly name: string;
@@ -60,8 +57,7 @@ export interface Variable {
     | "one person"
     | "principals file"
     | "HTTP"
-    | "HTTP, `tokens`"
-    | "HTTP, `oidc`";
+    | `HTTP, \`${string}\``;
   /** Its value is a secret: never logged, echoed or printed. */
   readonly secret: boolean;
   /** What it holds and where to find it, in one sentence. */
@@ -84,28 +80,6 @@ const MAX_READ_TIMEOUT_SECONDS = 600;
 /** The one principal's id in the one-person form, as the log names it. */
 export const ONE_PERSON_ID = "default";
 
-export const ENV = {
-  serverUrl: "ACTUAL_SERVER_URL",
-  apiKey: "ACTUAL_API_KEY",
-  syncId: "ACTUAL_SYNC_ID",
-  encryptionPassword: "ACTUAL_ENCRYPTION_PASSWORD",
-  principalsFile: "ACTUAL_PRINCIPALS_FILE",
-  principal: "ACTUAL_PRINCIPAL",
-  startTimeout: "ACTUAL_START_TIMEOUT_SECONDS",
-  readTimeout: "ACTUAL_READ_TIMEOUT_SECONDS",
-  httpPort: "ACTUAL_HTTP_PORT",
-  authMode: "ACTUAL_AUTH_MODE",
-  tokensFile: "ACTUAL_TOKENS_FILE",
-  oidcIssuer: "ACTUAL_OIDC_ISSUER",
-  oidcPublicUrl: "ACTUAL_OIDC_PUBLIC_URL",
-  oidcAudience: "ACTUAL_OIDC_AUDIENCE",
-  oidcClaim: "ACTUAL_OIDC_CLAIM",
-  oidcScopes: "ACTUAL_OIDC_SCOPES",
-  httpAddress: "ACTUAL_HTTP_ADDRESS",
-  httpAllowedHosts: "ACTUAL_HTTP_ALLOWED_HOSTS",
-  httpAllowedOrigins: "ACTUAL_HTTP_ALLOWED_ORIGINS",
-} as const;
-
 /** The one-person form's variables: none may be set with a principals file. */
 const ONE_PERSON_VARIABLES = [
   ENV.serverUrl,
@@ -114,30 +88,22 @@ const ONE_PERSON_VARIABLES = [
   ENV.encryptionPassword,
 ] as const;
 
-/** Read only in the `oidc` auth mode. */
-const OIDC_VARIABLES = [
-  ENV.oidcIssuer,
-  ENV.oidcPublicUrl,
-  ENV.oidcAudience,
-  ENV.oidcClaim,
-  ENV.oidcScopes,
-] as const;
-
 /** Read only when serving over HTTP. */
 const HTTP_VARIABLES = [
   ENV.authMode,
-  ENV.tokensFile,
-  ...OIDC_VARIABLES,
+  ...AUTH_MODES.flatMap(({ variables }) => variables.map(({ name }) => name)),
   ENV.httpAddress,
   ENV.httpAllowedHosts,
   ENV.httpAllowedOrigins,
-] as const;
+];
 
 /** Read only when serving over stdio. */
 const STDIO_VARIABLES = [ENV.principal, ENV.startTimeout] as const;
 
 /** Where HTTP listens by default: this machine only, as MCP asks of a local server. */
 const DEFAULT_HTTP_ADDRESS = "127.0.0.1";
+
+const DEFAULT_AUTH_MODE = AUTH_MODES[0]?.name;
 
 export const VARIABLES: readonly Variable[] = [
   {
@@ -198,44 +164,18 @@ export const VARIABLES: readonly Variable[] = [
     name: ENV.authMode,
     required: "no",
     secret: false,
-    what: "Over HTTP: how the server knows who is asking: `tokens`, the default, by a token you made for them; `oidc`, by their signing in at your OAuth provider.",
+    what: `Over HTTP: how the server knows who is asking: ${AUTH_MODES.map(({ name, how }) => `\`${name}\`, ${name === DEFAULT_AUTH_MODE ? "the default, " : ""}${how}`).join("; ")}.`,
   },
-  {
-    name: ENV.tokensFile,
-    required: "HTTP, `tokens`",
-    secret: false,
-    what: "The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. The `oidc` mode doesn't read it.",
-  },
-  {
-    name: ENV.oidcIssuer,
-    required: "HTTP, `oidc`",
-    secret: false,
-    what: "The OAuth provider people sign in at: its issuer, exactly as its discovery document has it, with https://.",
-  },
-  {
-    name: ENV.oidcPublicUrl,
-    required: "HTTP, `oidc`",
-    secret: false,
-    what: `This server's address as people give it to their client, such as https://mcp.example.com/mcp. Its name must be in ${ENV.httpAllowedHosts} too.`,
-  },
-  {
-    name: ENV.oidcAudience,
-    required: "no",
-    secret: false,
-    what: `With the \`oidc\` mode: what the provider puts in a token's \`aud\` for this server, and for nothing else; several are separated by commas. ${ENV.oidcPublicUrl} by default.`,
-  },
-  {
-    name: ENV.oidcClaim,
-    required: "no",
-    secret: false,
-    what: "With the `oidc` mode: the claim of a token that says who it is, compared with each person's `oidcIdentity` in the principals file. `sub` by default; a JSON Pointer, such as /federated_claims/user_id, for one inside another.",
-  },
-  {
-    name: ENV.oidcScopes,
-    required: "no",
-    secret: false,
-    what: "With the `oidc` mode: the scopes clients are told to ask the provider for, separated by spaces. `openid` by default; add those your claim or audience needs.",
-  },
+  ...AUTH_MODES.flatMap(({ name: mode, variables }) =>
+    variables.map(
+      ({ name, required, what }): Variable => ({
+        name,
+        required: required ? `HTTP, \`${mode}\`` : "no",
+        secret: false,
+        what,
+      }),
+    ),
+  ),
   {
     name: ENV.httpAddress,
     required: "no",
@@ -278,17 +218,11 @@ const LOOKALIKES: Readonly<Record<string, string>> = {
   ACTUAL_URL: `set ${ENV.serverUrl} instead.`,
 };
 
-export class ConfigError extends Error {
-  override readonly name = "ConfigError";
-}
-
 function whatOf(name: string): string {
   return VARIABLES.find((variable) => variable.name === name)?.what ?? "";
 }
 
-export function connectionFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-): ActualConnection {
+export function connectionFromEnv(env: Env): ActualConnection {
   const required = (name: string): string => {
     const value = env[name];
     if (value === undefined || value.trim() === "") {
@@ -328,9 +262,7 @@ export function connectionFromEnv(
  * never values. Not a refusal: a person's shell may export these for
  * another tool, and the client passes its environment on.
  */
-export function unreadVariables(
-  env: Readonly<Record<string, string | undefined>>,
-): string[] {
+export function unreadVariables(env: Env): string[] {
   const read = new Set(VARIABLES.map((variable) => variable.name));
   return Object.keys(env)
     .filter((name) => name.startsWith("ACTUAL_") && !read.has(name))
@@ -345,7 +277,7 @@ export function unreadVariables(
 
 /** A whole number of seconds from 1 to `max`, in milliseconds; refuses a malformed value. */
 function millisecondsFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
+  env: Env,
   name: string,
   fallbackSeconds: number,
   maxSeconds: number,
@@ -363,9 +295,7 @@ function millisecondsFromEnv(
 }
 
 /** The startup check's limit, in milliseconds; refuses a malformed value. */
-export function startTimeoutMsFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-): number {
+export function startTimeoutMsFromEnv(env: Env): number {
   return millisecondsFromEnv(
     env,
     ENV.startTimeout,
@@ -413,9 +343,7 @@ function isSet(value: string | undefined): value is string {
 }
 
 /** The one-person form: phase 3's variables, as a map of one. */
-function onePersonMap(
-  env: Readonly<Record<string, string | undefined>>,
-): PrincipalMap {
+function onePersonMap(env: Env): PrincipalMap {
   if (env[ENV.principal] !== undefined) {
     throw new ConfigError(
       `${ENV.principal} is set without ${ENV.principalsFile}; set both, or neither for one person.`,
@@ -441,7 +369,7 @@ function onePersonMap(
 
 /** A file named by a variable, or a ConfigError naming that variable. */
 function readFileOf(
-  env: Readonly<Record<string, string | undefined>>,
+  env: Env,
   name: string,
   files: ConfigFiles,
 ): { path: string; text: string } {
@@ -460,10 +388,7 @@ function readFileOf(
 }
 
 /** The principals file's map. */
-export function principalsFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-  files: ConfigFiles,
-): PrincipalMap {
+export function principalsFromEnv(env: Env, files: ConfigFiles): PrincipalMap {
   const { path, text } = readFileOf(env, ENV.principalsFile, files);
   try {
     return principalsFromFile(text, {
@@ -481,9 +406,7 @@ export function principalsFromEnv(
 }
 
 /** Over stdio with a principals file: the id of the one person served. */
-function principalIdFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-): string {
+function principalIdFromEnv(env: Env): string {
   const principalId = (env[ENV.principal] ?? "").trim();
   if (principalId === "") {
     throw new ConfigError(
@@ -499,11 +422,7 @@ function principalIdFromEnv(
 }
 
 /** Refuses the variables of the transport that was not chosen. */
-function refuseSet(
-  env: Readonly<Record<string, string | undefined>>,
-  names: readonly string[],
-  why: string,
-): void {
+function refuseSet(env: Env, names: readonly string[], why: string): void {
   const set = names.filter((name) => env[name] !== undefined);
   if (set.length > 0) throw new ConfigError(`${set.join(", ")} ${why}`);
 }
@@ -515,17 +434,13 @@ export interface HttpListen {
 }
 
 /** Where HTTP listens, or null when the server serves over stdio. */
-export function httpListenFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-): HttpListen | null {
+export function httpListenFromEnv(env: Env): HttpListen | null {
   const port = env[ENV.httpPort];
   if (port === undefined) return null;
   return { port: portFromEnv(port), address: addressFromEnv(env) };
 }
 
-function addressFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-): string {
+function addressFromEnv(env: Env): string {
   const address = (env[ENV.httpAddress] ?? DEFAULT_HTTP_ADDRESS).trim();
   if (isIP(address) === 0) {
     throw new ConfigError(
@@ -592,77 +507,35 @@ function allowedOriginsFromEnv(raw: string | undefined): readonly string[] {
 /** This machine's own names, which the transport always lets in. */
 const LOCAL_NAMES = ["localhost", "127.0.0.1", "[::1]"];
 
-/** The variable of each setting of the `oidc` mode; `people` are in the principals file. */
-const OIDC_SETTING: Record<keyof OidcSettings | "people", string> = {
-  issuer: ENV.oidcIssuer,
-  publicUrl: ENV.oidcPublicUrl,
-  audience: ENV.oidcAudience,
-  claim: ENV.oidcClaim,
-  scopes: ENV.oidcScopes,
-  people: ENV.principalsFile,
-};
+type Mode = (typeof AUTH_MODES)[number];
 
-/** What an auth mode may need to know of the rest of the configuration. */
-interface AuthContext {
-  readonly env: Readonly<Record<string, string | undefined>>;
-  readonly files: ConfigFiles;
-  readonly map: PrincipalMap;
-  readonly allowedHosts: readonly string[];
-}
-
-/** What each auth mode reads: a new mode is a new entry here. */
-const AUTH_MODES: Readonly<
-  Record<AuthConfig["mode"], (context: AuthContext) => AuthConfig>
-> = {
-  tokens({ env, files, map }) {
-    refuseSet(
-      env,
-      OIDC_VARIABLES,
-      `can't be used with the tokens mode; to sign in at a provider, set ${ENV.authMode} to oidc.`,
-    );
-    const { path, text } = readFileOf(env, ENV.tokensFile, files);
-    const ids = new Set(map.principals.map((principal) => principal.id));
-    const problem = tokensFileProblem(text, ids);
-    if (problem !== null) throw new ConfigError(`${ENV.tokensFile} ${problem}`);
-    return { mode: "tokens", tokensFile: path };
-  },
-  oidc({ env, map, allowedHosts }) {
-    try {
-      return oidcConfigFrom(
-        {
-          issuer: env[ENV.oidcIssuer],
-          publicUrl: env[ENV.oidcPublicUrl],
-          audience: env[ENV.oidcAudience],
-          claim: env[ENV.oidcClaim],
-          scopes: env[ENV.oidcScopes],
-        },
-        {
-          principals: map.principals,
-          mcpPath: MCP_PATH,
-          hostAllowed: (name) =>
-            LOCAL_NAMES.includes(name) || allowedHosts.includes(name),
-        },
-      );
-    } catch (thrown) {
-      if (!(thrown instanceof OidcConfigError)) throw thrown;
-      const name = OIDC_SETTING[thrown.setting];
-      throw new ConfigError(`${name} ${thrown.message} ${whatOf(name)}`);
-    }
-  },
-};
-
-function authModeFromEnv(raw: string | undefined): AuthConfig["mode"] {
-  const mode = raw?.trim() ?? "tokens";
-  if (!Object.hasOwn(AUTH_MODES, mode)) {
+function authModeFromEnv(raw: string | undefined): Mode {
+  const name = raw?.trim() ?? DEFAULT_AUTH_MODE;
+  const mode = AUTH_MODES.find((known) => known.name === name);
+  if (mode === undefined) {
     throw new ConfigError(
-      `${ENV.authMode} is wrong. It must be one of: ${Object.keys(AUTH_MODES).join(", ")}.`,
+      `${ENV.authMode} is wrong. It must be one of: ${AUTH_MODES.map((known) => known.name).join(", ")}.`,
     );
   }
-  return mode as AuthConfig["mode"];
+  return mode;
+}
+
+/** A variable of another mode means that this one wasn't meant. */
+function refuseOtherModes(env: Env, chosen: Mode): void {
+  for (const mode of AUTH_MODES) {
+    if (mode === chosen) continue;
+    refuseSet(
+      env,
+      mode.variables
+        .filter(({ mayBeLeftSet }) => !mayBeLeftSet)
+        .map(({ name }) => name),
+      `can't be used with the ${chosen.name} mode, only with ${mode.name}: set ${ENV.authMode} to ${mode.name}, or unset it.`,
+    );
+  }
 }
 
 function httpConfig(
-  env: Readonly<Record<string, string | undefined>>,
+  env: Env,
   files: ConfigFiles,
   { port, address }: HttpListen,
   readTimeoutMs: number,
@@ -675,6 +548,7 @@ function httpConfig(
   const allowedHosts = allowedHostsFromEnv(env[ENV.httpAllowedHosts]);
   const allowedOrigins = allowedOriginsFromEnv(env[ENV.httpAllowedOrigins]);
   const mode = authModeFromEnv(env[ENV.authMode]);
+  refuseOtherModes(env, mode);
   const map = principalsFromEnv(env, files);
   return {
     transport: "http",
@@ -685,7 +559,15 @@ function httpConfig(
     address,
     allowedHosts,
     allowedOrigins,
-    auth: AUTH_MODES[mode]({ env, files, map, allowedHosts }),
+    auth: mode.configure({
+      env,
+      map,
+      mcpPath: MCP_PATH,
+      hostAllowed: (name) =>
+        LOCAL_NAMES.includes(name) || allowedHosts.includes(name),
+      readFileOf: (name) => readFileOf(env, name, files),
+      whatOf,
+    }),
   };
 }
 
@@ -694,7 +576,7 @@ function httpConfig(
  * for a file, the entry and field) that is wrong.
  */
 export function serverConfigFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
+  env: Env,
   files: ConfigFiles,
 ): ServerConfig {
   const readTimeoutMs = millisecondsFromEnv(
