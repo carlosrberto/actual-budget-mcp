@@ -2,7 +2,7 @@
 // one (mcp-oidc-*.test.ts): the built server in the `oidc` mode, and
 // people who sign in from its address alone.
 
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
 import { ENV } from "../../src/config.js";
 import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
@@ -69,8 +69,38 @@ export async function startOidcServer(
 
 export { freePort };
 
-export const lastCode = (server: HttpServer) =>
-  logLines(server.stderr()).at(-1)?.code;
+/** How many log lines each server had when the last request was sent. */
+const marks = new WeakMap<HttpServer, number>();
+
+/** Remembers where the log stands, before a request whose line is awaited. */
+export function markLog(server: HttpServer): void {
+  marks.set(server, logLines(server.stderr()).length);
+}
+
+/**
+ * The code of the newest line logged since `markLog`. The log never makes
+ * a request wait for it (src/log/deferred.ts), so a line can come after
+ * the answer; reading the last line at once read the line before it on a
+ * slow machine.
+ */
+export async function lastCode(server: HttpServer): Promise<unknown> {
+  const mark = marks.get(server) ?? 0;
+  let code: unknown;
+  await vi.waitFor(
+    () => {
+      const fresh = logLines(server.stderr())
+        .slice(mark)
+        .filter((line) => line.code !== undefined);
+      expect(
+        fresh.length,
+        "a coded log line since the request",
+      ).toBeGreaterThan(0);
+      code = fresh.at(-1)?.code;
+    },
+    { timeout: 10_000, interval: 20 },
+  );
+  return code;
+}
 
 /** Runs `ask`, which must reach neither a worker nor Actual. */
 export async function untouched(
@@ -87,8 +117,10 @@ export async function untouched(
 export const askWith = (
   { server }: OidcServer,
   token: string,
-): Promise<RawAnswer> =>
-  rawCall(server.url, { Authorization: `Bearer ${token}` });
+): Promise<RawAnswer> => {
+  markLog(server);
+  return rawCall(server.url, { Authorization: `Bearer ${token}` });
+};
 
 /** A person's open accounts, as the server gives them. */
 async function accountsOf(
@@ -155,7 +187,7 @@ export function itServesWhoSignsIn(
       const answer = await askWith(oidc, accessToken);
       expect(answer.status).toBe(403);
       expect(answer.headers.get("www-authenticate")).toBeNull();
-      expect(lastCode(oidc.server)).toBe("unknown-identity");
+      expect(await lastCode(oidc.server)).toBe("unknown-identity");
     });
   });
 
@@ -168,7 +200,7 @@ export function itServesWhoSignsIn(
       expect(answer.headers.get("www-authenticate")).toMatch(
         /error="invalid_token".*resource_metadata="/,
       );
-      expect(lastCode(oidc.server)).toBe("wrong-audience");
+      expect(await lastCode(oidc.server)).toBe("wrong-audience");
     });
   });
 
@@ -180,7 +212,7 @@ export function itServesWhoSignsIn(
     await untouched(oidc, async () => {
       const answer = await askWith(oidc, `${header}.${payload}.${signature}`);
       expect(answer.status).toBe(401);
-      expect(lastCode(oidc.server)).toBe("bad-signature");
+      expect(await lastCode(oidc.server)).toBe("bad-signature");
     });
   });
 

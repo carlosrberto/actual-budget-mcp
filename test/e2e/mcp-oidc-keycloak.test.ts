@@ -47,6 +47,6 @@ describe("signed in at Keycloak", () => {
       form: provider.form("user-a"),
     });
     expect((await askWith(oidc, idToken)).status).toBe(401);
-    expect(lastCode(oidc.server)).toBe("wrong-audience");
+    expect(await lastCode(oidc.server)).toBe("wrong-audience");
   });
 });

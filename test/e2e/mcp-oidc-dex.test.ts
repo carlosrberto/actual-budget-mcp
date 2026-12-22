@@ -59,7 +59,7 @@ describe("signed in at Dex", () => {
     );
     expect(only).toEqual(["c_hash"]);
     expect((await askWith(oidc, idToken)).status).toBe(401);
-    expect(lastCode(oidc.server)).toBe("id-token");
+    expect(await lastCode(oidc.server)).toBe("id-token");
   });
 
   it("a person is known by an encoded sub too, compared as it is", async () => {
@@ -80,7 +80,7 @@ describe("signed in at Dex", () => {
         form: provider.form("user-b"),
       });
       expect((await askWith(bySub, other.accessToken)).status).toBe(403);
-      expect(lastCode(bySub.server)).toBe("unknown-identity");
+      expect(await lastCode(bySub.server)).toBe("unknown-identity");
     } finally {
       await bySub.stop();
     }

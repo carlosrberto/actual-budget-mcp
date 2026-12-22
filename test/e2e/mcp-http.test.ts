@@ -17,6 +17,7 @@ import {
   expect,
   it,
   onTestFinished,
+  vi,
 } from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
 import { ENV } from "../../src/config.js";
@@ -166,13 +167,37 @@ describe("at the same time", () => {
 
 /** Runs `ask`, which must reach neither a worker nor Actual. */
 async function untouched(ask: () => Promise<void>): Promise<void> {
+  logMark = logLines(server.stderr()).length;
   const [workers, requests] = [workerStarts(), proxy.requests.length];
   await ask();
   expect(workerStarts()).toBe(workers);
   expect(proxy.requests.length).toBe(requests);
 }
 
-const lastCode = () => logLines(server.stderr()).at(-1)?.code;
+let logMark = 0;
+
+/**
+ * The code of the newest line logged since `untouched` began. The log never
+ * makes a request wait for it (src/log/deferred.ts), so a line can come
+ * after the answer.
+ */
+async function lastCode(): Promise<unknown> {
+  let code: unknown;
+  await vi.waitFor(
+    () => {
+      const fresh = logLines(server.stderr())
+        .slice(logMark)
+        .filter((line) => line.code !== undefined);
+      expect(
+        fresh.length,
+        "a coded log line since the request",
+      ).toBeGreaterThan(0);
+      code = fresh.at(-1)?.code;
+    },
+    { timeout: 10_000, interval: 20 },
+  );
+  return code;
+}
 
 describe("refused before any worker or Actual", () => {
   it("no token: a 401 whose challenge has no error", () =>
@@ -182,7 +207,7 @@ describe("refused before any worker or Actual", () => {
       expect(answer.headers.get("www-authenticate")).toBe(
         'Bearer realm="actual-budget-mcp"',
       );
-      expect(lastCode()).toBe("no-token");
+      expect(await lastCode()).toBe("no-token");
     }));
 
   it.each([
@@ -197,7 +222,7 @@ describe("refused before any worker or Actual", () => {
       expect(answer.headers.get("www-authenticate")).toMatch(
         /^Bearer .*error="invalid_token"/,
       );
-      expect(lastCode()).toBe(code);
+      expect(await lastCode()).toBe(code);
     }),
   );
 
@@ -226,7 +251,7 @@ describe("refused before any worker or Actual", () => {
         outgoing.end("{}");
       });
       expect(status).toBe(401);
-      expect(lastCode()).toBe("malformed-token");
+      expect(await lastCode()).toBe("malformed-token");
     }));
 
   it("a good token from a page on another site", () =>
@@ -273,7 +298,7 @@ describe("refused before any worker or Actual", () => {
     await untouched(async () => {
       await writeFile(place.tokensPath, "{");
       expect((await ask()).status).toBe(503);
-      expect(lastCode()).toBe("tokens-file-unusable");
+      expect(await lastCode()).toBe("tokens-file-unusable");
       await rename(place.tokensPath, `${place.tokensPath}.away`);
       expect((await ask()).status).toBe(503);
     });
@@ -290,7 +315,7 @@ describe("refused before any worker or Actual", () => {
         Authorization: `Bearer ${tokenA}`,
       });
       expect(answer.status).toBe(403);
-      expect(lastCode()).toBe("unknown-principal");
+      expect(await lastCode()).toBe("unknown-principal");
     });
     await writeFile(place.tokensPath, good);
   });

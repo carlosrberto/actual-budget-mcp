@@ -93,7 +93,7 @@ describe("the provider", () => {
     const good = await token();
     await untouched(oidc, async () => {
       expect((await askWith(oidc, good)).status).toBe(503);
-      expect(lastCode(oidc.server)).toBe("provider-unreachable");
+      expect(await lastCode(oidc.server)).toBe("provider-unreachable");
     });
     up = true;
     await sleep(FAILED_PAUSE_MS + 100);
@@ -163,7 +163,7 @@ describe("refused before any worker or Actual", () => {
     const bad = await make();
     await untouched(oidc, async () => {
       expect((await askWith(oidc, bad)).status).toBe(401);
-      expect(lastCode(oidc.server)).toBe(code);
+      expect(await lastCode(oidc.server)).toBe(code);
     });
     // The good one still works after it.
     expect((await askWith(oidc, await token())).status).toBe(200);
@@ -173,7 +173,7 @@ describe("refused before any worker or Actual", () => {
     const bad = await token({}, await signingKey("two"));
     await untouched(oidc, async () => {
       const { status } = await askWith(oidc, bad);
-      expect([status, lastCode(oidc.server)]).toEqual(
+      expect([status, await lastCode(oidc.server)]).toEqual(
         status === 401 ? [401, "unknown-key"] : [503, "key-not-known-yet"],
       );
     });
