@@ -3,6 +3,7 @@
 // tested end to end (test/e2e/writes-user-f.test.ts).
 
 import { describe, expect, it } from "vitest";
+import { ActualError } from "../actual/errors.js";
 import type { Transaction, TransactionRange } from "../actual/index.js";
 import { KEY, setup } from "../testing/change-tool.js";
 import { row } from "../testing/rows.js";
@@ -54,6 +55,17 @@ describe("create_transfer", () => {
         outcome: "ok",
         ids: [FROM, TO],
       },
+    ]);
+  });
+
+  it("warns of one not confirmed with both sides", async () => {
+    const { refused, logged } = setup(createTransfer, {
+      createTransfer: () =>
+        Promise.reject(new ActualError("write-unconfirmed")),
+    });
+    await refused(ASKED);
+    expect(logged).toMatchObject([
+      { level: "warn", code: "write-unconfirmed", ids: [FROM, TO] },
     ]);
   });
 

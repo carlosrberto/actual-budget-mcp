@@ -101,7 +101,8 @@ function idsOf({ transaction }: Written, madePayee: boolean): string[] {
 /** The same changes, each leaving its line in the log. */
 function audited(changes: BudgetChanges, tool: string, log: Log) {
   const audit = async <Result>(
-    transactionId: string,
+    /** The rows asked for, should nobody know whether it was saved. */
+    asked: readonly string[],
     change: Promise<Result>,
     touchedBy: (result: Result) => Touched | null,
   ): Promise<Result> => {
@@ -129,7 +130,7 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
           tool,
           outcome: "failed",
           code,
-          ids: [loggableUnchecked(transactionId)],
+          ids: asked.map(loggableUnchecked),
         });
       }
       throw thrown;
@@ -137,31 +138,41 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
   };
   const all: BudgetChanges = {
     createTransaction: (asked) =>
-      audit(asked.id, changes.createTransaction(asked), (written) =>
+      audit([asked.id], changes.createTransaction(asked), (written) =>
         written.changed
           ? { ids: idsOf(written, makesPayee(asked.payee)) }
           : null,
       ),
     createTransfer: (asked) =>
-      audit(asked.fromId, changes.createTransfer(asked), (made) =>
-        made.changed ? { ids: [made.from.id, made.to.id] } : null,
+      audit(
+        [asked.fromId, asked.toId],
+        changes.createTransfer(asked),
+        (made) => (made.changed ? { ids: [made.from.id, made.to.id] } : null),
       ),
     setCategory: (asked) =>
-      audit(asked.transactionId, changes.setCategory(asked), (written) =>
+      audit([asked.transactionId], changes.setCategory(asked), (written) =>
         written.changed ? { ids: idsOf(written, false) } : null,
       ),
     updateTransaction: (asked) =>
-      audit(asked.transactionId, changes.updateTransaction(asked), (written) =>
-        written.changed
-          ? {
-              ids: idsOf(written, makesPayee(asked.to.payee)),
-              before: beforeOf(written.previous, written.transaction),
-            }
-          : null,
+      audit(
+        [asked.transactionId],
+        changes.updateTransaction(asked),
+        (written) =>
+          written.changed
+            ? {
+                // One of that name already there was no change, and made none.
+                ids: idsOf(
+                  written,
+                  makesPayee(asked.to.payee) &&
+                    written.previous.payeeId !== written.transaction.payeeId,
+                ),
+                before: beforeOf(written.previous, written.transaction),
+              }
+            : null,
       ),
     deleteTransaction: (asked) =>
       audit(
-        asked.transactionId,
+        [asked.transactionId],
         changes.deleteTransaction(asked),
         ({ previous }) =>
           previous === null

@@ -132,6 +132,19 @@ describe("update_transaction", () => {
     });
     expect(repeat.logged).toEqual([]);
   });
+
+  it("logs no payee as made when the transaction had one of that name", async () => {
+    const { call, logged } = setup(updateTransaction, {
+      updateTransaction: async () => {
+        const previous = row({ id: ROW_ID, payeeId: PAYEE_ID });
+        const transaction = { ...previous, notes: "milk" };
+        return { previous, transaction, changed: true };
+      },
+    });
+    await call(change({ newPayee: "Book Shop", notes: "milk" }));
+    expect(logged).toMatchObject([{ ids: [ROW_ID] }]);
+    expect(logged[0]?.ids).toHaveLength(1);
+  });
 });
 
 describe("delete_transaction", () => {
@@ -181,6 +194,24 @@ describe("delete_transaction", () => {
         before: { account: uuid },
       },
     ]);
+    // Not a UUID, as an importer may give: any text, so only its hash.
+    const odd = setup(deleteTransaction, {
+      deleteTransaction: async () => ({
+        previous: row({
+          id: ROW_ID,
+          accountId: "my bank",
+          payeeId: "a person",
+          categoryId: "a secret",
+        }),
+      }),
+    });
+    await odd.call(DELETE);
+    const hash = expect.stringMatching(/^sha256:[0-9a-f]{64}$/);
+    expect(odd.logged[0]?.before).toEqual({
+      account: hash,
+      payee: hash,
+      category: hash,
+    });
     const cut = setup(deleteTransaction, {
       deleteTransaction: () =>
         Promise.reject(new ActualError("write-unconfirmed")),
@@ -211,6 +242,10 @@ describe("`current`", () => {
       categoryId: null,
       notes: null,
     });
+    // Exactly as they are: spaces are part of them.
+    const spaced = { ...CURRENT, notes: " two\n" };
+    await call({ ...DELETE, current: spaced });
+    expect(deleted.pop()?.current.notes).toBe(" two\n");
     const wrong = { ...DELETE, current: { ...CURRENT, payee: "Nobody" } };
     expect((await refused(wrong)).code).toBe("not-found");
     expect(deleted).toHaveLength(1);
