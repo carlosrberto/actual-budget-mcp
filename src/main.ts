@@ -62,6 +62,7 @@ import { checkBudget, type Hints, hintsFor } from "./startup-check.js";
 import { budgetAccess, editAccess, toolsFor } from "./tools/index.js";
 import { createHttpHandler, serveOverHttp } from "./transport/http.js";
 import { createMcpServer } from "./transport/mcp-server.js";
+import type { Pages } from "./transport/pages.js";
 import { serveOverStdio } from "./transport/stdio.js";
 
 const NAME = "actual-budget-mcp";
@@ -269,6 +270,8 @@ export interface LaunchHttpDeps {
   readonly clock: () => number;
   readonly now: () => Date;
   readonly auth: HttpAuth;
+  /** Where people enroll themselves, when that is on. */
+  readonly pages?: Pages | undefined;
   readonly serve: typeof serveOverHttp;
 }
 
@@ -298,6 +301,7 @@ export async function launchHttp(
       allowedOrigins,
       access,
       publicDocuments: deps.auth.publicDocuments,
+      ...(deps.pages === undefined ? {} : { pages: deps.pages }),
       log,
     });
     log.write({ level: "info", event: "start", outcome: "ok" });
@@ -355,6 +359,25 @@ function servingLog(transport: ServerConfig["transport"], startLog: Log) {
       }),
   });
   return { log: streamLog(sink), flush: () => sink.flush() };
+}
+
+/** The page where people enroll themselves; undefined when it is off. */
+async function pagesOf(
+  { enrolled, config }: HttpConfigured,
+  log: Log,
+): Promise<Pages | undefined> {
+  const { auth, enrollment } = config;
+  if (enrolled === null || enrollment === null || auth.mode !== "oidc") {
+    return undefined;
+  }
+  const { startPage } = await import("./enrollment/start-page.js");
+  return startPage(enrollment, auth, {
+    people: enrolled.people,
+    fetch: globalThis.fetch,
+    random: randomBytes,
+    now: () => new Date(),
+    log,
+  });
 }
 
 export async function main(): Promise<void> {
@@ -460,6 +483,7 @@ export async function main(): Promise<void> {
         now: common.now,
         people: configured.people,
       }),
+      pages: await pagesOf(configured, log),
       serve: serveOverHttp,
     });
   } else {

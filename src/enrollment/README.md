@@ -25,6 +25,25 @@ arguments.
   starts.
 - `open.ts`: all of it as the server starts: what refuses to start, what is
   sealed again, and what is only warned of.
+- The page, from the outside in
+  ([decision 0022](../../docs/decisions/0022-the-pages-sessions-and-requests.md)):
+  - `start-page.ts`, `page.ts`: put it together; the second from what it is
+    given, so that a test gives it a fake provider and clock.
+  - `router.ts`: a request through its checks to a route, and every answer
+    with the same headers. `request-checks.ts` is the checks, as plain
+    functions; `refusals.ts` what each refusal is answered with.
+  - `sign-in-routes.ts`: to the provider and back
+    (`../auth/oidc-sign-in.ts`), and out. `pending-sign-in.ts` seals what is
+    remembered meanwhile in the visitor's cookie; `cookies.ts` is both
+    cookies.
+  - `rule.ts`: claims to who someone is, whether they may enroll, and
+    whether they are an admin
+    ([decision 0023](../../docs/decisions/0023-who-may-enroll.md)).
+  - `sessions.ts`: who is signed in, in memory. `limits.ts`: how much at
+    once.
+  - `links.ts`: the page's paths, as this server and as a browser sees them.
+  - `html.ts`, `views/`: the one place text becomes markup, and each page as
+    a function from data to it.
 - `config.ts`, `variables.ts`: the settings, and what refuses to start.
   `details.ts` is one of their files: what to type in an AI client
   ([decision 0027](../../docs/decisions/0027-connection-details-are-a-list.md)).

@@ -1,0 +1,31 @@
+// The page from the server's configuration and the outside world. Loaded
+// only when the page is on, as `open.ts` is.
+
+import type { OidcAuthConfig } from "../auth/oidc-config.js";
+import { createOidcSignIn } from "../auth/oidc-sign-in.js";
+import type { EnrollConfig } from "./config.js";
+import { linksOf } from "./links.js";
+import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
+
+export interface StartPageDeps
+  extends Omit<PageDeps, "publicUrl" | "identity" | "rule" | "signIn"> {
+  readonly fetch: typeof globalThis.fetch;
+}
+
+export function startPage(
+  { client, scopes, rule }: EnrollConfig,
+  { issuer, claim, publicUrl }: OidcAuthConfig,
+  { fetch, ...deps }: StartPageDeps,
+): EnrollmentPage {
+  const { redirectUri } = linksOf(publicUrl);
+  return createPage({
+    ...deps,
+    publicUrl,
+    identity: { issuer, claim },
+    rule,
+    signIn: createOidcSignIn(
+      { issuer, client, redirectUri, scopes },
+      { fetch, now: deps.now },
+    ),
+  });
+}

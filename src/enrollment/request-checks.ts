@@ -1,0 +1,67 @@
+// The checks a request to the page passes before anything is done for it
+// (decision 0022), but for its session. Each gives a refusal's code, or
+// null to go on.
+
+import type { RequestHeaders } from "../auth/types.js";
+
+export const MAX_FORM_BYTES = 8 * 1024;
+
+export type CheckCode =
+  | "host-not-public"
+  | "cross-site"
+  | "origin-not-ours"
+  | "not-a-form"
+  | "body-too-large"
+  | "unexpected-field"
+  | "bad-form-token";
+
+/** The one value a header was sent with; null for none, or for several. */
+const only = (headers: RequestHeaders, name: string): string | null => {
+  const values = headers[name] ?? [];
+  return values.length === 1 ? (values[0] ?? null) : null;
+};
+
+/**
+ * Asked for by the public address: the page is not served under another
+ * name, this machine's own included.
+ */
+export function checkHost(
+  headers: RequestHeaders,
+  publicUrl: URL,
+): CheckCode | null {
+  return only(headers, "host")?.toLowerCase() === publicUrl.host
+    ? null
+    : "host-not-public";
+}
+
+/**
+ * Sent by a page of ours: every browser says where a form comes from, and
+ * none lets a page say it for another. So one that doesn't say is refused.
+ */
+export function checkOwnForm(
+  headers: RequestHeaders,
+  publicUrl: URL,
+): CheckCode | null {
+  const site = headers["sec-fetch-site"];
+  if (site !== undefined && only(headers, "sec-fetch-site") !== "same-origin") {
+    return "cross-site";
+  }
+  if (only(headers, "origin") !== publicUrl.origin) return "origin-not-ours";
+  const type = only(headers, "content-type")?.split(";")[0]?.trim();
+  return type?.toLowerCase() === "application/x-www-form-urlencoded"
+    ? null
+    : "not-a-form";
+}
+
+export type Form = Readonly<Record<string, string>>;
+
+/** The fields expected, each of them once, and no other; or null. */
+export function formOf(body: string, fields: readonly string[]): Form | null {
+  const sent = [...new URLSearchParams(body)];
+  const names = sent.map(([name]) => name).sort();
+  const expected = [...fields].sort();
+  return names.length === expected.length &&
+    names.every((name, index) => name === expected[index])
+    ? Object.fromEntries(sent)
+    : null;
+}
