@@ -117,8 +117,8 @@ const CLAIM_REFUSALS: Readonly<Record<string, TokenRefusal>> = {
   nbf: "token-not-valid-yet",
 };
 
-/** Never the error's own text, which may quote the token. */
-function refusalOf(thrown: unknown): TokenRefusal {
+/** What jose refused a token for; never its error's text, which may quote it. */
+export function refusalOf(thrown: unknown): TokenRefusal {
   if (thrown instanceof errors.JWTExpired) return "expired-token";
   if (thrown instanceof errors.JWTClaimValidationFailed) {
     return CLAIM_REFUSALS[thrown.claim] ?? "malformed-token";

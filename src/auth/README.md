@@ -38,6 +38,10 @@ matching no one, or more than one, is refused.
 - `claim.ts`: the claims to what the configured one says of who it is, or
   a refusal. Who here that is, the directory says
   (`src/principals/directory.ts`), asked for each token.
+- `oidc-sign-in.ts`: signs a person in to a page of this server's own at the
+  same provider, by the authorization code flow
+  ([decision 0022](../../docs/decisions/0022-the-pages-sessions-and-requests.md)).
+  Gives an ID token's claims; no part of the mode, which never sees one.
 - `oidc-config.ts`, `secure-url.ts`: what the mode is configured with, and
   what it refuses to start with.
 - `bearer.ts`: the one bearer token of a request, and a mode's
