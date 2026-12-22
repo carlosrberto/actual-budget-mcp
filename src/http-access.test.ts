@@ -4,17 +4,12 @@
 import { describe, expect, it } from "vitest";
 import type { Authentication, RequestHeaders } from "./auth/types.js";
 import { createAccess } from "./http-access.js";
-import type { Principal } from "./principals/map.js";
 import { createPrincipalPool } from "./principals/pool.js";
 import type { WorkerSource } from "./principals/worker-source.js";
+import { fakeList, fakePerson, found } from "./testing/fake-people.js";
 
-const principal = (id: string): Principal => ({
-  id,
-  serverUrl: "https://actual.example.test",
-  syncId: `sync-${id}`,
-  apiKey: { file: `/secrets/${id}` },
-  writes: id === "user-b",
-});
+const person = (id: string, revision = 0) =>
+  found(fakePerson(id, { writes: id === "user-b", revision }));
 
 function setup(
   ids: string[],
@@ -22,7 +17,10 @@ function setup(
 ) {
   const sources = new Map<WorkerSource, string>();
   const handlers: string[] = [];
-  const pool = createPrincipalPool({ principals: ids.map(principal) }, (p) => {
+  const people = fakeList(
+    Object.fromEntries(ids.map((id) => [id, person(id)])),
+  );
+  const pool = createPrincipalPool(people, (p) => {
     const source: WorkerSource = {
       open: () => Promise.reject(new Error("not opened here")),
       openToEdit: () => Promise.reject(new Error("not opened here")),
@@ -44,7 +42,7 @@ function setup(
       return { handle: async () => undefined, close: async () => undefined };
     },
   });
-  return { access, handlers, made: () => sources.size };
+  return { access, people, handlers, made: () => sources.size };
 }
 
 describe("access over HTTP", () => {
@@ -90,15 +88,45 @@ describe("access over HTTP", () => {
     expect(handlers).toEqual([]);
   });
 
-  it.each([
-    [["user-a"], "unknown-principal"],
-    [["user-c", "user-c"], "ambiguous-principal"],
-  ])("forbids a person who is in %j not once", async (ids, code) => {
-    const { access, made } = setup(ids, {
+  it("makes another handler for a person who changed, over their new source", async () => {
+    const { access, people, handlers, made } = setup(["user-a"], {
       kind: "person",
-      principalId: "user-c",
+      principalId: "user-a",
     });
-    expect(await access({})).toEqual({ kind: "forbidden", code });
-    expect(made()).toBe(0);
+    const before = await access({});
+    people.answers.set("user-a", person("user-a", 1));
+    const after = await access({});
+    if (before.kind !== "allowed" || after.kind !== "allowed") {
+      throw new Error("refused");
+    }
+    expect(after.handler).not.toBe(before.handler);
+    expect(await access({})).toEqual(after);
+    expect(handlers).toHaveLength(2);
+    expect(made()).toBe(2);
   });
+
+  it.each([
+    [{ kind: "none" }, { kind: "forbidden", code: "unknown-principal" }],
+    [{ kind: "several" }, { kind: "forbidden", code: "ambiguous-principal" }],
+    [
+      { kind: "refused", code: "person-disabled" },
+      { kind: "forbidden", code: "person-disabled" },
+    ],
+    [
+      { kind: "unavailable", code: "list-unreadable" },
+      { kind: "unavailable", code: "list-unreadable" },
+    ],
+  ] as const)(
+    "serves nobody the directory says %j of",
+    async (says, answer) => {
+      const { access, people, handlers, made } = setup([], {
+        kind: "person",
+        principalId: "user-c",
+      });
+      people.answers.set("user-c", says);
+      expect(await access({})).toEqual(answer);
+      expect(made()).toBe(0);
+      expect(handlers).toEqual([]);
+    },
+  );
 });

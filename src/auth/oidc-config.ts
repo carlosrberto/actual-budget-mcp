@@ -17,8 +17,6 @@ export interface OidcAuthConfig {
   readonly claim: ClaimPath;
   /** What clients are told to ask the provider for. */
   readonly scopes: readonly string[];
-  /** Each person's identity at the provider, and their id here. */
-  readonly people: ReadonlyMap<string, string>;
 }
 
 /** The settings as they were typed; one left out is undefined. */
@@ -55,15 +53,16 @@ export function oidcConfigFrom(
 ): OidcAuthConfig {
   const issuer = issuerFrom(settings.issuer);
   const publicUrl = publicUrlFrom(settings.publicUrl, deps);
-  return {
+  const config: OidcAuthConfig = {
     mode: "oidc",
     issuer,
     publicUrl,
     audiences: audiencesFrom(settings.audience) ?? [publicUrl],
     claim: claimFrom(settings.claim),
     scopes: scopesFrom(settings.scopes),
-    people: peopleFrom(deps.principals),
   };
+  checkIdentities(deps.principals);
+  return config;
 }
 
 function required(setting: keyof OidcSettings, value: string | undefined) {
@@ -153,12 +152,11 @@ function scopesFrom(value: string | undefined): readonly string[] {
 }
 
 /**
- * Whoever has no identity can't be recognised, and is refused as anyone
- * else would be; the principals file may have them for another server.
+ * Refuses two people with one identity, and a file where nobody has one.
+ * Whoever has none can't be recognised, and is refused as anyone else
+ * would be; the principals file may have them for another server.
  */
-function peopleFrom(
-  principals: readonly Principal[],
-): ReadonlyMap<string, string> {
+function checkIdentities(principals: readonly Principal[]): void {
   const people = new Map<string, string>();
   for (const { id, oidcIdentity } of principals) {
     if (oidcIdentity === undefined) continue;
@@ -177,5 +175,4 @@ function peopleFrom(
       "has no oidcIdentity, so no one could be served; add each person's.",
     );
   }
-  return people;
 }

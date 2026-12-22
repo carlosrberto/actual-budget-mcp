@@ -38,12 +38,12 @@ export async function toolRunner(
         PATH: process.env.PATH,
         NODE_ENV: "production",
       }),
-    spec: {
+    spec: () => ({
       serverUrl,
       syncId: person.syncId,
       apiKey: { value: person.apiKey },
       tempRoot,
-    },
+    }),
     requestTimeoutMs: 120_000,
     sweep: () => sweepStaleCopies(tempRoot),
     log: { write: () => undefined },

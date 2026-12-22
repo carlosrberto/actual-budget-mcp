@@ -602,7 +602,6 @@ describe("serverConfigFromEnv over HTTP", () => {
           issuer: "https://id.example.test",
           publicUrl: "https://mcp.example.com/mcp",
           claim: ["sub"],
-          people: new Map([["subject-a", "user-a"]]),
         },
       });
     });

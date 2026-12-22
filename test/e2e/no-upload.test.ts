@@ -75,12 +75,12 @@ it("gets no upload, nor any other change, when read", async () => {
         PATH: process.env.PATH,
         NODE_ENV: "production",
       }),
-    spec: {
+    spec: () => ({
       serverUrl: proxy.url,
       syncId: userA.syncId,
       apiKey: { value: userA.apiKey },
       tempRoot,
-    },
+    }),
     requestTimeoutMs: 120_000,
     sweep: () => sweepStaleCopies(tempRoot),
     log: { write: () => undefined },

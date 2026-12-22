@@ -59,7 +59,6 @@ describe("oidcConfigFrom", () => {
       audiences: ["https://mcp.example.com/mcp"],
       claim: ["sub"],
       scopes: ["openid"],
-      people: new Map([["subject-a", "user-a"]]),
     });
   });
 
@@ -87,12 +86,9 @@ describe("oidcConfigFrom", () => {
     expect(configOf(local)).toMatchObject(local);
   });
 
-  it("leaves out whoever has no identity", () => {
-    const { people } = configOf({}, [
-      principal("user-a", "subject-a"),
-      principal("user-b"),
-    ]);
-    expect([...people.values()]).toEqual(["user-a"]);
+  it("lets someone have no identity, if another has one", () => {
+    const people = [principal("user-a", "subject-a"), principal("user-b")];
+    expect(() => configOf({}, people)).not.toThrow();
   });
 
   it.each([

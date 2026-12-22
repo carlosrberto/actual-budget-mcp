@@ -2,6 +2,7 @@
 // variables that are its own, and how it is configured and made.
 // `modes.ts` lists them; no mode knows another.
 
+import type { PeopleList } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
 import type { Env } from "../variables.js";
 import type { HttpAuth } from "./types.js";
@@ -46,6 +47,8 @@ export interface AuthDeps {
   /** For a mode that asks a provider something. */
   readonly fetch: typeof globalThis.fetch;
   readonly now: () => Date;
+  /** For a mode that knows an identity: who here has it now. */
+  readonly people: Pick<PeopleList, "find">;
 }
 
 /** `Config` is plain data, so a test reads it. */

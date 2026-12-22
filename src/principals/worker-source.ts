@@ -52,8 +52,14 @@ import { createTurns } from "./turns.js";
 
 export interface WorkerSourceDeps {
   readonly spawn: () => WorkerHandle;
-  /** What a worker is sent; never says `writes`, which this decides. */
-  readonly spec: Omit<WorkerSpec, "writes">;
+  /**
+   * What a worker is sent, asked for as each starts and not kept; never
+   * says `writes`, which this decides. An ActualError it throws is the
+   * open's failure.
+   */
+  readonly spec: () => Omit<WorkerSpec, "writes">;
+  /** No worker starts before this: the person's source before is ending. */
+  readonly after?: Promise<void> | undefined;
   /** Whether this person's budget may be changed; no, when left out. */
   readonly writes?: boolean;
   /** How long one request (the start, an open, a read, a wait for the reader before) may take. */
@@ -380,7 +386,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
 
   /** Waits its turn, and opens the budget in a worker of its own. */
   const openWith = async <T>(
-    spec: WorkerSpec,
+    more: Pick<WorkerSpec, "writes">,
     over: (running: Running, release: () => void) => T,
   ): Promise<T> => {
     if (disposed) throw new ActualError("closed");
@@ -389,8 +395,9 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     const release = await turns.acquire();
     let running: Running | undefined;
     try {
+      await deps.after;
       if (disposed) throw new ActualError("closed");
-      running = start(spec);
+      running = start({ ...deps.spec(), ...more });
       await running.ready;
       await call(running, "open");
       if (disposed) throw new ActualError("closed");
@@ -405,10 +412,10 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
   };
 
   return {
-    open: () => openWith(deps.spec, readerOver),
+    open: () => openWith({}, readerOver),
     async openToEdit(): Promise<BudgetEditor> {
       if (deps.writes !== true) throw new ActualError("writes-off");
-      return openWith({ ...deps.spec, writes: true }, (running, release) => ({
+      return openWith({ writes: true }, (running, release) => ({
         ...readerOver(running, release),
         ...changesOver(running),
       }));

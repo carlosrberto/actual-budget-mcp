@@ -5,6 +5,7 @@
 import { createHmac } from "node:crypto";
 import { exportSPKI, importJWK } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
+import { fakeList, fakePerson, found } from "../testing/fake-people.js";
 import {
   DISCOVERY_URL,
   fakeProvider,
@@ -29,10 +30,6 @@ const CONFIG: OidcAuthConfig = {
   audiences: [PUBLIC_URL],
   claim: ["sub"],
   scopes: ["openid", "email"],
-  people: new Map([
-    ["subject-a", "user-a"],
-    ["subject-b", "user-b"],
-  ]),
 };
 
 let key: SigningKey;
@@ -42,9 +39,13 @@ beforeAll(async () => {
 
 function setup(change: Partial<OidcAuthConfig> = {}) {
   const provider = fakeProvider(key);
+  const people = fakeList({
+    "subject-a": found(fakePerson("user-a")),
+    "subject-b": found(fakePerson("user-b")),
+  });
   const { authenticator, publicDocuments } = createOidcAuth(
     { ...CONFIG, ...change },
-    provider,
+    { ...provider, people },
   );
   const ask = (...tokens: string[]) =>
     authenticator.authenticate({
@@ -52,7 +53,7 @@ function setup(change: Partial<OidcAuthConfig> = {}) {
     });
   const askWith = async (claims: Record<string, unknown>, header = {}) =>
     ask(await provider.token(key, claims, header));
-  return { provider, authenticator, publicDocuments, ask, askWith };
+  return { provider, people, authenticator, publicDocuments, ask, askWith };
 }
 
 const refused = (code: string) => ({
@@ -278,7 +279,46 @@ describe("a good token of someone not served", () => {
       kind: "forbidden",
       code: "unknown-identity",
     });
-    expect(await askWith({ sub: "x", groups: ["subject-a"] })).toEqual(USER_A);
+    expect(await askWith({ sub: "x", groups: "subject-a" })).toEqual(USER_A);
+  });
+});
+
+describe("who the directory says a good token is of", () => {
+  it("is asked with the issuer and the claim, for each token", async () => {
+    const { people, askWith } = setup({ claim: ["up", "id"] });
+    await askWith({ up: { id: "subject-a" } });
+    await askWith({ up: { id: ["subject-a"] } });
+    expect(people.asked).toEqual([
+      { issuer: ISSUER, claim: "/up/id", value: "subject-a" },
+      // A list stays one: an enrolled person is never matched by it.
+      { issuer: ISSUER, claim: "/up/id", value: ["subject-a"] },
+    ]);
+  });
+
+  it("is refused at once when the answer changes", async () => {
+    const { people, askWith } = setup();
+    expect(await askWith({})).toEqual(USER_A);
+    people.answers.delete("subject-a");
+    expect(await askWith({})).toEqual({
+      kind: "forbidden",
+      code: "unknown-identity",
+    });
+  });
+
+  it.each([
+    [{ kind: "several" }, { kind: "forbidden", code: "ambiguous-identity" }],
+    [
+      { kind: "refused", code: "person-disabled" },
+      { kind: "forbidden", code: "person-disabled" },
+    ],
+    [
+      { kind: "unavailable", code: "list-unreadable" },
+      { kind: "unavailable", code: "list-unreadable" },
+    ],
+  ] as const)("is nobody for %j", async (says, answer) => {
+    const { people, askWith } = setup();
+    people.answers.set("subject-a", says);
+    expect(await askWith({})).toEqual(answer);
   });
 });
 

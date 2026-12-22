@@ -1,5 +1,6 @@
-// Who a verified token is for: the value of one claim, which the
-// configuration names, matched with the people of the principals file.
+// Who a verified token is of: the value of one claim, which the
+// configuration names. Whose value that is here, the directory says
+// (src/principals/directory.ts).
 //
 // The claim is `sub` unless configured: with the issuer, the only one a
 // provider promises never to change or give to someone else (OpenID
@@ -25,25 +26,35 @@ export function claimPath(text: string): ClaimPath | null {
   return parts.map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~"));
 }
 
-export type Identified =
-  | { readonly kind: "person"; readonly principalId: string }
+/** A path as one text, the same however it was typed: a name, or a pointer. */
+export function claimName(path: ClaimPath): string {
+  const [name] = path;
+  if (path.length === 1 && name !== undefined && !name.startsWith("/")) {
+    return name;
+  }
+  return path
+    .map((part) => `/${part.replaceAll("~", "~0").replaceAll("/", "~1")}`)
+    .join("");
+}
+
+export type ClaimValue =
+  | {
+      readonly kind: "value";
+      /** A list stays one, even of one value: it isn't one person's. */
+      readonly value: string | readonly string[];
+    }
   | {
       readonly kind: "forbidden";
-      readonly code:
-        | "claim-missing"
-        | "email-not-verified"
-        | "unknown-identity"
-        | "ambiguous-identity";
+      readonly code: "claim-missing" | "email-not-verified";
     };
 
-/** `people` has each person's identity at the provider, and their id here. */
-export function personOf(
+/** What a claim says of who the token is of, or why it can't be used. */
+export function claimValueOf(
   claims: Readonly<Record<string, unknown>>,
   path: ClaimPath,
-  people: ReadonlyMap<string, string>,
-): Identified {
-  const values = textsOf(claimAt(claims, path), path);
-  if (values === null) return { kind: "forbidden", code: "claim-missing" };
+): ClaimValue {
+  const value = textOrTexts(claimAt(claims, path), path);
+  if (value === null) return { kind: "forbidden", code: "claim-missing" };
   // At a provider where people sign up by themselves, anyone can type
   // anyone's address; `email_verified`, next to it, is its word that it
   // checked (OpenID Connect Core 1.0, section 5.1).
@@ -51,19 +62,7 @@ export function personOf(
   if (path.at(-1) === "email" && claimAt(claims, verified) !== true) {
     return { kind: "forbidden", code: "email-not-verified" };
   }
-  const found = new Set(
-    values
-      .map((value) => people.get(value))
-      .filter((principalId) => principalId !== undefined),
-  );
-  const [principalId, ...others] = found;
-  if (principalId === undefined) {
-    return { kind: "forbidden", code: "unknown-identity" };
-  }
-  if (others.length > 0) {
-    return { kind: "forbidden", code: "ambiguous-identity" };
-  }
-  return { kind: "person", principalId };
+  return { kind: "value", value };
 }
 
 /** What is at a path, or undefined. */
@@ -89,9 +88,12 @@ function claimAt(
 /** One person's by definition (OpenID Connect Core 1.0, section 5.1): never a list. */
 const NEVER_A_LIST = new Set(["sub", "email"]);
 
-/** A claim's text, or each of a list's; null when it is anything else, or not there. */
-function textsOf(value: unknown, path: ClaimPath): readonly string[] | null {
-  if (typeof value === "string") return [value];
+/** A claim's text, or a list's texts; null when it is anything else, or not there. */
+function textOrTexts(
+  value: unknown,
+  path: ClaimPath,
+): string | readonly string[] | null {
+  if (typeof value === "string") return value;
   if (!Array.isArray(value) || NEVER_A_LIST.has(path.at(-1) ?? "")) return null;
   return value.every((text) => typeof text === "string") ? value : null;
 }

@@ -26,9 +26,9 @@ import { COPY_PREFIX, sweepStaleCopies } from "../../src/actual/copies.js";
 import { dayOf } from "../../src/actual/days.js";
 import type { LogEntry } from "../../src/log/index.js";
 import { withPrincipal } from "../../src/log/index.js";
+import { fileList } from "../../src/principals/directory.js";
 import { forkWorker, type WorkerHandle } from "../../src/principals/fork.js";
 import {
-  type Principal,
   type PrincipalMap,
   principalsFromFile,
 } from "../../src/principals/map.js";
@@ -118,7 +118,7 @@ async function poolOf(
   const started: Started[] = [];
   const logged: LogEntry[] = [];
   const log = { write: (entry: LogEntry) => logged.push(entry) };
-  const pool = createPrincipalPool(map, (principal: Principal) =>
+  const pool = createPrincipalPool(fileList(map), (person, after) =>
     createWorkerSource({
       spawn: () => {
         const handle = forkWorker(WORKER_ENTRY, {
@@ -128,7 +128,7 @@ async function poolOf(
           ACTUAL_API_KEY: userA.apiKey,
         });
         const sent: ToWorker[] = [];
-        started.push({ principal: principal.id, handle, sent });
+        started.push({ principal: person.id, handle, sent });
         return {
           ...handle,
           pid: handle.pid,
@@ -138,18 +138,11 @@ async function poolOf(
           },
         };
       },
-      spec: {
-        serverUrl: principal.serverUrl,
-        syncId: principal.syncId,
-        apiKey: principal.apiKey,
-        ...(principal.encryptionPassword === undefined
-          ? {}
-          : { encryptionPassword: principal.encryptionPassword }),
-        tempRoot,
-      },
+      spec: () => ({ ...person.workerSpec(), tempRoot }),
+      after,
       requestTimeoutMs: options.requestTimeoutMs ?? 120_000,
       sweep: () => sweepStaleCopies(tempRoot),
-      log: withPrincipal(log, principal.id),
+      log: withPrincipal(log, person.id),
     }),
   );
   const fixture = { pool, started, logged, tempRoot };

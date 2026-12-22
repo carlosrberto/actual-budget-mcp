@@ -40,12 +40,12 @@ it("is still under way at the end of the read, and changes nothing after it", as
         SLOW_WRITE_MARKS: marks,
         SLOW_WRITE_NAME: USER_A.renamedAfterUpload,
       }),
-    spec: {
+    spec: () => ({
       serverUrl,
       syncId: userA.syncId,
       apiKey: { value: userA.apiKey },
       tempRoot,
-    },
+    }),
     requestTimeoutMs: 120_000,
     sweep: () => sweepStaleCopies(tempRoot),
     log: withPrincipal({ write: (entry) => logged.push(entry) }, "user-a"),

@@ -21,7 +21,8 @@ import {
   launch,
   launchHttp,
 } from "./main.js";
-import type { PrincipalPool } from "./principals/pool.js";
+import type { PeopleList } from "./principals/directory.js";
+import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
 import type { WorkerSource } from "./principals/worker-source.js";
 import { type CheckFailure, FILE_HINTS, HINTS } from "./startup-check.js";
 import { CHANGE_TOOLS, TOOLS } from "./tools/index.js";
@@ -40,20 +41,13 @@ const source: WorkerSource = {
   stop: async () => undefined,
 };
 
-/** A pool over the real resolver, counting the sources it made. */
-function fakePool(config: ServerConfig) {
+/** The real pool over fake sources, counting those it made. */
+function countingPool(people: PeopleList) {
   let made = 0;
-  const pool: PrincipalPool = {
-    sourceFor(id) {
-      const matches = config.map.principals.filter((p) => p.id === id);
-      const [principal] = matches;
-      if (principal === undefined) return { ok: false, reason: "unknown" };
-      if (matches.length > 1) return { ok: false, reason: "ambiguous" };
-      made += 1;
-      return { ok: true, principal, source };
-    },
-    stop: async () => undefined,
-  };
+  const pool = createPrincipalPool(people, () => {
+    made += 1;
+    return source;
+  });
   return { pool, made: () => made };
 }
 
@@ -75,9 +69,9 @@ function configureDeps(
     env,
     log: { write: (entry) => logged.push(entry) },
     files,
-    createPool: (read) => {
+    createPool: (read, people) => {
       config = read;
-      const fake = fakePool(read);
+      const fake = countingPool(people);
       made = fake.made;
       return fake.pool;
     },
@@ -341,6 +335,7 @@ describe("launchHttp", () => {
   };
   const pool: PrincipalPool = {
     sourceFor: () => ({ ok: false, reason: "unknown" }),
+    drop: async () => undefined,
     stop: async () => undefined,
   };
 
@@ -352,7 +347,7 @@ describe("launchHttp", () => {
   ) {
     const logged: LogEntry[] = [];
     const started = await launchHttp(
-      { transport: "http", pool, config },
+      { pool, config },
       {
         log: { write: (entry) => logged.push(entry) },
         version: "0.0.0",

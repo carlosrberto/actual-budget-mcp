@@ -14,8 +14,17 @@ Knows nothing of MCP or auth; never loads Actual's library.
   `resolvePrincipal` refuses an id that matches no one or more than
   one, whatever built the map. `writes` says whether the person's budget
   may be changed, off unless their entry says so.
-- `pool.ts`: one source per principal, made on first use and kept;
-  refusals come before anything is made. `stop` ends them all.
+- `directory.ts`: who may be served, asked at each request
+  ([decision 0025](../../docs/decisions/0025-the-file-and-the-database-together.md)):
+  by identity or by id, one answer over several lists of people. Two
+  matches are a refusal wherever they are, and a list that can't be read
+  is never "nobody". `fileList` makes the principal map one of the lists.
+  A person comes with a revision, and with their worker's spec as a
+  function.
+- `pool.ts`: one source per person and revision, made on first use and
+  kept; refusals come before anything is made, and stop the source the
+  person had. A source that replaces another starts no worker until the
+  other's are gone. `drop` ends one person's, `stop` all of them.
 - `worker-source.ts`: one person's `BudgetSource` over workers, so
   `BudgetAccess` and the tools don't change. Queues the person's
   opens, whoever asks (`turns.ts`); starts a worker per open, which

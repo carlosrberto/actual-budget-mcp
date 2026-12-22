@@ -1,6 +1,7 @@
 // The modes as a list: what keeps one from having to know another.
 
 import { describe, expect, it } from "vitest";
+import { fakeList } from "../testing/fake-people.js";
 import {
   DISCOVERY_URL,
   fakeProvider,
@@ -25,7 +26,7 @@ describe("the auth modes", () => {
     const provider = fakeProvider();
     const tokens = createAuth(
       { mode: "tokens", tokensFile: "/tokens.json" },
-      { readFile, ...provider },
+      { readFile, people: fakeList(), ...provider },
     );
     expect(tokens.publicDocuments.size).toBe(0);
     expect(tokens.warnAtStart).toBeUndefined();
@@ -42,9 +43,8 @@ describe("the oidc mode's word at start", () => {
         audiences: [PUBLIC_URL],
         claim: ["sub"],
         scopes: ["openid"],
-        people: new Map([["subject-a", "user-a"]]),
       },
-      { readFile: async () => "", ...provider },
+      { readFile: async () => "", people: fakeList(), ...provider },
     );
 
   it("is nothing when the provider answers as it should", async () => {

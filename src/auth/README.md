@@ -35,7 +35,9 @@ matching no one, or more than one, is refused.
 - `limited-text.ts`: a provider's answer, up to a size.
 - `access-token.ts`: a token to its claims, or why not: all that is
   checked of a JWT.
-- `claim.ts`: the claims to one person, or a refusal.
+- `claim.ts`: the claims to what the configured one says of who it is, or
+  a refusal. Who here that is, the directory says
+  (`src/principals/directory.ts`), asked for each token.
 - `oidc-config.ts`, `secure-url.ts`: what the mode is configured with, and
   what it refuses to start with.
 - `bearer.ts`: the one bearer token of a request, and a mode's

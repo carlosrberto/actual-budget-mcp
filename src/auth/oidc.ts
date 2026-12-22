@@ -1,7 +1,7 @@
 // The `oidc` auth mode: this server as an OAuth 2.1 resource server
 // (decision 0016). A person signs in at the provider, their client sends
 // the access token it got, and this checks that the token is good, is for
-// this server, and is of someone in the principals file. It never sees a
+// this server, and asks the directory who here it is of. It never sees a
 // password, issues nothing, and keeps nothing between requests but the
 // provider's public keys.
 //
@@ -13,16 +13,17 @@
 //   not served here is a 403, with no challenge, as signing in again
 //   wouldn't help.
 
+import type { Found, PeopleList } from "../principals/directory.js";
 import { createTokenCheck } from "./access-token.js";
 import { bearerChallenges, bearerToken } from "./bearer.js";
-import { personOf } from "./claim.js";
+import { claimName, claimValueOf } from "./claim.js";
 import type { OidcAuthConfig } from "./oidc-config.js";
 import {
   createProviderKeys,
   type ProviderDeps,
   type ProviderProblem,
 } from "./provider-keys.js";
-import type { HttpAuth } from "./types.js";
+import type { Authentication, HttpAuth } from "./types.js";
 
 /** RFC 9728, section 3.1: this goes between the address's host and its path. */
 const METADATA_PREFIX = "/.well-known/oauth-protected-resource";
@@ -32,11 +33,32 @@ export interface OidcAuth extends HttpAuth {
   checkProvider(): Promise<ProviderProblem | null>;
 }
 
+export interface OidcDeps extends ProviderDeps {
+  /** Asked for each good token, as its people may change. */
+  readonly people: Pick<PeopleList, "find">;
+}
+
+/** The directory's answer, as a request's. */
+function authenticationOf(found: Found): Authentication {
+  switch (found.kind) {
+    case "person":
+      return { kind: "person", principalId: found.person.id };
+    case "none":
+      return { kind: "forbidden", code: "unknown-identity" };
+    case "several":
+      return { kind: "forbidden", code: "ambiguous-identity" };
+    case "refused":
+      return { kind: "forbidden", code: found.code };
+    case "unavailable":
+      return found;
+  }
+}
+
 export function createOidcAuth(
   config: OidcAuthConfig,
-  deps: ProviderDeps,
+  deps: OidcDeps,
 ): OidcAuth {
-  const { issuer, publicUrl, audiences, claim, scopes, people } = config;
+  const { issuer, publicUrl, audiences, claim, scopes } = config;
   const { origin, pathname } = new URL(publicUrl);
   const metadataPath = `${METADATA_PREFIX}${pathname}`;
   const challenges = bearerChallenges(
@@ -69,8 +91,14 @@ export function createOidcAuth(
             return { ...checked, challenge: challenges.badToken };
           case "unavailable":
             return checked;
-          case "valid":
-            return personOf(checked.claims, claim, people);
+          case "valid": {
+            const said = claimValueOf(checked.claims, claim);
+            if (said.kind === "forbidden") return said;
+            const { value } = said;
+            return authenticationOf(
+              deps.people.find({ issuer, claim: claimName(claim), value }),
+            );
+          }
         }
       },
     },

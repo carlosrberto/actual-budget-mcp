@@ -161,7 +161,8 @@ class FakeWorker implements WorkerHandle {
 function setup(
   overrides: {
     requestTimeoutMs?: number;
-    spec?: WorkerSpec;
+    spec?: () => WorkerSpec;
+    after?: Promise<void>;
     writes?: boolean;
   } = {},
   options: FakeOptions = {},
@@ -180,7 +181,8 @@ function setup(
       workers.push(worker);
       return worker;
     },
-    spec: overrides.spec ?? SPEC,
+    spec: overrides.spec ?? (() => SPEC),
+    after: overrides.after,
     ...(overrides.writes === undefined ? {} : { writes: overrides.writes }),
     requestTimeoutMs: overrides.requestTimeoutMs ?? 1000,
     stopGraceMs: 100,
@@ -562,7 +564,7 @@ describe("a failed start", () => {
   it("fails the open with the worker's reason and stops that worker", async () => {
     // A file the fake can't read: init fails in the real loop.
     const { source, workers } = setup({
-      spec: { ...SPEC, apiKey: { file: "/nowhere" } },
+      spec: () => ({ ...SPEC, apiKey: { file: "/nowhere" } }),
     });
     const { error } = await settle(source.open());
     expect(error).toMatchObject({ code: "credential-unreadable" });
@@ -648,5 +650,69 @@ describe("a change", () => {
       });
       await settle(editor.close());
     }
+  });
+});
+
+describe("what a worker is sent", () => {
+  it("is asked for as each one starts, and not before", async () => {
+    let asked = 0;
+    const { source, workers } = setup({
+      spec: () => {
+        asked += 1;
+        return { ...SPEC, syncId: `sync-${asked}` };
+      },
+    });
+    expect(asked).toBe(0);
+    for (const nth of [1, 2]) {
+      const reader = await opened(source);
+      expect(asked).toBe(nth);
+      expect(workers.at(-1)?.received[0]).toMatchObject({
+        spec: { syncId: `sync-${nth}` },
+      });
+      await settle(reader.close());
+    }
+  });
+
+  it("that can't be had fails the open, starts no worker, and holds up nobody", async () => {
+    const { source, workers } = setup({
+      spec: () => {
+        throw new ActualError("credential-unreadable");
+      },
+    });
+    for (const _ of [1, 2]) {
+      expect((await settle(source.open())).error).toMatchObject({
+        code: "credential-unreadable",
+      });
+    }
+    expect(workers).toHaveLength(0);
+  });
+});
+
+describe("a source made after another", () => {
+  it("starts no worker until the other's are gone", async () => {
+    let gone: () => void = () => undefined;
+    const after = new Promise<void>((resolve) => {
+      gone = resolve;
+    });
+    const { source, workers } = setup({ after });
+    const opening = source.open();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(workers).toHaveLength(0);
+    gone();
+    expect((await settle(opening)).error).toBeUndefined();
+    expect(workers).toHaveLength(1);
+  });
+
+  it("starts none at all when it was itself stopped meanwhile", async () => {
+    let gone: () => void = () => undefined;
+    const after = new Promise<void>((resolve) => {
+      gone = resolve;
+    });
+    const { source, workers } = setup({ after });
+    const opening = source.open();
+    source.dispose();
+    gone();
+    expect((await settle(opening)).error).toMatchObject({ code: "closed" });
+    expect(workers).toHaveLength(0);
   });
 });

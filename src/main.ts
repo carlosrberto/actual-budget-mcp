@@ -44,10 +44,13 @@ import {
   withPrincipal,
 } from "./log/index.js";
 import { nonBlockingStderr, syncStderr } from "./log/stderr.js";
+import {
+  createDirectory,
+  fileList,
+  type PeopleList,
+} from "./principals/directory.js";
 import { forkWorker } from "./principals/fork.js";
-import type { Principal } from "./principals/map.js";
 import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
-import type { WorkerSpec } from "./principals/protocol.js";
 import { createWorkerSource } from "./principals/worker-source.js";
 import { checkBudget, type Hints, hintsFor } from "./startup-check.js";
 import { budgetAccess, editAccess, toolsFor } from "./tools/index.js";
@@ -68,13 +71,17 @@ export interface ConfigureDeps {
   readonly env: Record<string, string | undefined>;
   readonly log: Log;
   readonly files: ConfigFiles;
-  /** Makes the pool from the map; no worker starts until a source opens. */
-  readonly createPool: (config: ServerConfig) => PrincipalPool;
+  /** Makes the pool over the people; no worker starts until a source opens. */
+  readonly createPool: (
+    config: ServerConfig,
+    people: PeopleList,
+  ) => PrincipalPool;
 }
 
 /** Over HTTP: the pool, and what to serve it with. */
 export interface HttpConfigured {
   readonly transport: "http";
+  readonly people: PeopleList;
   readonly pool: PrincipalPool;
   readonly config: HttpConfig;
 }
@@ -95,7 +102,8 @@ export interface StdioConfigured {
   readonly hints: Hints;
 }
 
-const REFUSED: Record<"unknown" | "ambiguous", string> = {
+/** Over stdio, where the people are the configuration's own. */
+const REFUSED: Readonly<Record<string, string>> = {
   unknown: `${ENV.principal} names no principal in ${ENV.principalsFile}.`,
   ambiguous: `${ENV.principal} matches more than one principal; each id must be unique.`,
 };
@@ -129,15 +137,20 @@ export function configure(
   } finally {
     forgetEnv(deps.env);
   }
-  const pool = deps.createPool(config);
-  if (config.transport === "http") return { transport: "http", pool, config };
+  const people = createDirectory([fileList(config.map)]);
+  const pool = deps.createPool(config, people);
+  if (config.transport === "http") {
+    return { transport: "http", people, pool, config };
+  }
   const answer = pool.sourceFor(config.principalId);
-  if (!answer.ok) return failed(REFUSED[answer.reason]);
+  if (!answer.ok) {
+    return failed(REFUSED[answer.reason] ?? "The person can't be served.");
+  }
   return {
     transport: "stdio",
     pool,
-    principalId: answer.principal.id,
-    served: { source: answer.source, writes: answer.principal.writes },
+    principalId: answer.person.id,
+    served: { source: answer.source, writes: answer.person.writes },
     checkTimeoutMs: config.checkTimeoutMs,
     hints: hintsFor(config.form),
   };
@@ -220,7 +233,7 @@ export interface LaunchHttpDeps {
 
 /** Listens for everyone's requests; or logs why it can't and returns null. */
 export async function launchHttp(
-  { pool, config }: HttpConfigured,
+  { pool, config }: Pick<HttpConfigured, "pool" | "config">,
   deps: LaunchHttpDeps,
 ): Promise<Started | null> {
   const { log } = deps;
@@ -283,19 +296,6 @@ function packageVersion(): string {
   return typeof manifest.version === "string" ? manifest.version : "0.0.0";
 }
 
-/** What a principal's worker is sent: its secrets as refs, never read here when they are files. */
-function specOf(principal: Principal, tempRoot: string): WorkerSpec {
-  return {
-    serverUrl: principal.serverUrl,
-    syncId: principal.syncId,
-    apiKey: principal.apiKey,
-    ...(principal.encryptionPassword === undefined
-      ? {}
-      : { encryptionPassword: principal.encryptionPassword }),
-    tempRoot,
-  };
-}
-
 /**
  * The log once serving, and its last flush. Over stdio every line is
  * written synchronously; over HTTP, where anyone can cause one, none
@@ -334,16 +334,17 @@ export async function main(): Promise<void> {
     env: process.env,
     log,
     files: CONFIG_FILES,
-    createPool: (config) => {
+    createPool: (config, people) => {
       ({ log, flush } = servingLog(config.transport, startLog));
-      return createPrincipalPool(config.map, (principal) =>
+      return createPrincipalPool(people, (person, after) =>
         createWorkerSource({
           spawn: () => forkWorker(WORKER_ENTRY, process.env),
-          spec: specOf(principal, tempRoot),
-          writes: principal.writes,
+          spec: () => ({ ...person.workerSpec(), tempRoot }),
+          after,
+          writes: person.writes,
           requestTimeoutMs: config.readTimeoutMs,
           sweep,
-          log: withPrincipal(log, principal.id),
+          log: withPrincipal(log, person.id),
         }),
       );
     },
@@ -406,6 +407,7 @@ export async function main(): Promise<void> {
         readFile: (path) => readFile(path, "utf8"),
         fetch: globalThis.fetch,
         now: common.now,
+        people: configured.people,
       }),
       serve: serveOverHttp,
     });

@@ -1,8 +1,9 @@
-// The claim that says who a token is for: named by its name or a JSON
-// Pointer, matched exactly, and refused when it fits nobody or two.
+// The claim that says who a token is of: named by its name or a JSON
+// Pointer, and taken only as text, or as a list of texts where a list can
+// be. Whose it is here is directory.test.ts's.
 
 import { describe, expect, it } from "vitest";
-import { claimPath, personOf } from "./claim.js";
+import { claimName, claimPath, claimValueOf } from "./claim.js";
 
 describe("claimPath", () => {
   it.each([
@@ -25,36 +26,41 @@ describe("claimPath", () => {
   );
 });
 
-describe("personOf", () => {
-  const people = new Map([
-    ["subject-a", "user-a"],
-    ["subject-b", "user-b"],
-    ["a@example.com", "user-a"],
-  ]);
+describe("claimName", () => {
+  it.each([
+    [["sub"], "sub"],
+    [["https://example.com/user.name"], "https://example.com/user.name"],
+    [["up", "id"], "/up/id"],
+    [["a/b", "c~d~1"], "/a~1b/c~0d~01"],
+    // As a name it would read as a pointer to another claim.
+    [["/sub"], "/~1sub"],
+  ])("is the path %j as one text, that reads back as it", (path, name) => {
+    expect(claimName(path)).toBe(name);
+    expect(claimPath(name)).toEqual(path);
+  });
+
+  it("is the same however the claim was typed", () => {
+    expect(claimName(claimPath("/sub") ?? [])).toBe("sub");
+  });
+});
+
+describe("claimValueOf", () => {
   const by = (path: string[], claims: Record<string, unknown>) =>
-    personOf(claims, path, people);
-  const person = (principalId: string) => ({ kind: "person", principalId });
+    claimValueOf(claims, path);
+  const value = (said: string | string[]) => ({ kind: "value", value: said });
   const forbidden = (code: string) => ({ kind: "forbidden", code });
 
-  it("knows each person by their own value, inside another claim too", () => {
-    expect(by(["sub"], { sub: "subject-a" })).toEqual(person("user-a"));
-    expect(by(["sub"], { sub: "subject-b" })).toEqual(person("user-b"));
+  it("is the claim's text as it is, inside another claim too", () => {
+    expect(by(["sub"], { sub: " Subject-a" })).toEqual(value(" Subject-a"));
     expect(by(["up", "id"], { sub: "x", up: { id: "subject-b" } })).toEqual(
-      person("user-b"),
+      value("subject-b"),
     );
   });
 
-  it.each([
-    "subject-c",
-    "Subject-a",
-    "subject-a ",
-    "subject",
-    "user-a",
-    "",
-    "__proto__",
-    "constructor",
-  ])("refuses %j, who isn't listed", (sub) => {
-    expect(by(["sub"], { sub })).toEqual(forbidden("unknown-identity"));
+  it("keeps a list a list, even of one", () => {
+    expect(by(["groups"], { groups: ["a", "b"] })).toEqual(value(["a", "b"]));
+    expect(by(["groups"], { groups: ["a"] })).toEqual(value(["a"]));
+    expect(by(["groups"], { groups: "a" })).toEqual(value("a"));
   });
 
   it.each([
@@ -79,21 +85,10 @@ describe("personOf", () => {
     expect(by(path, claims)).toEqual(forbidden("claim-missing"));
   });
 
-  it("matches any value of a list, and only one person", () => {
-    const groups = (...values: string[]) => by(["groups"], { groups: values });
-    expect(groups("others", "subject-b")).toEqual(person("user-b"));
-    expect(groups("subject-b", "subject-b")).toEqual(person("user-b"));
-    expect(groups("others")).toEqual(forbidden("unknown-identity"));
-    expect(groups()).toEqual(forbidden("unknown-identity"));
-    expect(groups("subject-a", "subject-b")).toEqual(
-      forbidden("ambiguous-identity"),
-    );
-  });
-
   it("takes an email only when the provider says it is verified", () => {
     const email = "a@example.com";
     expect(by(["email"], { email, email_verified: true })).toEqual(
-      person("user-a"),
+      value(email),
     );
     for (const email_verified of [false, undefined, "true", 1]) {
       expect(by(["email"], { email, email_verified })).toEqual(
@@ -106,7 +101,7 @@ describe("personOf", () => {
     const email = "a@example.com";
     const inside = (up: object, email_verified?: boolean) =>
       by(["up", "email"], { up, email_verified });
-    expect(inside({ email, email_verified: true })).toEqual(person("user-a"));
+    expect(inside({ email, email_verified: true })).toEqual(value(email));
     expect(inside({ email }, true)).toEqual(forbidden("email-not-verified"));
   });
 });
