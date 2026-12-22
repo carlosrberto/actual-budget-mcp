@@ -11,9 +11,13 @@
 //   token can be checked: an outage, never a pass.
 // - A token that names a key we don't have may mean a rotation, so they
 //   are read again. Anyone can send such a token, so not more often than
-//   REREAD_PAUSE_MS; requests at the same time share one reading. In
-//   between we can't tell a new key from a made-up one, and say so: a
-//   client told that its token is bad would throw away a good one.
+//   REREAD_PAUSE_MS; requests at the same time share one reading.
+// - In between, a key first asked for since the last reading may be new,
+//   and we say that we can't tell: a client told that its token is bad
+//   would throw away a good one. One asked for before that reading, which
+//   didn't bring it, isn't the provider's, and its token is bad. So any
+//   reading settles every key asked for until then, whoever caused it:
+//   made-up ones can't keep a withdrawn one waiting.
 // - A reading that fails is tried again after FAILED_PAUSE_MS, however
 //   many ask meanwhile. It leaves the keys we have in use.
 //
@@ -39,6 +43,13 @@ export const FAILED_PAUSE_MS = 5000;
 const FETCH_TIMEOUT_MS = 5000;
 /** For each too: far more than any provider's, and little to hold. */
 export const MAX_DOCUMENT_BYTES = 1024 * 1024;
+
+/**
+ * How many keys we don't have are remembered as asked for; past it the
+ * oldest is forgotten, and is a "can't tell" again until a reading. Anyone
+ * can name one, so there is a limit.
+ */
+export const MAX_ASKED = 1000;
 
 export type ProviderProblem =
   /** No answer, or not a 200. */
@@ -83,6 +94,16 @@ export function createProviderKeys(
     failure: null,
   };
   let reading: Promise<void> | null = null;
+  /** How many readings brought keys. */
+  let readings = 0;
+  /** Each key we didn't have, by `kid`, and `readings` when first asked for. */
+  const asked = new Map<string | undefined, number>();
+  const firstAsked = (kid: string | undefined, now: number) => {
+    const first = asked.get(kid) ?? now;
+    asked.set(kid, first);
+    if (asked.size > MAX_ASKED) asked.delete(asked.keys().next().value);
+    return first;
+  };
 
   /** False too when the clock went back: then nothing is known. */
   const within = (at: number, lengthMs: number) => {
@@ -97,6 +118,7 @@ export function createProviderKeys(
     try {
       const find = await readKeys(issuer, deps.fetch);
       held = { find, at: deps.now().getTime() };
+      readings += 1;
     } catch (thrown) {
       failure =
         thrown instanceof ProviderError
@@ -134,11 +156,13 @@ export function createProviderKeys(
       return await known(header, token);
     } catch (thrown) {
       if (!(thrown instanceof errors.JWKSNoMatchingKey)) throw thrown;
+      // One just read for this very token was asked for before it.
+      const first = firstAsked(header.kid, justRead ? readings - 1 : readings);
       if (justRead) throw thrown;
-      const read = await readAgain();
+      await readAgain();
       // The key may be one we failed to hear of.
       if (last.failure !== null) throw last.failure;
-      if (!read) throw new ProviderError("key-not-known-yet");
+      if (first === readings) throw new ProviderError("key-not-known-yet");
       return (current() ?? known)(header, token);
     }
   };

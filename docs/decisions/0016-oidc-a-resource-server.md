@@ -76,8 +76,13 @@ containers and their tokens looked at (Dex 2.46.1, Keycloak 26.8.4):
 - **The documents are read up to 1 MiB each,** and for 5 seconds. The
   process that reads them is everyone's.
 - **A key we don't have, too soon to look again, is a 503.** It may be new,
-  and a 401 would have the client throw away a good token. If we have just
-  looked for it, it is a 401.
+  and a 401 would have the client throw away a good token. Once a reading
+  hasn't brought it, it is a 401, each time, so that the holder of a token
+  whose key was withdrawn is told to sign in again. Any reading settles
+  every key asked for before it: otherwise whoever sends made-up ones would
+  take each reading for themselves. The last 1000 are remembered; more than
+  that, all different, between two requests of a client can still leave it
+  with a 503. That is an outage for it, never a pass.
 - **The server starts without the provider,** which may come up later;
   every request is refused until it does. It tries to read the keys once as
   it starts, and logs a warning that names the setting if it can't. It
@@ -85,8 +90,10 @@ containers and their tokens looked at (Dex 2.46.1, Keycloak 26.8.4):
   the provider half started, and a restart of both mustn't depend on which
   is first.
 - **An ID token is refused when it has a `c_hash`,** which no access token
-  has. That matters only where a client's ID is the audience: otherwise no
-  ID token is for this server.
+  has. OpenID Connect Core 1.0 asks for one only in the hybrid flow
+  (3.3.2.11), so a provider may leave it out: this refuses some ID tokens,
+  not all. That matters only where a client's ID is the audience: otherwise
+  no ID token is for this server.
 - **Scopes are asked for, not checked.** The challenge and the metadata
   carry `ACTUAL_OIDC_SCOPES` (`openid` by default), since a provider may
   need one to give the claim. Every tool only reads, so there is nothing
@@ -126,8 +133,9 @@ containers and their tokens looked at (Dex 2.46.1, Keycloak 26.8.4):
   principals file needs a restart, as before.
 - An audience that other services share lets their tokens in. With a
   client's id as the audience, that client must be used for nothing else,
-  and an ID token it got from a refresh, which has no `c_hash`, is as good
-  as an access token. ID tokens can travel in URLs (`id_token_hint`).
+  and an ID token without a `c_hash` (from a refresh in Dex, perhaps any in
+  another provider) is as good as an access token. ID tokens can travel in
+  URLs (`id_token_hint`).
 - `/federated_claims/user_id`, and the like, are only unique within where
   the person came from. With several sources behind one provider, `sub` is
   the safe one. The docs say so; the server can't tell.

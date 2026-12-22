@@ -73,8 +73,10 @@ flow, PKCE, and the redirect address on the client's page
   (`id_token_hint`, which
   [ChatGPT may do](https://developers.openai.com/plugins/build/auth.md)),
   and addresses end up in browser histories and logs. This server refuses
-  the ID token of a sign-in when it can tell (it has a `c_hash`), but not
-  one from a refresh, which in Dex looks just like an access token. So
+  an ID token when it can tell, which is only when it has a `c_hash`. Dex
+  puts one in the ID token of a sign-in, but not of a refresh, which then
+  looks just like an access token. Other providers may put it in none: with
+  the usual sign-in (the authorization code flow) it is optional. So
   **prefer a provider that can put this server's address in `aud`**: then
   no ID token is for this server. If yours can't, use that client for
   nothing else, and make its tokens short-lived.
@@ -220,8 +222,9 @@ sequenceDiagram
 - **The token is checked here,** with the provider's public keys. The
   provider isn't asked about each request: the keys are kept for up to 10
   minutes, and read again when a token names one that isn't among them
-  (every 30 seconds at most; until it may look again, the answer to such a
-  token is a `503`, as the key may be new).
+  (every 30 seconds at most). A key first asked for in between may be new,
+  so the answer to its token is a `503` until the next look, and a `401`
+  after it if the key still isn't there.
 - **Then it is taken off the request.** No tool and no worker sees it, and
   it is never sent to Actual, which gets that person's own
   [API key](../actual-key.md).
@@ -259,7 +262,7 @@ The server's log has a line for each request it refused:
 | 403 | `email-not-verified` | the claim is `email`, and the token doesn't say it is verified |
 | 403 | `ambiguous-identity` | the claim's list matches two people |
 | 503 | `provider-unreachable` | the provider didn't answer this server, or not with a `200` within a few seconds |
-| 503 | `key-not-known-yet` | the token names a key this server doesn't have, and it looked less than 30 seconds ago: normal just after the provider changes its keys |
+| 503 | `key-not-known-yet` | the token names a key this server doesn't have and hasn't looked for yet: normal for up to 30 seconds after the provider changes its keys. If the provider has no such key, it becomes a 401 `unknown-key` at the next look |
 | 503 | `provider-misconfigured` | its discovery document names another issuer, has no key set over HTTPS, or is over 1 MiB: compare `ACTUAL_OIDC_ISSUER` with the document's `issuer` |
 
 `host-not-allowed` and `origin-not-allowed` are as

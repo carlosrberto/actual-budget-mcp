@@ -17,6 +17,7 @@ import {
   createProviderKeys,
   FAILED_PAUSE_MS,
   MAX_AGE_MS,
+  MAX_ASKED,
   MAX_DOCUMENT_BYTES,
   REREAD_PAUSE_MS,
 } from "./provider-keys.js";
@@ -75,7 +76,7 @@ describe("the provider's keys", () => {
       await expect(find(`forged-${i}`)).rejects.toMatchObject(TOO_SOON);
     }
     provider.pass(REREAD_PAUSE_MS - 1);
-    await expect(find("forged")).rejects.toMatchObject(TOO_SOON);
+    await expect(find("forged")).rejects.toThrow(NO_KEY);
     expect(reads()).toBe(1);
     provider.pass(1);
     await Promise.all(
@@ -84,6 +85,43 @@ describe("the provider's keys", () => {
       ),
     );
     expect(reads()).toBe(2);
+  });
+
+  it("once withdrawn are refused each time, whoever else asks for made-up ones", async () => {
+    const provider = fakeProvider(one);
+    const { find, reads } = setup(provider);
+    await find("one");
+    provider.publish(two);
+    provider.pass(REREAD_PAUSE_MS);
+    // Someone else causes the reading that drops it.
+    await expect(find("forged-1")).rejects.toThrow(NO_KEY);
+    await expect(find("one")).rejects.toMatchObject(TOO_SOON);
+    provider.pass(REREAD_PAUSE_MS);
+    // And the next one, which settles it all the same.
+    await expect(find("forged-2")).rejects.toThrow(NO_KEY);
+    for (let i = 0; i < 3; i++) {
+      await expect(find("one")).rejects.toThrow(NO_KEY);
+    }
+    expect(reads()).toBe(3);
+  });
+
+  it("are looked for again even if once refused, as they may come later", async () => {
+    const provider = fakeProvider(one);
+    const { find } = setup(provider);
+    await expect(find("two")).rejects.toThrow(NO_KEY);
+    provider.publish(one, two);
+    provider.pass(REREAD_PAUSE_MS);
+    expect(await find("two")).toMatchObject({ type: "public" });
+  });
+
+  it("are remembered as asked for up to a limit, the oldest forgotten first", async () => {
+    const provider = fakeProvider(one);
+    const { find } = setup(provider);
+    await expect(find("oldest")).rejects.toThrow(NO_KEY);
+    await expect(find("oldest")).rejects.toThrow(NO_KEY);
+    for (let i = 0; i < MAX_ASKED; i++)
+      await expect(find(`forged-${i}`)).rejects.toMatchObject(TOO_SOON);
+    await expect(find("oldest")).rejects.toMatchObject(TOO_SOON);
   });
 
   it("can't be told from made-up ones just after a rotation", async () => {
