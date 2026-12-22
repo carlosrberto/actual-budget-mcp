@@ -12,21 +12,27 @@ import { ActualError } from "./errors.js";
 import type {
   BudgetChanges,
   NewTransaction,
+  NewTransfer,
+  Payee,
   TransactionUpdate,
 } from "./types.js";
 import type { StoredRow } from "./write-rules.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
-const { readTransaction, dead } = vi.hoisted(() => ({
+const { budget } = vi.hoisted(() => ({
+  budget: { payees: [] as readonly Payee[] },
+}));
+const { readTransaction, readParts, dead } = vi.hoisted(() => ({
   readTransaction: vi.fn(),
+  readParts: vi.fn(),
   /** What a query for deleted rows finds. */
   dead: { rows: [] as unknown[] },
 }));
-vi.mock("./transactions.js", () => ({ readTransaction }));
+vi.mock("./transactions.js", () => ({ readTransaction, readParts }));
 vi.mock("./categories.js", () => ({
   readCategoryGroups: async () => GROUPS,
-  readPayees: async () => PAYEES,
+  readPayees: async () => budget.payees,
 }));
 vi.mock("@actual-app/api", () => {
   const query = {
@@ -85,7 +91,9 @@ function finding(...rows: (StoredRow | null | Error)[]) {
 }
 
 beforeEach(() => {
+  budget.payees = PAYEES;
   finding();
+  readParts.mockReset().mockResolvedValue([]);
   dead.rows = [];
 });
 
@@ -158,6 +166,135 @@ describe("what is asked of Actual's library", () => {
         { updated: [{ id: ID, category: "food" }], runTransfers: false },
       ],
     ]);
+  });
+});
+
+describe("a split", () => {
+  const part = (id: string, amount: number, categoryId: string) => ({
+    id: `7c9e6679-7425-40de-944b-e07fc1f90a${id}`,
+    amount,
+    categoryId,
+    notes: null,
+  });
+  const SPLIT: NewTransaction = {
+    ...NEW,
+    categoryId: null,
+    parts: [part("01", -1000, "food"), part("02", -250, "pets")],
+  };
+  const rows = SPLIT.parts?.map((p) => row({ ...p, parentId: ID })) ?? [];
+
+  it("goes in one message with its parts, and is answered with them", async () => {
+    finding(null, stored());
+    readParts.mockResolvedValue(rows);
+    const { changes, sent } = setup();
+    expect((await changes.createTransaction(SPLIT)).parts).toEqual(rows);
+    expect(sent).toEqual([
+      [
+        "transactions-batch-update",
+        {
+          added: [
+            expect.objectContaining({ id: ID, is_parent: true }),
+            expect.objectContaining({ parent_id: ID, amount: -1000 }),
+            expect.objectContaining({ parent_id: ID, amount: -250 }),
+          ],
+          runTransfers: false,
+        },
+      ],
+    ]);
+  });
+
+  it("is write-unconfirmed when a part isn't read back", async () => {
+    const [first] = rows;
+    for (const found of [[first], new Error("broken")]) {
+      finding(null, stored());
+      if (found instanceof Error) readParts.mockRejectedValue(found);
+      else readParts.mockResolvedValue(found);
+      await expect(
+        setup().changes.createTransaction(SPLIT),
+      ).rejects.toMatchObject({ code: "write-unconfirmed" });
+    }
+  });
+});
+
+describe("a transfer", () => {
+  const OTHER = ID.replace("7c", "8c");
+  const MOVE: NewTransfer = {
+    fromId: ID,
+    toId: OTHER,
+    fromAccountId: "checking",
+    toAccountId: "card",
+    date: "2026-12-01",
+    amount: 5000,
+    categoryId: null,
+    notes: null,
+    cleared: false,
+  };
+  const side = (from: boolean) => ({
+    isSplit: false,
+    transaction: row({
+      id: from ? ID : OTHER,
+      transferId: from ? OTHER : ID,
+      accountId: from ? "checking" : "card",
+      transferAccountId: from ? "card" : "checking",
+      amount: from ? -5000 : 5000,
+      date: MOVE.date,
+      cleared: false,
+    }),
+  });
+  // The fake budget has a payee for one account only.
+  const payees = [
+    ...PAYEES,
+    { id: "p4", name: "Account checking", transferAccountId: "checking" },
+  ];
+  beforeEach(() => {
+    budget.payees = payees;
+  });
+
+  it("goes in one message with both sides, and is answered with them", async () => {
+    finding(null, null, side(true), side(false));
+    const { changes, sent } = setup();
+    expect(await changes.createTransfer(MOVE)).toEqual({
+      from: expect.objectContaining({ id: ID }),
+      to: expect.objectContaining({ id: OTHER }),
+      changed: true,
+    });
+    expect(sent).toEqual([
+      [
+        "transactions-batch-update",
+        {
+          added: [
+            expect.objectContaining({ id: ID, transfer_id: OTHER }),
+            expect.objectContaining({ id: OTHER, transfer_id: ID }),
+          ],
+          runTransfers: false,
+        },
+      ],
+    ]);
+  });
+
+  it("answers a repeat with the first one, and sends nothing for one changed, half there or deleted", async () => {
+    const { changes, sent } = setup();
+    finding(side(true), side(false));
+    expect((await changes.createTransfer(MOVE)).changed).toBe(false);
+    finding(side(true), side(false));
+    await expect(
+      changes.createTransfer({ ...MOVE, amount: 5001 }),
+    ).rejects.toThrow(/used for a different/);
+    finding(side(true), null);
+    await expect(changes.createTransfer(MOVE)).rejects.toThrow(
+      /used for a different/,
+    );
+    dead.rows = [{ tombstone: true }];
+    finding(null, null);
+    await expect(changes.createTransfer(MOVE)).rejects.toThrow(/deleted since/);
+    expect(sent).toEqual([]);
+  });
+
+  it("is write-unconfirmed when a side isn't read back", async () => {
+    finding(null, null, side(true), null);
+    await expect(setup().changes.createTransfer(MOVE)).rejects.toMatchObject({
+      code: "write-unconfirmed",
+    });
   });
 });
 
@@ -333,6 +470,7 @@ describe("a request key used before", () => {
     finding(first, first);
     expect(await changes.createTransaction(NEW)).toEqual({
       transaction: first.transaction,
+      parts: [],
       changed: false,
     });
     await expect(

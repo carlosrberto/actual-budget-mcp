@@ -23,7 +23,9 @@ import type {
   BudgetReader,
   CategoryChange,
   ListedBudget,
+  NewPart,
   NewTransaction,
+  NewTransfer,
   TransactionFields,
   TransactionRange,
   TransactionRemoval,
@@ -97,6 +99,7 @@ const CHANGE_ARGS: {
   ) => ChangeArg<M> | typeof MALFORMED;
 } = {
   createTransaction: newTransactionOf,
+  createTransfer: newTransferOf,
   setCategory: categoryChangeOf,
   updateTransaction: updateOf,
   deleteTransaction: removalOf,
@@ -286,6 +289,7 @@ function newTransactionOf(value: unknown): NewTransaction | typeof MALFORMED {
   if (!isRecord(value)) return MALFORMED;
   const { id, accountId, date, amount, categoryId, notes, cleared } = value;
   const payee = payeeOf(value.payee);
+  const parts = value.parts === undefined ? undefined : partsOf(value.parts);
   if (
     typeof id !== "string" ||
     typeof accountId !== "string" ||
@@ -294,11 +298,67 @@ function newTransactionOf(value: unknown): NewTransaction | typeof MALFORMED {
     typeof cleared !== "boolean" ||
     !isTextOrNull(categoryId) ||
     !isTextOrNull(notes) ||
-    payee === MALFORMED
+    payee === MALFORMED ||
+    parts === MALFORMED
   ) {
     return MALFORMED;
   }
-  return { id, accountId, date, amount, payee, categoryId, notes, cleared };
+  return {
+    id,
+    accountId,
+    date,
+    amount,
+    payee,
+    categoryId,
+    notes,
+    cleared,
+    ...(parts === undefined ? {} : { parts }),
+  };
+}
+
+function partOf(value: unknown): NewPart | null {
+  if (!isRecord(value)) return null;
+  const { id, amount, categoryId, notes } = value;
+  return typeof id === "string" &&
+    typeof amount === "number" &&
+    typeof categoryId === "string" &&
+    isTextOrNull(notes)
+    ? { id, amount, categoryId, notes }
+    : null;
+}
+
+/** All of the parts, or none: a split short of one would be another split. */
+function partsOf(value: unknown): readonly NewPart[] | typeof MALFORMED {
+  if (!Array.isArray(value)) return MALFORMED;
+  const parts = value.map(partOf).filter((part) => part !== null);
+  return parts.length === value.length ? parts : MALFORMED;
+}
+
+function newTransferOf(value: unknown): NewTransfer | typeof MALFORMED {
+  if (!isRecord(value)) return MALFORMED;
+  const { fromId, toId, fromAccountId, toAccountId, date, amount } = value;
+  const { categoryId, notes, cleared } = value;
+  return typeof fromId === "string" &&
+    typeof toId === "string" &&
+    typeof fromAccountId === "string" &&
+    typeof toAccountId === "string" &&
+    typeof date === "string" &&
+    typeof amount === "number" &&
+    typeof cleared === "boolean" &&
+    isTextOrNull(categoryId) &&
+    isTextOrNull(notes)
+    ? {
+        fromId,
+        toId,
+        fromAccountId,
+        toAccountId,
+        date,
+        amount,
+        categoryId,
+        notes,
+        cleared,
+      }
+    : MALFORMED;
 }
 
 function categoryChangeOf(value: unknown): CategoryChange | typeof MALFORMED {

@@ -37,7 +37,7 @@ export const directionInput = z
   .describe("`out` for money spent, `in` for money received.");
 
 export const payeeInput = namedInput("payee").describe(
-  "An existing payee's id or exact name (list_payees). Not one that stands for an account: transfers can't be made here.",
+  "An existing payee's id or exact name (list_payees). Not one that stands for an account: money moved between accounts is a transfer.",
 );
 
 export const newPayeeInput = z
@@ -48,6 +48,13 @@ export const newPayeeInput = z
   );
 
 export const notesInput = z.string().min(1).max(500);
+
+export const allowDuplicateInput = z
+  .boolean()
+  .default(false)
+  .describe(
+    "Only after `possible-duplicate`, when the person says it is another one.",
+  );
 
 /** The cents of an amount written in units, as `amountInput` lets it through. */
 export function centsOf(

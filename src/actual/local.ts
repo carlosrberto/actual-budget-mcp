@@ -103,8 +103,10 @@ import type {
   BudgetReader,
   CategoryChange,
   CategoryGroup,
+  Created,
   EditableSource,
   NewTransaction,
+  NewTransfer,
   Payee,
   Removed,
   Schedule,
@@ -112,6 +114,7 @@ import type {
   TransactionRange,
   TransactionRemoval,
   TransactionUpdate,
+  Transferred,
   Updated,
   Written,
 } from "./types.js";
@@ -424,9 +427,14 @@ class LocalBudgetEditor extends LocalBudgetReader implements BudgetEditor {
     this.#changes = changes;
   }
 
-  async createTransaction(asked: NewTransaction): Promise<Written> {
+  async createTransaction(asked: NewTransaction): Promise<Created> {
     this.checkOpen();
     return this.#changes.createTransaction(asked);
+  }
+
+  async createTransfer(asked: NewTransfer): Promise<Transferred> {
+    this.checkOpen();
+    return this.#changes.createTransfer(asked);
   }
 
   async setCategory(asked: CategoryChange): Promise<Written> {

@@ -383,6 +383,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     };
     return {
       createTransaction: (asked) => change("createTransaction", asked),
+      createTransfer: (asked) => change("createTransfer", asked),
       setCategory: (asked) => change("setCategory", asked),
       updateTransaction: (asked) => change("updateTransaction", asked),
       deleteTransaction: (asked) => change("deleteTransaction", asked),

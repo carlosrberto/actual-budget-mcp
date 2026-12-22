@@ -19,6 +19,7 @@ import { isUuid } from "./ids.js";
 import type {
   Account,
   CategoryChange,
+  NewPart,
   NewTransaction,
   Payee,
   Transaction,
@@ -52,7 +53,10 @@ export function accountOf(id: string, { accounts }: BudgetParts) {
   return account;
 }
 
-function checkCategoryExists(id: string, { categoryIds }: BudgetParts): void {
+export function checkCategoryExists(
+  id: string,
+  { categoryIds }: BudgetParts,
+): void {
   if (!categoryIds.has(id)) throw notFound("No category has that id.");
 }
 
@@ -75,7 +79,7 @@ export function checkPayee(
     if (found === undefined) throw notFound("No payee has that id.");
     if (found.transferAccountId !== null) {
       throw invalid(
-        "That payee is one of the budget's accounts, so this is a transfer, which this server doesn't make. Make it in Actual.",
+        "That payee is one of the budget's accounts, so this is a transfer, whose two sides are made together: not a transaction with that payee.",
       );
     }
     return;
@@ -128,6 +132,32 @@ export function isPayee(
   );
 }
 
+/**
+ * Throws unless the parts make a split. Actual stores any, the difference
+ * marked in the whole's `error` (`recalculateSplit`).
+ */
+function checkParts(asked: NewTransaction, parts: BudgetParts): void {
+  if (asked.parts === undefined) return;
+  if (asked.parts.length < 2) {
+    throw invalid("A split has at least two parts.");
+  }
+  if (asked.categoryId !== null) {
+    throw invalid("A split has no category of its own: its parts have theirs.");
+  }
+  for (const part of asked.parts) {
+    if (!isUuid(part.id)) throw invalid("A part's id must be a UUID.");
+    checkAmount(part.amount);
+    checkCategoryExists(part.categoryId, parts);
+    checkNotes(part.notes);
+  }
+  const total = asked.parts.reduce((sum, { amount }) => sum + amount, 0);
+  if (total !== asked.amount) {
+    throw invalid(
+      "The parts don't add up to the amount: they must, exactly. Nothing was rounded or filled in.",
+    );
+  }
+}
+
 /** Throws unless the transaction can be stored as it is asked. */
 export function checkNewTransaction(
   asked: NewTransaction,
@@ -138,10 +168,14 @@ export function checkNewTransaction(
   if (account.closed) throw invalid("That account is closed.");
   checkDate(asked.date);
   checkAmount(asked.amount);
-  if (asked.categoryId !== null) {
-    checkCategoryExists(asked.categoryId, parts);
-    if (account.offBudget) throw invalid(OFF_BUDGET);
+  if (asked.categoryId !== null) checkCategoryExists(asked.categoryId, parts);
+  if (
+    account.offBudget &&
+    (asked.categoryId !== null || asked.parts !== undefined)
+  ) {
+    throw invalid(OFF_BUDGET);
   }
+  checkParts(asked, parts);
   checkPayee(asked.payee, parts);
   checkNotes(asked.notes);
 }
@@ -155,6 +189,7 @@ export function checkRepeat(
   found: Transaction,
   asked: NewTransaction,
   payees: readonly Payee[],
+  foundParts: readonly Transaction[] = [],
 ): void {
   if (
     found.accountId !== asked.accountId ||
@@ -163,12 +198,43 @@ export function checkRepeat(
     !isPayee(found.payeeId, asked.payee, payees) ||
     found.categoryId !== asked.categoryId ||
     found.notes !== asked.notes ||
-    found.cleared !== asked.cleared
+    found.cleared !== asked.cleared ||
+    !sameParts(foundParts, asked.parts ?? [])
   ) {
-    throw invalid(
-      "This request key was used for a different transaction, or that transaction was changed since: nothing was added. A new transaction needs a new key.",
-    );
+    throw usedKey();
   }
+}
+
+/** The refusal of a request key that made something else. */
+export function usedKey(): ActualError {
+  return invalid(
+    "This request key was used for a different transaction, or that transaction was changed since: nothing was added. A new transaction needs a new key.",
+  );
+}
+
+/** The refusal of a request key whose transaction is gone. */
+export function deletedKey(): ActualError {
+  return invalid(
+    "The transaction made with that request key was deleted since: a new transaction needs a new key.",
+  );
+}
+
+function sameParts(
+  found: readonly Transaction[],
+  asked: readonly NewPart[],
+): boolean {
+  return (
+    found.length === asked.length &&
+    asked.every((part, index) => {
+      const there = found[index];
+      return (
+        there?.id === part.id &&
+        there.amount === part.amount &&
+        there.categoryId === part.categoryId &&
+        there.notes === part.notes
+      );
+    })
+  );
 }
 
 /** A transaction as stored, and whether it is the whole of a split. */

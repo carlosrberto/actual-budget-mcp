@@ -134,6 +134,120 @@ describe("checkNewTransaction", () => {
   });
 });
 
+describe("checkNewTransaction, for a split", () => {
+  const part = { id: NEW.id, amount: -1000, categoryId: "food", notes: null };
+  const rest = { ...part, amount: -250, categoryId: "pets" };
+  const split = (change: Partial<NewTransaction> = {}): NewTransaction => ({
+    ...NEW,
+    categoryId: null,
+    parts: [part, rest],
+    ...change,
+  });
+
+  it("takes parts that add up exactly", () => {
+    expect(() => checkNewTransaction(split(), PARTS)).not.toThrow();
+  });
+
+  it.each<[string, Partial<NewTransaction>, string, RegExp]>([
+    [
+      "parts a cent short",
+      { parts: [part, { ...rest, amount: -249 }] },
+      "invalid-request",
+      /don't add up/,
+    ],
+    [
+      "parts a cent over",
+      { parts: [part, { ...rest, amount: -251 }] },
+      "invalid-request",
+      /don't add up/,
+    ],
+    [
+      "parts that go the other way",
+      { amount: 1250 },
+      "invalid-request",
+      /don't add up/,
+    ],
+    [
+      "one part",
+      { parts: [{ ...part, amount: -1250 }] },
+      "invalid-request",
+      /two parts/,
+    ],
+    ["no parts", { parts: [] }, "invalid-request", /two parts/],
+    [
+      "a part of 0",
+      {
+        parts: [
+          { ...part, amount: -1250 },
+          { ...rest, amount: 0 },
+        ],
+      },
+      "invalid-request",
+      /not 0/,
+    ],
+    [
+      "a category of its own",
+      { categoryId: "food" },
+      "invalid-request",
+      /no category of its own/,
+    ],
+    [
+      "a part whose category isn't there",
+      { parts: [part, { ...rest, categoryId: "x" }] },
+      "not-found",
+      /category/,
+    ],
+    [
+      "a part whose id isn't a UUID",
+      { parts: [part, { ...rest, id: "t" }] },
+      "invalid-request",
+      /UUID/,
+    ],
+    [
+      "a part whose notes are too long",
+      { parts: [part, { ...rest, notes: "x".repeat(501) }] },
+      "invalid-request",
+      /500/,
+    ],
+    [
+      "an off-budget account",
+      { accountId: "pension" },
+      "invalid-request",
+      /off budget/,
+    ],
+    [
+      "an account's payee",
+      { payee: { id: "p3" } },
+      "invalid-request",
+      /is a transfer/,
+    ],
+  ])("refuses %s", (_, change, code, message) => {
+    const refused = refusal(() => checkNewTransaction(split(change), PARTS));
+    expect(refused.code).toBe(code);
+    expect(refused.message).toMatch(message);
+  });
+
+  it("takes a repeat with the same parts, and no other", () => {
+    const found = row({ ...NEW, payeeId: "p1", categoryId: null });
+    const stored = [part, rest].map((item) => row({ ...item }));
+    const check = (asked: NewTransaction, there = stored) =>
+      checkRepeat(found, asked, PAYEES, there);
+    expect(() => check(split())).not.toThrow();
+    const others: NewTransaction[] = [
+      split({ parts: [rest, part] }),
+      split({ parts: [part, { ...rest, categoryId: "food" }] }),
+      split({ parts: [part, { ...rest, amount: -249 }] }),
+      split({ parts: [part, { ...rest, notes: "x" }] }),
+      split({ parts: [part, { ...rest, id: "other" }] }),
+      { ...NEW, categoryId: null },
+    ];
+    for (const asked of others) {
+      expect(refusal(() => check(asked)).message).toContain("was used for");
+    }
+    expect(refusal(() => check(split(), [])).message).toContain("was used for");
+  });
+});
+
 describe("checkCategoryChange", () => {
   const check = (
     stored: Partial<Transaction>,

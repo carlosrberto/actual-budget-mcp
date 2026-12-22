@@ -27,8 +27,13 @@ import * as api from "@actual-app/api";
 import { readCategoryGroups, readPayees } from "./categories.js";
 import { checkRemoval, checkUpdate, pending } from "./edit-rules.js";
 import { ActualError } from "./errors.js";
+import { rowsOfTransaction, rowsOfTransfer } from "./new-rows.js";
 import { read, rowsData } from "./query.js";
-import { readTransaction } from "./transactions.js";
+import {
+  readParts as readSplitParts,
+  readTransaction,
+} from "./transactions.js";
+import { checkNewTransfer, checkTransferRepeat } from "./transfer-rules.js";
 import type {
   BudgetChanges,
   CategoryChange,
@@ -40,12 +45,14 @@ import {
   checkCategoryChange,
   checkNewTransaction,
   checkRepeat,
+  deletedKey,
   type StoredRow,
+  usedKey,
 } from "./write-rules.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
-async function readParts(): Promise<BudgetParts> {
+async function readBudget(): Promise<BudgetParts> {
   const accounts = await read(() => api.getAccounts());
   const groups = await readCategoryGroups();
   return {
@@ -76,6 +83,11 @@ async function wasDeleted(id: string): Promise<boolean> {
     ),
   );
   return rows.some((row) => row.tombstone === true);
+}
+
+async function readBoth(ids: readonly [string, string]) {
+  const [one, other] = ids;
+  return [await readTransaction(one), await readTransaction(other)] as const;
 }
 
 /**
@@ -120,6 +132,12 @@ export function createChanges(
     return { transaction: stored.transaction, changed: true };
   };
 
+  /** Reads what a sent change left: a failure then is no failure of it. */
+  const readBack = <T>(use: () => Promise<T>): Promise<T> =>
+    use().catch(() => {
+      throw new ActualError("write-unconfirmed");
+    });
+
   /** The id of a payee, made first if it is a new one. */
   const payeeIdOf = async (
     payee: NewTransaction["payee"],
@@ -139,36 +157,60 @@ export function createChanges(
     async createTransaction(asked) {
       const stored = await readTransaction(asked.id);
       if (stored !== null) {
-        checkRepeat(stored.transaction, asked, await readPayees());
-        return { transaction: stored.transaction, changed: false };
+        const parts = await readSplitParts(asked.id);
+        checkRepeat(stored.transaction, asked, await readPayees(), parts);
+        return { transaction: stored.transaction, parts, changed: false };
       }
-      if (await wasDeleted(asked.id)) {
-        throw new ActualError("invalid-request", {
-          reason:
-            "The transaction made with that request key was deleted since: a new transaction needs a new key.",
-        });
-      }
-      checkNewTransaction(asked, await readParts());
-      return change(asked.id, async () => {
+      if (await wasDeleted(asked.id)) throw deletedKey();
+      checkNewTransaction(asked, await readBudget());
+      const written = await change(asked.id, async () => {
         const payeeId = await payeeIdOf(asked.payee);
         await library.send("transactions-batch-update", {
-          added: [
-            {
-              id: asked.id,
-              account: asked.accountId,
-              date: asked.date,
-              amount: asked.amount,
-              cleared: asked.cleared,
-              ...(payeeId === null ? {} : { payee: payeeId }),
-              ...(asked.categoryId === null
-                ? {}
-                : { category: asked.categoryId }),
-              ...(asked.notes === null ? {} : { notes: asked.notes }),
-            },
-          ],
+          added: rowsOfTransaction(asked, payeeId),
           runTransfers: false,
         });
       });
+      if (asked.parts === undefined) return { ...written, parts: [] };
+      const parts = await readBack(() => readSplitParts(asked.id));
+      if (parts.length !== asked.parts.length) {
+        throw new ActualError("write-unconfirmed");
+      }
+      return { ...written, parts };
+    },
+
+    async createTransfer(asked) {
+      const ids = [asked.fromId, asked.toId] as const;
+      const [from, to] = await readBoth(ids);
+      if (from !== null && to !== null) {
+        checkTransferRepeat(from.transaction, to.transaction, asked);
+        return {
+          from: from.transaction,
+          to: to.transaction,
+          changed: false,
+        };
+      }
+      if ((await wasDeleted(asked.fromId)) || (await wasDeleted(asked.toId))) {
+        throw deletedKey();
+      }
+      // One side alone, and the other never there: not what a request makes.
+      if (from !== null || to !== null) throw usedKey();
+      const budget = await readBudget();
+      checkNewTransfer(asked, budget);
+      await commit(() =>
+        library.send("transactions-batch-update", {
+          added: rowsOfTransfer(asked, budget),
+          runTransfers: false,
+        }),
+      );
+      const [left, entered] = await readBack(() => readBoth(ids));
+      if (left === null || entered === null) {
+        throw new ActualError("write-unconfirmed");
+      }
+      return {
+        from: left.transaction,
+        to: entered.transaction,
+        changed: true,
+      };
     },
 
     async setCategory(asked: CategoryChange) {
@@ -178,7 +220,7 @@ export function createChanges(
       if (!isSplit && transaction.categoryId === asked.to) {
         return { transaction, changed: false };
       }
-      checkCategoryChange(stored, asked, await readParts());
+      checkCategoryChange(stored, asked, await readBudget());
       return change(transaction.id, () =>
         library.send("transactions-batch-update", {
           // Its types leave null out; it is how none is stored
@@ -197,7 +239,7 @@ export function createChanges(
       if (Object.keys(to).length === 0) {
         return { transaction: previous, changed: false, previous };
       }
-      checkUpdate(stored, { ...asked, to }, await readParts());
+      checkUpdate(stored, { ...asked, to }, await readBudget());
       const { accountId, payee, ...fields } = to;
       const written = await change(previous.id, async () => {
         const row = {
@@ -221,7 +263,7 @@ export function createChanges(
       // Deleted already: a repeat, or someone else did it.
       if (there === null && (await wasDeleted(id))) return { previous: null };
       const stored = existing(there);
-      checkRemoval(stored, asked, await readParts());
+      checkRemoval(stored, asked, await readBudget());
       await commit(() =>
         library.send("transactions-batch-update", {
           deleted: [{ id }],

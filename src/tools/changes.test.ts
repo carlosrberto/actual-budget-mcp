@@ -1,28 +1,25 @@
-// The two tools that change the budget, over a fake one: what an argument
+// create_transaction, update_transaction_category and what every change
+// shares, over a fake budget (edits.test.ts and create-transfer.test.ts
+// have the others): what an argument
 // becomes, what is refused before anything is changed, what the answer
 // says, and the line each change leaves in the log. That a change lands
-// is tested end to end (test/e2e/writes.test.ts).
+// is tested end to end (test/e2e/writes-user-f.test.ts).
 
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { ActualError } from "../actual/errors.js";
 import { budgetFormatFromPrefs } from "../actual/format.js";
-import type {
-  BudgetEditor,
-  CategoryChange,
-  NewTransaction,
-  Transaction,
-} from "../actual/index.js";
-import type { LogEntry } from "../log/index.js";
+import type { Transaction } from "../actual/index.js";
 import { ACCOUNTS, GROUPS, PAYEES, USD } from "../testing/budget.js";
-import { fakeEditor } from "../testing/fake-reader.js";
+import { KEY, PAYEE_ID, ROW_ID, setup } from "../testing/change-tool.js";
 import { row } from "../testing/rows.js";
-import { budgetAccess, editAccess } from "./budget-access.js";
 import { createTransaction, idOfRequest } from "./create-transaction.js";
+import { createTransfer } from "./create-transfer.js";
 import { type ChangeTool, defineChange } from "./define-change.js";
+import { deleteTransaction } from "./delete-transaction.js";
 import { centsOf } from "./transaction-input.js";
-import { ToolFailure } from "./types.js";
+import { updateTransaction } from "./update-transaction.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
 
 describe("the hints of a change", () => {
@@ -37,10 +34,20 @@ describe("the hints of a change", () => {
       destructiveHint: false,
       idempotentHint: true,
     });
-    expect(hintsOf(updateTransactionCategory)).toMatchObject({
-      destructiveHint: true,
+    expect(hintsOf(createTransfer)).toMatchObject({
+      destructiveHint: false,
       idempotentHint: true,
     });
+    for (const tool of [
+      updateTransactionCategory,
+      updateTransaction,
+      deleteTransaction,
+    ]) {
+      expect(hintsOf(tool)).toMatchObject({
+        destructiveHint: true,
+        idempotentHint: true,
+      });
+    }
   });
 
   it("can say that a tool can't be repeated", () => {
@@ -57,74 +64,6 @@ describe("the hints of a change", () => {
     expect(hintsOf(once).idempotentHint).toBe(false);
   });
 });
-
-const TODAY = "2026-12-22";
-const KEY = "a-key-for-this-one";
-const PAYEE_ID = "0b2d6c1e-6f0a-4c39-9d5e-2f6f2a3b4c5d";
-const ROW_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
-
-function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
-  const logged: LogEntry[] = [];
-  const created: NewTransaction[] = [];
-  const categorized: CategoryChange[] = [];
-  let opened = 0;
-  const editor = fakeEditor({
-    accounts: async () => ACCOUNTS,
-    categoryGroups: async () => GROUPS,
-    payees: async () => PAYEES,
-    format: async () => USD,
-    transactions: async () => [],
-    createTransaction: async (asked) => {
-      created.push(asked);
-      const { payee, ...rest } = asked;
-      const payeeId =
-        payee === null ? null : "id" in payee ? payee.id : PAYEE_ID;
-      return { transaction: row({ ...rest, payeeId }), changed: true };
-    },
-    setCategory: async (asked) => {
-      categorized.push(asked);
-      return {
-        transaction: row({ id: asked.transactionId, categoryId: asked.to }),
-        changed: true,
-      };
-    },
-    ...given,
-  });
-  const source = {
-    open: () => Promise.reject(new Error("opened for reading")),
-    openToEdit: async () => {
-      opened += 1;
-      return editor;
-    },
-    dispose: () => undefined,
-  };
-  const made = tool({
-    budget: editAccess(source),
-    log: { write: (entry) => logged.push(entry) },
-  });
-  const call = async (args: Record<string, unknown>) =>
-    (await made.run(made.input.parse(args), {
-      budget: budgetAccess(source),
-      today: () => TODAY,
-    })) as Record<string, unknown>;
-  const refused = async (args: Record<string, unknown>) => {
-    const thrown = await call(args).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    expect(thrown).toBeInstanceOf(ToolFailure);
-    return thrown as ToolFailure;
-  };
-  return {
-    call,
-    refused,
-    logged,
-    created,
-    categorized,
-    opened: () => opened,
-    accepts: (args: unknown) => made.input.safeParse(args).success,
-  };
-}
 
 const SPENT = {
   account: "account checking",
@@ -195,7 +134,11 @@ describe("create_transaction", () => {
       format: reading(USD),
       createTransaction: async ({ payee: _, ...rest }) => {
         changed = true;
-        return { transaction: row({ ...rest, payeeId: PAYEE_ID }), changed };
+        return {
+          transaction: row({ ...rest, payeeId: PAYEE_ID }),
+          parts: [],
+          changed,
+        };
       },
     });
     expect(await call({ ...SPENT, newPayee: " Book Shop " })).toMatchObject({
@@ -261,6 +204,63 @@ describe("create_transaction", () => {
     expect((await refused({ ...SPENT, ...change })).code).toBe(code);
     expect(created).toEqual([]);
     expect(logged).toEqual([]);
+  });
+
+  describe("a split", () => {
+    const SPLIT = {
+      ...SPENT,
+      payee: "p1",
+      splits: [
+        { amount: "10", category: "Food", notes: "snacks" },
+        { amount: "2.5", category: "pets" },
+      ],
+    };
+
+    it("gives each part its cents, the way the whole goes, and an id of its own", async () => {
+      const { call, created } = setup(createTransaction, {
+        createTransaction: async (asked) => {
+          created.push(asked);
+          return {
+            transaction: row({ id: asked.id, amount: asked.amount }),
+            parts: (asked.parts ?? []).map((part) =>
+              row({ ...part, parentId: asked.id }),
+            ),
+            changed: true,
+          };
+        },
+      });
+      const answer = await call(SPLIT);
+      await call({ ...SPLIT, direction: "in" });
+      expect(created[0]).toMatchObject({ amount: -1250, categoryId: null });
+      expect(created[0]?.parts).toMatchObject([
+        { amount: -1000, categoryId: "food", notes: "snacks" },
+        { amount: -250, categoryId: "pets", notes: null },
+      ]);
+      expect(created[1]?.parts?.map(({ amount }) => amount)).toEqual([
+        1000, 250,
+      ]);
+      const ids = created[0]?.parts?.map(({ id }) => id) ?? [];
+      expect(new Set([idOfRequest(KEY), ...ids]).size).toBe(3);
+      expect(created[1]?.parts?.map(({ id }) => id)).toEqual(ids);
+      expect(answer).toMatchObject({
+        transaction: { category: null },
+        parts: [
+          { category: "Food", split: { id: idOfRequest(KEY) } },
+          { category: "Pets" },
+        ],
+      });
+    });
+
+    it("needs two parts at least, each with a category, and no payee of its own", () => {
+      const { accepts } = setup(createTransaction);
+      const [part] = SPLIT.splits;
+      const withParts = (...splits: unknown[]) => accepts({ ...SPLIT, splits });
+      expect(withParts(part, part)).toBe(true);
+      expect(withParts(part)).toBe(false);
+      expect(withParts(part, { amount: "2.5" })).toBe(false);
+      expect(withParts(part, { ...part, payee: "Account card" })).toBe(false);
+      expect(withParts(...Array(31).fill(part))).toBe(false);
+    });
   });
 
   describe("a likely duplicate", () => {

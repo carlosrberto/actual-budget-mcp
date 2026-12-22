@@ -1,4 +1,4 @@
-// create_transaction: adds one plain transaction to one account. The
+// create_transaction: adds one transaction to one account, a split included. The
 // checks that need no clock and no currency are the adapter's, made on
 // the copy the change is made in (src/actual/write-rules.ts); here are
 // what looks like a mistake; what an argument means is transaction-input.ts.
@@ -6,13 +6,20 @@
 // - A transaction with the same account, day, amount and payee is more
 //   often the same one than another: refused until the call says so.
 
-import { createHash } from "node:crypto";
 import * as z from "zod";
-import type { NewTransaction, Transaction } from "../actual/index.js";
+import type {
+  BudgetFormat,
+  Category,
+  NewPart,
+  NewTransaction,
+  Transaction,
+} from "../actual/index.js";
 import { defineChange } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
+import { idFor, requestKeyInput } from "./request-key.js";
 import {
+  allowDuplicateInput,
   amountInput,
   centsOf,
   checkDay,
@@ -27,6 +34,14 @@ import {
 } from "./transaction-input.js";
 import { describer, transactionSchema } from "./transaction-row.js";
 import { ToolFailure } from "./types.js";
+
+const MAX_PARTS = 30;
+
+const partInput = z.strictObject({
+  amount: amountInput,
+  category: namedInput("category"),
+  notes: notesInput.optional(),
+});
 
 const input = z.strictObject({
   account: namedInput("account"),
@@ -45,19 +60,16 @@ const input = z.strictObject({
     .boolean()
     .default(false)
     .describe("Whether the bank has it already."),
-  requestKey: z
-    .string()
-    .min(8)
-    .max(100)
+  splits: z
+    .array(partInput)
+    .min(2)
+    .max(MAX_PARTS)
+    .optional()
     .describe(
-      "A new unique text for each transaction to add, such as a UUID. Repeating the same call with the same key never adds a second one; the same key with anything else different is refused.",
+      "Only for one payment divided among categories, instead of `category`: its parts. Their amounts must add up to `amount` exactly.",
     ),
-  allowDuplicate: z
-    .boolean()
-    .default(false)
-    .describe(
-      "Only after `possible-duplicate`, when the person says it is another transaction.",
-    ),
+  requestKey: requestKeyInput,
+  allowDuplicate: allowDuplicateInput,
 });
 
 const output = z.strictObject({
@@ -67,22 +79,32 @@ const output = z.strictObject({
     .describe(
       "False when this request key had added it already: nothing was added now.",
     ),
-  transaction: transactionSchema.describe("As it is in Actual now."),
+  transaction: transactionSchema.describe(
+    "As it is in Actual now. Of a split, the whole.",
+  ),
+  parts: z
+    .array(transactionSchema)
+    .optional()
+    .describe("Only of a split: its parts, as search_transactions lists them."),
 });
 
-/** The id a request's transaction has: the same for the same key, a UUID (version 8). */
+/** The id a request's transaction has: the same for the same key. */
 export function idOfRequest(requestKey: string): string {
-  const hex = createHash("sha256")
-    .update(`create_transaction\n${requestKey}`)
-    .digest("hex");
-  const variant = ((Number.parseInt(hex.charAt(16), 16) & 3) | 8).toString(16);
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `8${hex.slice(13, 16)}`,
-    `${variant}${hex.slice(17, 20)}`,
-    hex.slice(20, 32),
-  ].join("-");
+  return idFor("create_transaction", requestKey);
+}
+
+/** The parts asked for: each goes the way the whole does. */
+function partsOf(
+  asked: Pick<z.output<typeof input>, "splits" | "direction" | "requestKey">,
+  categories: readonly Category[],
+  format: BudgetFormat,
+): readonly NewPart[] | undefined {
+  return asked.splits?.map((part, index) => ({
+    id: idFor(`create_transaction part ${index}`, asked.requestKey),
+    amount: centsOf(part.amount, asked.direction, format),
+    categoryId: pick(categories, part.category, "category").id,
+    notes: part.notes ?? null,
+  }));
 }
 
 /** Refuses one that is there already, by all that is likely to be told of it. */
@@ -110,7 +132,7 @@ export const createTransaction = defineChange({
   name: "create_transaction",
   title: "Add a transaction",
   description:
-    "Adds one transaction to one account of the person's budget, and answers with it as saved. Only when the person asks for it. Not for transfers between accounts, nor for splits. The person's rules in Actual are not applied: give the category if it is known.",
+    "Adds one transaction to one account of the person's budget, and answers with it as saved. Only when the person asks for it. For one payment divided among categories, give `splits`. Not for money moved between accounts: that is create_transfer. The person's rules in Actual are not applied: give the category if it is known.",
   input,
   output,
   destructive: false,
@@ -127,6 +149,7 @@ export const createTransaction = defineChange({
       const categories = groups.flatMap((group) => group.categories);
       const account = pick(accounts, asked.account, "account");
       const payee = payeeAsked(asked, payees) ?? null;
+      const parts = partsOf(asked, categories, format);
       const wanted: NewTransaction = {
         id: idOfRequest(asked.requestKey),
         accountId: account.id,
@@ -139,6 +162,7 @@ export const createTransaction = defineChange({
             : pick(categories, asked.category, "category").id,
         notes: asked.notes ?? null,
         cleared: asked.cleared,
+        ...(parts === undefined ? {} : { parts }),
       };
       if (!asked.allowDuplicate) {
         const { date } = asked;
@@ -153,7 +177,8 @@ export const createTransaction = defineChange({
           }),
         );
       }
-      const { transaction, changed } = await open.createTransaction(wanted);
+      const made = await open.createTransaction(wanted);
+      const { transaction } = made;
       // Nothing is read after the change: a failure then would look like
       // one of the change.
       const describe = describer({
@@ -164,8 +189,9 @@ export const createTransaction = defineChange({
       });
       return {
         currency: currencyOf(format),
-        created: changed,
+        created: made.changed,
         transaction: describe(transaction),
+        ...(made.parts.length === 0 ? {} : { parts: made.parts.map(describe) }),
       };
     });
   },

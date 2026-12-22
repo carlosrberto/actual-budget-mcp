@@ -131,6 +131,26 @@ export async function readTransaction(id: string): Promise<StoredRow | null> {
   };
 }
 
+/** The parts of a split, in the order they were given; none for any other id. */
+export async function readParts(id: string): Promise<readonly Transaction[]> {
+  const whole = await readTransaction(id);
+  if (whole === null || !whole.isSplit) return [];
+  // By `sort_order`, highest first (`customizeQuery`): the first part has 0,
+  // the next -1 (`makeSplitTransaction`).
+  const answer = await read(() =>
+    api.aqlQuery(
+      api
+        .q("transactions")
+        .filter({ parent_id: id })
+        .select(FIELDS)
+        .options({ splits: "inline" }),
+    ),
+  );
+  return rowsData(answer).map((row) =>
+    toTransaction(row, whole.transaction.notes),
+  );
+}
+
 function toTransaction(row: Row, parentNotes: unknown): Transaction {
   return {
     id: String(row.id),

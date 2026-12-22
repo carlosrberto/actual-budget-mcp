@@ -319,6 +319,35 @@ export interface NewTransaction {
   readonly amount: number;
   /** An existing payee, one to make, or none. */
   readonly payee: { readonly id: string } | { readonly newName: string } | null;
+  /** Null for a split: its parts have theirs. */
+  readonly categoryId: string | null;
+  readonly notes: string | null;
+  readonly cleared: boolean;
+  /** Makes it a split, divided in these; they add up to `amount`. */
+  readonly parts?: readonly NewPart[];
+}
+
+/** A part of a split to add; its account, day and payee are the whole's. */
+export interface NewPart {
+  /** Made from the request, as the whole's. */
+  readonly id: string;
+  /** Integer cents, as the whole's; never 0. */
+  readonly amount: number;
+  readonly categoryId: string;
+  readonly notes: string | null;
+}
+
+/** Money to move between two accounts: two transactions, linked. */
+export interface NewTransfer {
+  /** The side the money leaves, and the one it enters: made from the request. */
+  readonly fromId: string;
+  readonly toId: string;
+  readonly fromAccountId: string;
+  readonly toAccountId: string;
+  readonly date: string;
+  /** Integer cents moved: always positive. */
+  readonly amount: number;
+  /** Only between an account on budget and one off: the on-budget side's. */
   readonly categoryId: string | null;
   readonly notes: string | null;
   readonly cleared: boolean;
@@ -371,6 +400,19 @@ export interface Written {
   readonly changed: boolean;
 }
 
+/** What adding a transaction left: a split's parts too, in their order. */
+export interface Created extends Written {
+  readonly parts: readonly Transaction[];
+}
+
+/** What adding a transfer left: its two sides. */
+export interface Transferred {
+  readonly from: Transaction;
+  readonly to: Transaction;
+  /** False when a repeat found it made already: nothing was sent. */
+  readonly changed: boolean;
+}
+
 /** What an update left, and what was there before it. */
 export interface Updated extends Written {
   readonly previous: Transaction;
@@ -382,12 +424,13 @@ export interface Removed {
 }
 
 /**
- * The changes there are (decisions 0019 and 0028). Each checks what it is asked
+ * The changes there are (decisions 0019, 0028 and 0029). Each checks what it is asked
  * against the budget, sends one change, and answers only once Actual's
  * server has it (`write-unconfirmed` otherwise).
  */
 export interface BudgetChanges {
-  createTransaction(asked: NewTransaction): Promise<Written>;
+  createTransaction(asked: NewTransaction): Promise<Created>;
+  createTransfer(asked: NewTransfer): Promise<Transferred>;
   setCategory(asked: CategoryChange): Promise<Written>;
   updateTransaction(asked: TransactionUpdate): Promise<Updated>;
   deleteTransaction(asked: TransactionRemoval): Promise<Removed>;

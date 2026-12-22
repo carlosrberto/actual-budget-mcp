@@ -173,6 +173,52 @@ describe("parseToWorker, for a change", () => {
     },
   );
 
+  const PART = { id: "p", amount: -5, categoryId: "c", notes: null };
+
+  it("takes a split with all of its parts, and drops one with a part it can't read", () => {
+    const arg = { ...NEW, parts: [PART, { ...PART, notes: "x" }] };
+    expect(parseToWorker(call("createTransaction", arg))).toEqual(
+      call("createTransaction", arg),
+    );
+    for (const bad of [
+      { ...PART, amount: "5" },
+      { ...PART, categoryId: null },
+      { ...PART, id: undefined },
+      { ...PART, notes: undefined },
+      null,
+    ]) {
+      const parts = [PART, bad];
+      expect(
+        parseToWorker(call("createTransaction", { ...NEW, parts })),
+      ).toBeNull();
+    }
+    expect(
+      parseToWorker(call("createTransaction", { ...NEW, parts: "two" })),
+    ).toBeNull();
+  });
+
+  it("takes a transfer, and drops one with any field missing", () => {
+    const arg = {
+      fromId: "f",
+      toId: "t",
+      fromAccountId: "a",
+      toAccountId: "b",
+      date: "2026-12-01",
+      amount: 5,
+      categoryId: null,
+      notes: null,
+      cleared: false,
+    };
+    expect(parseToWorker(call("createTransfer", arg))).toEqual(
+      call("createTransfer", arg),
+    );
+    for (const field of Object.keys(arg)) {
+      expect(
+        parseToWorker(call("createTransfer", { ...arg, [field]: undefined })),
+      ).toBeNull();
+    }
+  });
+
   it("takes a category change", () => {
     const arg = { transactionId: "t", from: null, to: "c" };
     expect(parseToWorker(call("setCategory", arg))).toEqual(

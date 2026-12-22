@@ -4,6 +4,7 @@
 // neighbours, MCP or auth.
 
 import { createTransaction } from "./create-transaction.js";
+import { createTransfer } from "./create-transfer.js";
 import type { ChangeDeps, ChangeTool } from "./define-change.js";
 import { deleteTransaction } from "./delete-transaction.js";
 import { getBudgetMonth } from "./get-budget-month.js";
@@ -36,6 +37,7 @@ export const TOOLS: readonly Tool[] = [
 /** The tools that change the budget: only for a person whose writes are on. */
 export const CHANGE_TOOLS: readonly ChangeTool[] = [
   createTransaction,
+  createTransfer,
   updateTransactionCategory,
   updateTransaction,
   deleteTransaction,

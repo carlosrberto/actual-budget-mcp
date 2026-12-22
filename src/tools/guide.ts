@@ -16,6 +16,7 @@ export const GUIDE: readonly string[] = [
   "Balances now are `list_accounts`; what the person has and owes over time, `get_net_worth`; what is due, `list_schedules`.",
   "`list_accounts`, `list_categories` and `list_payees` give the names and ids that other tools take.",
   "Before `create_transaction`, or any other change, look up what it names with those, and a transaction that is there with `search_transactions`; then show the person what will change, and wait for their yes.",
+  "A payment is `create_transaction`, once, with `splits` if it is divided among categories; money moved between the person's own accounts is `create_transfer`, once, never two transactions.",
   "Use the narrowest tool: `update_transaction_category` for a category alone, `update_transaction` for the account, day, amount, payee or notes. Correct a transaction rather than using `delete_transaction` and `create_transaction` again: a deleted one can't be brought back.",
 ];
 

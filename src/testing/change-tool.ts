@@ -1,0 +1,148 @@
+// A tool that changes the budget, over a fake one, for unit tests: what
+// it asks the budget to change, what it answers, and what it logs. Only
+// tests import it.
+
+import { expect } from "vitest";
+import type {
+  BudgetEditor,
+  CategoryChange,
+  NewTransaction,
+  NewTransfer,
+  TransactionRemoval,
+  TransactionUpdate,
+} from "../actual/index.js";
+import type { LogEntry } from "../log/index.js";
+import { budgetAccess, editAccess } from "../tools/budget-access.js";
+import type { ChangeTool } from "../tools/define-change.js";
+import { ToolFailure } from "../tools/types.js";
+import { ACCOUNTS, GROUPS, PAYEES, USD } from "./budget.js";
+import { fakeEditor } from "./fake-reader.js";
+import { row } from "./rows.js";
+
+export const TODAY = "2026-12-22";
+export const KEY = "a-key-for-this-one";
+export const PAYEE_ID = "0b2d6c1e-6f0a-4c39-9d5e-2f6f2a3b4c5d";
+export const ROW_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+/** One such tool over a fake budget: what it asked of it, and logged. */
+export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
+  const logged: LogEntry[] = [];
+  const created: NewTransaction[] = [];
+  const categorized: CategoryChange[] = [];
+  const transferred: NewTransfer[] = [];
+  const updated: TransactionUpdate[] = [];
+  const deleted: TransactionRemoval[] = [];
+  let opened = 0;
+  const editor = fakeEditor({
+    accounts: async () => ACCOUNTS,
+    categoryGroups: async () => GROUPS,
+    payees: async () => PAYEES,
+    format: async () => USD,
+    transactions: async () => [],
+    createTransaction: async (asked) => {
+      created.push(asked);
+      const { payee, ...rest } = asked;
+      const payeeId =
+        payee === null ? null : "id" in payee ? payee.id : PAYEE_ID;
+      return {
+        transaction: row({ ...rest, payeeId }),
+        parts: [],
+        changed: true,
+      };
+    },
+    setCategory: async (asked) => {
+      categorized.push(asked);
+      return {
+        transaction: row({ id: asked.transactionId, categoryId: asked.to }),
+        changed: true,
+      };
+    },
+    createTransfer: async (asked) => {
+      transferred.push(asked);
+      const { date, notes, cleared } = asked;
+      return {
+        from: row({
+          id: asked.fromId,
+          accountId: asked.fromAccountId,
+          transferAccountId: asked.toAccountId,
+          transferId: asked.toId,
+          amount: -asked.amount,
+          date,
+          notes,
+          cleared,
+        }),
+        to: row({
+          id: asked.toId,
+          accountId: asked.toAccountId,
+          transferAccountId: asked.fromAccountId,
+          transferId: asked.fromId,
+          amount: asked.amount,
+          date,
+          notes,
+          cleared,
+        }),
+        changed: true,
+      };
+    },
+    updateTransaction: async (asked) => {
+      updated.push(asked);
+      const { payee, ...to } = asked.to;
+      const previous = row({ id: asked.transactionId, ...asked.current });
+      const payeeId =
+        payee === undefined
+          ? previous.payeeId
+          : payee === null
+            ? null
+            : "id" in payee
+              ? payee.id
+              : PAYEE_ID;
+      return {
+        previous,
+        transaction: { ...previous, ...to, payeeId },
+        changed: true,
+      };
+    },
+    deleteTransaction: async (asked) => {
+      deleted.push(asked);
+      return { previous: row({ id: asked.transactionId, ...asked.current }) };
+    },
+    ...given,
+  });
+  const source = {
+    open: () => Promise.reject(new Error("opened for reading")),
+    openToEdit: async () => {
+      opened += 1;
+      return editor;
+    },
+    dispose: () => undefined,
+  };
+  const made = tool({
+    budget: editAccess(source),
+    log: { write: (entry) => logged.push(entry) },
+  });
+  const call = async (args: Record<string, unknown>) =>
+    (await made.run(made.input.parse(args), {
+      budget: budgetAccess(source),
+      today: () => TODAY,
+    })) as Record<string, unknown>;
+  const refused = async (args: Record<string, unknown>) => {
+    const thrown = await call(args).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(thrown).toBeInstanceOf(ToolFailure);
+    return thrown as ToolFailure;
+  };
+  return {
+    call,
+    refused,
+    logged,
+    created,
+    categorized,
+    transferred,
+    updated,
+    deleted,
+    opened: () => opened,
+    accepts: (args: unknown) => made.input.safeParse(args).success,
+  };
+}

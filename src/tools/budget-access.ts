@@ -54,6 +54,7 @@ export function editAccess(source: EditableSource): EditAccess {
         return await use({
           ...viewOf(editor),
           createTransaction: (asked) => editor.createTransaction(asked),
+          createTransfer: (asked) => editor.createTransfer(asked),
           setCategory: (asked) => editor.setCategory(asked),
           updateTransaction: (asked) => editor.updateTransaction(asked),
           deleteTransaction: (asked) => editor.deleteTransaction(asked),

@@ -142,6 +142,10 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
           ? { ids: idsOf(written, makesPayee(asked.payee)) }
           : null,
       ),
+    createTransfer: (asked) =>
+      audit(asked.fromId, changes.createTransfer(asked), (made) =>
+        made.changed ? { ids: [made.from.id, made.to.id] } : null,
+      ),
     setCategory: (asked) =>
       audit(asked.transactionId, changes.setCategory(asked), (written) =>
         written.changed ? { ids: idsOf(written, false) } : null,
