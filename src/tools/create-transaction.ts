@@ -148,14 +148,13 @@ export function checkDuplicate(
   // A payee yet to be made has no transaction.
   if (asked.payee !== null && "newName" in asked.payee) return;
   const payeeId = asked.payee?.id ?? null;
-  if (
-    sameDay.some(
-      (row) => row.amount === asked.amount && row.payeeId === payeeId,
-    )
-  ) {
+  const there = sameDay.find(
+    (row) => row.amount === asked.amount && row.payeeId === payeeId,
+  );
+  if (there !== undefined) {
     throw new ToolFailure(
       "possible-duplicate",
-      "The account already has a transaction with that day, amount and payee: nothing was added. Show it to the person (search_transactions), and only if they say that this is another one, repeat with `allowDuplicate`.",
+      `The account already has a transaction with that day, amount and payee, with the id ${there.id}: nothing was added. Find it with search_transactions on that day and show it to the person: if it is a split, only its parts are listed, each with that id in \`split\`. Only if they say that this is another one, repeat with \`allowDuplicate\`.`,
     );
   }
 }

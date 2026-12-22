@@ -235,7 +235,7 @@ describe("create_transaction", () => {
   describe("a likely duplicate", () => {
     const there = (change: Partial<Transaction> = {}) => ({
       transactions: async () => [
-        row({ amount: -1250, payeeId: "p1", ...change }),
+        row({ id: "there-1", amount: -1250, payeeId: "p1", ...change }),
       ],
     });
     const again = { ...SPENT, payee: "p1" };
@@ -248,7 +248,9 @@ describe("create_transaction", () => {
           return there().transactions();
         },
       });
-      expect((await refused(again)).code).toBe("possible-duplicate");
+      const { code, message } = await refused(again);
+      expect(code).toBe("possible-duplicate");
+      expect(message).toContain("the id there-1:");
       expect(created).toEqual([]);
       expect(ranges).toEqual([
         {

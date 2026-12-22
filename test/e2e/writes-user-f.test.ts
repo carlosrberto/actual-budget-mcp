@@ -190,6 +190,13 @@ describe("create_transaction", () => {
       }),
     );
     expect(said).toContain("possible-duplicate");
+    // The id it gives leads to what search_transactions lists: the parts.
+    const parts = (await f.rows({ start: args.date, end: args.date })).filter(
+      ({ split }) => split !== undefined,
+    );
+    expect(parts).toHaveLength(2);
+    for (const { split } of parts)
+      expect(said).toContain(`the id ${split?.id}:`);
     const { created } = await f.call("create_transaction", {
       ...args,
       amount: "10",
