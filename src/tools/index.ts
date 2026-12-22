@@ -5,6 +5,7 @@
 import { budgetMonths } from "./budget-months.js";
 import { categoryTrend } from "./category-trend.js";
 import { getBudgetMonth } from "./get-budget-month.js";
+import { getSchedules } from "./get-schedules.js";
 import { listAccounts } from "./list-accounts.js";
 import { listCategories } from "./list-categories.js";
 import { listPayees } from "./list-payees.js";
@@ -18,6 +19,7 @@ export const TOOLS: readonly Tool[] = [
   getBudgetMonth,
   spendingSummary,
   searchTransactions,
+  getSchedules,
   categoryTrend,
   netWorth,
   listCategories,
