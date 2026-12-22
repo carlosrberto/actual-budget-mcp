@@ -5,7 +5,7 @@
 import { request } from "node:http";
 import { ENV, type HttpListen, httpListenFromEnv } from "../config.js";
 import { syncStderr } from "../log/stderr.js";
-import { HEALTH_PATH } from "../transport/health-path.js";
+import { HEALTH_PATH } from "../transport/paths.js";
 
 const TIMEOUT_MS = 3000;
 

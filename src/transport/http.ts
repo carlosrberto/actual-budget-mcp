@@ -58,10 +58,8 @@ import {
 } from "@modelcontextprotocol/server";
 import type { RequestHeaders } from "../auth/types.js";
 import type { Log } from "../log/index.js";
-import { HEALTH_PATH } from "./health-path.js";
+import { HEALTH_PATH, MCP_PATH } from "./paths.js";
 import { sdkLogger } from "./sdk-logger.js";
-
-export const MCP_PATH = "/mcp";
 
 /** The answer at HEALTH_PATH, to anyone. */
 const HEALTHY = { status: "ok" };

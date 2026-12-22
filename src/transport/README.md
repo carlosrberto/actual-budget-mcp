@@ -51,7 +51,7 @@ flowchart TD
   ([decision 0017](../../docs/decisions/0017-origins-have-their-own-setting.md)).
 - The path: anything but `/mcp` is a 404, the one refusal not logged,
   unless it is a `GET` of a document the auth mode publishes, or of
-  `/health` (`health-path.ts`), which says only that the server answers.
+  `/health` (`paths.ts`), which says only that the server answers.
 - `access`: 401 with the mode's challenge for no good credential, 403
   for someone not allowed, 503 when it can't tell.
 - The token is then removed from the request, and a body that declares

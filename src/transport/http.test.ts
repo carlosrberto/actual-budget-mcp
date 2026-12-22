@@ -16,7 +16,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import type { RequestHeaders } from "../auth/types.js";
 import { type LogEntry, silentLog } from "../log/index.js";
-import { HEALTH_PATH } from "./health-path.js";
 import {
   type Access,
   createHttpHandler,
@@ -28,6 +27,7 @@ import {
   type McpHttpHandler,
   serveOverHttp,
 } from "./http.js";
+import { HEALTH_PATH } from "./paths.js";
 
 const open: HttpServerHandle[] = [];
 afterEach(async () => {
