@@ -88,7 +88,10 @@ and `local.ts` checks the same again.
 `copies.ts` makes each open's private temporary directory (owner-only,
 a fixed prefix, a marker naming the process) and sweeps the ones a
 killed run left: only directories it can prove it made, whose process
-is gone. `BudgetSource.dispose()` removes the copy at once, even
+is gone. A removal tries again, for up to a second, while a write the library
+had under way lands in the directory, and takes the marker last: a copy it
+could not remove is still the sweep's, which logs one it can't remove either,
+with the system's code. `BudgetSource.dispose()` removes the copy at once, even
 mid-read, for a process about to exit on a signal or a crash.
 
 `local.ts` implements it in the current process with

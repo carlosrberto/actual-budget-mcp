@@ -3,8 +3,18 @@
 // principal that matches no one) logs why, without a value, and makes no
 // worker; a failed startup check logs why and serves nothing.
 
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
+import { makeCopyDir } from "./actual/copies.js";
 import {
   type ConfigFiles,
   ENV,
@@ -20,6 +30,7 @@ import {
   type LaunchHttpDeps,
   launch,
   launchHttp,
+  sweepCopies,
 } from "./main.js";
 import type { PeopleList } from "./principals/directory.js";
 import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
@@ -452,5 +463,32 @@ describe("launchHttp", () => {
         message: expect.stringContaining(ENV.httpPort),
       }),
     ]);
+  });
+});
+
+describe("sweepCopies", () => {
+  it("logs a copy that stays, with a code and no path", () => {
+    const root = mkdtempSync(join(tmpdir(), "main-test-"));
+    const budget = join(makeCopyDir(root, 999_999_99), "Invented-Budget");
+    mkdirSync(budget);
+    writeFileSync(join(budget, "db.sqlite"), "copy");
+    chmodSync(budget, 0o500);
+    const logged: LogEntry[] = [];
+    try {
+      expect(sweepCopies(root, { write: (e) => logged.push(e) })).toBe(0);
+    } finally {
+      chmodSync(budget, 0o700);
+      rmSync(root, { recursive: true });
+    }
+    expect(logged).toEqual([
+      {
+        level: "error",
+        event: "sweep",
+        outcome: "failed",
+        code: expect.stringMatching(/^E[A-Z]+$/),
+        message: expect.any(String),
+      },
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/main-test-|Invented/);
   });
 });

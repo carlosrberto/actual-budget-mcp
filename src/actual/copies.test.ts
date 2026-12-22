@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   COPY_PREFIX,
@@ -35,6 +36,8 @@ afterEach(() => {
 
 const DEAD = 999_999_99;
 const gone = () => false;
+/** Which one differs: macOS's `rmSync` says ENOTEMPTY for what it may not remove. */
+const SYSTEM_CODE = /^E[A-Z]+$/;
 
 describe("makeCopyDir", () => {
   it("makes an owner-only directory with the prefix, marked with the pid", () => {
@@ -47,7 +50,82 @@ describe("makeCopyDir", () => {
   });
 });
 
+/**
+ * Keeps writing files into `dir` from another thread for a while, as a
+ * write of Actual's library goes on in the thread pool while the main
+ * thread removes the copy; resolves once it writes.
+ */
+async function writingInto(dir: string): Promise<Worker> {
+  const writer = new Worker(
+    `const { parentPort, workerData: dir } = require("node:worker_threads");
+     const { writeFileSync } = require("node:fs");
+     const until = Date.now() + 100;
+     for (let i = 0; Date.now() < until; i += 1) {
+       try { writeFileSync(dir + "/metadata.json." + (i % 50), "late"); } catch {}
+       if (i === 50) parentPort.postMessage("writing");
+     }`,
+    { eval: true, workerData: dir },
+  );
+  await new Promise((resolve) => writer.once("message", resolve));
+  return writer;
+}
+
+/** A copy, of a dead process, with a file nobody may remove. */
+function stuckCopy(): { dir: string; free: () => void } {
+  const dir = makeCopyDir(root, DEAD);
+  const budget = join(dir, "budget");
+  mkdirSync(budget);
+  writeFileSync(join(budget, "db.sqlite"), "copy");
+  chmodSync(budget, 0o500);
+  return { dir, free: () => chmodSync(budget, 0o700) };
+}
+
+describe("removeCopyDir", () => {
+  it("leaves nothing behind when writes land while it removes", async () => {
+    // Several, as one could miss the moment.
+    for (let round = 0; round < 5; round += 1) {
+      const dir = makeCopyDir(root);
+      const budget = join(dir, "budget");
+      mkdirSync(budget);
+      const writer = await writingInto(budget);
+      const ended = new Promise((resolve) => writer.once("exit", resolve));
+      const code = removeCopyDir(dir);
+      await ended;
+      expect(readdirSync(root)).toEqual([]);
+      expect(code).toBeNull();
+    }
+  });
+
+  it("says why it could not, and leaves the marker for a sweep", () => {
+    const { dir, free } = stuckCopy();
+    try {
+      expect(removeCopyDir(dir)).toMatch(SYSTEM_CODE);
+      expect(readdirSync(dir)).toContain(OWNER_MARKER);
+    } finally {
+      free();
+    }
+    expect(sweepStaleCopies(root, { runs: gone })).toBe(1);
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it("has nothing to do for one that is gone", () => {
+    expect(removeCopyDir(join(root, "missing"))).toBeNull();
+  });
+});
+
 describe("sweepStaleCopies", () => {
+  it("tells the code of a copy it could not remove, and doesn't count it", () => {
+    const { free } = stuckCopy();
+    const codes: string[] = [];
+    try {
+      const onLeft = (code: string) => codes.push(code);
+      expect(sweepStaleCopies(root, { runs: gone, onLeft })).toBe(0);
+    } finally {
+      free();
+    }
+    expect(codes).toEqual([expect.stringMatching(SYSTEM_CODE)]);
+  });
+
   it("removes a copy whose maker is gone, with what is inside it", () => {
     const dir = makeCopyDir(root, DEAD);
     mkdirSync(join(dir, "budget"));

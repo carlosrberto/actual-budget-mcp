@@ -9,7 +9,8 @@
  * - `start`, `stop`: the server's life (`start` also warns about the
  *   configuration, and says why the startup check failed);
  * - `crash`: an unexpected error;
- * - `sweep`: stale budget copies removed at start;
+ * - `sweep`: stale budget copies removed, at start or after a worker's
+ *   end, or one that could not be (`failed`, with the system's code);
  * - `write`: a change to a budget, confirmed by Actual (`ok`) or not
  *   known to be saved (`failed`), and the ids of what it touched;
  * - `tool`: one tool call; `sdk`: an MCP SDK warning;

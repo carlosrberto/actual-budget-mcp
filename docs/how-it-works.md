@@ -108,6 +108,11 @@ sequenceDiagram
 - **A worker that crashes or is killed fails only its own read.** Its
   copy is swept before anyone hears that it failed, and the next question
   starts a new one.
+- **A copy goes with its worker.** A write Actual's library still had under
+  way can hold up the removal: the worker tries again, for up to a second,
+  and what it can't remove the main process sweeps once the worker is gone.
+  One that stays even so is an error in the log, with the system's code, and
+  is tried again at each sweep.
 - **A read writes nothing to your budget.** Opening one with Actual's
   library normally can (it posts scheduled payments that are due); the
   adapter prevents it
