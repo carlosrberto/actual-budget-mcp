@@ -15,6 +15,7 @@ import {
 } from "../harness/oidc-providers.js";
 import { tempRoot } from "./helpers.js";
 import { type PageServer, startPageServer } from "./page.js";
+import { itEnrollsPeople } from "./page-enroll.js";
 import { itSignsPeopleIn } from "./page-sign-in.js";
 
 let page: PageServer;
@@ -38,4 +39,5 @@ afterAll(() => cleanup.stop(), CONTAINER_HOOK_MS);
 
 describe("the page, signed in to at Keycloak", () => {
   itSignsPeopleIn(() => page);
+  itEnrollsPeople(() => page, [PAGE_CLIENT_SECRET]);
 });
