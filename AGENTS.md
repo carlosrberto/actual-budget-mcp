@@ -85,6 +85,13 @@ decision record first:
   commit messages say what this server must do and why, in terms of
   Actual's behaviour ("a split child updated without its amount becomes
   0"), and cite Actual's source and docs as the reference.
+- **Docs say how things work now, not how they used to.** A doc,
+  README, comment or diagram describes the current behaviour: no before
+  and after, no "used to", no story of how it got here. When a change
+  replaces something, rewrite the pages that describe it instead of
+  adding a note about the old way. What changed and why goes in a
+  decision record and the commit message; decision records are history
+  by design.
 - **Never print a secret** while working: not an env file, not a
   credential, not a token. Check one with a length or a hash.
 - **Plans and decisions.** Work that is designed but not built is a
