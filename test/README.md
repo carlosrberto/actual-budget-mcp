@@ -82,6 +82,10 @@ runs the unit tests only, without Docker.
   refused from the next request on.
 - `e2e/list-budgets.test.ts` asks real workers which budgets a key opens,
   with keys it makes and revokes in the server's own session.
+- `e2e/page-*.test.ts` run it with the page on (`e2e/page.ts`), and use the
+  page with a played browser (`e2e/browser.ts`), whose cookies and headers
+  are a real one's. The server is `localhost` and the provider `127.0.0.1`:
+  two sites to a browser.
 - `e2e/mcp-oidc-*.test.ts` run it in the `oidc` mode (`e2e/oidc.ts`).
   With Dex and with Keycloak (`harness/oidc-providers.ts`, their images
   pinned by digest) people sign in as they would: the SDK's client is

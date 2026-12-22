@@ -1,0 +1,43 @@
+// The page where people enroll, with Dex: the page's client is a public
+// one, and who may is by their verified address. A person is known by the
+// id inside `federated_claims`, as at `/mcp`.
+
+import { afterAll, beforeAll, describe } from "vitest";
+import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
+import { ENROLL_ENV } from "../../src/enrollment/variables.js";
+import { createCleanup } from "../harness/cleanup.js";
+import {
+  CLIENT_ID,
+  CONTAINER_HOOK_MS,
+  emailOf,
+  startDex,
+} from "../harness/oidc-providers.js";
+import { freePort } from "./http.js";
+import { type PageServer, startPageServer } from "./page.js";
+import { itSignsPeopleIn } from "./page-sign-in.js";
+
+let page: PageServer;
+const cleanup = createCleanup();
+
+beforeAll(async () => {
+  const port = await freePort();
+  page = await startPageServer(
+    cleanup,
+    ({ callback }) => startDex(port, callback),
+    () => ({
+      [OIDC_ENV.oidcAudience]: CLIENT_ID,
+      [OIDC_ENV.oidcClaim]: "/federated_claims/user_id",
+      [OIDC_ENV.oidcScopes]: "openid federated:id",
+      [ENROLL_ENV.scopes]: "openid profile email federated:id",
+      [ENROLL_ENV.claim]: "email",
+      [ENROLL_ENV.allowed]: `${emailOf("user-a")}, ${emailOf("user-b")}`,
+      [ENROLL_ENV.admins]: emailOf("admin-d"),
+    }),
+  );
+}, CONTAINER_HOOK_MS);
+
+afterAll(() => cleanup.stop(), CONTAINER_HOOK_MS);
+
+describe("the page, signed in to at Dex", () => {
+  itSignsPeopleIn(() => page);
+});
