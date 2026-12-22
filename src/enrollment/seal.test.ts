@@ -43,6 +43,19 @@ describe("a sealed credential", () => {
     expect(one.keyId).toBe(OLD.id);
   });
 
+  // The format, whole: a row sealed by one release opens in the next. The
+  // bytes were made apart from this code, with node:crypto and the text of
+  // the additional data written out, the format's number first.
+  it("is these bytes, for this key, nonce and row", () => {
+    const fixed = createSealer([OLD], (size) => Buffer.alloc(size, 2));
+    const bytes = Buffer.from(
+      "AgICAgICAgICAgICfPSoOSMcpITx9p6pP9O3087quIGd1OMFuOPNkB2CVlNVGnBUHxbTmy5BPLn-VC8MxQe69Z14tEi9Jt3GBlBt-hWX4pXJuHlKDL-pr_YIJc2RUXHl-zQKb14",
+      "base64url",
+    );
+    expect(Buffer.from(fixed.seal(TO, CREDENTIAL).bytes)).toEqual(bytes);
+    expect(fixed.open(TO, { keyId: OLD.id, bytes })).toEqual(CREDENTIAL);
+  });
+
   it.each([
     ["id", { id: "u-fedcba9876543210" }],
     ["issuer", { issuer: "https://id.example.test/" }],
