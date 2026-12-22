@@ -93,6 +93,7 @@ function launchDeps(failure: CheckFailure | null) {
       return { close: async () => undefined };
     },
     clock: () => now,
+    now: () => new Date(2026, 11, 15),
     check: async (checking) => {
       expect(checking).toBe(source);
       checked += 1;
@@ -310,6 +311,7 @@ describe("launchHttp", () => {
         log: { write: (entry) => logged.push(entry) },
         version: "0.0.0",
         clock: () => 0,
+        now: () => new Date(2026, 11, 15),
         auth: {
           authenticator: {
             authenticate: async () => ({

@@ -142,6 +142,8 @@ export interface LaunchDeps {
   readonly version: string;
   readonly serve: typeof serveOverStdio;
   readonly clock: () => number;
+  /** The time it is, for the tools' "today". */
+  readonly now: () => Date;
   /** The startup check: `checkBudget` with the configured limit in production. */
   readonly check: (source: BudgetSource) => ReturnType<typeof checkBudget>;
 }
@@ -181,11 +183,11 @@ export async function launch(
 /** Makes MCP servers whose tools reach one budget source, and no other. */
 function serverFactory(
   source: BudgetSource,
-  deps: Pick<LaunchDeps, "log" | "version" | "clock">,
+  deps: Pick<LaunchDeps, "log" | "version" | "clock" | "now">,
 ) {
   const context = {
     budget: budgetAccess(source),
-    today: () => dayOf(new Date()),
+    today: () => dayOf(deps.now()),
   };
   return () =>
     createMcpServer({
@@ -202,6 +204,7 @@ export interface LaunchHttpDeps {
   readonly log: Log;
   readonly version: string;
   readonly clock: () => number;
+  readonly now: () => Date;
   readonly auth: HttpAuth;
   readonly serve: typeof serveOverHttp;
 }
@@ -364,7 +367,11 @@ export async function main(): Promise<void> {
   process.on("uncaughtException", onCrash);
   process.on("unhandledRejection", onCrash);
 
-  const common = { version: packageVersion(), clock: () => performance.now() };
+  const common = {
+    version: packageVersion(),
+    clock: () => performance.now(),
+    now: () => new Date(),
+  };
   if (configured.transport === "http") {
     started = await launchHttp(configured, {
       ...common,
