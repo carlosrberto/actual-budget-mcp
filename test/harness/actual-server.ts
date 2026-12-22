@@ -123,6 +123,26 @@ export async function createApiKey(
   return data.key;
 }
 
+/** Revokes the keys of that name (`GET /api-keys`, `DELETE /api-keys/:id`). */
+export async function revokeApiKey(
+  serverUrl: string,
+  token: string,
+  name: string,
+): Promise<void> {
+  const headers = { "x-actual-token": token };
+  const answer = await fetch(`${serverUrl}/api-keys`, { headers });
+  const { data } = (await answer.json()) as {
+    data: readonly { id: string; name: string }[];
+  };
+  const named = data.filter((key) => key.name === name);
+  if (named.length === 0) throw new Error("No API key has that name");
+  for (const { id } of named) {
+    const url = `${serverUrl}/api-keys/${id}`;
+    const { status } = await fetch(url, { method: "DELETE", headers });
+    if (status !== 200) throw new Error(`Revoking a key answered ${status}`);
+  }
+}
+
 /** What the server stores for one budget, to see whether anything wrote to it. */
 export interface StoredBudget {
   /** Rows in the budget's sync message table. */

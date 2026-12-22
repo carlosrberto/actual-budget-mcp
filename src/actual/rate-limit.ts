@@ -12,6 +12,8 @@
 // `/health` is behind it like every route, needs no credential, and
 // answers 200 otherwise: this asks there and sends nothing else.
 
+import { ActualError } from "./errors.js";
+
 export interface RateLimited {
   /** The server's Retry-After, in whole seconds, when it gave one. */
   readonly retryAfterSeconds?: number;
@@ -36,4 +38,32 @@ export async function rateLimitOf(
   } catch {
     return null;
   }
+}
+
+/**
+ * The failures a rate limit hides behind: for
+ * these, the server is asked whether it is refusing this address.
+ */
+const MAYBE_RATE_LIMITED: ReadonlySet<string> = new Set([
+  "network-failure",
+  "budget-not-found",
+  "actual-error",
+]);
+
+/** The same failure, or `rate-limited` when that is what it was. */
+export async function withRateLimit(
+  error: ActualError,
+  serverUrl: string,
+): Promise<ActualError> {
+  if (!MAYBE_RATE_LIMITED.has(error.code)) return error;
+  const limited = await rateLimitOf(serverUrl);
+  if (limited === null) return error;
+  return new ActualError("rate-limited", {
+    actualCode: "too-many-requests",
+    ...(limited.retryAfterSeconds === undefined
+      ? {}
+      : {
+          reason: `It asks to wait ${limited.retryAfterSeconds} seconds.`,
+        }),
+  });
 }

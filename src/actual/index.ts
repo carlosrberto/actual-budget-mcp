@@ -14,6 +14,7 @@ export {
 export { COPY_PREFIX, sweepStaleCopies } from "./copies.js";
 export { ActualError, type ActualErrorCode } from "./errors.js";
 export { budgetFormatFromPrefs, formatAmount } from "./format.js";
+export { createBudgetList } from "./list-budgets.js";
 export { createLocalBudgetSource, type LocalSourceOptions } from "./local.js";
 export type {
   Account,
@@ -23,6 +24,7 @@ export type {
   BudgetChanges,
   BudgetEditor,
   BudgetFormat,
+  BudgetList,
   BudgetMonth,
   BudgetMonthAmounts,
   BudgetMonthCategory,
@@ -34,6 +36,8 @@ export type {
   CategoryGroup,
   EditableSource,
   EnvelopeMonth,
+  KeyConnection,
+  ListedBudget,
   NewTransaction,
   NumberFormat,
   Payee,

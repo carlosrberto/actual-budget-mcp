@@ -6,7 +6,8 @@
 //
 // main → worker: `init` once, with the person's spec, then `call`s, one
 // at a time. worker → main: `ready` or `init-failed`, then one `result`
-// or `error` per call, by id.
+// or `error` per call, by id. Or one question instead, before anyone has a
+// budget: main → worker `list-budgets`, worker → main `budgets`.
 //
 // An error crosses as its code, Actual's code and the adapter's fixed
 // reason (ActualError), never as an exception's text, which may name a
@@ -21,6 +22,7 @@ import type {
   BudgetChanges,
   BudgetReader,
   CategoryChange,
+  ListedBudget,
   NewTransaction,
   TransactionRange,
 } from "../actual/types.js";
@@ -40,6 +42,9 @@ export interface WorkerSpec {
    */
   readonly writes?: true;
 }
+
+/** What a worker needs to say which budgets a key opens. */
+export type ListSpec = Pick<WorkerSpec, "serverUrl" | "apiKey" | "tempRoot">;
 
 /** BudgetReader's reads: everything but `close`. */
 export type ReadMethod = Exclude<keyof BudgetReader, "close">;
@@ -102,6 +107,8 @@ export type Method = "open" | "close" | ReadMethod | ChangeMethod;
 
 export type ToWorker =
   | { readonly type: "init"; readonly spec: WorkerSpec }
+  /** Instead of `init`: answered with `budgets` or `init-failed`. */
+  | { readonly type: "list-budgets"; readonly spec: ListSpec }
   | {
       readonly type: "call";
       readonly id: number;
@@ -119,6 +126,7 @@ export interface WireError {
 export type FromWorker =
   | { readonly type: "ready" }
   | { readonly type: "init-failed"; readonly error: WireError }
+  | { readonly type: "budgets"; readonly budgets: readonly ListedBudget[] }
   | { readonly type: "result"; readonly id: number; readonly value: unknown }
   | { readonly type: "error"; readonly id: number; readonly error: WireError };
 
@@ -178,6 +186,12 @@ export function parseFromWorker(message: unknown): FromWorker | null {
       const error = wireErrorOf(message.error);
       return error === null ? null : { type: "init-failed", error };
     }
+    case "budgets": {
+      const { budgets } = message;
+      return Array.isArray(budgets) && budgets.every(isListedBudget)
+        ? { type: "budgets", budgets }
+        : null;
+    }
     case "result":
       return isId(message.id)
         ? { type: "result", id: message.id, value: message.value }
@@ -202,6 +216,26 @@ function secretRefOf(value: unknown): SecretRef | null {
     return { value: value.value };
   }
   return null;
+}
+
+function isListedBudget(value: unknown): value is ListedBudget {
+  return (
+    isRecord(value) &&
+    typeof value.syncId === "string" &&
+    typeof value.name === "string" &&
+    typeof value.encrypted === "boolean"
+  );
+}
+
+function listSpecOf(value: unknown): ListSpec | null {
+  if (!isRecord(value)) return null;
+  const { serverUrl, tempRoot } = value;
+  const apiKey = secretRefOf(value.apiKey);
+  return typeof serverUrl === "string" &&
+    typeof tempRoot === "string" &&
+    apiKey !== null
+    ? { serverUrl, tempRoot, apiKey }
+    : null;
 }
 
 function specOf(value: unknown): WorkerSpec | null {
@@ -300,6 +334,10 @@ export function parseToWorker(message: unknown): ToWorker | null {
   if (message.type === "init") {
     const spec = specOf(message.spec);
     return spec === null ? null : { type: "init", spec };
+  }
+  if (message.type === "list-budgets") {
+    const spec = listSpecOf(message.spec);
+    return spec === null ? null : { type: "list-budgets", spec };
   }
   if (message.type !== "call" || !isId(message.id)) return null;
   const { id, method } = message;

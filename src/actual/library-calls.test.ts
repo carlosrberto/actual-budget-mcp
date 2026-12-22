@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-/** Opening and closing a budget, and signing out of it: local.ts only. */
+/** Opening and closing a budget, and signing out of it: local.ts's. */
 const LIFECYCLE = ["init", "downloadBudget"];
 const READS = [
   "aqlQuery",
@@ -29,6 +29,11 @@ const ALLOWED: Readonly<
   "local.ts": {
     calls: LIFECYCLE,
     messages: ["close-budget", "save-prefs", "subscribe-set-token"],
+  },
+  // Which budgets a key opens, with none open.
+  "list-budgets.ts": {
+    calls: ["init"],
+    messages: ["get-remote-files", "subscribe-set-token"],
   },
   // The two modules of a change (decision 0019): one makes it in the
   // copy, the other lets it leave. Reached only through `openToEdit`.

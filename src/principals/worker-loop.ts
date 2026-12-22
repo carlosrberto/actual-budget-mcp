@@ -14,6 +14,9 @@
 // on, is never called here. A failed open ends the worker the same way,
 // once its error has left.
 //
+// Or a worker is asked, instead of `init`, which budgets a key opens: it
+// answers and ends, and never opens one.
+//
 // A change is taken only by a worker started for one (its spec says so,
 // decision 0019). Any other opens the budget for reading, and refuses a
 // change.
@@ -22,13 +25,16 @@ import { ActualError } from "../actual/errors.js";
 import type {
   ActualConnection,
   BudgetEditor,
+  BudgetList,
   BudgetReader,
   EditableSource,
+  KeyConnection,
 } from "../actual/types.js";
 import type { SecretRef } from "./map.js";
 import {
   type FromWorker,
   isChangeMethod,
+  type ListSpec,
   parseToWorker,
   type ToWorker,
   toWire,
@@ -48,6 +54,7 @@ export interface WorkerLoopDeps {
     tempRoot: string,
     writes: boolean,
   ): EditableSource;
+  makeList(connection: KeyConnection, tempRoot: string): BudgetList;
 }
 
 export interface WorkerLoop {
@@ -104,6 +111,7 @@ function connectionOf(
 
 export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
   let source: EditableSource | undefined;
+  let budgets: BudgetList | undefined;
   let writes = false;
   let reader: BudgetReader | BudgetEditor | undefined;
   let queue: Promise<void> = Promise.resolve();
@@ -139,9 +147,30 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
     return run.call(reader, message.arg);
   };
 
+  /** One question, one answer, and the worker ends. */
+  const listBudgets = async (spec: ListSpec): Promise<void> => {
+    let answer: FromWorker;
+    try {
+      const key = secretOf(spec.apiKey, "api key", deps.readFile);
+      budgets = deps.makeList(
+        { serverUrl: spec.serverUrl, credential: { kind: "api-key", key } },
+        spec.tempRoot,
+      );
+      answer = { type: "budgets", budgets: await budgets.list() };
+    } catch (thrown) {
+      answer = { type: "init-failed", error: toWire(thrown) };
+    }
+    finished = true;
+    deps.send(answer, deps.finish);
+  };
+
   const handleOne = async (raw: unknown): Promise<void> => {
     const message = parseToWorker(raw);
     if (message === null || finished) return;
+    if (message.type === "list-budgets") {
+      if (source === undefined) await listBudgets(message.spec);
+      return;
+    }
     if (message.type === "init") {
       if (source !== undefined) return;
       try {
@@ -187,6 +216,7 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
     },
     dispose() {
       source?.dispose();
+      budgets?.dispose();
     },
   };
 }

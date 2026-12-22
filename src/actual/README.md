@@ -37,6 +37,9 @@ types, none of which loads the library.
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
   A new change is a method there, its checks in `write-rules.ts`, and one
   line in the wire's table.
+- `BudgetList`: the budgets one API key opens, before any is chosen
+  (`list-budgets.ts`): their sync ids, names, and which are encrypted. A key
+  the server refuses is a failure, never an empty list.
 - `ActualError`: every failure, with a `code` and a fixed message.
   Three codes are a worker-backed source's (`credential-unreadable`,
   `worker-failed`, `timeout`), so the tools see one kind of error.

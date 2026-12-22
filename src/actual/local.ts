@@ -87,8 +87,9 @@ import { dayOf } from "./days.js";
 import { deliverChange } from "./deliver-change.js";
 import { ActualError, toOpenError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
+import { claimProcess } from "./process-claim.js";
 import { integerData, read, readPrefs } from "./query.js";
-import { rateLimitOf } from "./rate-limit.js";
+import { withRateLimit } from "./rate-limit.js";
 import { readSchedules } from "./schedules.js";
 import { readTransactions } from "./transactions.js";
 import type {
@@ -121,13 +122,6 @@ export interface LocalSourceOptions {
 }
 
 /**
- * Whether a source was already made in this process. Actual's library
- * keeps its state per process, so a process serves one connection for
- * its whole life: a second person's credential would share that state.
- */
-let claimed = false;
-
-/**
  * Makes the budget source for one connection. Only one per process,
  * ever: a second call throws `process-claimed`, even after the first
  * one's reader was closed.
@@ -137,8 +131,7 @@ export function createLocalBudgetSource(
   options: LocalSourceOptions = {},
 ): EditableSource {
   const checked = checkConnection(connection);
-  if (claimed) throw new ActualError("process-claimed");
-  claimed = true;
+  claimProcess();
   return new LocalBudgetSource(
     checked,
     options.tempRoot ?? tmpdir(),
@@ -271,33 +264,6 @@ class LocalBudgetSource implements EditableSource {
       throw error;
     }
   }
-}
-
-/**
- * The failures a rate limit hides behind (see rate-limit.ts): for
- * these, the server is asked whether it is refusing this address.
- */
-const MAYBE_RATE_LIMITED: ReadonlySet<string> = new Set([
-  "network-failure",
-  "budget-not-found",
-  "actual-error",
-]);
-
-async function withRateLimit(
-  error: ActualError,
-  serverUrl: string,
-): Promise<ActualError> {
-  if (!MAYBE_RATE_LIMITED.has(error.code)) return error;
-  const limited = await rateLimitOf(serverUrl);
-  if (limited === null) return error;
-  return new ActualError("rate-limited", {
-    actualCode: "too-many-requests",
-    ...(limited.retryAfterSeconds === undefined
-      ? {}
-      : {
-          reason: `It asks to wait ${limited.retryAfterSeconds} seconds.`,
-        }),
-  });
 }
 
 /** Waits for every write in `writes`, then forgets them; never throws. */

@@ -80,6 +80,8 @@ runs the unit tests only, without Docker.
 - `e2e/enrolled.test.ts` runs it with the page's database, whose rows the
   test writes beside the server (`e2e/enrolled.ts`): each is served or
   refused from the next request on.
+- `e2e/list-budgets.test.ts` asks real workers which budgets a key opens,
+  with keys it makes and revokes in the server's own session.
 - `e2e/mcp-oidc-*.test.ts` run it in the `oidc` mode (`e2e/oidc.ts`).
   With Dex and with Keycloak (`harness/oidc-providers.ts`, their images
   pinned by digest) people sign in as they would: the SDK's client is

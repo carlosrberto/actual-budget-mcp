@@ -37,6 +37,9 @@ Knows nothing of MCP or auth; never loads Actual's library.
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)):
   refused before any worker when writes are off, and its worker is the
   only one told `writes`. A change cut short is `write-unconfirmed`.
+- `budget-lister.ts`: asks which budgets a key opens, for the page where
+  people enroll, in a worker that does only that: the key is nobody's yet,
+  so no person's source is involved.
 - `turns.ts`: one person's line of reads, plain logic over timers:
   one holds the turn; only the head of the line is timed, against that
   holder (`timeout`); a full line refuses at once (`busy`).

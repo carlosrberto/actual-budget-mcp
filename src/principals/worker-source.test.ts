@@ -80,6 +80,9 @@ class FakeWorker implements WorkerHandle {
     readFile: () => {
       throw new Error("no files here");
     },
+    makeList: () => {
+      throw new Error("no list here");
+    },
     makeSource: (): EditableSource => ({
       openToEdit: async () =>
         fakeEditor({

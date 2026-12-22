@@ -240,6 +240,9 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
           end(running, "init-failed");
           readyOutcome.reject(fromWire(message.error));
           return;
+        case "budgets":
+          // Never asked of a worker with a person.
+          return;
         default: {
           const waiting = running.pending.get(message.id);
           if (waiting === undefined) return;

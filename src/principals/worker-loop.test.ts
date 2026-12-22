@@ -8,6 +8,7 @@ import type {
   ActualConnection,
   BudgetReader,
   EditableSource,
+  KeyConnection,
 } from "../actual/types.js";
 import { fakeEditor, fakeReader } from "../testing/fake-reader.js";
 import { row } from "../testing/rows.js";
@@ -43,8 +44,9 @@ function readerLogging(events: string[]): BudgetReader {
 
 function setup(
   files: Record<string, string> = {},
-  options: { openFails?: boolean } = {},
+  options: { openFails?: boolean; listFails?: boolean } = {},
 ) {
+  const asked: { connection: KeyConnection; tempRoot: string }[] = [];
   const mayWrite: boolean[] = [];
   const sent: FromWorker[] = [];
   const events: string[] = [];
@@ -61,6 +63,18 @@ function setup(
       const text = files[path];
       if (text === undefined) throw new Error(`ENOENT: ${path}`);
       return text;
+    },
+    makeList: (connection, tempRoot) => {
+      asked.push({ connection, tempRoot });
+      return {
+        list: async () => {
+          if (options.listFails) throw new ActualError("auth-failed");
+          return [HOME];
+        },
+        dispose: () => {
+          disposed += 1;
+        },
+      };
     },
     makeSource: (connection, tempRoot, writes): EditableSource => {
       made.push({ connection, tempRoot });
@@ -86,7 +100,15 @@ function setup(
       };
     },
   });
-  return { loop, sent, events, made, mayWrite, disposed: () => disposed };
+  return {
+    loop,
+    sent,
+    events,
+    made,
+    asked,
+    mayWrite,
+    disposed: () => disposed,
+  };
 }
 
 const SPEC: WorkerSpec = {
@@ -96,6 +118,61 @@ const SPEC: WorkerSpec = {
   encryptionPassword: { file: "/s/password" },
   tempRoot: "/tmp/root",
 };
+
+const HOME = { syncId: "sync-home", name: "Home", encrypted: false };
+
+describe("which budgets a key opens", () => {
+  const LIST = {
+    type: "list-budgets",
+    spec: {
+      serverUrl: SPEC.serverUrl,
+      apiKey: { value: KEY },
+      tempRoot: "/tmp/root",
+    },
+  };
+
+  it("is answered once, and the worker ends", async () => {
+    const { loop, sent, events, asked, made } = setup();
+    await loop.handle(LIST);
+    await loop.handle(LIST);
+    await loop.handle({ type: "init", spec: SPEC });
+    expect(sent).toEqual([{ type: "budgets", budgets: [HOME] }]);
+    expect(events).toEqual(["sent budgets", "finish"]);
+    expect(made).toEqual([]);
+    expect(asked).toEqual([
+      {
+        connection: {
+          serverUrl: SPEC.serverUrl,
+          credential: { kind: "api-key", key: KEY },
+        },
+        tempRoot: "/tmp/root",
+      },
+    ]);
+  });
+
+  it("fails as a code, and the worker ends", async () => {
+    const { loop, sent, events } = setup({}, { listFails: true });
+    await loop.handle(LIST);
+    expect(sent).toEqual([
+      { type: "init-failed", error: { code: "auth-failed" } },
+    ]);
+    expect(events).toEqual(["sent init-failed", "finish"]);
+  });
+
+  it("isn't asked of a worker that has a person", async () => {
+    const { loop, asked } = setup({ "/s/key": KEY, "/s/password": "p" });
+    await loop.handle({ type: "init", spec: SPEC });
+    await loop.handle(LIST);
+    expect(asked).toEqual([]);
+  });
+
+  it("leaves nothing on disk when the process exits meanwhile", async () => {
+    const { loop, disposed } = setup();
+    await loop.handle(LIST);
+    loop.dispose();
+    expect(disposed()).toBe(1);
+  });
+});
 
 describe("init", () => {
   it("reads the secrets from their files and makes the source with them", async () => {
@@ -154,6 +231,9 @@ describe("init", () => {
       send: (message) => sent.push(message),
       finish: () => undefined,
       readFile: () => "not-a-key",
+      makeList: () => {
+        throw new Error("no list here");
+      },
       makeSource: () => {
         throw new ActualError("invalid-connection", { reason: "Not a key." });
       },

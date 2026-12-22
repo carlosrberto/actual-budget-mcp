@@ -13,7 +13,7 @@
 // (decision 0009), since the library's text can name a path.
 
 import { readFileSync } from "node:fs";
-import { createLocalBudgetSource } from "./actual/index.js";
+import { createBudgetList, createLocalBudgetSource } from "./actual/index.js";
 import type { FromWorker } from "./principals/protocol.js";
 import { createWorkerLoop } from "./principals/worker-loop.js";
 
@@ -33,6 +33,8 @@ const loop = createWorkerLoop({
   readFile: (path) => readFileSync(path, "utf8"),
   makeSource: (connection, tempRoot, writes) =>
     createLocalBudgetSource(connection, { tempRoot, writes }),
+  makeList: (connection, tempRoot) =>
+    createBudgetList(connection, { tempRoot }),
 });
 
 let exiting = false;

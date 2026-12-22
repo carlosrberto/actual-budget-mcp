@@ -19,11 +19,31 @@ export interface ActualCredential {
   readonly key: string;
 }
 
-/** Where one person's budget is and how to reach it. */
-export interface ActualConnection {
+/** A credential and its server, before any budget is chosen. */
+export interface KeyConnection {
   /** The Actual server's base URL, `http:` or `https:`, no user info. */
   readonly serverUrl: string;
   readonly credential: ActualCredential;
+}
+
+/** A budget a credential opens, as the server lists it. */
+export interface ListedBudget {
+  readonly syncId: string;
+  /** As its owner named it; may be empty. */
+  readonly name: string;
+  /** Whether it needs an encryption password too. */
+  readonly encrypted: boolean;
+}
+
+/** The budgets one credential opens, asked for once. */
+export interface BudgetList {
+  list(): Promise<readonly ListedBudget[]>;
+  /** Removes what it has on disk at once, for a process about to exit. */
+  dispose(): void;
+}
+
+/** Where one person's budget is and how to reach it. */
+export interface ActualConnection extends KeyConnection {
   /** The budget's sync id (Settings, Advanced, in Actual's app). */
   readonly syncId: string;
   /** Only for a budget with end-to-end encryption. */

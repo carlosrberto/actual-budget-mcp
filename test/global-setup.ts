@@ -46,6 +46,11 @@ export interface E2eContext {
   readonly serverEntry: string;
   readonly serverUrl: string;
   readonly containerId: string;
+  /**
+   * A session of the server's own, to make and revoke API keys with. The
+   * server lives as long as the run.
+   */
+  readonly session: string;
   readonly userA: SeededPerson;
   readonly userB: SeededPerson;
   /** What each of these budgets is for: test/seed/user-*.ts. */
@@ -185,6 +190,7 @@ export default async function setup(
       serverEntry,
       serverUrl: forwarder.url,
       containerId: server.containerId,
+      session: token,
       userA: await person("user-a", userA),
       userB: {
         ...(await person("user-b", userB)),

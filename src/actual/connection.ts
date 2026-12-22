@@ -11,7 +11,7 @@
 //   (`generateGroupId` in `src/app-sync.ts`), but the server accepts
 //   any id of that shape, so this does too.
 
-import type { ActualConnection } from "./types.js";
+import type { ActualConnection, KeyConnection } from "./types.js";
 
 const API_KEY = /^actual_[A-Za-z0-9_-]{43}$/;
 const SYNC_ID = /^[a-zA-Z0-9_-]+$/;
@@ -28,6 +28,16 @@ export interface ConnectionProblem {
 /** The first problem with a connection, or null when it is well formed. */
 export function connectionProblem(
   connection: ActualConnection,
+): ConnectionProblem | null {
+  const problem = keyConnectionProblem(connection);
+  if (problem !== null) return problem;
+  const syncProblem = syncIdProblem(connection.syncId);
+  return syncProblem === null ? null : { field: "syncId", reason: syncProblem };
+}
+
+/** The same for a server and a credential, with no budget chosen yet. */
+export function keyConnectionProblem(
+  connection: KeyConnection,
 ): ConnectionProblem | null {
   const urlProblem = serverUrlProblem(connection.serverUrl);
   if (urlProblem !== null) return { field: "serverUrl", reason: urlProblem };
@@ -48,8 +58,6 @@ export function connectionProblem(
         "It is not an Actual API key, which is actual_ followed by 43 letters, digits, - or _. A server password is not accepted: make an API key in Actual (Settings, General, Security, API keys).",
     };
   }
-  const syncProblem = syncIdProblem(connection.syncId);
-  if (syncProblem !== null) return { field: "syncId", reason: syncProblem };
   return null;
 }
 
