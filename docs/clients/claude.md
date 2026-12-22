@@ -80,7 +80,8 @@ this server's are well under both unless many questions wait in line.
 ## When it doesn't connect
 
 The server's log has a line for each request it refused:
-`"event":"request"` and a `code`.
+`"event":"request"` and a `code`. The log is what the server writes on
+its stderr: the terminal it runs in, or `docker compose logs`.
 
 | the log says | what to do |
 | --- | --- |
@@ -90,6 +91,8 @@ The server's log has a line for each request it refused:
 | `no-token` | the connector was added without it: remove it, and choose **API key** this time |
 | `malformed-token` | what arrived isn't one of this server's tokens: often `Bearer` typed twice, or not at all |
 | `unknown-token` | mistyped or revoked: make another |
+| `unknown-principal` | the token is for someone added to the principals file since the server started: restart it |
+| `tokens-file-unusable` | the server can't read its tokens file, or the file is malformed: `token list` says which |
 
 Anthropic's own list is
 [Troubleshoot your connector](https://claude.com/docs/connectors/building/troubleshooting.md).

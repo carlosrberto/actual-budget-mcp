@@ -40,7 +40,9 @@ one person in it. The environment is then only:
 | `ACTUAL_PRINCIPALS_FILE` | the full path of the principals file |
 | `ACTUAL_PRINCIPAL` | your `id` in it |
 
-The server refuses to start with both forms.
+The server refuses to start with both forms. For Claude Code, the command
+is in
+[With a principals file](../clients/claude-code.md#with-a-principals-file).
 
 ## What happens
 

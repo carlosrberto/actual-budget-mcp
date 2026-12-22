@@ -35,7 +35,9 @@ From OpenAI's
    button, then **Add custom MCP server**.
 2. Give it a name, and under **Connection** enter the proxy's address,
    the `/mcp` path included.
-3. Choose **OAuth**, with the client the proxy expects.
+3. Choose **OAuth**. If the proxy expects a client made beforehand,
+   whoever runs it gives you its client ID, and perhaps a secret: they
+   name ChatGPT to the proxy, not you. Enter them here.
 4. Read the risk warning, select **I understand and want to continue**,
    then **Create as a plugin**, and sign in.
 

@@ -15,24 +15,41 @@ Claude on a Team or Enterprise plan, need
 
 You need [the server built](../../README.md#building-it-from-the-source),
 or [its container](../../README.md#running-it-as-a-container), which has
-its own commands for steps 2 and 3.
+its own commands for steps 1 to 4.
 
-**1. List the people.** Each one
-[makes an Actual API key](../actual-key.md) as themselves, and you write
-the [principals file](../../README.md#several-people-a-principals-file):
-who they are, which budget, and where their key's file is.
+Run these as the user the server will run as, in the folder where you
+built it (so that `node` is 26), in zsh or bash.
 
-**2. Name the files.** The server and the `token` command read the same
-variables. In the folder where you built it (so that `node` is 26), in
-zsh or bash, with your own paths:
+**1. List the people.** Make a folder for the server's files, readable by
+you only, and save each person's [Actual API key](../actual-key.md),
+which they make as themselves, in a file of its own. This asks for it
+without showing it:
 
 ```sh
-export ACTUAL_PRINCIPALS_FILE=/etc/actual-budget-mcp/principals.json
-export ACTUAL_TOKENS_FILE=/etc/actual-budget-mcp/tokens.json
+files="$HOME/actual-budget-mcp-files"
+mkdir -p -m 700 "$files" "$files/secrets"
+printf "User A's Actual API key: "; IFS= read -rs key; echo
+(umask 077; printf '%s' "$key" > "$files/secrets/user-a-actual-key")
+unset key
 ```
 
-You don't make the tokens file: the next step does, in a folder that has
-to be there already.
+Then write `principals.json` in that folder: who they are, which budget,
+and where their key's file is, such as
+`"apiKeyFile": "secrets/user-a-actual-key"`. Its fields are in
+[Several people: a principals file](../../README.md#several-people-a-principals-file).
+
+**2. Name the files.** The server and the `token` command read the same
+variables:
+
+```sh
+export ACTUAL_PRINCIPALS_FILE="$files/principals.json"
+export ACTUAL_TOKENS_FILE="$files/tokens.json"
+```
+
+You don't make the tokens file: the next step does. These last as long as
+the terminal. Don't start Claude Code from it if it runs this server over
+stdio too: it passes them on, and that server refuses to start with both
+forms.
 
 **3. Make a token for each person,** or one for each of their devices:
 
@@ -55,12 +72,22 @@ Neither needs a restart. A change to the principals file does.
 **4. Start it:**
 
 ```sh
-ACTUAL_HTTP_PORT=8080 node dist/index.js
+ACTUAL_HTTP_PORT=8080 "$(node -p process.execPath)" dist/index.js
 ```
 
 It serves MCP at `http://127.0.0.1:8080/mcp`, to this machine only. It
 refuses to start if there are no tokens, or if one is for a person who
 isn't in the principals file.
+
+- **To stop it,** press Ctrl+C, or send its process `SIGTERM`. To restart
+  it, stop it and run the same again.
+- **Use the full path of Node,** as above. A version manager's `node` can
+  be a small program that starts the real one (Volta's is): killing that
+  one leaves the server running, with the people it had before.
+- **`listen-failed` in its log** means that something else has the port,
+  often the server you meant to stop.
+- It stops with the terminal. To keep it running, use a service manager,
+  or [the container](../../README.md#running-it-as-a-container).
 
 **5. Let people reach it.** Put a reverse proxy with TLS in front: the
 server speaks plain HTTP, and a token sent over it can be read on the
@@ -152,17 +179,25 @@ it, the server goes on and drops lines, then says how many
   tokens file is readable only by whoever ran it last, so the server
   can't read it, and answers everyone with `503`. Run it as the server's
   user (with `sudo -u`, say).
-- **Leaving the tokens file open to writing.** Whoever can write it can
-  let themselves in as anyone in the principals file.
+- **Leaving the files open to others.** Whoever can write the tokens file
+  can let themselves in as anyone in the principals file, and whoever can
+  read a key's file has that budget. The server doesn't check their
+  permissions.
 - **Forgetting the name in `ACTUAL_HTTP_ALLOWED_HOSTS`,** or a proxy that
   replaces `Host`: every request is a `403`, "This Host is not allowed".
 - **Waiting for a token to expire.** None does, and nothing says when one
   was last used. Revoke it when a device is lost or someone leaves.
-- **Revoking the token but not the key.** Whoever runs the server still
-  has the person's Actual key: when someone leaves, they
-  [revoke it in Actual](../actual-key.md#what-to-know-about-the-key), and
-  you take them off the principals file and restart. Revoke their tokens
-  first: the server doesn't start with a token for someone who isn't in
-  the file.
-- **Taking "connected" for "it works".** A client connects with a good
-  token; no budget is opened until the first question. Ask one.
+- **Stopping halfway when someone leaves.** The list below is the whole
+  of it.
+
+## When someone leaves
+
+In this order:
+
+1. **Revoke each of their tokens** (`token list`, `token revoke <id>`).
+   That stops them at once.
+2. **Take them off the principals file,** and delete their key's file.
+3. **Restart the server.** Until then it still has them. It doesn't start
+   if a token of theirs is left.
+4. **They [revoke the key in Actual](../actual-key.md#what-to-know-about-the-key),**
+   since you have had it.

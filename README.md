@@ -3,7 +3,8 @@
 > [!WARNING]
 > **Early, and not finished.** What works today: one person on their own
 > machine, and several people on one server with a token each, both from
-> Claude Code. What doesn't yet: **signing in with OAuth**
+> Claude Code. claude.ai on a personal plan should, but nobody has tried
+> it yet. What doesn't yet: **signing in with OAuth**
 > ([#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8)),
 > which ChatGPT needs. Until 1.0, the tools, the configuration and the
 > files may change in any minor release, without a migration path; the
@@ -23,7 +24,7 @@ budget is read by a process of their own, which alone holds their key.
 | --- | --- |
 | one person, with Claude Code on your machine | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
 | setting it up for several people | [`tokens`](docs/auth/tokens.md), then [the container](#running-it-as-a-container) if you like |
-| someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md) |
+| someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md) (not tried yet) |
 | a ChatGPT user | [ChatGPT](docs/clients/chatgpt.md): not without an OAuth proxy yet |
 | not sure which | [How the server knows who is asking](docs/auth/README.md) |
 
@@ -165,7 +166,7 @@ budget reads them.
   key file holds the key alone (spaces and line breaks around it are
   ignored); the password file holds the password, and only a final
   line break is dropped. Make them readable by the server's user only
-  (`chmod 600`).
+  (`chmod 600`): the server doesn't check that they are.
 - Any other field is refused, a key written into the file included: so
   is an empty list, or two entries with one id. A refusal names the
   entry and the field, never a value.

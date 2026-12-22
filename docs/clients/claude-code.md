@@ -60,6 +60,22 @@ unset key encryption
 
 Now [check that it works](#check-that-it-works).
 
+### With a principals file
+
+To keep the key out of Claude Code's configuration, put it in a file
+named by a
+[principals file](../../README.md#several-people-a-principals-file) with
+you in it. This command then holds no secret; put your own path and id in
+it, and run it in the `actual-budget-mcp` folder. If the server is there
+already, [remove it](#changing-or-removing-it) first.
+
+```sh
+claude mcp add --scope user actual-budget-mcp \
+  -e ACTUAL_PRINCIPALS_FILE="$HOME/actual-budget-mcp-files/principals.json" \
+  -e ACTUAL_PRINCIPAL=user-a \
+  -- "$(node -p process.execPath)" "$PWD/dist/index.js"
+```
+
 ## Over HTTP, with a token
 
 Whoever runs the server gives you two things: its address, such as
@@ -130,7 +146,9 @@ or ask whoever runs the server to revoke the token.
 
 ## When it doesn't connect over HTTP
 
-`claude mcp get actual-budget-mcp` says why:
+`claude mcp get actual-budget-mcp` says why. For a `401` or a `403` it
+always suggests checking the token; the server's own words come after,
+at `Error detail`.
 
 | it says | what to do |
 | --- | --- |
@@ -139,6 +157,9 @@ or ask whoever runs the server to revoke the token.
 | `HTTP 403`, "This server doesn't serve you" | the token is for someone added to the principals file since the server started: it needs a restart |
 | `HTTP 503`, "can't check tokens now" | the server can't read its tokens file, or the file is malformed: `token list` on the server says which. Your token may be fine |
 | `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |
+| `ENOTFOUND` | the name in the address doesn't exist: check for a typo |
+| "MCP endpoint not found" | the address must end in `/mcp`, with nothing after it |
+| "The TLS handshake failed" | the address says `https://`, and what answers there speaks plain HTTP: check the reverse proxy |
 
 ## When it doesn't connect over stdio
 
@@ -146,7 +167,9 @@ or ask whoever runs the server to revoke the token.
 `Connection closed`. The reason is in the server's log, which Claude Code
 keeps per folder you ran it from. When the server stops at start, Claude
 Code starts it a second time (to try an older protocol), so the reason is
-usually there twice. On macOS, for the latest attempt:
+usually there twice. On macOS, run `claude mcp get actual-budget-mcp`
+and, right after it, this, which shows the latest attempt from any
+folder:
 
 ```sh
 command ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-actual-budget-mcp/*.jsonl \
@@ -168,6 +191,8 @@ which variable to check, and `code` is one of these:
 | --- | --- | --- |
 | none, "… is not set" | a required variable is missing or empty | add it again, with every value filled in |
 | none, "… is wrong" | a value has the wrong shape: a URL without `https://`, something that isn't an API key (a password, a key with a character missing), a Sync ID with spaces, a start timeout that isn't a whole number of seconds | the message names the variable; copy the value again |
+| none, "`ACTUAL_PRINCIPALS_FILE` is wrong" | the file can't be read, or an entry in it is wrong; a key's file that isn't there is one of these | the message names the entry and the field |
+| none, "… are both set" | the settings of one person, and a principals file: often one of them comes from the terminal Claude Code was started in | keep one form; `unset` the other in that terminal |
 | none, "… is set but empty or blank" | `ACTUAL_ENCRYPTION_PASSWORD` is there with nothing in it | add it again, pressing Enter at the encryption password if the budget isn't encrypted |
 | `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted by a server password change, or a server older than 26.12 | [make a new key](../actual-key.md), then add it again |
 | `budget-not-found` | the key can't reach a budget with that Sync ID: the Budget ID was copied instead, or the key was made for another budget | copy the Sync ID; make the key with this budget open |
@@ -176,7 +201,7 @@ which variable to check, and `code` is one of these:
 | `timeout` | the budget didn't open within the start timeout (12 seconds unless `ACTUAL_START_TIMEOUT_SECONDS` says otherwise) | as `network-failure`; for a large budget on a slow link, raise `ACTUAL_START_TIMEOUT_SECONDS`, and Claude Code's `MCP_TIMEOUT` with it (below) |
 | `rate-limited` | the Actual server is refusing requests from this address for now: it allows 500 a minute, and each start or question takes a few | wait (the message says how long, when the server does), then try again; the URL and the key are fine |
 | `actual-error` | Actual's library failed without saying why | check that the Actual server is 26.12 (Settings, General, About) |
-| `credential-unreadable` | with a principals file: a key or password file is missing, unreadable or empty | the message names the field; check the file and its permissions |
+| `credential-unreadable` | with a principals file: a key or password file can't be read, or is empty | the message names the field; check the file and its permissions |
 | `worker-failed` | the process reading the budget stopped unexpectedly | start again; if it keeps happening, it is a bug in this server |
 | `busy` | too many questions for this budget were already waiting their turn (one is read at a time) | ask again once the answers before it have come |
 

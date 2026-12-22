@@ -15,7 +15,7 @@ Which one your client can use:
 | client | `stdio` | `tokens` |
 | --- | --- | --- |
 | [Claude Code](../clients/claude-code.md) | yes | yes |
-| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan only |
+| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan only (not tried yet) |
 | [ChatGPT](../clients/chatgpt.md) | no | only behind an OAuth proxy |
 
 `stdio` needs no `ACTUAL_AUTH_MODE`: it is what the server does without
