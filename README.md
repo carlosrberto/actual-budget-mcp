@@ -3,8 +3,9 @@
 > [!WARNING]
 > **Early, and not finished.** What works today: one person on their own
 > machine, and several people on one server with a token each, both from
-> Claude Code. claude.ai on a personal plan should, but nobody has tried
-> it yet. What doesn't yet: **signing in with OAuth**
+> Claude Code. claude.ai has worked through an OAuth proxy in front; its
+> sending a token itself, on a personal plan, hasn't been tried. What
+> doesn't work yet: **signing in with OAuth**
 > ([#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8)),
 > which ChatGPT needs. Until 1.0, the tools, the configuration and the
 > files may change in any minor release, without a migration path; the
@@ -24,7 +25,7 @@ budget is read by a process of their own, which alone holds their key.
 | --- | --- |
 | one person, with Claude Code on your machine | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
 | setting it up for several people | [`tokens`](docs/auth/tokens.md), then [the container](#running-it-as-a-container) if you like |
-| someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md) (not tried yet) |
+| someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md) (not tried with a token yet) |
 | a ChatGPT user | [ChatGPT](docs/clients/chatgpt.md): not without an OAuth proxy yet |
 | not sure which | [How the server knows who is asking](docs/auth/README.md) |
 

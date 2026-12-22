@@ -610,8 +610,9 @@ it stumbled on is fixed, and the changed steps were run again. Not run:
 the piped `claude mcp add-json`, which Claude Code refuses inside a
 session (its JSON was checked, and the same server added with `claude mcp
 add`); a question asked through Claude Code, which needs a login; the
-container's steps, run in phase 6 and unchanged; claude.ai and ChatGPT,
-which need the user's accounts. The pages for those two say so.
+container's steps, run in phase 6 and unchanged; claude.ai with
+a token of its own, and ChatGPT, which need the user's accounts (claude.ai
+was tried through an OAuth proxy, and answered). The pages say so.
 
 ### After the first tool
 
@@ -631,7 +632,9 @@ which need the user's accounts. The pages for those two say so.
    Claude's docs warn that a strict `Origin` check refuses its requests,
    and this server's allows only the names it is reached by. Adding
    `claude.ai` to `ACTUAL_HTTP_ALLOWED_HOSTS` lets it in, but allows it
-   as a `Host` too: a setting of its own for origins may be better.
+   as a `Host` too, and any scheme or port of that origin: decide whether
+   origins get a setting of their own. No page of Anthropic's or OpenAI's
+   says which `Origin` they send, so find out from a real client.
 8. **The rest of the v1 tools**: phase 8, above.
 9. **Docs:** phase 9, above.
 

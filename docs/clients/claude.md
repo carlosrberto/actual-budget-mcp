@@ -4,13 +4,14 @@ The web, the desktop app and the phone apps share one list of
 **connectors**, kept in your Claude account: add this server once, on the
 web, and it is in all of them.
 
-> **Not tried here yet.** The server's side was tested; the steps in
-> Claude come from Anthropic's docs, read on 2026-12-22, and nobody has
-> followed them with this server.
+> **What was tried:** on 2026-12-22, claude.ai was connected through an
+> OAuth proxy in front of this server, in the `tokens` mode, and got its
+> answer. **Not tried yet:** Claude sending a token itself, as below. Those
+> steps come from Anthropic's docs, read the same day.
 
 | your plan | can you connect? |
 | --- | --- |
-| Free, Pro, Max, Ultra | yes, with a [token](../auth/tokens.md) of yours |
+| Free, Pro, Max, Ultra | yes, with a [token](../auth/tokens.md) of yours, by Anthropic's docs. On Free, [one custom connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all |
 | Team, Enterprise | **not with a token**: only behind an OAuth proxy |
 
 **Why not on a Team or Enterprise plan:** there an Owner adds the
@@ -36,7 +37,10 @@ the desktop app included. So:
 - the address has to be the final one: when it redirects to another
   name, [Claude drops the token](https://claude.com/docs/connectors/building/troubleshooting.md#your-server-url-redirects-to-a-different-host);
 - a firewall has to let in
-  [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses).
+  [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses);
+- it may have to allow the site Claude names in its requests, if it names
+  one: [the `Origin` check](#the-origin-check). See to it if the first try
+  is refused.
 
 Set it up as in [`tokens`](../auth/tokens.md), with a reverse proxy.
 
@@ -65,9 +69,10 @@ sign-in settings can't be edited.
 ## What you see
 
 - In a chat, turn it on with **+**, then **Connectors**.
-- Ask, for example, "What are my account balances in Actual?" Claude asks
-  before it uses a tool: **Allow once**, or **Always allow** for that tool
-  from then on. Every tool here only reads.
+- Ask, for example, "What are my account balances in Actual?" Claude can
+  [ask before it uses a tool](https://claude.com/docs/connectors/getting-started.md):
+  **Allow once**, or **Always allow** for that tool from then on. Every
+  tool here only reads.
 - The connector carries a **Custom** label: Anthropic hasn't reviewed it.
 - **If you also use Claude Code** with the same account, the connector
   shows up there too.
@@ -87,12 +92,33 @@ its stderr: the terminal it runs in, or `docker compose logs`.
 | --- | --- |
 | nothing at all | the request didn't arrive: check the DNS name, port 443, the certificate and the firewall |
 | `host-not-allowed` | add the server's own name to `ACTUAL_HTTP_ALLOWED_HOSTS`, and have the reverse proxy pass `Host` on |
-| `origin-not-allowed` | the request named a website this server doesn't know as its `Origin`, likely Claude's own: add `claude.ai` to `ACTUAL_HTTP_ALLOWED_HOSTS`, as in `mcp.example.com,claude.ai`. A token is still needed |
+| `origin-not-allowed` | the request named a website this server doesn't know as its `Origin`, perhaps Claude's own: [the `Origin` check](#the-origin-check) |
 | `no-token` | the connector was added without it: remove it, and choose **API key** this time |
 | `malformed-token` | what arrived isn't one of this server's tokens: often `Bearer` typed twice, or not at all |
 | `unknown-token` | mistyped or revoked: make another |
 | `unknown-principal` | the token is for someone added to the principals file since the server started: restart it |
 | `tokens-file-unusable` | the server can't read its tokens file, or the file is malformed: `token list` says which |
+
+### The `Origin` check
+
+A request can name the website it comes from, in an `Origin` header. This
+server refuses one that names a site it doesn't know, and takes one that
+names none. Anthropic lists, among the causes of a failed connection,
+[an overly strict `Origin` check that rejects its requests](https://claude.com/docs/connectors/building/testing.md);
+it doesn't say which `Origin` Claude sends, or when.
+
+If the log says `origin-not-allowed`, there are two ways:
+
+- **Have the reverse proxy drop the `Origin` header.** Nothing else
+  changes in this server.
+- **Add the site's name** to `ACTUAL_HTTP_ALLOWED_HOSTS`, as in
+  `mcp.example.com,claude.ai`. `claude.ai` is a guess. This allows more
+  than Claude: any request that says it comes from that name, over `http`
+  or `https` and on any port, and any request that gives that name as its
+  `Host`. A token is still needed for all of them.
+
+A setting for origins alone may come with
+[#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8).
 
 Anthropic's own list is
 [Troubleshoot your connector](https://claude.com/docs/connectors/building/troubleshooting.md).

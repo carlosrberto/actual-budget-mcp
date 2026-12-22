@@ -43,7 +43,9 @@ From OpenAI's
 
 ChatGPT shows the address it wants people sent back to after signing in;
 the proxy has to allow exactly that one. If the sign-in ends after a
-while, the proxy isn't issuing refresh tokens.
+while, the proxy may not be issuing refresh tokens: OpenAI says that
+[ChatGPT may lose access](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+without the `offline_access` scope.
 
 ## What you see
 
@@ -52,12 +54,13 @@ while, the proxy isn't issuing refresh tokens.
 - ChatGPT asks before a tool that writes. This server's tools all say
   that they only read, which
   [ChatGPT respects](https://developers.openai.com/api/docs/guides/custom-mcp-server.md).
-- After an update of this server that changes its tools, open the plugin
-  and choose **Refresh**.
+- After an update of this server that changes its tools, ChatGPT may need
+  to read them again: in a workspace, an admin does it with **Refresh**.
 
 If it doesn't connect, the server's log says why a request was refused,
-as in [claude.ai's table](claude.md#when-it-doesnt-connect). For
-`origin-not-allowed`, the name to add is `chatgpt.com`, or have the proxy
-drop the `Origin` header.
+as in [claude.ai's table](claude.md#when-it-doesnt-connect). OpenAI's
+pages linked here say nothing of an `Origin` header; for
+`origin-not-allowed`, have the proxy drop it
+([what the check does](claude.md#the-origin-check)).
 
 Next: [where your answers go](../privacy.md#chatgpt).
