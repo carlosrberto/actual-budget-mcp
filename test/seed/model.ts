@@ -128,7 +128,12 @@ export interface SeedBudget {
     readonly month: string;
     readonly category: string;
   }[];
-  /** Money held in a month for the next one. */
+  /** An income category whose income is for the next month, from `month` on. */
+  readonly incomeRollsOver?: readonly {
+    readonly month: string;
+    readonly category: string;
+  }[];
+  /** Money held by hand in a month for the next one. */
   readonly held?: readonly {
     readonly month: string;
     readonly amount: number;

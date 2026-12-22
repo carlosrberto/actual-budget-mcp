@@ -12,6 +12,10 @@ export interface MonthWindow {
   readonly missing: number;
 }
 
+/** Why the default window can be shorter than asked. */
+export const MISSING_MONTHS =
+  "The budget starts three months before its first transaction and has nothing earlier.";
+
 export function monthWindow(
   budgetMonths: readonly string[],
   asked: { start?: string | undefined; end?: string | undefined },

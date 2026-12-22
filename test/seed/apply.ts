@@ -125,7 +125,7 @@ export async function seedBudgets(
         budget.transactions.filter((row) => row.afterUpload),
         ids,
       );
-      await addBudgeted(budget, ids);
+      await addBudgeted(budget, ids, actual);
       if (budget.renamedAfterUpload !== undefined) {
         await actual.send("save-prefs", {
           budgetName: budget.renamedAfterUpload,
@@ -383,13 +383,26 @@ async function addSchedules(
  * The budget page's own amounts. After the import, as a change synced
  * like any other: only then does the budget have its months.
  */
-async function addBudgeted(budget: SeedBudget, ids: Ids): Promise<void> {
+async function addBudgeted(
+  budget: SeedBudget,
+  ids: Ids,
+  actual: Library,
+): Promise<void> {
   const category = (key: string) => lookup(ids.categoryIds, key, "category");
   for (const { month, category: key, amount } of budget.budgeted ?? []) {
     await api.setBudgetAmount(month, category(key), amount);
   }
   for (const { month, category: key } of budget.rollsOver ?? []) {
     await api.setBudgetCarryover(month, category(key), true);
+  }
+  for (const { month, category: key } of budget.incomeRollsOver ?? []) {
+    // `api.setBudgetCarryover` takes spending categories only; the app
+    // sends this for an income one.
+    await actual.send("budget/set-carryover", {
+      startMonth: month,
+      category: category(key),
+      flag: true,
+    });
   }
   for (const { month, amount } of budget.held ?? []) {
     await api.holdBudgetForNextMonth(month, amount);

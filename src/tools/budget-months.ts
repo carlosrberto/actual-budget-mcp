@@ -5,8 +5,9 @@ import * as z from "zod";
 import type { BudgetFormat, BudgetMonth } from "../actual/index.js";
 import { budgetTotals, budgetTotalsSchema } from "./budget-totals.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
+import { leftOutOf, leftOutSchema } from "./left-out.js";
 import { currencyOf, currencySchema } from "./money.js";
-import { monthWindow } from "./month-window.js";
+import { MISSING_MONTHS, monthWindow } from "./month-window.js";
 import { monthRangeInput } from "./periods.js";
 
 const input = z.strictObject(monthRangeInput);
@@ -20,6 +21,7 @@ const output = z.strictObject({
   months: z
     .array(z.strictObject({ month: z.string(), totals: budgetTotalsSchema }))
     .describe("The months asked for, oldest first."),
+  leftOut: leftOutSchema,
 });
 
 export type BudgetMonthsOutput = z.infer<typeof output>;
@@ -29,6 +31,7 @@ export function describeBudgetMonths(
   all: readonly string[],
   months: readonly BudgetMonth[],
   format: BudgetFormat,
+  missing: number,
 ): BudgetMonthsOutput {
   return {
     currency: currencyOf(format),
@@ -38,6 +41,13 @@ export function describeBudgetMonths(
       month: month.month,
       totals: budgetTotals(month, format),
     })),
+    leftOut: leftOutOf([
+      {
+        what: "months before the budget starts",
+        count: missing,
+        why: MISSING_MONTHS,
+      },
+    ]),
   };
 }
 
@@ -52,10 +62,16 @@ export const budgetMonths = defineTool({
   run: (asked, { budget, today }) =>
     budget.read(async (reader) => {
       const all = await reader.budgetMonths();
+      const window = monthWindow(all, asked, today());
       const months: BudgetMonth[] = [];
-      for (const month of monthWindow(all, asked, today()).months) {
+      for (const month of window.months) {
         months.push(await reader.budgetMonth(month));
       }
-      return describeBudgetMonths(all, months, await reader.format());
+      return describeBudgetMonths(
+        all,
+        months,
+        await reader.format(),
+        window.missing,
+      );
     }),
 });

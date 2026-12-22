@@ -264,6 +264,21 @@ export const USER_C: SeedBudget = {
       payee: "Corner Market",
       category: "groceries",
     },
+    // Income kept for March: its category rolls over from February.
+    {
+      account: "checking",
+      date: "2027-02-01",
+      amount: 300000,
+      payee: "Payroll",
+      category: "salary",
+    },
+    // Money in that nobody has categorized yet.
+    {
+      account: "checking",
+      date: "2027-03-20",
+      amount: 12345,
+      payee: "Side Job",
+    },
     // A lunch paid back: the category's month is above zero.
     {
       account: "checking",
@@ -283,6 +298,7 @@ export const USER_C: SeedBudget = {
     { month: "2026-11", category: "groceries", amount: 10000 },
   ],
   rollsOver: [{ month: "2026-10", category: "eatingOut" }],
+  incomeRollsOver: [{ month: "2027-02", category: "salary" }],
   held: [{ month: "2026-10", amount: 50000 }],
 };
 
@@ -333,6 +349,19 @@ export const USER_C_EXPECTED = {
       toBudget: 792000,
       // Groceries 7945 + 10000 - 9700 = 8245, Eating Out -1600
       balance: 6645,
+    },
+    "2027-02": {
+      income: 300000,
+      budgeted: 0,
+      spent: -222,
+      fromLastMonth: 792000,
+      lastMonthOverspent: 0,
+      // Not by hand: February's income, which rolls over.
+      heldForNextMonth: 300000,
+      // 792000 + 300000 - 300000
+      toBudget: 792000,
+      // Groceries 8245 - 5555 - 222 = 2468, Eating Out -1600
+      balance: 868,
     },
   },
   /** October by category: budgeted, activity, balance. */

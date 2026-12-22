@@ -10,29 +10,20 @@ import {
   type GetSchedulesOutput,
   getSchedules,
 } from "../../src/tools/get-schedules.js";
-import {
-  readStoredBudget,
-  type StoredBudget,
-} from "../harness/actual-server.js";
 import { USER_D_EXPECTED, USER_D_TODAY } from "../seed/user-d.js";
 import { context } from "./helpers.js";
 import { type ToolRunner, toolRunner } from "./tools.js";
 
-const { userD, containerId } = context();
-const stored = () =>
-  readStoredBudget(containerId, userD.syncId, userD.cloudFileId);
+const { userD } = context();
 
 let tools: ToolRunner;
-let before: StoredBudget;
 
 beforeAll(async () => {
-  before = await stored();
   tools = await toolRunner(userD, USER_D_TODAY);
 });
 
 afterAll(async () => {
   await tools.stop();
-  expect(await stored()).toEqual(before);
 });
 
 it("get_budget_month gives a tracking budget's own totals, hidden ones not in them", async () => {

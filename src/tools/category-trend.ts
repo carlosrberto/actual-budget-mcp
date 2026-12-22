@@ -4,14 +4,16 @@
 import * as z from "zod";
 import { monthOf } from "../actual/days.js";
 import type {
+  Account,
   BudgetFormat,
   BudgetMonth,
   BudgetMonthCategory,
+  Transaction,
 } from "../actual/index.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
 import { leftOutOf, leftOutSchema } from "./left-out.js";
 import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
-import { monthWindow } from "./month-window.js";
+import { MISSING_MONTHS, monthWindow } from "./month-window.js";
 import { namedInput, pick } from "./named.js";
 import { monthRangeInput } from "./periods.js";
 
@@ -44,10 +46,16 @@ const output = z.strictObject({
     )
     .describe("Oldest first, months with nothing in them too."),
   total: moneySchema.describe("The activity of every month listed."),
-  monthlyAverage: moneySchema
+  monthlyAverage: z
+    .strictObject({
+      amount: moneySchema,
+      months: z.int().describe("How many months it is the average of."),
+      from: z.string(),
+      to: z.string(),
+    })
     .nullable()
     .describe(
-      "The average activity of the listed months before the current one, which isn't over; null when there is none.",
+      "The average activity of the listed months that count: from the category's first transaction ever, to the month before the current one, which isn't over. Months in between with nothing in them count as zero. Null when no month counts.",
     ),
   leftOut: leftOutSchema,
 });
@@ -72,16 +80,54 @@ export function linesOf(
   );
 }
 
+/**
+ * The month of the category's first transaction, or null without one.
+ * The budget's own first month won't do: Actual starts it three months
+ * before the first transaction (`getBudgetRange`), and a category can be
+ * much younger than its budget.
+ */
+export function firstMonthOf(
+  categoryId: string,
+  accounts: readonly Account[],
+  rows: readonly Transaction[],
+): string | null {
+  const onBudget = new Set(
+    accounts.filter((account) => !account.offBudget).map(({ id }) => id),
+  );
+  return rows
+    .filter(
+      (row) => row.categoryId === categoryId && onBudget.has(row.accountId),
+    )
+    .map((row) => monthOf(row.date))
+    .reduce<string | null>(
+      (first, month) => (first === null || month < first ? month : first),
+      null,
+    );
+}
+
 /** The answer, from what the adapter read. */
 export function describeTrend(
   category: CategoryTrendOutput["category"],
   lines: readonly CategoryMonth[],
   format: BudgetFormat,
-  { today, missing }: { readonly today: string; readonly missing: number },
+  {
+    today,
+    firstMonth,
+    missing,
+  }: {
+    readonly today: string;
+    readonly firstMonth: string | null;
+    readonly missing: number;
+  },
 ): CategoryTrendOutput {
   const sum = (of: readonly CategoryMonth[]) =>
     of.reduce((total, line) => total + line.category.activity, 0);
   const over = lines.filter((line) => line.month < monthOf(today));
+  const counted = over.filter(
+    (line) => firstMonth !== null && line.month >= firstMonth,
+  );
+  const [from] = counted;
+  const to = counted.at(-1);
   return {
     currency: currencyOf(format),
     category,
@@ -97,14 +143,24 @@ export function describeTrend(
     })),
     total: money(sum(lines), format),
     monthlyAverage:
-      over.length === 0
+      from === undefined || to === undefined
         ? null
-        : money(Math.round(sum(over) / over.length), format),
+        : {
+            amount: money(Math.round(sum(counted) / counted.length), format),
+            months: counted.length,
+            from: from.month,
+            to: to.month,
+          },
     leftOut: leftOutOf([
       {
         what: "months before the budget starts",
         count: missing,
-        why: "The budget has nothing that early, so they are not in the average either.",
+        why: MISSING_MONTHS,
+      },
+      {
+        what: "listed months not in the average",
+        count: over.length - counted.length,
+        why: "They are before the category's first transaction.",
       },
     ]),
   };
@@ -137,7 +193,15 @@ export const categoryTrend = defineTool({
         category,
         linesOf(read, category.id),
         await reader.format(),
-        { today: now, missing },
+        {
+          today: now,
+          firstMonth: firstMonthOf(
+            category.id,
+            await reader.accounts(),
+            await reader.transactions({}),
+          ),
+          missing,
+        },
       );
     }),
 });

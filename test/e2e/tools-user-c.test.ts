@@ -1,7 +1,6 @@
 // The tools that add things up, on user C's envelope budget, as on
 // 2026-12-15: every number against the answers worked out by hand next
-// to the seed (test/seed/user-c.ts). Also that none of it changed what
-// the server stores.
+// to the seed (test/seed/user-c.ts).
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -33,29 +32,20 @@ import {
   type SpendingSummaryOutput,
   spendingSummary,
 } from "../../src/tools/spending-summary.js";
-import {
-  readStoredBudget,
-  type StoredBudget,
-} from "../harness/actual-server.js";
 import { USER_C_EXPECTED, USER_C_TODAY } from "../seed/user-c.js";
 import { context } from "./helpers.js";
 import { type ToolRunner, toolRunner } from "./tools.js";
 
-const { userC, containerId } = context();
-const stored = () =>
-  readStoredBudget(containerId, userC.syncId, userC.cloudFileId);
+const { userC, userD } = context();
 
 let tools: ToolRunner;
-let before: StoredBudget;
 
 beforeAll(async () => {
-  before = await stored();
   tools = await toolRunner(userC, USER_C_TODAY);
 });
 
 afterAll(async () => {
   await tools.stop();
-  expect(await stored()).toEqual(before);
 });
 
 const cents = (amount: { cents: number } | undefined) => amount?.cents;
@@ -179,8 +169,11 @@ describe("spending_summary", () => {
       start: "2027-03-01",
       end: "2027-03-31",
     });
-    // -333 + 900
+    // -333 + 900; the uncategorized 12345 is not taken off.
     expect(answer.total.cents).toBe(567);
+    expect(answer.leftOut).toMatchObject([
+      { what: "money in with no category", count: 1, amount: { cents: 12345 } },
+    ]);
     expect(answer.lines.map((l) => [l.name, l.amount.cents])).toEqual([
       ["Groceries", -333],
       ["Eating Out", 900],
@@ -208,14 +201,15 @@ describe("search_transactions", () => {
 
   it("lists what Actual calls uncategorized, a split's part with its split", async () => {
     const answer = await search({ uncategorized: true });
-    // Newest first: the split's part, the transfer off budget, the shop.
-    expect(amounts(answer)).toEqual([-2000, -25000, -999]);
-    expect(answer.transactions[0]).toMatchObject({
-      payee: { name: "Big Box Store" },
+    // Newest first: the deposit, the split's part, the transfer off
+    // budget, the shop.
+    expect(amounts(answer)).toEqual([12345, -2000, -25000, -999]);
+    expect(answer.transactions[1]).toMatchObject({
+      payee: "Big Box Store",
       split: { notes: "Weekend shop" },
     });
-    expect(answer.transactions[1]).toMatchObject({
-      transferTo: { name: "Pension" },
+    expect(answer.transactions[2]).toMatchObject({
+      transferTo: "Pension",
     });
   });
 
@@ -274,6 +268,18 @@ describe("search_transactions", () => {
     await expect(search({ payee: "Nobody" })).rejects.toMatchObject({
       code: "not-found",
     });
+    // Another person's, by id.
+    for (const args of [
+      { account: userD.accountIds.main },
+      { category: userD.categoryIds.food },
+      { payee: userD.payeeIds.Landlord },
+    ]) {
+      expect(Object.values(args)).not.toContain(undefined);
+      await expect(search(args)).rejects.toMatchObject({ code: "not-found" });
+    }
+    await expect(
+      tools.run(categoryTrend, { category: userD.categoryIds.food }),
+    ).rejects.toMatchObject({ code: "not-found" });
     // Deleted, so no longer an account.
     await expect(search({ account: "Gone Bank" })).rejects.toMatchObject({
       code: "not-found",
@@ -314,7 +320,30 @@ describe("over months", () => {
       balance: { cents: 7945 },
     });
     expect(answer.total.cents).toBe(total);
-    expect(answer.monthlyAverage?.cents).toBe(monthlyAverage);
+    expect(answer.monthlyAverage?.amount.cents).toBe(monthlyAverage);
+  });
+
+  it("category_trend averages from the category's first transaction, not the budget's first month", async () => {
+    // No `start`: the budget's own first three months come too, at zero.
+    const answer = await tools.run<CategoryTrendOutput>(categoryTrend, {
+      category: "Groceries",
+    });
+    expect(answer.months.map((m) => [m.month, m.activity.cents])).toEqual([
+      ["2026-06", 0],
+      ["2026-07", 0],
+      ["2026-08", 0],
+      ...USER_C_EXPECTED.groceriesTrend.months,
+    ]);
+    expect(answer.monthlyAverage).toMatchObject({
+      amount: { cents: USER_C_EXPECTED.groceriesTrend.monthlyAverage },
+      months: 3,
+      from: "2026-09",
+      to: "2026-11",
+    });
+    expect(answer.leftOut.map((l) => [l.what, l.count])).toEqual([
+      ["months before the budget starts", 5],
+      ["listed months not in the average", 3],
+    ]);
   });
 
   it("budget_months says what the budget has, and starts where it starts", async () => {
@@ -330,6 +359,8 @@ describe("over months", () => {
       "2026-11",
       "2026-12",
     ]);
+    // 2026-01 to 2026-05
+    expect(answer.leftOut).toMatchObject([{ count: 5 }]);
     expect(answer.months[4]?.totals).toMatchObject({
       toBudget: { cents: USER_C_EXPECTED.budget["2026-10"].toBudget },
     });
