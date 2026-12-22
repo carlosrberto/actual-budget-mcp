@@ -44,7 +44,7 @@ flowchart TD
   loads Actual's library (a test walks its imports).
 
 Each refusal happens before anything after it runs: a request without a
-good token never has its body read, starts no worker and asks Actual
+good token never has its body parsed or kept, starts no worker and asks Actual
 nothing. The HTTP checks, one by one, are in
 [src/transport/](../src/transport/README.md).
 

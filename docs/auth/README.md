@@ -15,7 +15,7 @@ Which one your client can use:
 | client | `stdio` | `tokens` |
 | --- | --- | --- |
 | [Claude Code](../clients/claude-code.md) | yes | yes |
-| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan only (not tried yet) |
+| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan, by its docs (not tried yet); otherwise behind an OAuth proxy |
 | [ChatGPT](../clients/chatgpt.md) | no | only behind an OAuth proxy |
 
 `stdio` needs no `ACTUAL_AUTH_MODE`: it is what the server does without
@@ -29,9 +29,9 @@ mode, and `tokens` is the default and the only one so far.
 then, a client that can only sign in with OAuth needs an OAuth proxy in
 front of this server.
 
-That proxy is yours to choose and run; none is part of this project, and
-none was tested with it. This server stays in the `tokens` mode behind
-it, so the proxy has to:
+That proxy is yours to choose and run; none is part of this project or
+of its tests. claude.ai has been used through one; ChatGPT hasn't. This
+server stays in the `tokens` mode behind it, so the proxy has to:
 
 - sign each person in, and speak the OAuth that the client expects (its
   page here says which);
@@ -41,8 +41,8 @@ it, so the proxy has to:
   this server couldn't tell;
 - refuse whoever it has no token for;
 - pass on a `Host` that this server allows
-  (`ACTUAL_HTTP_ALLOWED_HOSTS`), and drop the client's `Origin` or have
-  its name allowed the same way;
+  (`ACTUAL_HTTP_ALLOWED_HOSTS`), and drop the client's `Origin`
+  ([why](../clients/claude.md#the-origin-check));
 - pass the answer on as it comes, without holding it back.
 
 It then holds everyone's token, so it needs the same care as the server.

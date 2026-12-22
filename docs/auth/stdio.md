@@ -33,7 +33,10 @@ the program and its settings are:
 With those variables, your key is in your client's configuration, in
 plain text. To keep it in a file only you can read, use a
 [principals file](../../README.md#several-people-a-principals-file) with
-one person in it. The environment is then only:
+one person in it, and
+[save the key in a file](../actual-key.md#save-it-in-a-file) with the
+commands there, which don't show it or leave it in your shell's history.
+The environment is then only:
 
 | variable | value |
 | --- | --- |

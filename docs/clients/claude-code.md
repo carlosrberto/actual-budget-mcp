@@ -4,7 +4,9 @@ Claude Code can use this server in both ways: [over stdio](#over-stdio-for-yours
 as a program on your machine, for yourself; or [over HTTP](#over-http-with-a-token),
 on a server that someone runs for several people, with a token of yours.
 
-Checked with Claude Code 2.1.355 on macOS, on 2026-12-22. Its own docs:
+Checked with Claude Code 2.1.355 on macOS, on 2026-12-22. What this page
+says it shows or does, without a link, is what that version did; another
+may differ. Its own docs:
 [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp).
 
 You need `jq` for the commands below. They ask for each secret without
@@ -62,8 +64,9 @@ Now [check that it works](#check-that-it-works).
 
 ### With a principals file
 
-To keep the key out of Claude Code's configuration, put it in a file
-named by a
+To keep the key out of Claude Code's configuration,
+[save it in a file](../actual-key.md#save-it-in-a-file), and name that
+file in a
 [principals file](../../README.md#several-people-a-principals-file) with
 you in it. This command then holds no secret; put your own path and id in
 it, and run it in the `actual-budget-mcp` folder. If the server is there
@@ -104,7 +107,8 @@ same.
 ## Check that it works
 
 Go to a folder you already use Claude Code in (one it trusts; in another
-it says `Not checked (folder not trusted)` and doesn't try), and run:
+it says ``Not checked (folder not trusted; run `claude` here)`` and
+doesn't try), and run:
 
 ```sh
 claude mcp get actual-budget-mcp
@@ -165,9 +169,11 @@ at `Error detail`.
 
 `claude mcp get actual-budget-mcp` then says `✘ Failed to connect` and
 `Connection closed`. The reason is in the server's log, which Claude Code
-keeps per folder you ran it from. When the server stops at start, Claude
-Code starts it a second time (to try an older protocol), so the reason is
-usually there twice. On macOS, run `claude mcp get actual-budget-mcp`
+keeps per folder you ran it from. The reason is usually there twice:
+when the server stopped at start, Claude Code 2.1.355 started it once
+more. (Its docs don't describe this; they say that its
+[retries of a first connection](https://code.claude.com/docs/en/mcp#failed-first-connections)
+don't apply to stdio.) On macOS, run `claude mcp get actual-budget-mcp`
 and, right after it, this, which shows the latest attempt from any
 folder:
 
@@ -208,7 +214,7 @@ which variable to check, and `code` is one of these:
 Lines with `"event":"worker"` say when the process reading the budget
 started and stopped, and, as `worker-output`, that it wrote something on
 stderr (Actual's library's warnings): only how many lines, never what
-they said, as it may name a path.
+they said, as it may name a path; one such line per process, at its end.
 
 A line with `"event":"crash"` ("An unexpected error stopped the server")
 means the server failed in a way it doesn't explain, so that no detail of

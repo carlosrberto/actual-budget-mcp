@@ -20,18 +20,10 @@ its own commands for steps 1 to 4.
 Run these as the user the server will run as, in the folder where you
 built it (so that `node` is 26), in zsh or bash.
 
-**1. List the people.** Make a folder for the server's files, readable by
-you only, and save each person's [Actual API key](../actual-key.md),
-which they make as themselves, in a file of its own. This asks for it
-without showing it:
-
-```sh
-files="$HOME/actual-budget-mcp-files"
-mkdir -p -m 700 "$files" "$files/secrets"
-printf "User A's Actual API key: "; IFS= read -rs key; echo
-(umask 077; printf '%s' "$key" > "$files/secrets/user-a-actual-key")
-unset key
-```
+**1. List the people.** Each person
+[makes an Actual API key](../actual-key.md) as themselves.
+[Save each one in a file](../actual-key.md#save-it-in-a-file) of its own;
+the commands there make the folder for the server's files too.
 
 Then write `principals.json` in that folder: who they are, which budget,
 and where their key's file is, such as
@@ -42,6 +34,7 @@ and where their key's file is, such as
 variables:
 
 ```sh
+files="$HOME/actual-budget-mcp-files"
 export ACTUAL_PRINCIPALS_FILE="$files/principals.json"
 export ACTUAL_TOKENS_FILE="$files/tokens.json"
 ```
@@ -95,8 +88,14 @@ way.
 
 - Set `ACTUAL_HTTP_ALLOWED_HOSTS` to the name people use, such as
   `mcp.example.com`, and have the proxy pass the original `Host` header.
-- If the proxy isn't on the same machine, also set `ACTUAL_HTTP_ADDRESS`
-  to `0.0.0.0`.
+- **If the proxy is on another machine,** the server has to listen beyond
+  this one. Set `ACTUAL_HTTP_ADDRESS` to this machine's address on a
+  private network that the proxy is on too, and have a firewall let only
+  the proxy reach the port. That hop is plain HTTP: whoever can watch
+  that network can read the tokens and the answers.
+- **Avoid `0.0.0.0` there:** it listens on every network the machine is
+  on, and whoever reaches the port goes around the proxy and its TLS. The
+  allowed names don't stop them, as a client can send any `Host`.
 - A proxy that checks a server's health can ask `GET /health`, which
   answers `200` to anyone, by an allowed name.
 
@@ -154,7 +153,8 @@ sequenceDiagram
   With no token, or one that is malformed, unknown or listed for two
   people, the answer is `401`; if the file can't be used, `503`; if the
   token's person isn't among those the server started with, `403`. The
-  request's body hasn't been read yet, and no budget has been touched.
+  request's body hasn't been parsed or kept, and no budget has been
+  touched.
 - **Each person has a queue of their own.** One of user A's questions is
   read at a time, and up to 20 more wait. One past that gets the error
   `busy` as the tool's answer. User B's don't wait for them.
@@ -173,8 +173,9 @@ it, the server goes on and drops lines, then says how many
   that person's budget. The server can't tell. This is what a shared
   connector on a Claude Team or Enterprise plan does, and a proxy that
   adds the same token to everything.
-- **Serving it without TLS.** The token crosses the network readable, and
-  works for whoever read it until it is revoked.
+- **Serving it without TLS,** or leaving its port open beside the proxy.
+  The token crosses the network readable, and works for whoever read it
+  until it is revoked.
 - **Running the `token` command as another user,** root included. The
   tokens file is readable only by whoever ran it last, so the server
   can't read it, and answers everyone with `503`. Run it as the server's
@@ -187,8 +188,7 @@ it, the server goes on and drops lines, then says how many
   replaces `Host`: every request is a `403`, "This Host is not allowed".
 - **Waiting for a token to expire.** None does, and nothing says when one
   was last used. Revoke it when a device is lost or someone leaves.
-- **Stopping halfway when someone leaves.** The list below is the whole
-  of it.
+- **Stopping halfway when someone leaves.** The list below has every step.
 
 ## When someone leaves
 
@@ -201,3 +201,5 @@ In this order:
    if a token of theirs is left.
 4. **They [revoke the key in Actual](../actual-key.md#what-to-know-about-the-key),**
    since you have had it.
+5. **With an OAuth proxy in front, take them off it too:** it has its own
+   list of people, and a copy of their token.

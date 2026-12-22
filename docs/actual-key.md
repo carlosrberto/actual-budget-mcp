@@ -24,6 +24,27 @@ enforces that.
    more characters). Actual shows it **once**; if you lose it, revoke
    it and make another.
 
+## Save it in a file
+
+Only if the server reads it from one, with a
+[principals file](../README.md#several-people-a-principals-file). For
+[the container](../README.md#running-it-as-a-container), use the commands
+there. These make a folder that only you can open, and ask for the key
+without showing it or leaving it in your shell's history (zsh or bash):
+
+```sh
+files="$HOME/actual-budget-mcp-files"
+mkdir -p -m 700 "$files" "$files/secrets"
+printf "User A's Actual API key: "; IFS= read -rs key; echo
+(umask 077; printf '%s' "$key" > "$files/secrets/user-a-actual-key")
+unset key
+```
+
+Repeat the last three lines for each person, with a file name of their
+own. An encryption password is saved the same way, in another file. The
+principals file goes in the same folder, as `principals.json`, and names
+the key's file as `"apiKeyFile": "secrets/user-a-actual-key"`.
+
 ## Find the budget's Sync ID
 
 In Actual, with the budget open: **Settings**, then **Advanced**. Under
