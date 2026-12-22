@@ -36,11 +36,15 @@ arguments.
     (`../auth/oidc-sign-in.ts`), and out. `pending-sign-in.ts` seals what is
     remembered meanwhile in the visitor's cookie; `cookies.ts` is both
     cookies.
+  - `enroll-routes.ts`: a pasted key is checked, one of its budgets picked and
+    opened, and only then is anything stored; and leaving. `standing.ts` says
+    how someone stands here, and so whether any of it is for them. Actual is
+    asked through `../principals/budget-checks.ts`.
   - `rule.ts`: claims to who someone is, whether they may enroll, and
     whether they are an admin
     ([decision 0023](../../docs/decisions/0023-who-may-enroll.md)).
-  - `sessions.ts`: who is signed in, in memory. `limits.ts`: how much at
-    once.
+  - `sessions.ts`: who is signed in, and the key they pasted until they pick
+    a budget, in memory. `limits.ts`: how much at once, and how often.
   - `links.ts`: the page's paths, as this server and as a browser sees them.
   - `html.ts`, `views/`: the one place text becomes markup, and each page as
     a function from data to it.

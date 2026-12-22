@@ -50,6 +50,10 @@ import {
 } from "./log/index.js";
 import { nonBlockingStderr, syncStderr } from "./log/stderr.js";
 import {
+  type BudgetChecks,
+  createBudgetChecks,
+} from "./principals/budget-checks.js";
+import {
   createDirectory,
   fileList,
   type PeopleList,
@@ -363,8 +367,8 @@ function servingLog(transport: ServerConfig["transport"], startLog: Log) {
 
 /** The page where people enroll themselves; undefined when it is off. */
 async function pagesOf(
-  { enrolled, config }: HttpConfigured,
-  log: Log,
+  { enrolled, config, pool }: HttpConfigured,
+  deps: { readonly checks: BudgetChecks; readonly log: Log },
 ): Promise<Pages | undefined> {
   const { auth, enrollment } = config;
   if (enrolled === null || enrollment === null || auth.mode !== "oidc") {
@@ -372,11 +376,13 @@ async function pagesOf(
   }
   const { startPage } = await import("./enrollment/start-page.js");
   return startPage(enrollment, auth, {
+    ...deps,
     people: enrolled.people,
+    file: fileList(config.map),
+    drop: pool.drop,
     fetch: globalThis.fetch,
     random: randomBytes,
     now: () => new Date(),
-    log,
   });
 }
 
@@ -384,6 +390,7 @@ export async function main(): Promise<void> {
   const startLog = streamLog(syncStderr);
   const tempRoot = tmpdir();
   const sweep = () => sweepStaleCopies(tempRoot);
+  const spawn = () => forkWorker(WORKER_ENTRY, process.env);
   const swept = sweep();
   if (swept > 0) {
     startLog.write({
@@ -412,7 +419,7 @@ export async function main(): Promise<void> {
       ({ log, flush } = servingLog(config.transport, startLog));
       return createPrincipalPool(people, (person, after) =>
         createWorkerSource({
-          spawn: () => forkWorker(WORKER_ENTRY, process.env),
+          spawn,
           spec: () => ({ ...person.workerSpec(), tempRoot }),
           after,
           writes: person.writes,
@@ -428,6 +435,19 @@ export async function main(): Promise<void> {
     return;
   }
   const { pool } = configured;
+  const enrollment =
+    configured.transport === "http" ? configured.config.enrollment : null;
+  /** For the page alone: a key someone just pasted is nobody's yet. */
+  const checks =
+    configured.transport === "http" && enrollment !== null
+      ? createBudgetChecks({
+          serverUrl: enrollment.serverUrl,
+          spawn,
+          tempRoot,
+          timeoutMs: configured.config.readTimeoutMs,
+          sweep,
+        })
+      : null;
   let started: Started | null = null;
 
   // On a signal, a crash or a failed check: stop every worker (each
@@ -451,7 +471,7 @@ export async function main(): Promise<void> {
     // Over HTTP, takes no new connection; not waited for, as a request
     // under way ends with its worker.
     if (configured.transport === "http") void started?.close();
-    pool.stop().then(finish, finish);
+    Promise.all([pool.stop(), checks?.stop()]).then(finish, finish);
   };
   const onSignal = () => exitAfterStop(0, { level: "info", event: "stop" });
   const onCrash = () =>
@@ -483,7 +503,10 @@ export async function main(): Promise<void> {
         now: common.now,
         people: configured.people,
       }),
-      pages: await pagesOf(configured, log),
+      pages:
+        checks === null
+          ? undefined
+          : await pagesOf(configured, { checks, log }),
       serve: serveOverHttp,
     });
   } else {

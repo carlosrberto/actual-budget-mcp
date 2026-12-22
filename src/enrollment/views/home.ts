@@ -1,0 +1,173 @@
+// What someone signed in sees: how they stand, and the forms for it.
+
+import type { ListedBudget } from "../../actual/types.js";
+import type { Detail } from "../details.js";
+import { type Html, html } from "../html.js";
+import type { Links } from "../links.js";
+import type { Standing } from "../standing.js";
+import { form, type Layout, page } from "./layout.js";
+import { TITLE } from "./pages.js";
+
+export interface Home {
+  readonly standing: Standing;
+  readonly formToken: string;
+  /** Whether they may give a key now. */
+  readonly mayEnroll: boolean;
+  /** What the key they just pasted opens, when one is waiting. */
+  readonly budgets: readonly ListedBudget[] | null;
+  /** This server's, for their AI client. */
+  readonly address: string;
+  readonly details: readonly Detail[];
+}
+
+export function homePage(layout: Layout, home: Home): Html {
+  const { links } = layout;
+  const { standing, mayEnroll, budgets, formToken } = home;
+  return page(
+    layout,
+    TITLE,
+    how(standing, mayEnroll),
+    mayEnroll && budgets !== null ? pick(links, formToken, budgets) : null,
+    isServed(standing) ? connect(home) : null,
+    mayEnroll ? keyForm(links, formToken, standing, budgets !== null) : null,
+    standing.row === null ? null : leave(links, formToken, standing),
+  );
+}
+
+const isServed = ({ kind, row }: Standing) =>
+  kind === "enrolled" || (kind === "in-file" && row === null);
+
+const problem = (text: string) => html`<p class="note problem">${text}</p>`;
+
+function how(standing: Standing, mayEnroll: boolean): Html {
+  switch (standing.kind) {
+    case "in-file":
+      return standing.row === null
+        ? html`<p class="note">You have access. Whoever runs this server set it up
+themselves, so there is nothing to give here; ask them to change it.</p>`
+        : problem(
+            "You have access twice, so this server refuses you: whoever runs it set it up themselves, and you enrolled here too. Remove your key below, or ask them to take you off their list.",
+          );
+    case "not-enrolled":
+      return mayEnroll
+        ? html`<p>You aren't connected yet. It takes a key from Actual, and a budget.</p>`
+        : problem(
+            "You can't enroll here with the account you signed in with. Ask whoever runs this server, or sign out and sign in as someone else.",
+          );
+    case "disabled":
+      return problem(
+        "An admin of this server stopped your access, and can start it again. Ask whoever runs this server.",
+      );
+    case "server-changed":
+      return problem(
+        "This server now uses Actual at another address, so your key isn't used any more. Give it a key again.",
+      );
+    case "enrolled": {
+      const { stored, writes, createdAt } = standing.row;
+      return html`<p class="note">You are connected${
+        mayEnroll
+          ? null
+          : ", though you couldn't enroll again with the account you signed in with"
+      }.</p>
+<dl>
+<dt>Budget</dt><dd>Sync ID <code>${stored?.syncId ?? ""}</code></dd>
+<dt>What your AI client may do</dt><dd>${
+        writes
+          ? "Read this budget, and change it."
+          : "Read this budget. Only an admin of this server can let it change anything."
+      }</dd>
+<dt>Since</dt><dd>${createdAt.slice(0, 10)}</dd>
+</dl>`;
+    }
+  }
+}
+
+function keyForm(
+  links: Links,
+  token: string,
+  { kind }: Standing,
+  waiting: boolean,
+): Html {
+  const again = kind === "enrolled";
+  return html`<h2>${
+    waiting
+      ? "Another key"
+      : again
+        ? "Another key or budget"
+        : "Your Actual key"
+  }</h2>
+<p>In Actual, signed in as yourself, open Settings, General, Security, API keys.
+Make a key and choose only the budget you want your AI client to read.${
+    again
+      ? " The new key takes the place of the one here; delete the old one in Actual afterwards."
+      : null
+  }</p>
+${form(
+  links.key,
+  token,
+  html`<label for="api_key">API key</label>
+<input id="api_key" name="api_key" type="password" required autocomplete="off" spellcheck="false" placeholder="actual_…">
+<button>Check the key</button>`,
+)}`;
+}
+
+function pick(
+  links: Links,
+  token: string,
+  budgets: readonly ListedBudget[],
+): Html {
+  const encrypted = budgets.some((budget) => budget.encrypted);
+  return html`<h2>Pick your budget</h2>
+${form(
+  links.budget,
+  token,
+  html`<fieldset>
+<legend>The key opens</legend>
+${budgets.map(
+  (
+    budget,
+  ) => html`<label class="choice"><input type="radio" name="sync_id" value="${budget.syncId}" required${
+    budgets.length === 1 ? html` checked` : null
+  }> ${budget.name === "" ? "(no name)" : budget.name}${budget.encrypted ? " (encrypted)" : null}</label>
+`,
+)}</fieldset>
+${
+  encrypted
+    ? html`<label for="encryption_password">Encryption password, for an encrypted budget</label>
+<input id="encryption_password" name="encryption_password" type="password" autocomplete="off">`
+    : html`<input type="hidden" name="encryption_password" value="">`
+}
+<button>Use this budget</button>`,
+)}
+<p>It is opened once to see that it works, which may take a moment. Your key and
+password are then kept encrypted, and used for nobody but you.</p>`;
+}
+
+function connect({ address, details }: Home): Html {
+  return html`<h2>Connect your AI client</h2>
+<p>Add this server to it as a remote MCP server, then sign in as you did here.</p>
+<dl>
+<dt>Address</dt><dd><code>${address}</code></dd>
+${details.map(
+  ({ label, value, secret }) => html`<dt>${label}</dt><dd>${
+    secret
+      ? html`<details><summary>Show</summary><code>${value}</code></details>`
+      : html`<code>${value}</code>`
+  }</dd>
+`,
+)}</dl>`;
+}
+
+function leave(links: Links, token: string, standing: Standing): Html | null {
+  if (standing.kind === "disabled" && standing.row.stored === null) return null;
+  return html`<h2>Remove your key</h2>
+<p>This server forgets your key and your AI client stops working at once. Delete
+the key in Actual too.${
+    standing.kind === "disabled"
+      ? " You will still need an admin to enroll again."
+      : null
+  }</p>
+<details><summary>I want to remove it</summary>
+${form(links.remove, token, html`<button class="danger">Remove my key</button>`)}
+</details>`;
+}

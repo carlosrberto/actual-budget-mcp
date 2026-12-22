@@ -3,6 +3,7 @@
 // over a clock and random bytes.
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { ListedBudget } from "../actual/types.js";
 import type { RandomBytes } from "./key-file.js";
 import { personId } from "./people.js";
 import type { Visitor } from "./rule.js";
@@ -11,6 +12,20 @@ export const IDLE_MS = 15 * 60_000;
 export const LIFE_MS = 60 * 60_000;
 /** Of one person; the oldest goes first. */
 export const MAX_PER_PERSON = 5;
+
+/** A pasted key, until a budget is picked. */
+export const KEY_MS = 10 * 60_000;
+/**
+ * How many times a budget may be tried with one pasted key: each downloads
+ * it. Past it the key is forgotten, and pasting it again is counted.
+ */
+export const MAX_TRIES = 5;
+
+export interface PastedKey {
+  readonly apiKey: string;
+  /** Those it opens. */
+  readonly budgets: readonly ListedBudget[];
+}
 
 export interface Session {
   readonly visitor: Visitor;
@@ -25,6 +40,15 @@ export interface Sessions {
   begin(visitor: Visitor): string;
   /** The session of a cookie, which this counts as used; null when over. */
   find(cookie: string): Session | null;
+  /** Whether it hasn't ended, for whoever waited meanwhile. */
+  isOn(session: Session): boolean;
+  /** Keeps a key that was checked, instead of the one before. */
+  keepKey(session: Session, key: PastedKey): void;
+  /** The budgets of the key kept, to pick from; null when there is none. */
+  budgetsOf(session: Session): readonly ListedBudget[] | null;
+  /** The key, to try one of its budgets with; null when there is none. */
+  takeTry(session: Session): PastedKey | null;
+  forgetKey(session: Session): void;
   end(session: Session): void;
   /** Ends all of one person's: an admin stopped them. */
   endAllOf(personId: string): void;
@@ -36,6 +60,7 @@ interface Kept {
   readonly session: Session;
   readonly begunAt: number;
   usedAt: number;
+  key?: { readonly pasted: PastedKey; readonly at: number; tries: number };
 }
 
 const hashOf = (cookie: string) =>
@@ -51,11 +76,18 @@ export function createSessions(deps: {
 
   const purge = () => {
     const now = deps.now().getTime();
-    for (const [hash, { begunAt, usedAt }] of kept) {
+    for (const [hash, one] of kept) {
+      const { begunAt, usedAt, key } = one;
       if (now - begunAt >= LIFE_MS || now - usedAt >= IDLE_MS) {
         kept.delete(hash);
       }
+      if (key !== undefined && now - key.at >= KEY_MS) delete one.key;
     }
+  };
+
+  const keptOf = (session: Session) => {
+    purge();
+    return [...kept.values()].find((one) => one.session === session);
   };
 
   const endWhere = (is: (session: Session) => boolean) => {
@@ -89,6 +121,25 @@ export function createSessions(deps: {
       if (found === undefined) return null;
       found.usedAt = deps.now().getTime();
       return found.session;
+    },
+    isOn: (session) => keptOf(session) !== undefined,
+    keepKey(session, pasted) {
+      const one = keptOf(session);
+      if (one === undefined) return;
+      one.key = { pasted, at: deps.now().getTime(), tries: 0 };
+    },
+    budgetsOf: (session) => keptOf(session)?.key?.pasted.budgets ?? null,
+    takeTry(session) {
+      const one = keptOf(session);
+      const key = one?.key;
+      if (one === undefined || key === undefined) return null;
+      key.tries += 1;
+      if (key.tries >= MAX_TRIES) delete one.key;
+      return key.pasted;
+    },
+    forgetKey(session) {
+      const one = keptOf(session);
+      if (one !== undefined) delete one.key;
     },
     end: (ended) => endWhere((session) => session === ended),
     endAllOf: (id) => endWhere((session) => session.personId === id),

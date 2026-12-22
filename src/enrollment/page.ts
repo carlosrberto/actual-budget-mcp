@@ -4,10 +4,14 @@
 import type { ClaimPath } from "../auth/claim.js";
 import type { OidcSignIn } from "../auth/oidc-sign-in.js";
 import type { Log } from "../log/index.js";
+import type { BudgetChecks } from "../principals/budget-checks.js";
+import type { PeopleList } from "../principals/directory.js";
 import type { Pages } from "../transport/pages.js";
 import type { RuleConfig } from "./config.js";
+import type { Detail } from "./details.js";
+import { enrollRoutes } from "./enroll-routes.js";
 import type { RandomBytes } from "./key-file.js";
-import { createGate } from "./limits.js";
+import { createCheckLimits, createGate, createQuota } from "./limits.js";
 import { linksOf, PAGE_PATH, PATHS } from "./links.js";
 import { createPendingSeal } from "./pending-sign-in.js";
 import type { People } from "./people.js";
@@ -15,11 +19,18 @@ import { createRouter, layoutOf, type Route } from "./router.js";
 import { judge } from "./rule.js";
 import { createSessions } from "./sessions.js";
 import { signInRoutes } from "./sign-in-routes.js";
-import { signedInPage, signedOutPage } from "./views/pages.js";
+import { notToEnroll, standingOf } from "./standing.js";
+import { homePage } from "./views/home.js";
+import { signedOutPage } from "./views/pages.js";
 import { STYLE } from "./views/style.js";
 
 /** How many codes are traded at once; each for 5 seconds at most. */
 const MAX_TRADES = 8;
+/** How many keys and budgets are checked at once, for everyone. */
+const MAX_CHECKS = 4;
+/** How many keys a person may have checked, and in how long. */
+const MAX_KEYS = 5;
+const KEYS_MS = 10 * 60_000;
 /** How often what is over is forgotten, though nobody asks for it. */
 const PURGE_MS = 60_000;
 
@@ -31,6 +42,15 @@ export interface PageDeps {
   readonly rule: RuleConfig;
   readonly signIn: OidcSignIn;
   readonly people: People;
+  /** The people of the principals file, who can't enroll as well. */
+  readonly file: Pick<PeopleList, "find">;
+  /** The Actual server of everyone who enrolls. */
+  readonly serverUrl: string;
+  /** What to type in an AI client, besides this server's address. */
+  readonly details: readonly Detail[];
+  readonly checks: Pick<BudgetChecks, "list" | "open">;
+  /** Stops what a person has running, and waits for it. */
+  readonly drop: (id: string) => Promise<void>;
   readonly random: RandomBytes;
   readonly now: () => Date;
   readonly log: Log;
@@ -52,8 +72,28 @@ export function createPage(deps: PageDeps): EnrollmentPage {
       {
         get: {
           run: ({ session }) => {
-            const view = session === null ? signedOutPage : signedInPage;
-            return { kind: "page", page: view(layoutOf(links, session)) };
+            const layout = layoutOf(links, session);
+            if (session === null) {
+              return { kind: "page", page: signedOutPage(layout) };
+            }
+            const { visitor, formToken } = session;
+            const standing = standingOf(visitor, deps);
+            const stranger =
+              standing.row === null &&
+              !visitor.isAdmin &&
+              notToEnroll(visitor, standing) === "not-allowed";
+            return {
+              kind: "page",
+              status: stranger ? 403 : 200,
+              page: homePage(layout, {
+                standing,
+                formToken,
+                mayEnroll: notToEnroll(visitor, standing) === null,
+                budgets: sessions.budgetsOf(session),
+                address: publicUrl,
+                details: deps.details,
+              }),
+            };
           },
         },
       },
@@ -67,6 +107,15 @@ export function createPage(deps: PageDeps): EnrollmentPage {
       sessions,
       people,
       log,
+    }),
+    ...enrollRoutes({
+      ...deps,
+      links,
+      sessions,
+      limits: createCheckLimits({
+        atOnce: MAX_CHECKS,
+        keys: createQuota(MAX_KEYS, KEYS_MS, deps.now),
+      }),
     }),
   ]);
   const timer = setInterval(sessions.purge, PURGE_MS);

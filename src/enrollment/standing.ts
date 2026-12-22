@@ -1,0 +1,55 @@
+// How someone who signed in stands here: whether they are enrolled, and so
+// what the page has for them. Asked anew at each request, as an admin may
+// have changed it since.
+
+import type { PeopleList } from "../principals/directory.js";
+import { refusalOf } from "./list.js";
+import type { EnrolledPerson, People } from "./people.js";
+import type { Visitor } from "./rule.js";
+
+export type Standing =
+  /**
+   * Whoever runs the server gave them access in the principals file.
+   * `row` is there when they enrolled as well: then they are refused until
+   * one of the two goes (decision 0025).
+   */
+  | { readonly kind: "in-file"; readonly row: EnrolledPerson | null }
+  | { readonly kind: "not-enrolled"; readonly row: null }
+  | { readonly kind: "disabled"; readonly row: EnrolledPerson }
+  /** Their key was for the Actual server configured before. */
+  | { readonly kind: "server-changed"; readonly row: EnrolledPerson }
+  | { readonly kind: "enrolled"; readonly row: EnrolledPerson };
+
+export interface StandingDeps {
+  readonly people: Pick<People, "find">;
+  /** The people of the principals file. */
+  readonly file: Pick<PeopleList, "find">;
+  readonly serverUrl: string;
+}
+
+export function standingOf({ who }: Visitor, deps: StandingDeps): Standing {
+  const row = deps.people.find(who);
+  const { issuer, claim, identity } = who;
+  const inFile = deps.file.find({ issuer, claim, value: identity });
+  // Whatever it says of them but "nobody", they aren't to enroll.
+  if (inFile.kind !== "none") return { kind: "in-file", row };
+  if (row === null) return { kind: "not-enrolled", row };
+  switch (refusalOf(row, deps.serverUrl)) {
+    case "person-disabled":
+      return { kind: "disabled", row };
+    case "server-changed":
+      return { kind: "server-changed", row };
+    case null:
+      return { kind: "enrolled", row };
+  }
+}
+
+/** Why someone may not give a key here, or null when they may. */
+export function notToEnroll(
+  { mayEnroll }: Visitor,
+  { kind }: Standing,
+): "in-the-file" | "person-disabled" | "not-allowed" | null {
+  if (kind === "in-file") return "in-the-file";
+  if (kind === "disabled") return "person-disabled";
+  return mayEnroll ? null : "not-allowed";
+}

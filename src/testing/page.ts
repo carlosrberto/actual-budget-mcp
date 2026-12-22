@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { JWTPayload } from "jose";
 import { afterEach } from "vitest";
+import { ActualError } from "../actual/errors.js";
+import type { ListedBudget } from "../actual/types.js";
 import type { EnrollConfig } from "../enrollment/config.js";
 import { openDatabase } from "../enrollment/database.js";
 import { sealingKeysFrom } from "../enrollment/key-file.js";
@@ -12,6 +14,8 @@ import { createPeople } from "../enrollment/people.js";
 import { createSealer } from "../enrollment/seal.js";
 import { type StartPageDeps, startPage } from "../enrollment/start-page.js";
 import type { LogEntry } from "../log/index.js";
+import type { BudgetChecks, BudgetToTry } from "../principals/budget-checks.js";
+import { fakeList } from "./fake-people.js";
 import { ISSUER, PUBLIC_URL, type SigningKey } from "./oidc-provider.js";
 import { pageBrowser } from "./page-browser.js";
 import { PAGE_CLIENT, signInProvider } from "./sign-in-provider.js";
@@ -22,6 +26,63 @@ export const SERVER = "https://actual.example.test";
 /** Who may enroll, and who is an admin, in the claims a test signs in with. */
 export const ALLOWED = { groups: ["budgets"] };
 export const ADMIN = { groups: ["admins"] };
+
+export const HOME: ListedBudget = {
+  syncId: "sync-home",
+  name: "Home",
+  encrypted: false,
+};
+export const VAULT: ListedBudget = {
+  syncId: "sync-vault",
+  name: "Vault",
+  encrypted: true,
+};
+export const VAULT_PASSWORD = "vault password";
+
+/** Actual, as far as the page asks it: what each key opens. */
+export interface FakeChecks extends Pick<BudgetChecks, "list" | "open"> {
+  readonly keys: Map<string, readonly ListedBudget[]>;
+  readonly listed: string[];
+  readonly opened: BudgetToTry[];
+  /** Every check waits for this, when set. */
+  gate: Promise<void> | undefined;
+  /** Every check fails with this, when set. */
+  failure: Error | undefined;
+}
+
+function fakeChecks(): FakeChecks {
+  const checks: FakeChecks = {
+    keys: new Map([
+      ["key-home", [HOME]],
+      ["key-both", [HOME, VAULT]],
+      ["key-none", []],
+    ]),
+    listed: [],
+    opened: [],
+    gate: undefined,
+    failure: undefined,
+    async list(apiKey) {
+      checks.listed.push(apiKey);
+      await checks.gate;
+      if (checks.failure !== undefined) throw checks.failure;
+      const budgets = checks.keys.get(apiKey);
+      if (budgets === undefined) throw new ActualError("auth-failed");
+      return budgets;
+    },
+    async open(budget) {
+      checks.opened.push(budget);
+      await checks.gate;
+      if (checks.failure !== undefined) throw checks.failure;
+      if (
+        budget.syncId === VAULT.syncId &&
+        budget.encryptionPassword !== VAULT_PASSWORD
+      ) {
+        throw new ActualError("encryption-failed");
+      }
+    },
+  };
+  return checks;
+}
 
 export function pageTests() {
   const newDir = tempDirs("abm-page-");
@@ -44,6 +105,9 @@ export function pageTests() {
     const database = openDatabase(join(newDir(), "people.sqlite"));
     const people = createPeople({ database, sealer, now: provider.now });
     const logged: LogEntry[] = [];
+    const file = fakeList();
+    const dropped: string[] = [];
+    const checks = fakeChecks();
     const page = startPage(
       {
         databasePath: "",
@@ -69,6 +133,11 @@ export function pageTests() {
       },
       {
         people,
+        file,
+        checks,
+        drop: async (id) => {
+          dropped.push(id);
+        },
         fetch: provider.fetch,
         now: provider.now,
         random: randomBytes,
@@ -80,8 +149,7 @@ export function pageTests() {
       page.stop();
       database.close();
     });
-    const { origin, pathname } = new URL(publicUrl);
-    const base = pathname.replace(/\/mcp$/, "");
+    const { origin } = new URL(publicUrl);
     /** A new browser, on this machine's side of any proxy. */
     const browser = () => pageBrowser(page.answer, origin);
     const signIn = async (claims: JWTPayload = {}, using = browser()) => {
@@ -97,7 +165,9 @@ export function pageTests() {
       sealer,
       database,
       logged,
-      base,
+      file,
+      dropped,
+      checks,
       browser,
       signIn,
     };

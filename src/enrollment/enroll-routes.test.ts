@@ -1,0 +1,437 @@
+// Enrolling through the page, over a fake Actual: nothing is stored until
+// the budget opened, and each person or key it isn't for is refused.
+
+import { beforeAll, describe, expect, it } from "vitest";
+import { ActualError, type ActualErrorCode } from "../actual/errors.js";
+import { fakePerson, found } from "../testing/fake-people.js";
+import {
+  ISSUER,
+  type SigningKey,
+  signingKey,
+} from "../testing/oidc-provider.js";
+import {
+  ADMIN,
+  ALLOWED,
+  HOME,
+  pageTests,
+  SERVER,
+  VAULT,
+  VAULT_PASSWORD,
+} from "../testing/page.js";
+import type { PageBrowser } from "../testing/page-browser.js";
+import { credentialOf, personId } from "./people.js";
+import { KEY_MS, MAX_TRIES } from "./sessions.js";
+
+const setup = pageTests();
+let key: SigningKey;
+beforeAll(async () => {
+  key = await signingKey("one");
+});
+
+const whoIs = (identity: string) => ({
+  issuer: ISSUER,
+  claim: "sub",
+  identity,
+});
+const A = whoIs("subject-a");
+const ID_A = personId(A);
+
+const paste = (browser: PageBrowser, apiKey: string) =>
+  browser.post("/enroll/key", { api_key: apiKey });
+const pick = (browser: PageBrowser, syncId: string, password = "") =>
+  browser.post("/enroll/budget", {
+    sync_id: syncId,
+    encryption_password: password,
+  });
+
+async function visiting(
+  claims: Record<string, unknown> = ALLOWED,
+  settings: Parameters<typeof setup>[2] = {},
+) {
+  const made = setup(key, {}, settings);
+  const { browser } = await made.signIn(claims);
+  await browser.get("/enroll");
+  made.logged.length = 0;
+  const codes = () => made.logged.map(({ code }) => code);
+  const stored = () => {
+    const row = made.people.find(A);
+    return row === null
+      ? null
+      : {
+          syncId: row.stored?.syncId,
+          credential: credentialOf(row, made.sealer),
+          writes: row.writes,
+        };
+  };
+  return { ...made, visitor: browser, codes, stored };
+}
+
+/** The same, enrolled with user A's key for the budget Home. */
+async function enrolled(settings: Parameters<typeof setup>[2] = {}) {
+  const made = await visiting(ALLOWED, settings);
+  await paste(made.visitor, "key-home");
+  await pick(made.visitor, HOME.syncId);
+  await made.visitor.get("/enroll");
+  made.logged.length = 0;
+  made.dropped.length = 0;
+  return made;
+}
+
+describe("enrolling", () => {
+  it("checks the key, then opens the budget picked, then stores", async () => {
+    const { visitor, checks, stored, logged, dropped } = await visiting({
+      ...ALLOWED,
+      name: "User A",
+    });
+    const checked = await paste(visitor, "  key-both\n");
+    expect([checked.status, checked.location]).toEqual([303, "/enroll"]);
+    expect(checks.listed).toEqual(["key-both"]);
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("Pick your budget");
+    expect(body).toContain("Vault (encrypted)");
+    expect(body).not.toContain("key-both");
+    expect(stored()).toBeNull();
+
+    const picked = await pick(visitor, HOME.syncId, "not for this one");
+    expect([picked.status, picked.location]).toEqual([303, "/enroll"]);
+    expect(checks.opened).toEqual([
+      { apiKey: "key-both", syncId: HOME.syncId },
+    ]);
+    expect(stored()).toEqual({
+      syncId: HOME.syncId,
+      credential: { apiKey: "key-both" },
+      writes: false,
+    });
+    expect(dropped).toEqual([ID_A]);
+    expect(logged).toEqual([
+      {
+        level: "info",
+        event: "enroll",
+        outcome: "ok",
+        code: "enrolled",
+        principal: ID_A,
+      },
+    ]);
+    const after = (await visitor.get("/enroll")).body;
+    expect(after).toContain("You are connected");
+    expect(after).not.toContain("Pick your budget");
+    expect(after).not.toContain("key-both");
+  });
+
+  it("keeps the password of an encrypted budget, once it opened it", async () => {
+    const { visitor, stored, codes, checks } = await visiting();
+    await paste(visitor, "key-both");
+    expect((await pick(visitor, VAULT.syncId)).status).toBe(422);
+    expect(checks.opened).toEqual([]);
+    expect((await pick(visitor, VAULT.syncId, "wrong")).status).toBe(422);
+    expect(stored()).toBeNull();
+    await pick(visitor, VAULT.syncId, VAULT_PASSWORD);
+    expect(stored()?.credential).toEqual({
+      apiKey: "key-both",
+      encryptionPassword: VAULT_PASSWORD,
+    });
+    expect(codes()).toEqual([
+      "needs-encryption-password",
+      "wrong-encryption-password",
+      "enrolled",
+    ]);
+  });
+
+  it("takes no budget that the key wasn't listed with", async () => {
+    const { visitor, checks, codes, stored } = await visiting();
+    await paste(visitor, "key-home");
+    expect((await pick(visitor, VAULT.syncId, "x")).status).toBe(422);
+    expect(codes()).toEqual(["budget-not-there"]);
+    expect(checks.opened).toEqual([]);
+    expect(stored()).toBeNull();
+  });
+
+  it("takes no budget without a key just checked", async () => {
+    const { visitor, codes, provider, checks } = await visiting();
+    expect((await pick(visitor, HOME.syncId)).status).toBe(409);
+    await paste(visitor, "key-home");
+    // A key that is refused leaves none, not the one before.
+    await paste(visitor, "key-wrong");
+    expect((await pick(visitor, HOME.syncId)).status).toBe(409);
+    await paste(visitor, "key-home");
+    provider.pass(KEY_MS);
+    expect((await pick(visitor, HOME.syncId)).status).toBe(409);
+    expect(codes()).toEqual([
+      "no-key-checked",
+      "key-refused",
+      "no-key-checked",
+      "no-key-checked",
+    ]);
+    expect(checks.opened).toEqual([]);
+  });
+
+  it("tries budgets a few times with one pasted key, no more", async () => {
+    const { visitor, checks } = await visiting();
+    await paste(visitor, "key-both");
+    const statuses: number[] = [];
+    for (let n = 0; n <= MAX_TRIES; n++) {
+      statuses.push((await pick(visitor, VAULT.syncId, "wrong")).status);
+    }
+    expect(statuses).toEqual([...Array(MAX_TRIES).fill(422), 409]);
+    expect(checks.opened).toHaveLength(MAX_TRIES);
+  });
+
+  it.each<[ActualErrorCode, string, number]>([
+    ["invalid-connection", "not-an-api-key", 422],
+    ["auth-failed", "key-refused", 422],
+    ["network-failure", "actual-unreachable", 503],
+    ["timeout", "actual-too-slow", 503],
+    ["rate-limited", "actual-rate-limited", 503],
+    ["worker-failed", "check-failed", 503],
+  ])("says what is wrong after %s", async (failure, code, status) => {
+    const { visitor, checks, codes } = await visiting();
+    checks.failure = new ActualError(failure);
+    expect((await paste(visitor, "a key")).status).toBe(status);
+    checks.failure = undefined;
+    await paste(visitor, "key-home");
+    checks.failure = new ActualError(failure);
+    expect((await pick(visitor, HOME.syncId)).status).toBe(status);
+    expect(codes()).toEqual([code, code]);
+  });
+
+  it("says that a key opens nothing", async () => {
+    const { visitor, codes } = await visiting();
+    expect((await paste(visitor, "key-none")).status).toBe(422);
+    expect(codes()).toEqual(["key-opens-nothing"]);
+  });
+
+  it("shows a budget's name as text", async () => {
+    const { visitor, checks } = await visiting();
+    const name = `<script>alert("x")</script>`;
+    checks.keys.set("key-odd", [{ ...HOME, name }]);
+    await paste(visitor, "key-odd");
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("&#60;script&#62;alert(&#34;x&#34;)");
+    expect(body).not.toContain("<script");
+  });
+});
+
+describe("who it isn't for", () => {
+  const forge = async (visitor: PageBrowser) => [
+    (await paste(visitor, "key-home")).status,
+    (await pick(visitor, HOME.syncId)).status,
+  ];
+
+  it("is someone the rule doesn't allow", async () => {
+    const { visitor, browser, signIn, checks, people, logged } = await visiting(
+      { groups: ["other"] },
+    );
+    void browser;
+    const home = await visitor.get("/enroll");
+    expect(home.status).toBe(403);
+    expect(home.body).not.toContain("api_key");
+    expect(await forge(visitor)).toEqual([403, 403]);
+    expect(logged.map(({ code }) => code)).toEqual([
+      "not-allowed",
+      "not-allowed",
+    ]);
+    const { browser: admin } = await signIn({ sub: "admin", ...ADMIN });
+    const forAdmin = await admin.get("/enroll");
+    expect(forAdmin.status).toBe(200);
+    expect(forAdmin.body).not.toContain("api_key");
+    expect(await forge(admin)).toEqual([403, 403]);
+    expect(checks.listed).toEqual([]);
+    expect(people.all()).toEqual([]);
+  });
+
+  it.each([found(fakePerson("user-a")), { kind: "several" } as const])(
+    "is someone the principals file has: %j",
+    async (answer) => {
+      const { visitor, file, checks, codes } = await visiting();
+      file.answers.set("subject-a", answer);
+      const { status, body } = await visitor.get("/enroll");
+      expect(status).toBe(200);
+      expect(body).not.toContain("api_key");
+      expect(await forge(visitor)).toEqual([403, 403]);
+      expect(codes()).toEqual(["in-the-file", "in-the-file"]);
+      expect(checks.listed).toEqual([]);
+    },
+  );
+
+  it("is someone an admin disabled, even with a key just checked", async () => {
+    const { visitor, people, codes, stored } = await enrolled();
+    const before = stored();
+    await paste(visitor, "key-both");
+    people.disable(ID_A);
+    expect((await visitor.get("/enroll")).body).not.toContain("api_key");
+    expect(await forge(visitor)).toEqual([403, 403]);
+    expect(codes()).toEqual(["person-disabled", "person-disabled"]);
+    expect(stored()).toEqual(before);
+  });
+
+  it("is someone disabled, or signed out, while the budget was opening", async () => {
+    for (const stop of ["disable", "sign out"] as const) {
+      const { visitor, people, checks, stored } = await enrolled();
+      const before = stored()?.credential;
+      await paste(visitor, "key-both");
+      let release = () => {};
+      checks.gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const answer = pick(visitor, HOME.syncId);
+      await new Promise((later) => setTimeout(later, 5));
+      if (stop === "disable") people.disable(ID_A);
+      else await visitor.post("/enroll/sign-out");
+      release();
+      expect((await answer).status).toBe(stop === "disable" ? 403 : 303);
+      expect(stored()?.credential).toEqual(before);
+    }
+  });
+});
+
+describe("someone enrolled", () => {
+  it("replaces their key, keeping writes for the same budget only", async () => {
+    const { visitor, people, stored, dropped } = await enrolled();
+    people.setWrites(ID_A, true);
+    expect((await visitor.get("/enroll")).body).toContain("and change it");
+    await paste(visitor, "key-both");
+    await pick(visitor, HOME.syncId);
+    expect(stored()).toMatchObject({
+      credential: { apiKey: "key-both" },
+      writes: true,
+    });
+    await paste(visitor, "key-both");
+    await pick(visitor, VAULT.syncId, VAULT_PASSWORD);
+    expect(stored()).toMatchObject({ syncId: VAULT.syncId, writes: false });
+    expect(dropped).toEqual([ID_A, ID_A]);
+  });
+
+  it("leaves, and may come back", async () => {
+    const { visitor, people, dropped, codes } = await enrolled();
+    const answer = await visitor.post("/enroll/remove");
+    expect([answer.status, answer.location]).toEqual([303, "/enroll"]);
+    expect(people.find(A)).toBeNull();
+    expect(dropped).toEqual([ID_A]);
+    expect(codes()).toEqual(["left"]);
+    expect((await visitor.get("/enroll")).body).toContain("api_key");
+  });
+
+  it("leaves though disabled, and stays disabled", async () => {
+    const { visitor, people } = await enrolled();
+    people.disable(ID_A);
+    await visitor.post("/enroll/remove");
+    expect(people.find(A)).toMatchObject({ disabled: true, stored: null });
+    const { body } = await visitor.get("/enroll");
+    expect(body).not.toContain("Remove my key");
+    expect(body).not.toContain("api_key");
+  });
+
+  it("leaves though the rule no longer allows them, or the file has them", async () => {
+    const { signIn, people, file } = await enrolled();
+    const { browser } = await signIn({ groups: [] });
+    const { status, body } = await browser.get("/enroll");
+    expect(status).toBe(200);
+    expect(body).toContain("Remove my key");
+    expect(body).not.toContain("api_key");
+    file.answers.set("subject-a", found(fakePerson("user-a")));
+    const twice = await browser.get("/enroll");
+    expect(twice.body).toContain("You have access twice");
+    await browser.post("/enroll/remove");
+    expect(people.find(A)).toBeNull();
+  });
+
+  it("removes nobody else", async () => {
+    const { signIn, people } = await enrolled();
+    const { browser } = await signIn({ sub: "subject-b", ...ALLOWED });
+    await browser.get("/enroll");
+    expect((await browser.post("/enroll/remove")).status).toBe(303);
+    expect(people.find(A)).not.toBeNull();
+  });
+
+  it("is asked for a key again when Actual is at another address", async () => {
+    const { visitor, people } = await visiting();
+    people.enroll(A, {
+      label: "",
+      serverUrl: "https://old.example.test",
+      syncId: HOME.syncId,
+      credential: { apiKey: "old" },
+    });
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("Actual at another address");
+    expect(body).toContain("api_key");
+    await paste(visitor, "key-home");
+    await pick(visitor, HOME.syncId);
+    expect(people.find(A)?.serverUrl).toBe(SERVER);
+  });
+});
+
+describe("the connection details", () => {
+  const details = [
+    { label: "Client ID", value: "an-id", secret: false },
+    { label: "Client secret", value: "a <secret>", secret: true },
+  ];
+
+  it("are for whoever is enrolled, or in the file, and nobody else", async () => {
+    const { visitor, people, file } = await enrolled({ details });
+    const shown = async () =>
+      (await visitor.get("/enroll")).body.includes("an-id");
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("https://mcp.example.com/mcp");
+    expect(body).toContain(
+      "<details><summary>Show</summary><code>a &#60;secret&#62;</code></details>",
+    );
+    people.disable(ID_A);
+    expect(await shown()).toBe(false);
+    people.remove(ID_A);
+    expect(await shown()).toBe(false);
+    file.answers.set("subject-a", found(fakePerson("user-a")));
+    expect(await shown()).toBe(true);
+  });
+});
+
+describe("the limits", () => {
+  it("are five keys in ten minutes for each person", async () => {
+    const { visitor, signIn, provider, codes, checks } = await visiting();
+    for (let n = 0; n < 5; n++) await paste(visitor, "key-wrong");
+    expect((await paste(visitor, "key-home")).status).toBe(429);
+    // Another session doesn't help; another person is another.
+    const { browser: again } = await signIn(ALLOWED);
+    await again.get("/enroll");
+    expect((await paste(again, "key-home")).status).toBe(429);
+    const { browser: other } = await signIn({ sub: "subject-b", ...ALLOWED });
+    await other.get("/enroll");
+    expect((await paste(other, "key-home")).status).toBe(303);
+    expect(codes().filter((code) => code === "too-many-keys")).toHaveLength(2);
+    expect(checks.listed).toHaveLength(6);
+    provider.pass(10 * 60_000);
+    expect((await paste(visitor, "key-home")).status).toBe(303);
+  });
+
+  it("are one check at a time for a person, and four for everyone", async () => {
+    const { visitor, signIn, checks, codes } = await visiting();
+    const others = await Promise.all(
+      ["b", "c", "d", "e"].map(async (sub) => {
+        const { browser } = await signIn({ sub, ...ALLOWED });
+        await browser.get("/enroll");
+        return browser;
+      }),
+    );
+    let release = () => {};
+    checks.gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const first = paste(visitor, "key-home");
+    expect((await paste(visitor, "key-home")).status).toBe(429);
+    const [b, c, d, e] = others.map(
+      (browser) => () => paste(browser, "key-home"),
+    );
+    const running = [b?.(), c?.(), d?.()];
+    await new Promise((later) => setTimeout(later, 5));
+    expect((await e?.())?.status).toBe(503);
+    release();
+    const statuses = await Promise.all([first, ...running]);
+    expect(statuses.map((answer) => answer?.status)).toEqual([
+      303, 303, 303, 303,
+    ]);
+    expect(codes().filter((code) => code !== "signed-in")).toEqual([
+      "check-under-way",
+      "too-many-checks",
+    ]);
+    expect((await e?.())?.status).toBe(303);
+  });
+});

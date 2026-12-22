@@ -4,6 +4,7 @@
 
 import type { SignInRefusal } from "../auth/oidc-sign-in.js";
 import type { ProviderProblem } from "../auth/provider-keys.js";
+import type { LimitCode } from "./limits.js";
 import type { CheckCode } from "./request-checks.js";
 import type { JudgedRefusal } from "./rule.js";
 
@@ -12,6 +13,22 @@ export type RefusalCode =
   | SignInRefusal
   | ProviderProblem
   | JudgedRefusal
+  | LimitCode
+  | "not-allowed"
+  | "in-the-file"
+  | "person-disabled"
+  | "row-broken"
+  | "no-key-checked"
+  | "not-an-api-key"
+  | "key-refused"
+  | "key-opens-nothing"
+  | "budget-not-there"
+  | "needs-encryption-password"
+  | "wrong-encryption-password"
+  | "actual-unreachable"
+  | "actual-too-slow"
+  | "actual-rate-limited"
+  | "check-failed"
   | "method-not-allowed"
   | "sign-in-not-started"
   | "too-many-sign-ins"
@@ -104,6 +121,98 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     status: 403,
     title: "Your email address isn't verified",
     text: "This server knows people by their address, and the service that signs them in says yours isn't verified. Verify it there, then sign in again.",
+  },
+
+  "not-allowed": {
+    status: 403,
+    title: "You can't enroll here",
+    text: `This server doesn't let you in with the account you signed in with. ${ASK} Or sign out, and sign in as someone else.`,
+  },
+  "in-the-file": {
+    status: 403,
+    title: "Your access is set elsewhere",
+    text: "Whoever runs this server set your access themselves, so there is nothing to give here. Ask them to change it.",
+  },
+  "person-disabled": {
+    status: 403,
+    title: "Your access was stopped",
+    text: `An admin of this server stopped it, and can start it again. ${ASK}`,
+  },
+  "row-broken": {
+    status: 409,
+    title: "This can't be changed here",
+    text: `What this server has about you was damaged. An admin must remove you first; then you can enroll again. ${ASK}`,
+  },
+
+  "too-many-keys": {
+    status: 429,
+    title: "Too many keys",
+    text: "You had several keys checked in a short time. Wait ten minutes, then try again.",
+  },
+  "check-under-way": {
+    status: 429,
+    title: "One at a time",
+    text: "Something you sent is still being checked. Wait for it to end.",
+  },
+  "too-many-checks": {
+    status: 503,
+    title: "Too many people at once",
+    text: "This server is checking other people's keys. Try again in a minute.",
+  },
+  "no-key-checked": {
+    status: 409,
+    title: "Paste your key again",
+    text: "The key you pasted is kept for ten minutes and a few tries only, and it is gone.",
+  },
+  "not-an-api-key": {
+    status: 422,
+    title: "That isn't an API key",
+    text: "An Actual API key is actual_ and 43 letters and digits after it. Don't type your Actual password here. You make a key in Actual: Settings, General, Security, API keys.",
+  },
+  "key-refused": {
+    status: 422,
+    title: "Actual refused that key",
+    text: "It may be mistyped, deleted, or made on another Actual server. Make another in Actual: Settings, General, Security, API keys.",
+  },
+  "key-opens-nothing": {
+    status: 422,
+    title: "That key opens no budget",
+    text: "The budgets it was made for are gone. Make another key in Actual, and choose your budget for it.",
+  },
+  "budget-not-there": {
+    status: 422,
+    title: "That budget can't be opened with this key",
+    text: "It may have been deleted a moment ago. Check your key again, and pick from what it opens.",
+  },
+  "needs-encryption-password": {
+    status: 422,
+    title: "This budget needs its password",
+    text: "It has end-to-end encryption. Pick it again, and type the encryption password that Actual asks for on a new device.",
+  },
+  "wrong-encryption-password": {
+    status: 422,
+    title: "That password doesn't open the budget",
+    text: "It must be the budget's encryption password, which Actual asks for on a new device; not the one you sign in to Actual with.",
+  },
+  "actual-unreachable": {
+    status: 503,
+    title: "Actual didn't answer",
+    text: `This server couldn't reach the Actual server. Nothing was changed. Try again in a while; if it goes on, ${ASK.toLowerCase()}`,
+  },
+  "actual-too-slow": {
+    status: 503,
+    title: "Actual took too long",
+    text: `The Actual server didn't answer in time. Nothing was changed. Try again in a while; if it goes on, ${ASK.toLowerCase()}`,
+  },
+  "actual-rate-limited": {
+    status: 503,
+    title: "Actual is busy",
+    text: "The Actual server had too many requests in a short time. Nothing was changed. Try again in a minute.",
+  },
+  "check-failed": {
+    status: 503,
+    title: "The check didn't work",
+    text: `Something failed while checking with Actual. Nothing was changed. Try again; if it goes on, ${ASK.toLowerCase()}`,
   },
 
   "enrollment-unreadable": {

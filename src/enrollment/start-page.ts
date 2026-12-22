@@ -8,12 +8,15 @@ import { linksOf } from "./links.js";
 import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
 
 export interface StartPageDeps
-  extends Omit<PageDeps, "publicUrl" | "identity" | "rule" | "signIn"> {
+  extends Omit<
+    PageDeps,
+    "publicUrl" | "identity" | "rule" | "signIn" | "serverUrl" | "details"
+  > {
   readonly fetch: typeof globalThis.fetch;
 }
 
 export function startPage(
-  { client, scopes, rule }: EnrollConfig,
+  { client, scopes, rule, serverUrl, details }: EnrollConfig,
   { issuer, claim, publicUrl }: OidcAuthConfig,
   { fetch, ...deps }: StartPageDeps,
 ): EnrollmentPage {
@@ -23,6 +26,8 @@ export function startPage(
     publicUrl,
     identity: { issuer, claim },
     rule,
+    serverUrl,
+    details,
     signIn: createOidcSignIn(
       { issuer, client, redirectUri, scopes },
       { fetch, now: deps.now },
