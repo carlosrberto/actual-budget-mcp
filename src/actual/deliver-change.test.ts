@@ -12,18 +12,22 @@ const { sync } = vi.hoisted(() => ({ sync: vi.fn() }));
 vi.mock("@actual-app/api", () => ({ sync }));
 
 const happened: string[] = [];
+const failing = new Set<string>();
 let tell: (event: unknown) => void;
 const library = {
   on: (_: string, listener: (event: unknown) => void) => {
     tell = listener;
   },
   send: async (name: string, { token }: { token: string }) => {
-    happened.push(`${name} ${token === "" ? "none" : token}`);
+    const step = `${name} ${token === "" ? "none" : token}`;
+    happened.push(step);
+    if (failing.has(step)) throw new Error("https://secret.example.test");
   },
 } as unknown as Library;
 
 beforeEach(() => {
   happened.length = 0;
+  failing.clear();
 });
 
 /** A sync that emits these events, then resolves, or throws. */
@@ -62,3 +66,33 @@ it.each([
     expect(happened).toEqual(AROUND);
   },
 );
+
+const [GIVEN = "", , TAKEN = ""] = AROUND;
+const SENT = [{ type: "success", syncDisabled: false }];
+
+it.each<[string, string[], string, string[]]>([
+  [
+    "a plain failure when the session couldn't be given: nothing was sent",
+    [GIVEN],
+    "actual-error",
+    [GIVEN, TAKEN],
+  ],
+  [
+    "unconfirmed when it couldn't be taken back either",
+    [GIVEN, TAKEN],
+    "write-unconfirmed",
+    [GIVEN, TAKEN],
+  ],
+  [
+    "unconfirmed when it couldn't be taken back after the sync",
+    [TAKEN],
+    "write-unconfirmed",
+    AROUND,
+  ],
+])("is %s", async (_, broken, code, steps) => {
+  for (const step of broken) failing.add(step);
+  const thrown = await syncing(SENT).catch((error) => error);
+  expect(thrown).toMatchObject({ code });
+  expect(String(thrown.message)).not.toContain("secret");
+  expect(happened).toEqual(steps);
+});

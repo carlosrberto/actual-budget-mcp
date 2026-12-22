@@ -150,6 +150,30 @@ describe("what is asked of Actual's library", () => {
   });
 });
 
+describe("a request key used before", () => {
+  it("answers a repeat with the first one, and refuses anything else", async () => {
+    const { changes, sent } = setup();
+    const first = stored({
+      accountId: NEW.accountId,
+      date: NEW.date,
+      amount: NEW.amount,
+      payeeId: "p1",
+      categoryId: NEW.categoryId,
+      notes: NEW.notes,
+      cleared: NEW.cleared,
+    });
+    finding(first, first);
+    expect(await changes.createTransaction(NEW)).toEqual({
+      transaction: first.transaction,
+      changed: false,
+    });
+    await expect(
+      changes.createTransaction({ ...NEW, notes: "milk" }),
+    ).rejects.toThrow(/used for a different transaction/);
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("a failure once the change was sent", () => {
   const ASKED = { transactionId: ID, from: null, to: "food" };
 
@@ -175,6 +199,16 @@ describe("a failure once the change was sent", () => {
     const { changes } = setup(() => Promise.reject(new Error("no session")));
     await expect(changes.setCategory(ASKED)).rejects.toMatchObject({
       code: "write-unconfirmed",
+    });
+  });
+
+  it("is what the sending says, when it knows that nothing was sent", async () => {
+    finding(stored());
+    const { changes } = setup(() =>
+      Promise.reject(new ActualError("actual-error")),
+    );
+    await expect(changes.setCategory(ASKED)).rejects.toMatchObject({
+      code: "actual-error",
     });
   });
 

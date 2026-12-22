@@ -48,6 +48,8 @@ left. So it never sends anything but that change.
 really ran counts. Anything else, a worker killed meanwhile included, is
 `write-unconfirmed`: it may be saved, and the same call repeated finds
 out. So is any failure after the change was sent, such as reading it back.
+One known to come before, such as handing over the session, is a plain
+failure.
 
 **Once.** A transaction's id is made from the request's key. A repeat
 finds the row and changes nothing; a row deleted since stays deleted; a

@@ -71,7 +71,8 @@ async function wasDeleted(id: string): Promise<boolean> {
 
 /**
  * The changes over an open copy. `deliver` sends what was made in it, and
- * resolves only once Actual's server has it (deliver-change.ts).
+ * resolves only once Actual's server has it (deliver-change.ts); an
+ * `ActualError` of it other than `write-unconfirmed` means nothing was sent.
  */
 export function createChanges(
   library: Library,
@@ -91,18 +92,18 @@ export function createChanges(
     }
     used = true;
     await read(make);
-    // From here on it may be saved, so whatever fails says so.
-    try {
-      await deliver();
-      const stored = await readTransaction(id);
-      // Sent and accepted, and gone again: deleted by someone meanwhile.
-      if (stored === null) throw new ActualError("write-unconfirmed");
-      return { transaction: stored.transaction, changed: true };
-    } catch (thrown) {
-      throw thrown instanceof ActualError && thrown.code === "write-unconfirmed"
+    // `deliver` says itself when nothing was sent; anything it didn't
+    // foresee may have come after.
+    await deliver().catch((thrown) => {
+      throw thrown instanceof ActualError
         ? thrown
         : new ActualError("write-unconfirmed");
-    }
+    });
+    // Saved. A read that fails, or finds it gone (deleted by someone
+    // meanwhile), must not look as if nothing had happened.
+    const stored = await readTransaction(id).catch(() => null);
+    if (stored === null) throw new ActualError("write-unconfirmed");
+    return { transaction: stored.transaction, changed: true };
   };
 
   return {

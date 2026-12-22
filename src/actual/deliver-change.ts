@@ -29,7 +29,10 @@ import { ActualError, actualCodeOf } from "./errors.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
-/** Resolves once Actual's server has the change; else `write-unconfirmed`. */
+/**
+ * Resolves once Actual's server has the change. Else throws
+ * `write-unconfirmed`, or another error only when nothing was sent.
+ */
 export async function deliverChange(
   library: Library,
   sessionToken: string,
@@ -40,13 +43,30 @@ export async function deliverChange(
   });
   try {
     await library.send("subscribe-set-token", { token: sessionToken });
+  } catch (thrown) {
+    // No sync was asked for yet, and with no session none can send. If
+    // taking it back fails too, that throws, and is not known to be safe.
+    await takeBack(library);
+    throw new ActualError("actual-error", { actualCode: actualCodeOf(thrown) });
+  }
+  try {
     await api.sync();
   } catch (thrown) {
     throw new ActualError("write-unconfirmed", {
       actualCode: actualCodeOf(thrown),
     });
   } finally {
-    await library.send("subscribe-set-token", { token: "" });
+    await takeBack(library);
   }
   if (!sent) throw new ActualError("write-unconfirmed");
+}
+
+async function takeBack(library: Library): Promise<void> {
+  try {
+    await library.send("subscribe-set-token", { token: "" });
+  } catch (thrown) {
+    throw new ActualError("write-unconfirmed", {
+      actualCode: actualCodeOf(thrown),
+    });
+  }
 }
