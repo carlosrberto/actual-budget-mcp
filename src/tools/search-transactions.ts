@@ -5,8 +5,9 @@
 // child belongs to, which the child itself doesn't have.
 //
 // A row names its account, payee and category without their ids, which
-// would be most of the answer: the names are what the filters take, and
-// the list tools have the ids.
+// would be most of the answer: the names are what the filters take. Only
+// a name that several share comes with the id, which the filters take
+// too.
 //
 // "Uncategorized" is the app's own list of that name (26.12.0,
 // `uncategorizedTransactions` in packages/desktop-client/src/queries):
@@ -29,7 +30,7 @@ import {
   money,
   moneySchema,
 } from "./money.js";
-import { namedInput, namer, pick } from "./named.js";
+import { type Kind, namedInput, namer, pick, sharesName } from "./named.js";
 import { nextOffsetSchema, pageInput, pageOf } from "./paging.js";
 import { type DayRange, daySchema, openRange } from "./periods.js";
 import { sumOf } from "./spending.js";
@@ -80,6 +81,12 @@ const input = z.strictObject({
 
 type Asked = z.output<typeof input>;
 
+const sharedId = (kind: Kind) =>
+  z
+    .string()
+    .optional()
+    .describe(`Only when more than one ${kind} has that name: which it is.`);
+
 const output = z.strictObject({
   currency: currencySchema,
   transactions: z.array(
@@ -90,8 +97,11 @@ const output = z.strictObject({
         "Negative is money out, positive money in, as in Actual.",
       ),
       account: z.string().nullable(),
+      accountId: sharedId("account"),
       payee: z.string().nullable(),
+      payeeId: sharedId("payee"),
       category: z.string().nullable(),
+      categoryId: sharedId("category"),
       notes: z.string().nullable(),
       transferTo: z
         .string()
@@ -99,6 +109,7 @@ const output = z.strictObject({
         .describe(
           "Only on a transfer: the other account, whichever way the money went.",
         ),
+      transferToId: sharedId("account"),
       split: z
         .strictObject({ id: z.string(), notes: z.string().nullable() })
         .optional()
@@ -199,21 +210,32 @@ export function describeSearch(
   const inCurrency = (cents: number): Money => money(cents, format);
   const accountOf = namer(accounts);
   const payeeOf = namer(payees);
-  const categoryOf = namer(groups.flatMap((group) => group.categories));
+  const categories = groups.flatMap((group) => group.categories);
+  const categoryOf = namer(categories);
+  const sharedAccount = sharesName(accounts);
+  const sharedPayee = sharesName(payees);
+  const sharedCategory = sharesName(categories);
   const { items, nextOffset } = pageOf(matches, page);
   return {
     currency: currencyOf(format),
     transactions: items.map((row) => {
+      const account = accountOf(row.accountId);
+      const payee = payeeOf(row.payeeId);
+      const category = categoryOf(row.categoryId);
       const other = accountOf(row.transferAccountId);
       return {
         id: row.id,
         date: row.date,
         amount: inCurrency(row.amount),
-        account: accountOf(row.accountId)?.name ?? null,
-        payee: payeeOf(row.payeeId)?.name ?? null,
-        category: categoryOf(row.categoryId)?.name ?? null,
+        account: account?.name ?? null,
+        ...(sharedAccount(account) ? { accountId: account?.id } : {}),
+        payee: payee?.name ?? null,
+        ...(sharedPayee(payee) ? { payeeId: payee?.id } : {}),
+        category: category?.name ?? null,
+        ...(sharedCategory(category) ? { categoryId: category?.id } : {}),
         notes: row.notes,
         ...(other === null ? {} : { transferTo: other.name }),
+        ...(sharedAccount(other) ? { transferToId: other?.id } : {}),
         ...(row.parentId === null
           ? {}
           : { split: { id: row.parentId, notes: row.parentNotes } }),

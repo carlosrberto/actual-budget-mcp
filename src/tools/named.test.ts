@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pick } from "./named.js";
+import { pick, sharesName } from "./named.js";
 
 const ITEMS = [
   { id: "1", name: "Food" },
@@ -28,4 +28,15 @@ describe("pick", () => {
     expect(thrown).toMatchObject({ code });
     expect((thrown as Error).message).not.toContain(wanted);
   });
+});
+
+it("sharesName compares names as pick does", () => {
+  const shares = sharesName([
+    { id: "1", name: "Market" },
+    { id: "2", name: " market" },
+    { id: "3", name: "Bakery" },
+  ]);
+  expect(shares({ id: "1", name: "Market" })).toBe(true);
+  expect(shares({ id: "3", name: "Bakery" })).toBe(false);
+  expect(shares(null)).toBe(false);
 });

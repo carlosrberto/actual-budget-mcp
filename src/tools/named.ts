@@ -59,6 +59,20 @@ export function pick<T extends Named>(
 
 export const namedSchema = z.strictObject({ id: z.string(), name: z.string() });
 
+/**
+ * Whether an item's name is another's too, as `pick` compares them: then
+ * the name alone doesn't say which one it is, nor find it again.
+ */
+export function sharesName(
+  items: readonly Named[],
+): (item: Named | null) => boolean {
+  const counts = new Map<string, number>();
+  for (const { name } of items) {
+    counts.set(fold(name), (counts.get(fold(name)) ?? 0) + 1);
+  }
+  return (item) => item !== null && (counts.get(fold(item.name)) ?? 0) > 1;
+}
+
 /** Looks an id up; one the budget doesn't list any more is null. */
 export function namer(
   items: readonly Named[],

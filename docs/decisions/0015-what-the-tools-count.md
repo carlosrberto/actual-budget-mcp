@@ -55,7 +55,8 @@ afresh, so there is nothing for one to hold on to. The largest page
 stays under 30,000 characters on the test budgets: clients cut or refuse
 large answers, and MCP asks for each to be sent as text and as
 structured content. So a transaction names its account, payee and
-category without their ids, which the list tools give.
+category without their ids, except a name that several share, which
+comes with the id that says which one it is.
 
 **Ranges have defaults a question implies**: the current month, whole, for
 spending; twelve months up to this one for anything by month, sixty at

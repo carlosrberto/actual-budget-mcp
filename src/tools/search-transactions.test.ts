@@ -2,7 +2,7 @@
 // two things at odds; the filters themselves are checked end to end
 // (test/e2e/tools-user-c.test.ts).
 
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { budgetFormatFromPrefs } from "../actual/format.js";
 import { ACCOUNTS, GROUPS, PAYEES, USD } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
@@ -60,5 +60,57 @@ it("names what each row refers to, and totals past the page", () => {
       net: { cents: -450 },
     },
     nextOffset: 2,
+  });
+});
+
+describe("names that several share", () => {
+  /** As long as Actual's own ids. */
+  const uuid = (n: number) =>
+    `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const twice = <T extends { id: string; name: string }>(item: T) => [
+    { ...item, id: uuid(1) },
+    { ...item, id: uuid(2) },
+  ];
+  const [account] = ACCOUNTS;
+  const [group] = GROUPS;
+  const [payee] = PAYEES;
+  if (!account || !group?.categories[0] || !payee) throw new Error("no items");
+  const TWINS = {
+    accounts: twice(account),
+    groups: [{ ...group, categories: twice(group.categories[0]) }],
+    payees: twice(payee),
+    format: USD,
+  };
+  const twin = row({
+    id: uuid(3),
+    accountId: uuid(1),
+    payeeId: uuid(2),
+    categoryId: uuid(1),
+    transferAccountId: uuid(2),
+    notes: "A note of a usual length",
+  });
+  const page = { limit: 100, offset: 0 };
+
+  it("come with the id, and others without", () => {
+    expect(describeSearch(TWINS, [twin], page).transactions[0]).toMatchObject({
+      payee: payee.name,
+      accountId: uuid(1),
+      payeeId: uuid(2),
+      categoryId: uuid(1),
+      transferToId: uuid(2),
+    });
+    const [plain] = describeSearch(
+      { accounts: ACCOUNTS, groups: GROUPS, payees: PAYEES, format: USD },
+      [row({ payeeId: "p1", categoryId: "food", transferAccountId: "card" })],
+      page,
+    ).transactions;
+    for (const key of ["accountId", "payeeId", "categoryId", "transferToId"]) {
+      expect(plain).not.toHaveProperty(key);
+    }
+  });
+
+  it("don't make the largest page too large (paging.ts)", () => {
+    const answer = describeSearch(TWINS, Array(100).fill(twin), page);
+    expect(JSON.stringify(answer).length).toBeLessThan(50_000);
   });
 });
