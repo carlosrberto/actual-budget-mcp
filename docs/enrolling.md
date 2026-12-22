@@ -146,7 +146,9 @@ is in it. It is read at start.
 with the original `Host`. If your address has more before `/mcp`, the proxy
 takes the same away from both: `/budget/enroll` goes to the server as
 `/enroll`. The page answers only by the public address's name, and only over
-HTTPS, unless that address is on this machine.
+HTTPS, unless that address is on this machine. The proxy is also where to
+send `Strict-Transport-Security`, and to limit how often one address may ask
+for `/enroll/callback`: the server sees only the proxy's.
 
 **7. Start the server, and enroll yourself** at
 `https://mcp.example.com/enroll`.
@@ -309,12 +311,12 @@ with a `code`, and the person's id once they are known:
 | `code` | what it means |
 | --- | --- |
 | `host-not-public` | the page was opened by another name than the public address's, or the proxy doesn't pass the original `Host` |
-| `cross-site`, `origin-not-ours` | a form that another site sent, or a proxy that changes the `Origin` header |
+| `cross-site`, `origin-not-ours`, or `origin-not-allowed` in a `"request"` line | a form that another site sent, or a proxy that changes the `Origin` header |
 | `provider-unreachable`, `provider-misconfigured` | as [in `oidc`](auth/oidc.md#when-it-refuses) |
 | `client-refused` | the provider doesn't take the page's client ID or its secret |
 | `code-refused` | the provider doesn't take the code: it was used already, or the sign-in took too long |
 | `bad-id-token` | the ID token isn't for the page's client, or a clock is wrong |
-| `sign-in-not-started` | the sign-in took over 10 minutes, was finished in another browser, or began before a restart |
+| `sign-in-not-started` | the sign-in took over 10 minutes, was finished in another browser or twice, or began before a restart |
 | `claim-missing`, `email-not-verified` | the ID token doesn't say who they are: check `ACTUAL_OIDC_CLAIM`, and `ACTUAL_ENROLL_SCOPES` |
 | `identity-is-a-list` | `ACTUAL_OIDC_CLAIM` is a list, such as `groups`: with the page it must be one person's |
 | `identity-not-plain-text` | the claim that says who they are has over 512 characters, or some that can't be printed: use another in `ACTUAL_OIDC_CLAIM` |

@@ -36,7 +36,10 @@ cheat sheets, and OAuth's security practice,
   ID tokens would open budgets (0016).
 - **What is remembered while someone is away signing in is in their cookie,**
   sealed with a key made at start, for 10 minutes. So nobody who hasn't
-  signed in can fill the server's memory. The callback clears it.
+  signed in can fill the server's memory. The callback clears it, and takes
+  each `state` once, as RFC 9700 (4.2.4) asks: the server remembers the ones
+  it took for those 10 minutes, the last 10,000 at most. Past that, only the
+  provider's refusal of a code used twice is left.
 
 **A session** is 32 random bytes in a cookie, `__Host-abm-session`: `Secure`,
 `HttpOnly`, `SameSite=Lax`, no `Domain`.
@@ -64,9 +67,18 @@ where it can be:
    fields expected, each once.
 5. The session's CSRF token, compared in constant time.
 
+Whoever sends a body decides how long it takes. So once it is read, the
+session must still be on, and the change still for that person.
+
+A request with another site's `Origin` doesn't reach these: the HTTP
+transport refuses it first, as it does for MCP (0012), with its own answer
+rather than a page.
+
 **An answer** never goes in a cache (`no-store`), can't be framed, and runs
 no script: `Content-Security-Policy: default-src 'none'; style-src 'self';
 form-action 'self'; base-uri 'none'; frame-ancestors 'none'`, and `nosniff`.
+`X-Frame-Options: DENY` is for older browsers, and the opener and resource
+policies are `same-origin`: another site gets no hold of the page's window.
 `Referrer-Policy` is `same-origin`: with `no-referrer` a browser sends a
 form's `Origin` as `null` ([Fetch](https://fetch.spec.whatwg.org/#append-a-request-origin-header)).
 Signing in starts with a link, not a form, as some browsers apply
@@ -81,7 +93,8 @@ picking a budget it is in the session's memory, for 10 minutes at most.
 **Limits:** a person may have 5 keys checked in 10 minutes, one at a time, and
 the server checks 4 at once for everyone. It trades 8 codes at once, each for
 at most 5 seconds. Past any of these the answer is a 429 or a 503. None is by
-network address: behind a proxy they are all the proxy's.
+network address: behind a proxy they are all the proxy's, and the proxy is
+where to limit an address that keeps the 8 places taken.
 
 **The log** has an `enroll` line per sign-in and per change: the outcome, a
 code, the person's id and, for an admin's, the admin's. Never a cookie, a

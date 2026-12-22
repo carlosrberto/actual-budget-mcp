@@ -126,7 +126,7 @@ the root, as it does `/mcp`. HTML, but for the style sheet.
 | `GET /enroll/callback` | whoever has the sign-in cookie | 303 to `/enroll`, with a session; or a page that says why not |
 | `POST /enroll/key` | allowed, not disabled, not in the file | checks a key; the budgets to pick from |
 | `POST /enroll/budget` | the same, with a key just checked | opens the budget, then stores |
-| `POST /enroll/remove` | anyone with a row | deletes the row; of a disabled one, only the key |
+| `POST /enroll/remove` | signed in | deletes the row; of a disabled one, only the key |
 | `POST /enroll/sign-out` | signed in | ends the session |
 | `GET /enroll/admin` | an admin | the people |
 | `POST /enroll/admin/disable`, `/enable`, `/remove`, `/writes-on`, `/writes-off` | an admin | on the person whose id the form has |
@@ -272,8 +272,8 @@ a mapper, and `email` at Dex.
 - Writes are absent for a new person, there once an admin turns them on, gone
   after picking another budget.
 - A person in the file and in the database is refused; the others aren't.
-- A budget and a person named `<script>` are shown as text, and every answer has
-  the headers of 0022.
+- A budget and a person named `<script>` are shown as text, and every answer of the
+  page has the headers of 0022.
 - After it all: no key, encryption password, cookie, code, token or client
   secret is in the log, in the database file or in its backup.
 
