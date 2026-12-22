@@ -5,6 +5,7 @@
 
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import * as z from "zod";
 import { ActualError } from "../actual/errors.js";
 import { budgetFormatFromPrefs } from "../actual/format.js";
 import type {
@@ -23,9 +24,42 @@ import {
   createTransaction,
   idOfRequest,
 } from "./create-transaction.js";
-import type { ChangeTool } from "./define-change.js";
+import { type ChangeTool, defineChange } from "./define-change.js";
 import { ToolFailure } from "./types.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
+
+describe("the hints of a change", () => {
+  const hintsOf = (tool: ChangeTool) =>
+    tool({
+      budget: { edit: () => Promise.reject(new Error("not opened")) },
+      log: { write: () => undefined },
+    }).hints;
+
+  it("are what each tool says of itself", () => {
+    expect(hintsOf(createTransaction)).toMatchObject({
+      destructiveHint: false,
+      idempotentHint: true,
+    });
+    expect(hintsOf(updateTransactionCategory)).toMatchObject({
+      destructiveHint: true,
+      idempotentHint: true,
+    });
+  });
+
+  it("can say that a tool can't be repeated", () => {
+    const once = defineChange({
+      name: "create_note",
+      title: "Add a note",
+      description: "Adds a note.",
+      input: z.strictObject({}),
+      output: z.object({}),
+      destructive: false,
+      idempotent: false,
+      run: async () => ({}),
+    });
+    expect(hintsOf(once).idempotentHint).toBe(false);
+  });
+});
 
 const TODAY = "2026-12-22";
 const KEY = "a-key-for-this-one";

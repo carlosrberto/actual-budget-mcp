@@ -41,9 +41,9 @@ describe("the tool registry", () => {
     (_, tool) => {
       expect(tool.hints).toEqual({
         readOnlyHint: false,
+        // Each tool's own: held next to it (changes.test.ts).
         destructiveHint: expect.any(Boolean),
-        // Each tool's own; both there are so far can be repeated.
-        idempotentHint: true,
+        idempotentHint: expect.any(Boolean),
         openWorldHint: false,
       });
       expect(tool.title).not.toBe("");
