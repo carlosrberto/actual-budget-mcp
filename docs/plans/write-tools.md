@@ -1,6 +1,7 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: built and reviewed (#11), its findings fixed; the choices "To confirm" wait
+Status: the first two tools built and reviewed (#11); `update_transaction`
+and `delete_transaction` in progress (#17); the choices "To confirm" wait
 for the user
 Updated: 2026-12-22
 
@@ -103,12 +104,60 @@ Each is a test, most against the real Actual:
 - a mutation of each guard fails a test;
 - the docs say who can change what, and how to turn it on.
 
+## Updating and deleting a transaction
+
+Issue #17. The choices, and what Actual's code does to a split, a transfer,
+a reconciled and a deleted transaction, are
+[decision 0028](../decisions/0028-update-and-delete-one-plain-transaction.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `update_transaction` | changes the account, day, amount, payee or notes of one transaction | destructive, idempotent |
+| `delete_transaction` | removes one transaction, for good | destructive, idempotent |
+
+Both take `current`: the transaction as the call believes it is. The
+worker compares it with the budget before it changes anything:
+
+```mermaid
+flowchart TD
+    A["the call: an id, the transaction<br/>as it is now, what to change"] --> B{is it done already?}
+    B -- yes --> C[answer: nothing changed]
+    B -- no --> D{"a transfer, a split, reconciled,<br/>in a closed account?"}
+    D -- "yes, and the change<br/>would touch that" --> R[refused, nothing sent]
+    D -- no --> E{can the budget hold<br/>the new values?}
+    E -- no --> R
+    E -- yes --> F{is it still<br/>as the call says?}
+    F -- no --> S["changed-since, nothing sent"]
+    F -- yes --> G[one row changed, sent, confirmed]
+    G --> H["answer: as it was, as it is<br/>log: ids only"]
+```
+
+The order of the work:
+
+1. The adapter: the rules as plain functions (`src/actual/edit-rules.ts`), the
+   two changes, their line in the worker's protocol.
+2. The two tools, and what was there before in the log line.
+3. The server's instructions: which tool for what (`src/tools/guide.ts`).
+4. End to end against the seeded budgets, then mutations of each guard.
+5. The docs: the README's tools and limits, privacy.md, how-it-works.md.
+
+Done means:
+
+- each change lands once, and changes the fields asked and no other row,
+  read back from a fresh download and counted in sync messages;
+- each refusal in decision 0028 leaves the server's copy as it was;
+- a delete whose answer was lost says `write-unconfirmed`, and finds the
+  row gone when repeated;
+- with writes off, nothing is different: the reads' allow-only list,
+  `tools-write-nothing-*` and `writes-off` hold;
+- the instructions name only tools the person has, and a test fails when
+  a name in them isn't a registered tool.
+
 ## Not in this phase
 
 Left out as the smallest useful set, each a module to add when asked for:
 
-- `update_transaction_cleared`; `update_transaction` (amount, date,
-  account, payee, notes) and `delete_transaction`, both with a preview first;
+- `update_transaction_cleared`;
 - creating a split or a transfer; categorizing several at once;
 - the budget itself: a category's amount for a month, moving money
   between categories, holding for next month, rollover.
@@ -117,10 +166,8 @@ Later, if ever asked for: payees, categories and groups, rules, schedules,
 closing and reopening accounts. Never: running bank sync, importing or
 exporting budget files, deleting a budget or an account with history.
 
-What a later tool must not get wrong, found while planning: updating a
-split's part without its amount must not set it to 0, and an edit whose
-parts no longer add up is refused, not "fixed"; a transfer is made with
-both sides, linked, after checking that the other side isn't there
+What a later tool must not get wrong, found while planning: a transfer is
+made with both sides, linked, after checking that the other side isn't there
 already; a new category doesn't inherit its group's income flag; a budget
 amount on an income category of an envelope budget is a row nobody sees; a
 schedule's range needs a range, not a number.
@@ -131,16 +178,15 @@ Taken without the user, each cheap to change. The same list is on #11 and
 in [decision 0019](../decisions/0019-writes-are-off-and-one-at-a-time.md),
 which says where to change each:
 
-1. **Tools:** `create_transaction` and `update_transaction_category`
-   only; `update_transaction` and `delete_transaction` come later, if at
-   all.
+1. **Tools:** `create_transaction` and `update_transaction_category`, and
+   the two of #17, whose own choices are in
+   [decision 0028](../decisions/0028-update-and-delete-one-plain-transaction.md).
 2. **Opt-in:** per person, on or off, set by whoever runs the server;
    off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the
    tool's hints. A category is replaced only by naming the current one,
    which catches a stale read, not a model acting unasked.
-4. **Undo:** no tool. The answer names the previous category; a
-   transaction added by mistake is deleted in Actual.
+4. **Undo:** no tool. The answer has what was there before.
 5. **Log:** one `write` line per change, with the ids of the transaction
    and of a payee it made.
 6. **Rules:** the person's rules in Actual are not run on what is added,

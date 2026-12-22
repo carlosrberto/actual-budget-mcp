@@ -28,5 +28,5 @@ first.
 | plan | status |
 | --- | --- |
 | [v1-server.md](v1-server.md) | in progress; phases 0 to 6, 8 and 9 done, phase 7 (`oidc`) built, waiting for its review |
-| [write-tools.md](write-tools.md) | phase 10, the last: built and reviewed, its findings fixed; its open choices wait for the user |
+| [write-tools.md](write-tools.md) | phase 10 built and reviewed; `update_transaction` and `delete_transaction` (#17) in progress; the open choices of both wait for the user |
 | [self-service.md](self-service.md) | phase 11, a page where people enroll themselves (#21): built, waiting for its review |
