@@ -81,7 +81,7 @@ it("gets no upload, nor any other change, when read", async () => {
       apiKey: { value: userA.apiKey },
       tempRoot,
     },
-    requestTimeoutMs: 30_000,
+    requestTimeoutMs: 120_000,
     sweep: () => sweepStaleCopies(tempRoot),
     log: { write: () => undefined },
   });

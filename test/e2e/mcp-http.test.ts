@@ -60,8 +60,13 @@ afterAll(async () => {
   await proxy?.close();
 });
 
+// The last of a full line waits for twenty reads: more than the client's
+// own limit (60 s) on a loaded machine.
 const list = (client: Client) =>
-  client.callTool({ name: "list_accounts", arguments: {} });
+  client.callTool(
+    { name: "list_accounts", arguments: {} },
+    { timeout: 170_000 },
+  );
 
 function idsOf(result: Awaited<ReturnType<typeof list>>): string[] {
   expect(result.isError).toBeFalsy();

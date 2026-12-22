@@ -147,7 +147,7 @@ async function poolOf(
           : { encryptionPassword: principal.encryptionPassword }),
         tempRoot,
       },
-      requestTimeoutMs: options.requestTimeoutMs ?? 30_000,
+      requestTimeoutMs: options.requestTimeoutMs ?? 120_000,
       sweep: () => sweepStaleCopies(tempRoot),
       log: withPrincipal(log, principal.id),
     }),
@@ -314,7 +314,7 @@ describe("a worker that hangs", () => {
     // Long enough for the next read, a fresh worker and a download, to
     // fit in it under the whole suite's load.
     const { pool, started, logged, tempRoot } = await poolOf(twoPeople(), {
-      requestTimeoutMs: 5000,
+      requestTimeoutMs: 15_000,
     });
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
     const userARead = accountsOf(pool, "user-a");

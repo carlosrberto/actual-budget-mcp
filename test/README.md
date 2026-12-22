@@ -4,8 +4,9 @@ End-to-end tests against a real Actual server, run by `pnpm test` with
 the unit tests (Vitest project `e2e`; Docker needed). `pnpm test:unit`
 runs the unit tests only, without Docker.
 
-- `global-setup.ts` compiles the server into `.e2e-dist/` (as
-  `pnpm build` does; gitignored), then starts
+- `global-setup.ts` compiles the server into a directory of the
+  run's own, `.e2e-dist-<pid>/` (as `pnpm build` does; gitignored, and
+  removed at the end), so two runs don't disturb each other, then starts
   `actualbudget/actual-server` with Testcontainers, seeds the budgets in `seed/`, makes one API key per
   person scoped to that person's budget, and provides the test files
   the server URL, the container id, the ids, the keys and user B's
@@ -36,10 +37,15 @@ runs the unit tests only, without Docker.
   case, a tracking budget with every kind of schedule, and thousands of
   rows. Their answers are worked out by hand next to the rows.
 - `e2e/tools-user-*.test.ts` run the tools over real workers on those
-  budgets, on a day the test chooses (`e2e/tools.ts`), and check that
-  the server's copy didn't change. `e2e/mcp-tools.test.ts` asks every
-  tool of the registry once through MCP; a new tool fails there until
-  it has arguments.
+  budgets, on a day the test chooses (`e2e/tools.ts`).
+  `e2e/mcp-tools.test.ts` asks every tool of the registry once through
+  MCP; a new tool fails there until it has arguments
+  (`e2e/tool-args.ts`).
+- `e2e/tools-write-nothing-*.test.ts` run every tool in the test's own
+  process and look at the copy itself after each: a change through
+  Actual's library is a row in the copy's `messages_crdt` at once,
+  whether or not it is ever sent. What the server stores can't show it:
+  a worker exits before the library's delayed sync.
 - `e2e/workers-isolation.test.ts` plays the main process itself: user A
   and user B in one principal map, real workers forked from the compiled
   `worker.js`, read through the pool and the unchanged tools. Each sees

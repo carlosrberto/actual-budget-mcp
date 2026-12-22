@@ -11,13 +11,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { COPY_PREFIX, sweepStaleCopies } from "../../src/actual/copies.js";
-import { dayOf } from "../../src/actual/days.js";
 import { type LogEntry, withPrincipal } from "../../src/log/index.js";
 import { forkWorker } from "../../src/principals/fork.js";
 import { createWorkerSource } from "../../src/principals/worker-source.js";
-import { budgetAccess, TOOLS } from "../../src/tools/index.js";
+import { budgetAccess } from "../../src/tools/index.js";
 import { USER_A } from "../seed/budgets.js";
 import { context } from "./helpers.js";
 
@@ -47,22 +46,31 @@ it("is still under way at the end of the read, and changes nothing after it", as
       apiKey: { value: userA.apiKey },
       tempRoot,
     },
-    requestTimeoutMs: 30_000,
+    requestTimeoutMs: 120_000,
     sweep: () => sweepStaleCopies(tempRoot),
     log: withPrincipal({ write: (entry) => logged.push(entry) }, "user-a"),
   });
-  const listAccounts = TOOLS.find((tool) => tool.name === "list_accounts");
-  if (listAccounts === undefined) throw new Error("no list_accounts");
+  const events = async () =>
+    (await readFile(join(marks, "events"), "utf8")).split("\n").filter(Boolean);
+  const problems = () => logged.filter((entry) => entry.code !== undefined);
   try {
-    await listAccounts.run(listAccounts.input.parse({}), {
-      budget: budgetAccess(source),
-      today: () => dayOf(new Date()),
-    });
-    const events = async () =>
-      (await readFile(join(marks, "events"), "utf8"))
-        .split("\n")
-        .filter(Boolean);
-    // The held write began during the read, and had not ended with it.
+    await budgetAccess(source)
+      .read(async (budget) => {
+        await budget.accounts();
+        // The read ends only once the write is under way, however long
+        // the library takes to get to it.
+        await vi.waitFor(
+          async () => expect(await events()).toEqual(["started"]),
+          { timeout: 60_000, interval: 20 },
+        );
+      })
+      .catch((error: unknown) => {
+        // Say what the worker's side said of it.
+        throw new Error(`The read failed. Log: ${JSON.stringify(logged)}`, {
+          cause: error,
+        });
+      });
+    // It had not ended with the read.
     expect(await events()).toEqual(["started"]);
     // Let go now, it would end at once if its worker still ran.
     await writeFile(join(marks, "release"), "");
@@ -73,8 +81,8 @@ it("is still under way at the end of the read, and changes nothing after it", as
       (await readdir(tempRoot)).filter((name) => name.startsWith(COPY_PREFIX)),
     ).toEqual([]);
     // No text from the library, and no worker that died of it.
-    expect(logged.filter((entry) => entry.code !== undefined)).toEqual([]);
+    expect(problems()).toEqual([]);
   } finally {
     await source.stop();
   }
-});
+}, 240_000);

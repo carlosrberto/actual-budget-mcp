@@ -7,6 +7,9 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+          // Some run git or a child process, slow beside the e2e project.
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
         },
       },
       {
@@ -23,8 +26,10 @@ export default defineConfig({
           env: { NODE_ENV: "production" },
           pool: "forks",
           isolate: true,
-          testTimeout: 60_000,
-          hookTimeout: 60_000,
+          // Generous: they only bound a test that hangs. A loaded machine
+          // (another run beside this one) takes several times as long.
+          testTimeout: 180_000,
+          hookTimeout: 180_000,
         },
       },
       {

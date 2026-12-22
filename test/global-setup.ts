@@ -9,7 +9,8 @@
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestProject } from "vitest/node";
 import {
@@ -76,14 +77,16 @@ function checkPairing(): void {
 }
 
 /**
- * Compiles src/ as `pnpm build` does, into .e2e-dist/ (gitignored), so
- * the tests run the server as it ships: compiled JavaScript under plain
+ * Compiles src/ as `pnpm build` does, into a directory of this run's own
+ * (gitignored; removed at the end), so two runs in one checkout don't
+ * take each other's server away. The tests then run the server as it ships: compiled JavaScript under plain
  * Node, a child process speaking MCP on its stdio. Inside the repo, so
  * the build finds node_modules and ../package.json as dist/ does.
  */
 function buildServer(): string {
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const outDir = fileURLToPath(new URL("../.e2e-dist/", import.meta.url));
+  removeStaleBuilds(root);
+  const outDir = `${root}${BUILD_PREFIX}${process.pid}/`;
   rmSync(outDir, { recursive: true, force: true });
   execFileSync(
     fileURLToPath(new URL("../node_modules/.bin/tsc", import.meta.url)),
@@ -91,6 +94,29 @@ function buildServer(): string {
     { cwd: root, stdio: ["ignore", "inherit", "inherit"] },
   );
   return `${outDir}index.js`;
+}
+
+const BUILD_PREFIX = ".e2e-dist-";
+
+/** Removes the builds of runs that were killed before they could. */
+function removeStaleBuilds(root: string): void {
+  for (const name of readdirSync(root)) {
+    if (!name.startsWith(BUILD_PREFIX)) continue;
+    const pid = Number(name.slice(BUILD_PREFIX.length));
+    if (Number.isInteger(pid) && pid > 0 && !isRunning(pid)) {
+      rmSync(`${root}${name}`, { recursive: true, force: true });
+    }
+  }
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (thrown) {
+    // EPERM: there, but someone else's.
+    return (thrown as NodeJS.ErrnoException).code === "EPERM";
+  }
 }
 
 /**
@@ -170,6 +196,7 @@ export default async function setup(
   return async () => {
     await forwarder?.close();
     await server.stop();
+    rmSync(dirname(serverEntry), { recursive: true, force: true });
     process.env.NODE_ENV = previousNodeEnv;
   };
 }

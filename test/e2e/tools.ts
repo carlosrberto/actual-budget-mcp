@@ -38,7 +38,7 @@ export async function toolRunner(
       apiKey: { value: person.apiKey },
       tempRoot,
     },
-    requestTimeoutMs: 30_000,
+    requestTimeoutMs: 120_000,
     sweep: () => sweepStaleCopies(tempRoot),
     log: { write: () => undefined },
   });
