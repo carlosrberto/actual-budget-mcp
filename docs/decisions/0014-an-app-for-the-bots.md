@@ -69,14 +69,17 @@ gives no release dates, and Renovate holds back for ever what has none
 when a minimum age is asked for.
 
 **`main` takes no push from the app.** A ruleset restricts updates,
-deletions and force pushes, and only the repository's admin may bypass
-it. "Require a pull request" wouldn't do: the app can open one and merge
+deletions and force pushes and requires a linear history, and only the
+repository's admin may bypass it. "Require a pull request" wouldn't do: the app can open one and merge
 it.
 
-**An image is only built from a commit of `main`** (`image.yml`). A tag
-can name any commit; without this, someone with the key could tag their
-own, have the untouched workflow started for it on `main`, and get an
-image that is honestly attested from there.
+**An image is only built from a commit of `main`, of the version its tag
+says** (`scripts/release-commit.ts`, which `image.yml` runs from `main`'s
+own copy). A tag can name any commit; without this, someone with the key
+could tag their own, have the untouched workflow started for it on
+`main`, and get an image that is honestly attested from there. Or tag an
+old one as the newest release. The version is the one in release-please's
+manifest and in `package.json`, at that commit.
 
 ### What differs from Mend's hosted app
 
@@ -134,8 +137,11 @@ stops this; the environment alone wouldn't.
   one. The diff of a release pull request is worth reading: it should
   touch the version, the manifest and the changelog only.
 - **Git tags and GitHub Releases,** which it can move, make and delete. An
-  image can't come from a commit that was never on `main`, but an older
-  one could get a newer version's name.
+  image can't come from a commit that was never on `main`, nor get
+  another version's name. But several commits of `main` have the same
+  version, from one release to the next: with the image deleted and its
+  git tag moved among them, it could be built again from a later one. The
+  ruleset on tags, below, closes that.
 - **Any repository secret,** through a workflow on a branch. There should
   be none.
 
@@ -151,9 +157,9 @@ can read the key.
 
 | setting | state |
 | --- | --- |
-| ruleset on `main`: restrict updates, deletions and force pushes; only the admin bypasses | on |
+| ruleset on `main`: restrict updates, deletions and force pushes, require a linear history; only the admin bypasses | on |
 | environment `bot`, for `main` only | on |
-| the key in it, and no longer a repository secret | pending |
+| the key in it, and no longer a repository secret | on |
 | the app's Checks as read-only | pending |
 | "Allow GitHub Actions to create and approve pull requests" off: nothing needs it once release-please is the app | pending |
 | a ruleset on tags `v*`: restrict updates and deletions, so that a release's tag can't move; release-please only makes new ones | suggested |

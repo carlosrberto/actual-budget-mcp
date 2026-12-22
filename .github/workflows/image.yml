@@ -42,18 +42,22 @@ defaults:
 
 jobs:
   check:
-    name: check that the tag has no image yet
+    name: check the tag
     # Not in a fork, nor from a branch; no other job then runs either.
     if: github.repository == 'carlosrberto/actual-budget-mcp' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read # the script
+      contents: read # the scripts, and main's history
       packages: read # the tags published
+    outputs:
+      revision: ${{ steps.commit.outputs.revision }}
     steps:
       # Pinned by commit; the comment names the release it was taken from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # This is main, not the tag, which mustn't bring its own checks.
         with:
+          fetch-depth: 0 # every branch and tag, for the commit's check
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -70,6 +74,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSIONS: users/${{ github.repository_owner }}/packages/container/${{ github.event.repository.name }}/versions
+      # A commit of main, of the version the tag says. From here on, that
+      # commit is what is built and tested, wherever the tag moves.
+      - id: commit
+        run: |
+          revision=$(node scripts/release-commit.ts "$TAG")
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
   build:
     name: build
@@ -77,26 +87,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: read # the code at the tag
+      contents: read # the release's code
       packages: write # push the image
     outputs:
       digest: ${{ steps.build.outputs.digest }}
-      revision: ${{ steps.source.outputs.revision }}
     steps:
       # Pinned by commit; the comment names the release it was taken from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ inputs.tag }}
-          fetch-depth: 0 # main's history, for the next step
+          ref: ${{ needs.check.outputs.revision }}
           persist-credentials: false
-      # A tag can name any commit, and whoever can write here can make one
-      # and have this workflow started on main. The attestation says main,
-      # so what is built must have been on it.
-      - run: git merge-base --is-ancestor HEAD refs/remotes/origin/main || { echo "$TAG isn't a commit of main." >&2; exit 1; }
       - id: source
-        run: |
-          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+        run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -111,11 +113,11 @@ jobs:
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           labels: |
             org.opencontainers.image.version=${{ steps.source.outputs.version }}
-            org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
+            org.opencontainers.image.revision=${{ needs.check.outputs.revision }}
 
   smoke:
     name: smoke test (${{ matrix.runner }})
-    needs: build
+    needs: [check, build]
     strategy:
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
@@ -127,7 +129,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.build.outputs.revision }} # not the tag, which can move
+          ref: ${{ needs.check.outputs.revision }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

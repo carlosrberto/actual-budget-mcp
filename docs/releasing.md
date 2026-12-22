@@ -11,9 +11,9 @@ flowchart TD
     R -- no --> U[opens or updates the release PR:<br/>version, CHANGELOG.md, package.json]
     U -. a person merges it .-> P
     R -- yes --> T[tag and GitHub Release]
-    T --> K{does the tag have<br/>an image already?}
-    K -- yes --> X([stop])
-    K -- no --> B[build for amd64 and arm64,<br/>pushed by digest, without a tag]
+    T --> K{is it a commit of main, of that version,<br/>with no image yet?}
+    K -- no --> X([stop])
+    K -- yes --> B[build for amd64 and arm64,<br/>pushed by digest, without a tag]
     B --> S1[smoke test on amd64]
     B --> S2[smoke test on arm64]
     H([started by hand for a tag]) --> K
@@ -47,8 +47,8 @@ flowchart TD
    skipped. If that happened, start the `image` workflow by hand (Actions,
    image, Run workflow, on `main`) with the release's tag, such as
    `v0.1.0`. Anyone who can write to the repository can. It refuses a
-   tag that already has its image, or whose commit isn't on `main`. If
-   the code is at fault, fix it and release the next version; no tag
+   tag that already has its image, or whose commit isn't on `main` or
+   is of another version. If the code is at fault, fix it and release the next version; no tag
    names the failed image.
 
 After the first one:
@@ -84,7 +84,7 @@ leaked key reaches, is in
 | Secrets and variables, Actions: variable `BOT_APP_ID` | the app's ID; not secret |
 | Environments, `bot`: secret `BOT_APP_PRIVATE_KEY` | its private key, the whole `.pem` file; never a repository secret, which any branch's workflow can read |
 | Environments, `bot`: deployment branches | `main` only |
-| Rules, Rulesets, `main` | restrict updates, deletions and force pushes; only the admin bypasses |
+| Rules, Rulesets, `main` | restrict updates, deletions and force pushes, require a linear history; only the admin bypasses |
 
 **To replace the key,** once in a while or when in doubt:
 
