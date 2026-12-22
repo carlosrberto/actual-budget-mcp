@@ -1,127 +1,137 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: draft; last, after all of v1 (docs/plans/v1-server.md: phase 8,
-then 9, then 7)
+Status: in progress (#11); the choices marked "to confirm" wait for the user
 Updated: 2026-12-22
 
 ## Why a phase of its own
 
 v1 is read-only, and that is enforced, not just promised: opening a
 budget skips the schedule service, drops the session once the copy is
-open, and never syncs up (decision 0004). A write tool needs the
-opposite for that person: a live session, a copy kept current, and
-changes pushed and confirmed. So writes are a **write mode of the
-worker**, designed and tested on their own, not a flag over the
-read-only code. The invariant in AGENTS.md stands: write tools are off
-unless configured on, per person.
+open, and never syncs up (decision 0004). A write needs the opposite for
+one moment: a session, and a change sent and confirmed. So a write is a
+**mode of one worker**, for one call, designed and tested on its own, not
+a flag over the read-only code. The invariant in AGENTS.md stands: write
+tools are off unless configured on, per person.
 
-## What it builds
+## What is being built
 
-- **A per-person setting**, `writes`, off by default. When it is off
-  the write tools are **not registered** for that person: a model can't
-  see them, let alone call them. When it is on, that person's worker
-  runs in write mode; everyone else's stays read-only, and decision
-  0004's no-write test keeps proving it.
-- **Writes the client can see are writes.** Each write tool carries
-  `readOnlyHint: false` and, when it changes or removes what exists,
-  `destructiveHint: true`, so Claude and ChatGPT ask before each call.
-- **A preview before anything destructive.** Deleting or changing an
-  existing transaction is two calls: the first returns what would
-  change and a short-lived confirmation token; the second, with that
-  token, does it. Creating new things is one call.
-- **Exactly once.** A retried call must not create a second
-  transaction: each create takes or derives an idempotency key, stored
-  with the transaction (Actual's `imported_id` field, read its source
-  for the rules before relying on it), and a repeat returns the first
-  result.
-- **Read back and report.** After each write the worker syncs, reads
-  what it wrote back from the server's state, and returns exactly what
-  changed (ids, amounts as cents and formatted, before and after for
-  updates). A sync the server didn't accept is an error, never a
-  success.
-- **An audit line per write** on the log: the person, the tool, the
-  ids touched, the outcome. No amounts, names or notes, like every
-  other log line.
+The choices are
+[decision 0018](../decisions/0018-writes-are-off-and-one-at-a-time.md).
 
-## The tools, in the order to build them
+- **A setting per person,** `"writes": true` in their entry of the
+  principals file, or `ACTUAL_WRITES=true` in the one-person form. Off by
+  default; anything but `true` or `false` refuses to start.
+- **Off means not there.** The write tools are not registered for that
+  person, so a model can't see them and a forged call to one is an unknown
+  tool, refused before any worker starts. Behind that, the person's source
+  refuses to open for a change, and a worker not started for one refuses
+  it too. Reads, whoever's, run as before, with no way to write.
+- **Two tools** (below), each changing one thing.
+- **Annotations on every tool,** old and new: `readOnlyHint`,
+  `destructiveHint`, `idempotentHint`, `openWorldHint`.
+- **Exactly once.** A create takes a `requestKey`; the transaction's id is
+  made from it, so a repeat finds the first one instead of adding another.
+- **Confirmed, or said not to be.** After a change the worker syncs, reads
+  the row back and answers what it is now. A sync that Actual's server
+  didn't confirm is an error that says so (`write-unconfirmed`), and that
+  repeating the same call is safe.
+- **A `write` line in the log** per change: the person, the tool, the ids
+  touched, the outcome. No amount, name or note.
 
-First set, the ones a person asks for in a chat:
+| tool | what it does | hints |
+| --- | --- | --- |
+| `create_transaction` | adds one plain transaction to one account | not destructive, idempotent |
+| `categorize_transaction` | sets, changes or clears the category of one transaction | destructive, idempotent |
 
-1. `create_transaction`: date, account, payee, category, amount,
-   notes, cleared; a **split** (children that must sum to the parent);
-   a **transfer** between two accounts, created with both sides.
-2. `categorize_transactions`: set the category of one or several
-   transactions, typically the uncategorized ones a read tool found.
-3. `update_transaction`: change fields of an existing transaction
-   (preview and confirm).
-4. `set_cleared`: mark transactions cleared or not.
-5. `delete_transaction` (preview and confirm).
-
-Second set, the budget itself:
-
-6. `set_budget_amount` for a category and month (absolute, or a change
-   by an amount).
-7. `move_budget_money` between categories, and to and from "to
-   budget".
-8. `hold_for_next_month` and its reset; `set_carryover` for a category.
-
-Later, if ever asked for: renaming and merging payees, creating and
-editing categories and groups, rules, schedules, closing and reopening
-accounts. Never: running bank sync, importing or exporting budget
-files, deleting a budget or an account with history.
+`categorize_transaction` replaces a category only when told which one it
+replaces, and refuses if the transaction has another by then. That is its
+confirmation: it needs no second call, and no state in the server.
 
 ## What makes a write wrong
 
-Each is a test against the real Actual, written before the tool:
+Each is a test, most against the real Actual:
 
-- **Amounts.** Since Actual 26.12 every currency is stored with two
-  implied decimals; a write converts through the same money helper as
-  the reads, and a test writes in a two-decimal currency and in JPY.
-- **Splits.** Updating a split child without its amount must not set it
-  to 0; an edit that would make children stop summing to the parent is
-  refused, not "fixed".
-- **Transfers.** Both sides are created and linked; a payee that
-  happens to be an account's name must not silently turn an expense
-  into a transfer and drop its category; the other side recorded twice
-  (by a bank import a day apart) is checked for before creating.
-- **Off-budget accounts** can't hold a category: Actual forces it to
-  none and the update "succeeds" changing nothing. Such a write is
-  refused with the reason.
-- **Income categories.** Creating a category doesn't inherit the
-  group's income flag, and creating a group can drop it: set it
-  explicitly and read it back. Budget amounts on an income category in
-  an envelope budget write a row nobody sees: refused.
-- **Types.** `cleared` and `reconciled` are booleans, not strings;
-  dates are `YYYY-MM-DD` and checked as dates; an id or name that
-  matches nothing, or more than one thing, is an error, never a guess.
-- **Schedules** (if they come): a range amount needs a range, not a
-  single number.
+- **Amounts.** Every currency is stored in hundredths. An amount is a
+  positive number of cents and a direction, never a sign to get wrong; in
+  a currency without decimals it must be a whole number of units, so 715
+  meant as ¥715 is refused, not stored as ¥7.
+- **Off-budget accounts** can't hold a category: Actual drops it silently
+  (`batchUpdateTransactions`). Refused, with the reason.
+- **Transfers.** The payee that stands for an account would make half a
+  transfer: refused. So is a category on a transfer between two on-budget
+  accounts (or two off-budget ones), which Actual clears.
+- **Splits.** The whole of a split has no category: refused. A part of one
+  can be categorized, and nothing else of it changes.
+- **Closed accounts:** no new transaction.
+- **Dates** are real days, at most ten years back and one ahead: Actual's
+  budget starts three months before the first transaction, so a mistyped
+  year would add centuries of empty months for everyone.
+- **Names** that match nothing, or several, are refused. A payee that
+  doesn't exist is made only when asked for as new.
+- **A likely duplicate** (same account, day, amount and payee) is refused
+  unless the call says that it isn't one.
+- **Rules.** The person's rules in Actual aren't run, and none is learned:
+  what is written is what was asked.
 
-## Testing
+## Order of the work
 
-- The no-write test of decision 0004 still passes for every person
-  without `writes`, including when another person on the same
-  deployment has it on.
-- Each tool: lands exactly once on the server (a retry with the same
-  key changes nothing), reads back as reported, and fails cleanly on
-  each case above.
-- A person without `writes` sees no write tool in `tools/list`, and a
-  forged call to one is refused before any worker is touched.
-- Mutations on each guard fail a test.
+1. Annotations: a rule of the registry's test, for reads and writes.
+2. The setting, and its path to the tools and to the worker.
+3. The adapter's write mode: the rules as plain functions, the two
+   changes, the sync and its confirmation; the allow-only list of the
+   library's calls says which module may make them.
+4. The two tools, the log line, the server's instructions.
+5. The seed: a budget for writes, and one in yen, encrypted.
+6. End to end, then mutations of each guard.
+7. The docs: every page that says "read-only".
 
 ## Done means
 
-The first set works from Claude Code for a person with `writes` on,
-each change is visible in Actual's app as reported, a person without it
-can't write by any path, and the end-to-end suite proves all of it. A
-decision record covers the write mode, the confirmation flow and
-idempotency.
+- with writes off, everything as before: `tools-write-nothing-*`,
+  `no-write` and the reads' allow-only list unchanged; a person without
+  writes sees no write tool, and a forged call starts no worker and asks
+  Actual nothing, while another person on the same server has them on;
+- each write lands once on the server: read back from a fresh download, a
+  repeat adds no sync message, and one whose answer was lost says
+  `write-unconfirmed`, then finds what landed when repeated;
+- each refusal above leaves the server's copy as it was;
+- a write works on an encrypted budget, and in yen;
+- a log line per write, with none of what was asked;
+- a mutation of each guard fails a test;
+- the docs say who can change what, and how to turn it on.
 
-## Open questions
+## Not in this phase
 
-- Which of the first set the user wants first (adding a transaction
-  from a chat, categorizing, or both).
-- Whether the preview-and-confirm flow fits each client's own
-  confirmation, or is too much friction for creates.
-- Whether `writes` should be finer than on and off (per tool, or per
-  account).
+Left out as the smallest useful set, each a module to add when asked for:
+
+- `set_cleared`; `update_transaction` (amount, date, account, payee,
+  notes) and `delete_transaction`, both with a preview first;
+- creating a split or a transfer; categorizing several at once;
+- the budget itself: a category's amount for a month, moving money
+  between categories, holding for next month, rollover.
+
+Later, if ever asked for: payees, categories and groups, rules, schedules,
+closing and reopening accounts. Never: running bank sync, importing or
+exporting budget files, deleting a budget or an account with history.
+
+What a later tool must not get wrong, found while planning: updating a
+split's part without its amount must not set it to 0, and an edit whose
+parts no longer add up is refused, not "fixed"; a transfer is made with
+both sides, linked, after checking that the other side isn't there
+already; a new category doesn't inherit its group's income flag; a budget
+amount on an income category of an envelope budget is a row nobody sees; a
+schedule's range needs a range, not a number.
+
+## To confirm
+
+Taken without the user, each cheap to change; listed on #11:
+
+- which tools are offered first;
+- the setting is per person, made by whoever runs the server;
+- no second call to confirm: the client asks, and a category is replaced
+  only by naming it;
+- no undo tool: an answer says what was there before, and a transaction is
+  deleted in Actual's app;
+- the log has the ids of what changed;
+- rules aren't run;
+- the wording of AGENTS.md ("Read-only first").
