@@ -4,11 +4,12 @@ The web, the desktop app and the phone apps share one list of
 **connectors**, kept in your Claude account: add this server once, on the
 web, and it is in all of them.
 
-> **What was tried:** on 2026-12-22, claude.ai was connected through an
-> OAuth proxy in front of this server, in the `tokens` mode, and got its
-> answer. **Not tried yet:** Claude signing in at a provider for this
-> server's `oidc` mode, or sending a token itself. Those steps come from
-> Anthropic's docs, read the same day.
+> **What was tried,** on 2026-12-22: claude.ai signing in at a provider
+> (Dex) for this server's `oidc` mode, with a client ID and secret made
+> beforehand, and Claude Code using that same connector; and claude.ai
+> through an OAuth proxy in front of the `tokens` mode. **Not tried yet:**
+> Claude sending a token itself. Those steps come from Anthropic's docs,
+> read the same day.
 
 | your plan | with the server in `oidc` | with the server in `tokens` |
 | --- | --- | --- |
