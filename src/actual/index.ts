@@ -49,6 +49,7 @@ export type {
   Removed,
   Schedule,
   ScheduleAmount,
+  ScheduleNotChecked,
   ScheduleOccurrence,
   ScheduleRef,
   TrackingMonth,

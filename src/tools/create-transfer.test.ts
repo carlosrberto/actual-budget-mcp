@@ -69,6 +69,20 @@ describe("create_transfer", () => {
     ]);
   });
 
+  it("says when its schedule couldn't be looked for, and logs why", async () => {
+    const { call, logged } = setup(createTransfer, {
+      createTransfer: async ({ fromId, toId }) => ({
+        from: row({ id: fromId }),
+        to: row({ id: toId }),
+        changed: true,
+        schedule: null,
+        scheduleNotChecked: "split",
+      }),
+    });
+    expect(await call(ASKED)).toMatchObject({ scheduleNotChecked: true });
+    expect(logged).toMatchObject([{ scheduleNotChecked: "split" }]);
+  });
+
   it("has a category when one is given", async () => {
     const { call, transferred } = setup(createTransfer);
     await call({ ...ASKED, to: "pension", category: "Food" });

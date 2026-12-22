@@ -36,7 +36,11 @@ import {
   rowsOfTransfer,
 } from "./new-rows.js";
 import { read, rowsData } from "./query.js";
-import { findSchedule, mayRunRules, readScheduleOf } from "./schedule-link.js";
+import {
+  findSchedule,
+  readScheduleOf,
+  whyNotChecked,
+} from "./schedule-link.js";
 import {
   readParts as readSplitParts,
   readTransaction,
@@ -47,6 +51,7 @@ import type {
   CategoryChange,
   Linked,
   NewTransaction,
+  ScheduleNotChecked,
   Written,
 } from "./types.js";
 import {
@@ -156,11 +161,13 @@ export function createChanges(
       : (payee?.id ?? null);
 
   /**
-   * Adds the rows, linked to the schedule they pay. Resolves to whether
-   * one was looked for.
+   * Adds the rows, linked to the schedule they pay. Resolves to why it
+   * couldn't be looked for, if so.
    */
-  const add = async (rows: readonly NewRow[]): Promise<boolean> => {
-    const { scheduleId, checked } = await findSchedule(
+  const add = async (
+    rows: readonly NewRow[],
+  ): Promise<ScheduleNotChecked | null> => {
+    const { scheduleId, notChecked } = await findSchedule(
       library,
       payingRows(rows),
       readPayees,
@@ -169,18 +176,25 @@ export function createChanges(
       added: linkedTo(scheduleId, rows),
       runTransfers: false,
     });
-    return checked;
+    return notChecked;
   };
 
   /**
    * What a repeat says of the schedule: the one stored. With none, whether
-   * the first call could look for it, as its answer may have been lost.
+   * it could be looked for, as the answer that said so may have been lost;
+   * one found only now isn't linked. `rowsOf` gives the rows as first added.
    */
-  const linkOf = async (id: string): Promise<Linked> => {
+  const linkOf = async (
+    id: string,
+    rowsOf: () => Promise<readonly NewRow[]>,
+  ): Promise<Linked> => {
     const schedule = await readScheduleOf(id);
-    const scheduleChecked =
-      schedule !== null || (await mayRunRules(await readPayees()));
-    return { schedule, scheduleChecked };
+    if (schedule !== null) return { schedule, scheduleNotChecked: null };
+    // The rules run in this copy: nothing may be sent from it after.
+    used = true;
+    const rows = payingRows(await rowsOf());
+    const scheduleNotChecked = await whyNotChecked(library, rows, readPayees);
+    return { schedule, scheduleNotChecked };
   };
 
   const existing = (stored: StoredRow | null): StoredRow => {
@@ -200,15 +214,17 @@ export function createChanges(
           transaction: stored.transaction,
           parts,
           changed: false,
-          ...(await linkOf(asked.id)),
+          ...(await linkOf(asked.id, async () =>
+            rowsOfTransaction(asked, stored.transaction.payeeId),
+          )),
         };
       }
       if (await wasDeleted(asked.id)) throw deletedKey();
       checkNewTransaction(asked, await readBudget());
-      let scheduleChecked = false;
+      let scheduleNotChecked: ScheduleNotChecked | null = null;
       const written = await change(asked.id, async () => {
         const payeeId = await payeeIdOf(asked.payee);
-        scheduleChecked = await add(rowsOfTransaction(asked, payeeId));
+        scheduleNotChecked = await add(rowsOfTransaction(asked, payeeId));
       });
       const schedule = await readBack(() => readScheduleOf(asked.id));
       const parts =
@@ -218,7 +234,7 @@ export function createChanges(
       if (parts.length !== (asked.parts?.length ?? 0)) {
         throw new ActualError("write-unconfirmed");
       }
-      return { ...written, parts, schedule, scheduleChecked };
+      return { ...written, parts, schedule, scheduleNotChecked };
     },
 
     async createTransfer(asked) {
@@ -230,7 +246,9 @@ export function createChanges(
           from: from.transaction,
           to: to.transaction,
           changed: false,
-          ...(await linkOf(asked.fromId)),
+          ...(await linkOf(asked.fromId, async () =>
+            rowsOfTransfer(asked, await readBudget()),
+          )),
         };
       }
       if ((await wasDeleted(asked.fromId)) || (await wasDeleted(asked.toId))) {
@@ -240,9 +258,9 @@ export function createChanges(
       if (from !== null || to !== null) throw usedKey();
       const budget = await readBudget();
       checkNewTransfer(asked, budget);
-      let scheduleChecked = false;
+      let scheduleNotChecked: ScheduleNotChecked | null = null;
       await commit(async () => {
-        scheduleChecked = await add(rowsOfTransfer(asked, budget));
+        scheduleNotChecked = await add(rowsOfTransfer(asked, budget));
       });
       const [left, entered] = await readBack(() => readBoth(ids));
       if (left === null || entered === null) {
@@ -253,7 +271,7 @@ export function createChanges(
         to: entered.transaction,
         changed: true,
         schedule: await readBack(() => readScheduleOf(asked.fromId)),
-        scheduleChecked,
+        scheduleNotChecked,
       };
     },
 

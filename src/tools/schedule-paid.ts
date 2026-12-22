@@ -20,9 +20,11 @@ export const schedulePaidOutput = {
     ),
 };
 
-export function schedulePaid({ schedule, scheduleChecked }: Linked) {
+export function schedulePaid({ schedule, scheduleNotChecked }: Linked) {
   return {
     schedule,
-    ...(scheduleChecked ? {} : { scheduleNotChecked: true as const }),
+    ...(scheduleNotChecked === null
+      ? {}
+      : { scheduleNotChecked: true as const }),
   };
 }

@@ -65,6 +65,11 @@ export interface LogEntry {
     readonly payee?: string;
     readonly category?: string;
   };
+  /**
+   * On a `write` that added something, when no schedule could be looked
+   * for: why (`ScheduleNotChecked` in src/actual/types.ts).
+   */
+  readonly scheduleNotChecked?: "may-make-payee" | "split" | "failed";
   /** How many, for an event about several things (`sweep`). */
   readonly count?: number;
   /**

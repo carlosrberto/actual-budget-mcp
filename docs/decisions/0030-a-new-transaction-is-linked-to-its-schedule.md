@@ -1,8 +1,8 @@
 # 0030. A new transaction is linked to the schedule it pays, and takes nothing else from the rules
 
 Date: 2026-12-22
-Status: accepted; the choices under "To confirm" were taken with the user
-away, and wait for them. Changes one thing in
+Status: accepted; the choices under "To confirm" were confirmed by the
+user on 2026-12-22. Changes one thing in
 [0019](0019-writes-are-off-and-one-at-a-time.md), row 6: rules are run,
 for the schedule alone
 
@@ -45,9 +45,8 @@ are Actual's, at the tag `v26.12.0`):
 
 **Before it adds a transaction, this server runs `rules-run` on it and
 keeps the schedule alone.** On a split, that is the whole, as a plain row;
-on a transfer,
-each side until one has a schedule, which both then get. Everything else
-the rules would do (a category, notes, an amount, a split, a delete) is
+on a transfer, each side until one has a schedule, which both then get.
+Everything else the rules would do (a category, notes, an amount, a split, a delete) is
 dropped: what is saved is what was asked, plus the link.
 
 **The answer names the schedule,** read back from the saved row.
@@ -62,10 +61,19 @@ fails and nothing is sent.
 cost the link, not the transaction:** it is added as asked, with
 `scheduleNotChecked`.
 
-**A repeat of a request runs no rule.** It answers with the stored link,
-which isn't compared: the person may have changed it since. With no link,
-it reads the rules, and says `scheduleNotChecked` if one may make a payee,
-as the first answer, which may have been lost, did.
+**With no rule that links a schedule there is nothing to find:** no rule is
+run, and the answer has no warning, whatever the rules are.
+
+**The log says why** no schedule could be looked for, for whoever runs the
+server: `may-make-payee`, `split` or `failed` on the `write` line, never
+what the rules said.
+
+**A repeat of a request answers with the stored link,** which isn't
+compared: the person may have changed it since. With none, it runs the
+rules again, for `scheduleNotChecked` alone, as the first answer may have
+been lost; a schedule found only then isn't linked. Nothing the rules leave
+in the copy can be sent: the copy has no session outside a change's own
+sync (`src/actual/deliver-change.ts`), and takes no change after this.
 
 ## To confirm
 
@@ -92,5 +100,4 @@ as the first answer, which may have been lost, did.
   linked, and still posted on the day: Actual counts only from that day on.
 - Each rule sees what the ones before it did, so a schedule may be found on
   a payee or an amount that a rule set, and that isn't saved.
-- After a lost answer, a repeat can't tell that the rules had failed or split it: it
-  answers no schedule, without `scheduleNotChecked`.
+- A repeat speaks of the rules as they are by then, not as they were.

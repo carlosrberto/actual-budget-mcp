@@ -29,15 +29,15 @@ const { readTransaction, readParts, dead } = vi.hoisted(() => ({
   /** What a query for deleted rows finds. */
   dead: { rows: [] as unknown[], id: "", asked: "" },
 }));
-const { findSchedule, mayRunRules, readScheduleOf } = vi.hoisted(() => ({
+const { findSchedule, readScheduleOf, whyNotChecked } = vi.hoisted(() => ({
   findSchedule: vi.fn(),
-  mayRunRules: vi.fn(),
+  whyNotChecked: vi.fn(),
   readScheduleOf: vi.fn(),
 }));
 vi.mock("./schedule-link.js", () => ({
   findSchedule,
-  mayRunRules,
   readScheduleOf,
+  whyNotChecked,
 }));
 vi.mock("./transactions.js", () => ({ readTransaction, readParts }));
 vi.mock("./categories.js", () => ({
@@ -111,8 +111,8 @@ beforeEach(() => {
   readParts.mockReset().mockResolvedValue([]);
   findSchedule
     .mockReset()
-    .mockResolvedValue({ scheduleId: null, checked: true });
-  mayRunRules.mockReset().mockResolvedValue(true);
+    .mockResolvedValue({ scheduleId: null, notChecked: null });
+  whyNotChecked.mockReset().mockResolvedValue(null);
   readScheduleOf.mockReset().mockResolvedValue(null);
   dead.rows = [];
   dead.id = "";
@@ -283,7 +283,7 @@ describe("a transfer", () => {
       to: expect.objectContaining({ id: OTHER }),
       changed: true,
       schedule: null,
-      scheduleChecked: true,
+      scheduleNotChecked: null,
     });
     expect(sent).toEqual([
       [
@@ -301,14 +301,18 @@ describe("a transfer", () => {
 
   it("answers a repeat with the first one, and sends nothing for one changed, half there or deleted", async () => {
     const { changes, sent } = setup();
-    for (const could of [true, false]) {
+    for (const why of [null, "split"]) {
       finding(side(true), side(false));
-      mayRunRules.mockResolvedValue(could);
+      whyNotChecked.mockResolvedValue(why);
       expect(await changes.createTransfer(MOVE)).toMatchObject({
         changed: false,
-        scheduleChecked: could,
+        scheduleNotChecked: why,
       });
     }
+    expect(whyNotChecked.mock.calls[0]?.[1]).toMatchObject([
+      { id: ID, amount: -5000 },
+      { id: OTHER, amount: 5000 },
+    ]);
     finding(side(true), side(false));
     await expect(
       changes.createTransfer({ ...MOVE, amount: 5001 }),
@@ -347,12 +351,12 @@ describe("the schedule it pays", () => {
 
   it("is on the row sent, and in the answer as stored", async () => {
     finding(null, stored());
-    findSchedule.mockResolvedValue({ scheduleId: "s1", checked: true });
+    findSchedule.mockResolvedValue({ scheduleId: "s1", notChecked: null });
     readScheduleOf.mockResolvedValue(RENT);
     const { changes, sent } = setup();
     expect(await changes.createTransaction(NEW)).toMatchObject({
       schedule: RENT,
-      scheduleChecked: true,
+      scheduleNotChecked: null,
     });
     expect(addedBy(sent)).toEqual([
       expect.objectContaining({ id: ID, category: "food", schedule: "s1" }),
@@ -372,10 +376,10 @@ describe("the schedule it pays", () => {
 
   it("says when none was looked for", async () => {
     finding(null, stored());
-    findSchedule.mockResolvedValue({ scheduleId: null, checked: false });
+    findSchedule.mockResolvedValue({ scheduleId: null, notChecked: "failed" });
     expect(await setup().changes.createTransaction(NEW)).toMatchObject({
       schedule: null,
-      scheduleChecked: false,
+      scheduleNotChecked: "failed",
     });
   });
 
@@ -402,24 +406,36 @@ describe("the schedule it pays", () => {
   it("of a repeat is the stored one: no rule is run again", async () => {
     finding(stored({ ...NEW, payeeId: "p1" }));
     readScheduleOf.mockResolvedValue(RENT);
+    whyNotChecked.mockResolvedValue("may-make-payee");
     expect(await setup().changes.createTransaction(NEW)).toMatchObject({
       changed: false,
       schedule: RENT,
+      scheduleNotChecked: null,
     });
+    expect(whyNotChecked).not.toHaveBeenCalled();
     expect(findSchedule).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])(
-    "of a repeat without one says whether the rules could be run (%s)",
-    async (could) => {
-      finding(stored({ ...NEW, payeeId: "p1" }));
-      mayRunRules.mockResolvedValue(could);
-      expect(await setup().changes.createTransaction(NEW)).toMatchObject({
+  it.each([null, "failed"])(
+    "of a repeat without one says whether it could be looked for (%s)",
+    async (why) => {
+      finding(stored({ ...NEW, payeeId: "p1" }), null);
+      whyNotChecked.mockResolvedValue(why);
+      const { changes, sent } = setup();
+      expect(await changes.createTransaction(NEW)).toMatchObject({
         changed: false,
         schedule: null,
-        scheduleChecked: could,
+        scheduleNotChecked: why,
       });
-      expect(findSchedule).not.toHaveBeenCalled();
+      // Asked of the row as it was first added.
+      expect(whyNotChecked.mock.calls[0]?.[1]).toEqual([
+        expect.objectContaining({ id: ID, payee: "p1", amount: -1250 }),
+      ]);
+      // The rules ran in this copy: no change may be sent from it.
+      await expect(
+        changes.createTransaction({ ...NEW, id: ID.replace("7c", "8c") }),
+      ).rejects.toMatchObject({ code: "invalid-request" });
+      expect(sent).toEqual([]);
     },
   );
 });
@@ -608,7 +624,7 @@ describe("a request key used before", () => {
       parts: [],
       changed: false,
       schedule: null,
-      scheduleChecked: true,
+      scheduleNotChecked: null,
     });
     await expect(
       changes.createTransaction({ ...NEW, notes: "milk" }),

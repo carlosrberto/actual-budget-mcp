@@ -208,18 +208,25 @@ describe("a split", () => {
   });
 
   it("is divided as asked when a rule would split it another way", async () => {
-    const answer = await h.call<Created>("create_transaction", {
+    const args = {
       ...SPLIT,
       date: "2026-12-03",
       payee: "Toy Shop",
       requestKey: "h-split-rule-1",
-    });
+    };
+    const answer = await h.call<Created>("create_transaction", args);
     expect(answer.parts?.map(({ amount }) => amount.cents)).toEqual([
       -1000, -234,
     ]);
     expect(answer.transaction.payee).toBe("Toy Shop");
     // The rule took the payee before a schedule's rule could see it.
     expect(answer).toMatchObject({ schedule: null, scheduleNotChecked: true });
+    // A repeat, as after a lost answer, runs the rules again and says so
+    // too: nothing of it reaches Actual's server.
+    const again = await leavingNoTrace(() =>
+      h.call<Created>("create_transaction", args),
+    );
+    expect(again).toEqual({ ...answer, created: false });
   });
 
   const [bread, rest] = SPLIT.splits;
@@ -652,7 +659,9 @@ it("runs none of the person's rules when one would make a payee, and says so", a
   const answer = await h.call<Created>("create_transaction", args);
   expect(answer).toMatchObject({ schedule: null, scheduleNotChecked: true });
   // So does a repeat, as after an answer that was lost.
-  const again = await h.call<Created>("create_transaction", args);
+  const again = await leavingNoTrace(() =>
+    h.call<Created>("create_transaction", args),
+  );
   expect(again).toEqual({ ...answer, created: false });
   const { payees } = await h.call<{ payees: unknown[] }>("list_payees", {
     search: "Made by",
@@ -668,6 +677,10 @@ it("logged each change once, with what it replaced as ids alone", () => {
   for (const line of by("create_transfer")) {
     expect(line.ids).toHaveLength(2);
   }
+  // Why a schedule wasn't looked for, as a code.
+  expect(
+    writes.flatMap(({ scheduleNotChecked: why }) => (why ? [why] : [])),
+  ).toEqual(["split", "may-make-payee"]);
   expect(by("delete_transaction")).toMatchObject([
     {
       outcome: "ok",

@@ -6,7 +6,7 @@
 import type * as api from "@actual-app/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewRow } from "./new-rows.js";
-import { findSchedule, mayMakePayee } from "./schedule-link.js";
+import { findSchedule, mayMakePayee, whyNotChecked } from "./schedule-link.js";
 import type { Payee } from "./types.js";
 
 const { rules } = vi.hoisted(() => ({
@@ -43,6 +43,8 @@ function setup(...results: (Record<string, unknown> | Error)[]) {
     sent,
     find: (rows: readonly NewRow[], payees = async () => PAYEES) =>
       findSchedule(library, rows, payees),
+    why: (rows: readonly NewRow[], payees = async () => PAYEES) =>
+      whyNotChecked(library, rows, payees),
   };
 }
 
@@ -54,7 +56,7 @@ describe("findSchedule", () => {
   it("runs the rules over the row, and takes the schedule alone", async () => {
     const { find, sent } = setup({ schedule: "s1", amount: 1, category: "x" });
     const row = { ...ROW };
-    expect(await find([row])).toEqual({ scheduleId: "s1", checked: true });
+    expect(await find([row])).toEqual({ scheduleId: "s1", notChecked: null });
     expect(sent).toEqual([["rules-run", { ...ROW, notes: null }]]);
     // What the rules changed isn't in what will be sent.
     expect(row).toEqual(ROW);
@@ -63,7 +65,7 @@ describe("findSchedule", () => {
   it("finds none when no rule names one", async () => {
     expect(await setup({}).find([ROW])).toEqual({
       scheduleId: null,
-      checked: true,
+      notChecked: null,
     });
   });
 
@@ -80,27 +82,61 @@ describe("findSchedule", () => {
   it("runs none of them when one may make a payee, and says so", async () => {
     rules.actions.push({ op: "set", field: "payee_name", value: "Nobody" });
     const { find, sent } = setup({ schedule: "s1" });
-    expect(await find([ROW])).toEqual({ scheduleId: null, checked: false });
+    expect(await find([ROW])).toEqual({
+      scheduleId: null,
+      notChecked: "may-make-payee",
+    });
     expect(sent).toEqual([]);
   });
 
   it("finds none, and says so, when the rules fail", async () => {
     const { find } = setup(new Error("broken"));
-    expect(await find([ROW])).toEqual({ scheduleId: null, checked: false });
+    expect(await find([ROW])).toEqual({
+      scheduleId: null,
+      notChecked: "failed",
+    });
   });
 
   it("finds none, and says so, when a rule split it first", async () => {
     const parts = { payee: null, subtransactions: [{}, {}] };
     expect(await setup(parts).find([ROW])).toEqual({
       scheduleId: null,
-      checked: false,
+      notChecked: "split",
     });
     const linked = setup({ ...parts, schedule: "s1" });
     expect(await linked.find([ROW])).toEqual({
       scheduleId: "s1",
-      checked: true,
+      notChecked: null,
     });
   });
+
+  it("runs none, and has nothing to warn of, when no rule names a schedule", async () => {
+    rules.actions = [
+      { op: "set", field: "payee_name", value: "Nobody" },
+      { op: "set-split-amount", field: null, value: 50 },
+    ];
+    const { find, sent } = setup(new Error("broken"));
+    expect(await find([ROW])).toEqual({ scheduleId: null, notChecked: null });
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ["split", { subtransactions: [{}, {}] }],
+    ["failed", new Error("broken")],
+  ])(
+    "tries a transfer's other side when the first is %s",
+    async (notChecked, first) => {
+      const sides = [ROW, { ...ROW, id: "t2" }];
+      expect(await setup(first, { schedule: "s1" }).find(sides)).toEqual({
+        scheduleId: "s1",
+        notChecked: null,
+      });
+      expect(await setup(first, {}).find(sides)).toEqual({
+        scheduleId: null,
+        notChecked,
+      });
+    },
+  );
 
   it.each([{ schedule: "s1" }, new Error("broken")])(
     "fails when a payee was made all the same, whatever came of the rules",
@@ -111,6 +147,19 @@ describe("findSchedule", () => {
       ).rejects.toMatchObject({ code: "actual-error" });
     },
   );
+});
+
+describe("whyNotChecked", () => {
+  it("says why, and nothing of a schedule found", async () => {
+    expect(await setup({ schedule: "s1" }).why([ROW])).toBeNull();
+    expect(await setup(new Error("broken")).why([ROW])).toBe("failed");
+  });
+
+  it("doesn't fail when a payee was made: nothing is sent after", async () => {
+    const reads = [PAYEES, [...PAYEES, ...PAYEES]];
+    const why = await setup({}).why([ROW], async () => reads.shift() ?? []);
+    expect(why).toBe("may-make-payee");
+  });
 });
 
 describe("mayMakePayee", () => {

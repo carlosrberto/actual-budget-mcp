@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { ActualError } from "../actual/errors.js";
 import { budgetFormatFromPrefs } from "../actual/format.js";
-import type { Transaction } from "../actual/index.js";
+import type { ScheduleNotChecked, Transaction } from "../actual/index.js";
 import { ACCOUNTS, GROUPS, PAYEES, USD } from "../testing/budget.js";
 import { KEY, PAYEE_ID, ROW_ID, setup } from "../testing/change-tool.js";
 import { row } from "../testing/rows.js";
@@ -137,7 +137,7 @@ describe("create_transaction", () => {
         return {
           transaction: row({ ...rest, payeeId: PAYEE_ID }),
           schedule: null,
-          scheduleChecked: true,
+          scheduleNotChecked: null,
           parts: [],
           changed,
         };
@@ -225,7 +225,7 @@ describe("create_transaction", () => {
           return {
             transaction: row({ id: asked.id, amount: asked.amount }),
             schedule: null,
-            scheduleChecked: true,
+            scheduleNotChecked: null,
             parts: (asked.parts ?? []).map((part) =>
               row({ ...part, parentId: asked.id }),
             ),
@@ -268,25 +268,31 @@ describe("create_transaction", () => {
   });
 
   it("says which schedule it pays, or that none was looked for", async () => {
-    const answering = (scheduleChecked: boolean, name: string | null) =>
+    const answering = (
+      scheduleNotChecked: ScheduleNotChecked | null,
+      name: string | null,
+    ) =>
       setup(createTransaction, {
         createTransaction: async ({ id }) => ({
           transaction: row({ id }),
           parts: [],
           changed: true,
-          schedule: scheduleChecked ? { id: "s1", name } : null,
-          scheduleChecked,
+          schedule: scheduleNotChecked === null ? { id: "s1", name } : null,
+          scheduleNotChecked,
         }),
       });
     for (const name of ["Rent", null]) {
-      const linked = await answering(true, name).call(SPENT);
+      const linked = await answering(null, name).call(SPENT);
       expect(linked).toMatchObject({ schedule: { id: "s1", name } });
       expect(linked).not.toHaveProperty("scheduleNotChecked");
     }
-    expect(await answering(false, null).call(SPENT)).toMatchObject({
+    const failed = answering("failed", null);
+    expect(await failed.call(SPENT)).toMatchObject({
       schedule: null,
       scheduleNotChecked: true,
     });
+    // Why, for whoever runs the server.
+    expect(failed.logged).toMatchObject([{ scheduleNotChecked: "failed" }]);
   });
 
   describe("a likely duplicate", () => {

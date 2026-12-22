@@ -406,11 +406,17 @@ export interface ScheduleRef {
   readonly name: string | null;
 }
 
+/**
+ * Why no schedule could be looked for: a rule may make a payee, so none
+ * was run; a rule split the transaction first; or the rules failed.
+ */
+export type ScheduleNotChecked = "may-make-payee" | "split" | "failed";
+
 /** The schedule something added pays, by the person's rules (decision 0030). */
 export interface Linked {
   readonly schedule: ScheduleRef | null;
-  /** False when it couldn't be looked for: a rule may make a payee, split it, or failed. */
-  readonly scheduleChecked: boolean;
+  /** Why it couldn't be looked for; null when nothing kept it from being. */
+  readonly scheduleNotChecked: ScheduleNotChecked | null;
 }
 
 /** What adding a transaction left: a split's parts too, in their order. */

@@ -30,21 +30,18 @@ import * as api from "@actual-app/api";
 import { ActualError } from "./errors.js";
 import type { NewRow } from "./new-rows.js";
 import { idOrNull, read, rowsData } from "./query.js";
-import type { Payee, ScheduleRef } from "./types.js";
+import type { Payee, ScheduleNotChecked, ScheduleRef } from "./types.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
 /**
- * The schedule found, if any. `checked` is false when the rules weren't
- * run, as one may make a payee, or failed, or split the transaction before
- * a schedule was found.
+ * The schedule found, if any, or why it couldn't be looked for: null when
+ * it was, or when no rule names one.
  */
 export interface FoundSchedule {
   readonly scheduleId: string | null;
-  readonly checked: boolean;
+  readonly notChecked: ScheduleNotChecked | null;
 }
-
-const NOT_CHECKED: FoundSchedule = { scheduleId: null, checked: false };
 
 /** What of a rule's action says whether it can make a payee. */
 interface RuleAction {
@@ -76,14 +73,7 @@ export function mayMakePayee(
   });
 }
 
-/** Whether the person's rules can be run without making a payee. */
-export async function mayRunRules(payees: readonly Payee[]): Promise<boolean> {
-  const rules = await read(() => api.getRules());
-  return !mayMakePayee(
-    rules.flatMap(({ actions }) => actions),
-    payees,
-  );
-}
+type ReadPayees = () => Promise<readonly Payee[]>;
 
 /**
  * The schedule the person's rules name for one of these rows, the first
@@ -93,13 +83,10 @@ export async function mayRunRules(payees: readonly Payee[]): Promise<boolean> {
 export async function findSchedule(
   library: Library,
   rows: readonly NewRow[],
-  readPayees: () => Promise<readonly Payee[]>,
+  readPayees: ReadPayees,
 ): Promise<FoundSchedule> {
-  const payees = await readPayees();
-  if (!(await mayRunRules(payees))) return NOT_CHECKED;
-  // Also after a failure: a rule may have made one before another failed.
-  const found = await firstSchedule(library, rows).catch(() => NOT_CHECKED);
-  if ((await readPayees()).length !== payees.length) {
+  const { madePayee, ...found } = await runRules(library, rows, readPayees);
+  if (madePayee) {
     throw new ActualError("actual-error", {
       reason: "The budget's rules made a payee: nothing was sent.",
     });
@@ -107,26 +94,74 @@ export async function findSchedule(
   return found;
 }
 
+/**
+ * Why a schedule can't be looked for, for rows that are saved already. The
+ * rules may leave a payee in the copy: nothing may be sent from it after.
+ */
+export async function whyNotChecked(
+  library: Library,
+  rows: readonly NewRow[],
+  readPayees: ReadPayees,
+): Promise<ScheduleNotChecked | null> {
+  const ran = await runRules(library, rows, readPayees);
+  return ran.madePayee ? "may-make-payee" : ran.notChecked;
+}
+
+async function runRules(
+  library: Library,
+  rows: readonly NewRow[],
+  readPayees: ReadPayees,
+): Promise<FoundSchedule & { readonly madePayee: boolean }> {
+  const none = { scheduleId: null, notChecked: null, madePayee: false };
+  const rules = await read(() => api.getRules());
+  const actions: readonly RuleAction[] = rules.flatMap((rule) => rule.actions);
+  // Nothing to find, whatever the rules would do.
+  if (!actions.some(({ op }) => op === "link-schedule")) return none;
+  const payees = await readPayees();
+  if (mayMakePayee(actions, payees)) {
+    return { ...none, notChecked: "may-make-payee" };
+  }
+  const found = await firstSchedule(library, rows);
+  // Also after a failure: a rule may have made one before another failed.
+  const madePayee = (await readPayees()).length !== payees.length;
+  return { ...found, madePayee };
+}
+
 async function firstSchedule(
   library: Library,
   rows: readonly NewRow[],
 ): Promise<FoundSchedule> {
+  let notChecked: ScheduleNotChecked | null = null;
+  // A transfer's other side may have the schedule the first couldn't show.
   for (const row of rows) {
-    const ruled: {
-      readonly schedule?: unknown;
-      readonly subtransactions?: unknown;
-    } = await library.send(
-      "rules-run",
-      // Without notes, null, as the app gives it. A new object: the row
-      // sent must stay as asked.
-      { transaction: { notes: null, ...row } as never },
-    );
-    const scheduleId = idOrNull(ruled.schedule);
-    if (scheduleId !== null) return { scheduleId, checked: true };
-    // Split by a rule, which may have hidden it from its schedule's.
-    if (ruled.subtransactions !== undefined) return NOT_CHECKED;
+    const found = await scheduleFor(library, row);
+    if (found.scheduleId !== null) return found;
+    notChecked ??= found.notChecked;
   }
-  return { scheduleId: null, checked: true };
+  return { scheduleId: null, notChecked };
+}
+
+async function scheduleFor(
+  library: Library,
+  row: NewRow,
+): Promise<FoundSchedule> {
+  let ruled: {
+    readonly schedule?: unknown;
+    readonly subtransactions?: unknown;
+  };
+  try {
+    // Without notes, null, as the app gives it. A new object: the row sent
+    // must stay as asked.
+    const transaction = { notes: null, ...row } as never;
+    ruled = await library.send("rules-run", { transaction });
+  } catch {
+    // What was thrown may quote the budget: only that it failed is kept.
+    return { scheduleId: null, notChecked: "failed" };
+  }
+  const scheduleId = idOrNull(ruled.schedule);
+  // Split by a rule, which may have hidden it from its schedule's.
+  const hidden = scheduleId === null && ruled.subtransactions !== undefined;
+  return { scheduleId, notChecked: hidden ? "split" : null };
 }
 
 /** The schedule a stored transaction is linked to. */

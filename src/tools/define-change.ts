@@ -13,6 +13,7 @@ import type * as z from "zod";
 import { isUuid } from "../actual/ids.js";
 import type {
   BudgetChanges,
+  Linked,
   NewTransaction,
   Transaction,
   Written,
@@ -71,6 +72,7 @@ type Before = NonNullable<LogEntry["before"]>;
 interface Touched {
   readonly ids: readonly string[];
   readonly before?: Before;
+  readonly scheduleNotChecked?: Linked["scheduleNotChecked"];
 }
 
 /** The ids of what a transaction had, those `now` has too left out. */
@@ -110,7 +112,7 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
       const result = await change;
       const touched = touchedBy(result);
       if (touched !== null) {
-        const { ids, before = {} } = touched;
+        const { ids, before = {}, scheduleNotChecked = null } = touched;
         log.write({
           level: "info",
           event: "write",
@@ -118,6 +120,7 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
           outcome: "ok",
           ids: ids.map(loggable),
           ...(Object.keys(before).length === 0 ? {} : { before }),
+          ...(scheduleNotChecked === null ? {} : { scheduleNotChecked }),
         });
       }
       return result;
@@ -140,14 +143,23 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
     createTransaction: (asked) =>
       audit([asked.id], changes.createTransaction(asked), (written) =>
         written.changed
-          ? { ids: idsOf(written, makesPayee(asked.payee)) }
+          ? {
+              ids: idsOf(written, makesPayee(asked.payee)),
+              scheduleNotChecked: written.scheduleNotChecked,
+            }
           : null,
       ),
     createTransfer: (asked) =>
       audit(
         [asked.fromId, asked.toId],
         changes.createTransfer(asked),
-        (made) => (made.changed ? { ids: [made.from.id, made.to.id] } : null),
+        (made) =>
+          made.changed
+            ? {
+                ids: [made.from.id, made.to.id],
+                scheduleNotChecked: made.scheduleNotChecked,
+              }
+            : null,
       ),
     setCategory: (asked) =>
       audit([asked.transactionId], changes.setCategory(asked), (written) =>
