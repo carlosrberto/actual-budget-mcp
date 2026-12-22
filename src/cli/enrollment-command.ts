@@ -6,7 +6,10 @@
 // A sealing key goes alone to stdout, once, so it can be put in a file;
 // everything said to the person goes to stderr.
 
-import { BackupExistsError } from "../enrollment/problems.js";
+import {
+  BackupDamagedError,
+  BackupExistsError,
+} from "../enrollment/problems.js";
 import { ENROLL_ENV } from "../enrollment/variables.js";
 
 export interface EnrollmentCommandDeps {
@@ -68,14 +71,20 @@ export async function runEnrollmentCommand(
     await deps.backup(deps.databasePath, path);
   } catch (thrown) {
     // Not the error's own text, which may have a path.
-    return failed(
-      thrown instanceof BackupExistsError
-        ? "There is a file at that path already; nothing was written. Name a new one."
-        : `The backup could not be made. Check that ${ENROLL_ENV.database} is this server's database, that this user can read it, and that the folder of the backup exists and can be written to.`,
-    );
+    return failed(whyNot(thrown));
   }
   deps.err(
     "Backed up. The keys in it are sealed: keep the sealing key too, somewhere else.\n",
   );
   return 0;
+}
+
+function whyNot(thrown: unknown): string {
+  if (thrown instanceof BackupExistsError) {
+    return "There is a file at that path already; nothing was written. Name a new one.";
+  }
+  if (thrown instanceof BackupDamagedError) {
+    return "The copy came out damaged, and was removed. The database is damaged, or a disk is failing: check both, and keep the backups made before.";
+  }
+  return `The backup could not be made. Check that ${ENROLL_ENV.database} is this server's database, that this user can read it, and that the folder of the backup exists and can be written to.`;
 }

@@ -273,8 +273,9 @@ docker exec actual-budget-mcp node dist/index.js enrollment backup /data/people-
 ```
 
 It writes a new file, and refuses a path that has one, or that is in the
-sealing key's folder. Don't copy the database
-yourself while the server runs: it may be in the middle of a change.
+sealing key's folder. The copy is checked, and removed if it came out damaged.
+Don't copy the database yourself while the server runs: it may be in the middle
+of a change.
 
 **The keys in it are encrypted,** but it says who is enrolled, with their Sync
 IDs. With the sealing key beside it, it is everyone's budget, so **keep the two

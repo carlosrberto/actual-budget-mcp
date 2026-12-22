@@ -20,6 +20,11 @@ export class DatabaseError extends Error {
   }
 }
 
+/** The backup didn't come out whole: it was removed. */
+export class BackupDamagedError extends Error {
+  override readonly name = "BackupDamagedError";
+}
+
 /** The backup's path is taken: nothing was written. */
 export class BackupExistsError extends Error {
   override readonly name = "BackupExistsError";

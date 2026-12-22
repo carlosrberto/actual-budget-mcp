@@ -2,7 +2,10 @@
 // where asked, and every other use refused with nothing done.
 
 import { describe, expect, it } from "vitest";
-import { BackupExistsError } from "../enrollment/problems.js";
+import {
+  BackupDamagedError,
+  BackupExistsError,
+} from "../enrollment/problems.js";
 import { ENROLL_ENV } from "../enrollment/variables.js";
 import {
   type EnrollmentCommandDeps,
@@ -63,6 +66,7 @@ describe("enrollment backup", () => {
 
   it.each([
     [new BackupExistsError(), /already; nothing was written/],
+    [new BackupDamagedError(), /came out damaged, and was removed/],
     [new Error("EACCES: /secret/path"), /could not be made/],
   ])("says what to do when it fails, and no path", async (error, message) => {
     const { code, err } = await run(["backup", "x"], {

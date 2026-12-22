@@ -19,7 +19,11 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { tempDirs } from "../testing/temp-dir.js";
 import { backupDatabase, openDatabase, SCHEMA_VERSION } from "./database.js";
-import { BackupExistsError, DatabaseError } from "./problems.js";
+import {
+  BackupDamagedError,
+  BackupExistsError,
+  DatabaseError,
+} from "./problems.js";
 
 const newDir = tempDirs("abm-database-");
 const newPath = () => join(newDir(), "people.sqlite");
@@ -257,6 +261,26 @@ describe("a backup", () => {
     db.close();
     expect(changed).toBe(1);
   });
+
+  it.each([1, 2, 3])(
+    "with zeros for its page %i is no backup",
+    async (page) => {
+      const path = newPath();
+      const db = openDatabase(path);
+      db.run(ROW);
+      db.close();
+      const copy = join(newDir(), "copy.sqlite");
+      const damaged = backupDatabase(path, copy, (file, bytes) => {
+        const size = 4096;
+        writeSync(
+          file,
+          Buffer.from(bytes).fill(0, (page - 1) * size, page * size),
+        );
+      });
+      await expect(damaged).rejects.toThrow(BackupDamagedError);
+      expect(existsSync(copy)).toBe(false);
+    },
+  );
 
   it("that can't be saved whole leaves no file", async () => {
     const path = newPath();

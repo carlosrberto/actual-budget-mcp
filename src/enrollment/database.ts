@@ -20,7 +20,11 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { BackupExistsError, DatabaseError } from "./problems.js";
+import {
+  BackupDamagedError,
+  BackupExistsError,
+  DatabaseError,
+} from "./problems.js";
 
 /** A value of a column, as SQLite keeps it. */
 export type Value = string | number | null | Uint8Array;
@@ -227,11 +231,30 @@ function snapshot(path: string): Uint8Array {
   }
 }
 
+/**
+ * Whether a copy reads as a whole database. `serialize` gives a page it
+ * couldn't read as zeros, and doesn't say so (SQLite 3.51.2, memdb.c).
+ */
+function isWhole(path: string): boolean {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(path, { readOnly: true });
+    const found = db.prepare("PRAGMA integrity_check").all();
+    return found.length === 1 && found[0]?.integrity_check === "ok";
+  } catch {
+    // Too damaged to be checked.
+    return false;
+  } finally {
+    db?.close();
+  }
+}
+
 type WriteFile = (file: number, bytes: Uint8Array) => void;
 
 /**
  * Copies the database to a new file that only its owner can read. In
- * memory first, so that a slow disk there never keeps the server waiting.
+ * memory first, so that a slow disk there never keeps the server waiting;
+ * then read back, as one that is damaged is no backup.
  */
 export async function backupDatabase(
   from: string,
@@ -247,11 +270,14 @@ export async function backupDatabase(
     throw codeOf(thrown) === "EEXIST" ? new BackupExistsError() : thrown;
   }
   try {
-    write(file, bytes);
+    try {
+      write(file, bytes);
+    } finally {
+      closeSync(file);
+    }
+    if (!isWhole(to)) throw new BackupDamagedError();
   } catch (thrown) {
     rmSync(to, { force: true });
     throw thrown;
-  } finally {
-    closeSync(file);
   }
 }
