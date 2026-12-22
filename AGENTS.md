@@ -11,7 +11,7 @@ on one deployment**. Each person reaches only their own budgets, with
 their own Actual credentials, whichever AI client they use (Claude,
 Claude Code, ChatGPT first). Read-only first.
 
-The repo is private for now and in its first phases. Start with
+The repo is public (since 2026-12-21) and in its first phases. Start with
 [docs/plans/](docs/plans/README.md): the v1 plan says what is being
 built and in what order. Decisions already taken are in
 [docs/decisions/](docs/decisions/README.md).
