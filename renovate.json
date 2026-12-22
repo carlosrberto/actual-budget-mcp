@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Dependency updates. Nothing merges by itself; the reasons are in decisions 0008 and 0013.",
+  "description": "Dependency updates. Nothing merges by itself; the reasons are in decisions 0008, 0013 and 0014.",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
@@ -106,6 +106,11 @@
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "Renovate itself, in renovate.yml. GHCR gives no release dates, and what has none would wait for its minimum age forever (decision 0014).",
+      "matchPackageNames": ["ghcr.io/renovatebot/renovate"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     }
   ]
 }

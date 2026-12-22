@@ -163,6 +163,7 @@ docs/decisions/   numbered decision records
 .github/workflows/ci.yml        lint, typecheck, test, build, and the
                                 image's smoke test, on push and PR
 .github/workflows/release.yml   release-please, then image.yml
+.github/workflows/renovate.yml  dependency updates (decision 0014)
 .github/workflows/image.yml     a release's image: build, test, attest, tag
 ```
 

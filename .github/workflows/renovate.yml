@@ -1,0 +1,76 @@
+# Dependency updates (decision 0014): Renovate, on GitHub's own runners,
+# as this repository's app. What it updates, and when, is renovate.json;
+# here is only how it runs. Nothing it opens merges by itself.
+#
+# Started by hand (Actions, renovate, Run workflow, on main) it runs at
+# once: after ticking a box on the Dependency Dashboard, or, with a dry
+# run, to see what it would do.
+name: renovate
+
+on:
+  schedule:
+    # Every day, off the hour, when GitHub drops fewer scheduled runs.
+    - cron: "17 1 * * *"
+    # renovate.json's weekly groups open on Mondays from 00:00 to 05:59
+    # UTC, and Renovate makes two pull requests an hour at most: one run
+    # would leave the third for the next week, and a dropped one all.
+    - cron: "17 2-4 * * 1"
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: Only log. extract finds dependencies, lookup their updates, full all but writing
+        type: choice
+        options: ["off", extract, lookup, full]
+        default: "off"
+      logLevel:
+        description: How much to log; the logs of a public repository are public
+        type: choice
+        options: [info, debug]
+        default: info
+
+# Two at once would write to the same branches. The one running is never
+# stopped half way; of those waiting, the newest does the work of all.
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+# GitHub's own token does nothing here: the job uses the app's.
+permissions: {}
+
+jobs:
+  renovate:
+    name: renovate
+    # Not in a fork, nor with a branch's copy of these settings.
+    if: github.repository == 'carlosrberto/actual-budget-mcp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The app's token lasts an hour.
+    timeout-minutes: 30
+    steps:
+      # A token for this repository alone, revoked when the job ends. The
+      # client-id input takes the app's ID too (read at v3.5.0).
+      # Pinned by commit; the comment names the release it was taken from.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: bot
+        with:
+          client-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-contents: write # its branches
+          permission-pull-requests: write # its pull requests
+          permission-issues: write # the Dependency Dashboard, and labels
+          permission-workflows: write # the actions pinned in workflows
+          permission-statuses: write # "minimum release age" on its commits
+          permission-checks: read # whether CI passed on them
+      - uses: renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30 # v48.0.3
+        with:
+          token: ${{ steps.bot.outputs.token }}
+          # By digest, as it is handed the token; by default it would be
+          # whatever the newest release is.
+          renovate-image: ghcr.io/renovatebot/renovate:45.43.1@sha256:0598523dba77627fb9318faa6727dee960968904c443a4f31bfcb7716ba7489c
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          # renovate.json is there, and without it nothing should run.
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REQUIRE_CONFIG: required
+          # Empty, as on a schedule, is no dry run.
+          RENOVATE_DRY_RUN: ${{ inputs.dryRun != 'off' && inputs.dryRun || '' }}
+          LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
