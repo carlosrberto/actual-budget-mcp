@@ -29,3 +29,4 @@ first.
 | --- | --- |
 | [v1-server.md](v1-server.md) | in progress; phases 0 to 6, 8 and 9 done, phase 7 (`oidc`) built, waiting for its review |
 | [write-tools.md](write-tools.md) | phase 10, the last: built and reviewed, its findings fixed; its open choices wait for the user |
+| [self-service.md](self-service.md) | phase 11, a page where people enroll themselves (#21): designed, its defaults wait for the user, not built |
