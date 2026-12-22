@@ -155,13 +155,15 @@ src/
   index.ts        the entry point: checks Node, then loads main.ts or cli/
 test/             end-to-end tests against a real Actual (from phase 1)
 test/image/       the smoke test of the built container image
+scripts/          what a workflow runs that is worth testing
 Dockerfile        the image: HTTP, not root (decision 0013)
 docs/releasing.md how a release is made, and the settings it needs
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
 .github/workflows/ci.yml        lint, typecheck, test, build, and the
                                 image's smoke test, on push and PR
-.github/workflows/release.yml   release-please, then the image
+.github/workflows/release.yml   release-please, then image.yml
+.github/workflows/image.yml     a release's image: build, test, attest, tag
 ```
 
 Each layer folder has a `README.md` saying what belongs in it and what

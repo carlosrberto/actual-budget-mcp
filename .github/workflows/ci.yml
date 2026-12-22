@@ -6,7 +6,7 @@ on:
   pull_request:
 
 permissions:
-  contents: read
+  contents: read # the code
 
 # One run per branch or PR at a time; a newer push cancels the older run.
 concurrency:
@@ -21,6 +21,8 @@ jobs:
     steps:
       # Pinned by commit; the comment names the release it was taken from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm lint
       - run: pnpm typecheck
@@ -30,11 +32,18 @@ jobs:
       - run: pnpm build
 
   image:
-    name: image
-    runs-on: ubuntu-latest
+    name: image (${{ matrix.runner }})
+    strategy:
+      # Both architectures of a release, so one that a dependency breaks
+      # is seen before there is a tag.
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       # Published nowhere: only the release workflow pushes an image.
       - run: docker build --tag actual-budget-mcp:ci .

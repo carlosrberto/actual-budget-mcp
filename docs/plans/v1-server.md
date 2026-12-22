@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 5 done, phase 6 built, in review
+Status: in progress; phases 0 to 5 done, phase 6 built, review findings fixed
 Updated: 2026-12-21
 
 ## Why another Actual MCP
@@ -452,7 +452,7 @@ stateless HTTP in phase 7, with `oidc`.
 
 ### Phase 6: packaging and releases
 
-Status: built (#7), in review; the release itself unproven until the first one
+Status: built (#7), review findings fixed; the release itself unproven until the first one
 
 A container image anyone can run, and releases made by merging a pull
 request, never from a laptop. The choices are
@@ -484,7 +484,8 @@ What it builds:
   Release; the same workflow then builds the image, since a tag pushed
   with GitHub's own token starts no other workflow. The image is pushed
   without a tag, smoke-tested on both architectures, attested, and only
-  then tagged with its exact and minor version; there is no `latest`.
+  then tagged with its exact and minor version (the minor one only for
+  the newest release of its minor); there is no `latest`.
   Old untagged images are pruned.
 - **Renovate**: the base image joins the "Node" group, by digest. What
   ships in the image (the production dependencies, the base image) is
@@ -507,14 +508,13 @@ Done means:
   GitHub Release, a changelog entry and the image with its two tags,
   verified with `gh attestation verify`.
 
-Built (#7). Checked without a release: the image built and passed its
+Built (#7), reviewed, findings fixed. Checked without a release: the image built and passed its
 smoke test for arm64 and, emulated, for amd64, on macOS; the publish
 sequence (push by digest, then tag) kept the digest against a local
 registry; release-please's own engine, run dry on this history, proposes
 0.1.0; Renovate, run locally, moves the base image and the Volta pin in
 one branch. Only the first real release can show the rest: the
-workflow's permissions, GHCR, the arm64 runner, the attestation (which
-needs the repository public) and the pruning.
+workflow's permissions, GHCR, the attestation and the pruning.
 
 Not in this phase: the npm package for stdio, published the same way
 once the repo is public. Dependency updates with Renovate were brought

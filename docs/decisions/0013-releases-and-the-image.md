@@ -40,20 +40,24 @@ Renovate commits an update of a production dependency or of the base
 image as `fix(deps)`: people running the image need it. An update of a
 development tool stays `chore(deps)`.
 
-**The image is built in the same workflow,** after the release step and
-only when it made one, for amd64 and arm64. It is pushed to GitHub's
+**The image is built in the same run,** after the release step and only
+when it made one, for amd64 and arm64, by a workflow that can also be
+started by hand for a tag whose image is missing (`image.yml`). It is pushed to GitHub's
 registry (GHCR) **by digest, and named last**: tested on a machine of
 each architecture, attested, the attestation verified, then tagged. A
 tag never names an image that failed on the way.
 
 **Tags are the exact version and the minor one** (`0.1.0`, `0.1`), and
 no `latest`: before 1.0 a minor version may break, so nobody should be
-moved to one by a restart. A tag can be moved; a digest can't.
+moved to one by a restart. The minor tag names the newest release of its
+minor: a pre-release (`0.2.0-rc.1`) gets its exact tag only, and so does
+an older release whose job ends late or is run again. Which tags an image
+gets is a tested function (`scripts/image-tags.ts`), and one job at a
+time gives them. A tag can be moved; a digest can't.
 
-**Unsigned while the repository is private.** The workflow then skips
-the attestation with a warning, rather than fail every release or sign
-with another tool: signing through Sigstore's public log would publish a
-private repository's name.
+**No image is tagged unsigned.** The attestation needs the repository to
+be public, which it is; were it private again, a release would stop
+there.
 
 **Untagged images older than 30 days are pruned** after a release.
 Images of one release are one index and an image per architecture, which
@@ -63,8 +67,17 @@ are themselves untagged: the action used
 **The image:**
 
 - `node:26.15.1-slim`, pinned by digest. The exact version and not
-  `26-slim`, so a Renovate pull request says which Node it brings, and
-  moves it with the Volta pin.
+  `26-slim`, so a Renovate pull request says which Node it brings. It
+  must be the Node that `package.json` pins for Volta, or the suite would
+  run on one and the image on another: a unit test fails when they
+  differ. Renovate moves both in one pull request, without the wait it
+  gives other updates: Docker Hub pushes a tag again at each rebuild,
+  which starts that wait over for the image alone.
+- **Without npm, and with no setuid or setgid program.** The server uses
+  neither, and `no-new-privileges` protects only who sets it. A command
+  can't run in another architecture's image without emulation, so the
+  base's files are changed on the builder's own platform and copied whole
+  into an empty image.
 - HTTP only. stdio is a process the client starts; the README installs
   it from the source.
 - `/config` (principals and secrets) is only read; `/data` (tokens) is
@@ -102,6 +115,8 @@ are themselves untagged: the action used
   the tests run on; distroless has no line for Node 26 that Renovate
   could follow beside the other pins. The size is mostly Actual's
   library and what it depends on.
+- **Emulation (QEMU) to change the base in place.** One more action, and
+  a privileged image run in the job that can push.
 - **Our own pruning script.** One action fewer with a token that can
   delete packages, against code of ours that can't be tested without a
   registry like GitHub's. The action is pinned by commit, and its job
@@ -112,11 +127,14 @@ are themselves untagged: the action used
 - The release needs one setting: Actions may create pull requests
   (`docs/releasing.md`).
 - If a job after the release fails, the GitHub Release is there without
-  its image. Running the failed jobs again finishes it; if the code is
-  at fault, the next version does.
-- If another push to `main` comes right after a release PR's merge, its
-  run may be the one that makes the release. The image is built from the
-  released commit all the same, but the attestation names the later one.
+  its image. Running the failed jobs again finishes it, or starting the
+  `image` workflow for its tag; if the code is at fault, the next version
+  does.
+- The image is built from the released tag, but the attestation names the
+  commit its workflow ran on: a later one when the image is made by hand,
+  or when another push to `main` came right after the merge.
+- The base's layers are copied, not shared: the image doesn't share them
+  with others on `node`, and the variables the base sets are gone (`PATH`
+  is set again).
 - Whoever wants reproducible deployments pins the digest.
-- Revisit when the repository becomes public (attestation starts by
-  itself; the npm package becomes possible), and at 1.0 (a major tag).
+- Revisit at 1.0 (a major tag).

@@ -502,8 +502,8 @@ docker exec actual-budget-mcp node dist/index.js token list
 - **To update,** change the tag if the minor version changed (the
   [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
   say what is new), then `docker compose pull && docker compose up -d`.
-- **To check who built it:** once this repository is public, each release
-  carries an attestation that GitHub built it from this repository.
+- **To check who built it:** each release carries an attestation that
+  GitHub built it from this repository.
   `gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.1.0 --repo carlosrberto/actual-budget-mcp`
 
 ### Privacy

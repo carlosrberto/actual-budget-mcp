@@ -1,0 +1,166 @@
+# Makes a release's image from its git tag: called by release.yml, or
+# started by hand for a tag whose image is missing.
+#
+# The image gets its tags last: pushed by digest only, tested on both
+# architectures, attested, then tagged. So a tag never names an image
+# that failed.
+name: image
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release's git tag, such as v0.1.0
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's git tag, such as v0.1.0
+        type: string
+        required: true
+
+# Not the caller's group, which would wait for itself.
+concurrency:
+  group: image-${{ inputs.tag }}
+  cancel-in-progress: false
+
+# Each job asks for what it needs.
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+
+defaults:
+  run:
+    # With pipefail, unlike the default.
+    shell: bash
+
+jobs:
+  build:
+    name: build
+    # Not in a fork; the jobs after this one then don't run either.
+    if: github.repository == 'carlosrberto/actual-budget-mcp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # the code at the tag
+      packages: write # push the image
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      # Pinned by commit; the comment names the release it was taken from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - id: source
+        run: |
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.version=${{ steps.source.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
+
+  smoke:
+    name: smoke test (${{ matrix.runner }})
+    needs: build
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read # the test, at the tag
+      packages: read # pull the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: docker pull "$IMAGE" && pnpm test:image
+        env:
+          IMAGE: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+
+  publish:
+    name: attest and tag
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Whatever the release: two never choose the minor tag at once.
+    concurrency:
+      group: image-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read # the script that chooses the tags
+      packages: write # tag the image
+      id-token: write # an identity from GitHub to sign with
+      attestations: write # keep the attestation
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+      - run: gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Names the image already pushed; it copies nothing, so the digest
+      # stays the one tested and attested, which the last lines check.
+      - run: |
+          tags=$(git ls-remote --tags origin | node scripts/image-tags.ts "$TAG")
+          for tag in $tags; do
+            docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE@$DIGEST"
+            test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$DIGEST"
+          done
+
+  # What failed releases left: images no tag names. It knows that a tagged
+  # image's parts, one per architecture, are untagged themselves, and
+  # keeps them.
+  prune:
+    name: prune old untagged images
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write # delete them
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: ${{ github.event.repository.name }}
+          delete-untagged: true
+          # Long enough to re-run a failed release's jobs.
+          older-than: 30 days
+          # Warns if a tagged image has lost a part.
+          validate: true
