@@ -134,6 +134,7 @@ export function pageTests() {
       {
         people,
         file,
+        fileIds: ["user-in-file"],
         checks,
         drop: async (id) => {
           dropped.push(id);

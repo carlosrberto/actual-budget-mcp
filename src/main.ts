@@ -379,6 +379,7 @@ async function pagesOf(
     ...deps,
     people: enrolled.people,
     file: fileList(config.map),
+    fileIds: config.map.principals.map(({ id }) => id),
     drop: pool.drop,
     fetch: globalThis.fetch,
     random: randomBytes,

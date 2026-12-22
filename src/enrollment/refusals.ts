@@ -18,6 +18,10 @@ export type RefusalCode =
   | "in-the-file"
   | "person-disabled"
   | "row-broken"
+  | "admins-only"
+  | "no-such-person"
+  | "nothing-to-allow"
+  | "person-damaged"
   | "no-key-checked"
   | "not-an-api-key"
   | "key-refused"
@@ -142,6 +146,27 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     status: 409,
     title: "This can't be changed here",
     text: `What this server has about you was damaged. An admin must remove you first; then you can enroll again. ${ASK}`,
+  },
+
+  "admins-only": {
+    status: 403,
+    title: "Only for admins",
+    text: "You aren't an admin of this server. If you were just made one, sign out and in again.",
+  },
+  "no-such-person": {
+    status: 409,
+    title: "That person isn't here",
+    text: "They left, or were removed, since you opened the list. Open it again.",
+  },
+  "nothing-to-allow": {
+    status: 409,
+    title: "They have no key here",
+    text: "They removed it, so there is no budget to allow changes to.",
+  },
+  "person-damaged": {
+    status: 409,
+    title: "That can't be changed",
+    text: "What this server has about them was changed or damaged outside of it. Remove them; then they can enroll again.",
   },
 
   "too-many-keys": {

@@ -40,6 +40,8 @@ arguments.
     opened, and only then is anything stored; and leaving. `standing.ts` says
     how someone stands here, and so whether any of it is for them. Actual is
     asked through `../principals/budget-checks.ts`.
+  - `admin-routes.ts`: the list of people, and what an admin can do to one
+    ([decision 0024](../../docs/decisions/0024-the-admin-view.md)).
   - `rule.ts`: claims to who someone is, whether they may enroll, and
     whether they are an admin
     ([decision 0023](../../docs/decisions/0023-who-may-enroll.md)).

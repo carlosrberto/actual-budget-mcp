@@ -7,6 +7,7 @@ import type { Log } from "../log/index.js";
 import type { BudgetChecks } from "../principals/budget-checks.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { Pages } from "../transport/pages.js";
+import { adminRoutes } from "./admin-routes.js";
 import type { RuleConfig } from "./config.js";
 import type { Detail } from "./details.js";
 import { enrollRoutes } from "./enroll-routes.js";
@@ -44,6 +45,7 @@ export interface PageDeps {
   readonly people: People;
   /** The people of the principals file, who can't enroll as well. */
   readonly file: Pick<PeopleList, "find">;
+  readonly fileIds: readonly string[];
   /** The Actual server of everyone who enrolls. */
   readonly serverUrl: string;
   /** What to type in an AI client, besides this server's address. */
@@ -117,6 +119,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
         keys: createQuota(MAX_KEYS, KEYS_MS, deps.now),
       }),
     }),
+    ...adminRoutes({ ...deps, links, sessions }),
   ]);
   const timer = setInterval(sessions.purge, PURGE_MS);
   timer.unref();

@@ -1,0 +1,102 @@
+// What an admin sees: the people, and a button for each thing they can do.
+// Never a key, a budget's name or a Sync ID: the data here has none.
+
+import { type Html, html } from "../html.js";
+import type { Links } from "../links.js";
+import { form, type Layout, page } from "./layout.js";
+
+export interface Listed {
+  readonly id: string;
+  /** What the provider calls them: to read, never to tell people apart by. */
+  readonly label: string;
+  readonly state:
+    | "enrolled"
+    | "person-disabled"
+    | "server-changed"
+    | "in-the-file-too";
+  readonly hasKey: boolean;
+  readonly writes: boolean;
+  readonly createdAt: string;
+  readonly changedAt: string;
+}
+
+export interface PeopleView {
+  readonly formToken: string;
+  readonly people: readonly Listed[];
+  readonly fileIds: readonly string[];
+}
+
+const STATES: Readonly<Record<Listed["state"], string>> = {
+  enrolled: "Enrolled",
+  "person-disabled": "Disabled",
+  "server-changed":
+    "Refused: their key is for another Actual server; they must give one again",
+  "in-the-file-too":
+    "Refused: they are in the principals file too; remove them from one of the two",
+};
+
+export function peoplePage(
+  layout: Layout,
+  { formToken, people, fileIds }: PeopleView,
+): Html {
+  const { links } = layout;
+  return page(
+    layout,
+    "People",
+    html`<p>Disabling stops someone at once, and they can't enroll again until you
+enable them. Removing deletes their key too, but if they are still allowed to
+enroll, they may come back. The name is what the provider calls them; the id
+is the one in this server's log.</p>`,
+    people.length === 0
+      ? html`<p class="note">Nobody has enrolled yet.</p>`
+      : people.map((person) => entry(links, formToken, person)),
+    fileIds.length === 0
+      ? null
+      : html`<h2>In the principals file</h2>
+<p>Whoever runs the server changes these there.</p>
+<ul>
+${fileIds.map((id) => html`<li><code>${id}</code></li>\n`)}</ul>`,
+  );
+}
+
+/** To the minute, in UTC. */
+const when = (at: string) => `${at.slice(0, 16).replace("T", " ")} UTC`;
+
+function entry(links: Links, token: string, person: Listed): Html {
+  const { id, label, state, hasKey, writes } = person;
+  const button = (action: string, text: string, kind = "quiet") =>
+    form(
+      action,
+      token,
+      html`<input type="hidden" name="id" value="${id}">
+<button class="${kind}">${text}</button>`,
+    );
+  return html`<section class="person">
+<h2>${label === "" ? "(no name)" : label}</h2>
+<p><code>${id}</code></p>
+<dl>
+<dt>State</dt><dd>${STATES[state]}${hasKey ? null : ", and they removed their key"}</dd>
+<dt>May change their budget</dt><dd>${writes ? "Yes" : "No"}</dd>
+<dt>Enrolled</dt><dd>${when(person.createdAt)}</dd>
+<dt>Last changed</dt><dd>${when(person.changedAt)}</dd>
+</dl>
+<div class="actions">
+${
+  state === "person-disabled"
+    ? button(links.enable, "Enable")
+    : button(links.disable, "Disable")
+}
+${
+  hasKey
+    ? writes
+      ? button(links.writesOff, "Stop changes")
+      : button(links.writesOn, "Allow changes")
+    : null
+}
+</div>
+<details><summary>Remove</summary>
+${button(links.adminRemove, "Remove this person", "danger")}
+</details>
+</section>
+`;
+}
