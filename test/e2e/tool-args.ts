@@ -1,0 +1,22 @@
+// What each tool of the registry is asked when all of them are run in
+// turn. A tool added to the registry fails those tests until it has a
+// line here.
+
+const ARGS: Record<string, Record<string, unknown>> = {
+  list_accounts: {},
+  get_budget_month: { month: "2026-10" },
+  spending_summary: { start: "2026-10-01", end: "2026-10-31" },
+  search_transactions: { text: "Café" },
+  get_schedules: {},
+  category_trend: { category: "Groceries", start: "2026-09", end: "2026-11" },
+  net_worth: { start: "2026-09", end: "2026-11" },
+  list_categories: {},
+  budget_months: { start: "2026-09", end: "2026-11" },
+  list_payees: {},
+};
+
+export function argsOf(tool: string): Record<string, unknown> {
+  const args = ARGS[tool];
+  if (args === undefined) throw new Error(`${tool} has no line in ARGS`);
+  return args;
+}

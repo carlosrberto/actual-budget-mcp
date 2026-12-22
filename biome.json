@@ -69,7 +69,15 @@
                     "message": "Tools know nothing about auth."
                   },
                   {
-                    "group": ["**/actual/local.js", "**/actual/copies.js"],
+                    "group": [
+                      "**/actual/local.js",
+                      "**/actual/copies.js",
+                      "**/actual/query.js",
+                      "**/actual/transactions.js",
+                      "**/actual/categories.js",
+                      "**/actual/budget-months.js",
+                      "**/actual/schedules.js"
+                    ],
                     "message": "Tools reach the budget through BudgetAccess, never the in-process adapter."
                   }
                 ]
