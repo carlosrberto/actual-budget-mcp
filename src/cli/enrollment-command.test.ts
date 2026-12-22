@@ -1,0 +1,80 @@
+// The `enrollment` command with fakes: a key alone on stdout, a backup
+// where asked, and every other use refused with nothing done.
+
+import { describe, expect, it } from "vitest";
+import { BackupExistsError } from "../enrollment/problems.js";
+import { ENROLL_ENV } from "../enrollment/variables.js";
+import {
+  type EnrollmentCommandDeps,
+  runEnrollmentCommand,
+  USAGE,
+} from "./enrollment-command.js";
+
+async function run(args: string[], more: Partial<EnrollmentCommandDeps> = {}) {
+  let out = "";
+  let err = "";
+  const backups: string[][] = [];
+  const code = await runEnrollmentCommand(args, {
+    newKey: () => "a-new-key",
+    databasePath: "/data/people.sqlite",
+    backup: async (from, to) => {
+      backups.push([from, to]);
+    },
+    out: (text) => {
+      out += text;
+    },
+    err: (text) => {
+      err += text;
+    },
+    ...more,
+  });
+  return { code, out, err, backups };
+}
+
+describe("enrollment new-key", () => {
+  it("prints a key alone on stdout, whatever the environment", async () => {
+    const answer = await run(["new-key"], { databasePath: undefined });
+    expect(answer).toMatchObject({ code: 0, out: "a-new-key\n", backups: [] });
+    expect(answer.err).not.toContain("a-new-key");
+    expect(answer.err).toContain("apart from the database's backups");
+  });
+});
+
+describe("enrollment backup", () => {
+  it("copies the database the environment names", async () => {
+    const { code, out, backups } = await run(["backup", "copy.sqlite"]);
+    expect({ code, out }).toEqual({ code: 0, out: "" });
+    expect(backups).toEqual([["/data/people.sqlite", "copy.sqlite"]]);
+  });
+
+  it("needs the variable", async () => {
+    const answer = await run(["backup", "x"], { databasePath: undefined });
+    expect(answer.code).toBe(1);
+    expect(answer.err).toContain(`${ENROLL_ENV.database} is not set`);
+  });
+
+  it.each([
+    [new BackupExistsError(), /already; nothing was written/],
+    [new Error("EACCES: /secret/path"), /could not be made/],
+  ])("says what to do when it fails, and no path", async (error, message) => {
+    const { code, err } = await run(["backup", "x"], {
+      backup: () => Promise.reject(error),
+    });
+    expect(code).toBe(1);
+    expect(err).toMatch(message);
+    expect(err).not.toContain("/secret/path");
+  });
+});
+
+it.each([
+  [],
+  ["new-key", "x"],
+  ["backup"],
+  ["backup", ""],
+  ["backup", "a", "b"],
+  ["backup", "--help"],
+  ["restore", "x"],
+])("shows how it is used for %j %j %j", async (...args) => {
+  const answer = await run(args.filter((arg) => arg !== undefined));
+  expect(answer).toMatchObject({ code: 1, out: "", err: USAGE, backups: [] });
+});

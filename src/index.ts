@@ -1,9 +1,11 @@
 // The entry point: with no argument, the server; with `token`, the
-// command that administers tokens; with `health`, the one that asks a
-// running server whether it answers (both in cli/). It checks the Node version first: on an
-// unsupported one it says why on stderr and exits, before anything
-// loads Actual's library. Then it starts the server (main.ts), loaded
-// only now, as a static import would load Actual's library first.
+// command that administers tokens; with `enrollment`, the one that makes a
+// sealing key and backs up the enrolled people; with `health`, the one that
+// asks a running server whether it answers (all in cli/). It checks the
+// Node version first: on an unsupported one it says why on stderr and
+// exits, before anything loads Actual's library. Then it starts the server
+// (main.ts), loaded only now, as a static import would load Actual's
+// library first.
 
 import { syncStderr } from "./log/stderr.js";
 import { nodeVersionProblem } from "./node-version.js";
@@ -23,12 +25,15 @@ if (command === undefined) {
 } else if (command === "token") {
   const { tokenMain } = await import("./cli/index.js");
   process.exitCode = tokenMain(args);
+} else if (command === "enrollment") {
+  const { enrollmentMain } = await import("./cli/enrollment.js");
+  process.exitCode = await enrollmentMain(args);
 } else if (command === "health") {
   const { healthMain } = await import("./cli/health.js");
   process.exitCode = await healthMain();
 } else {
   syncStderr.write(
-    "Unknown command. Run it with no argument to serve, with `token` to administer tokens, or with `health` to ask a running server whether it answers.\n",
+    "Unknown command. Run it with no argument to serve, with `token` to administer tokens, with `enrollment` to make a sealing key or a backup of the enrolled people, or with `health` to ask a running server whether it answers.\n",
   );
   process.exitCode = 1;
 }

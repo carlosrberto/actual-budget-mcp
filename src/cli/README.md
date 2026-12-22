@@ -18,6 +18,19 @@ The only way tokens are administered
 Knows the tokens file's format (`src/auth/tokens-file.ts`) and the
 principals' ids; nothing of MCP, HTTP or Actual.
 
+## `enrollment`
+
+What whoever runs the server does by hand for the people who enroll
+themselves.
+
+- `enrollment-command.ts`: `new-key` prints a sealing key, alone on stdout
+  ([decision 0021](../../docs/decisions/0021-keys-at-rest-are-sealed.md));
+  `backup <path>` copies the database to a new file while a server may be
+  using it.
+- `enrollment.ts` wires them to the environment and the terminal.
+
+Knows nothing of who is enrolled, and never opens a sealed key.
+
 ## `health`
 
 `health.ts` asks the server its environment describes for `/health`,

@@ -1,0 +1,74 @@
+// `enrollment new-key` and `enrollment backup <path>`: what whoever runs
+// the server does by hand for the people who enroll themselves (decisions
+// 0020 and 0021). A plain function over what it is given, returning the
+// exit code, so a test runs it without a process.
+//
+// A sealing key goes alone to stdout, once, so it can be put in a file;
+// everything said to the person goes to stderr.
+
+import { BackupExistsError } from "../enrollment/problems.js";
+import { ENROLL_ENV } from "../enrollment/variables.js";
+
+export interface EnrollmentCommandDeps {
+  readonly newKey: () => string;
+  /** The database's path, when the environment names one. */
+  readonly databasePath: string | undefined;
+  readonly backup: (from: string, to: string) => Promise<void>;
+  readonly out: (text: string) => void;
+  readonly err: (text: string) => void;
+}
+
+export const USAGE = `Usage:
+  enrollment new-key         print a new sealing key, for a line of the key file
+  enrollment backup <path>   copy the database to a new file, while the server runs
+
+${ENROLL_ENV.database} names the database.
+`;
+
+/** Runs `enrollment <args>`; resolves with the exit code. */
+export async function runEnrollmentCommand(
+  args: readonly string[],
+  deps: EnrollmentCommandDeps,
+): Promise<number> {
+  const failed = (message: string) => {
+    deps.err(`${message.trimEnd()}\n`);
+    return 1;
+  };
+  const [action, path, ...extra] = args;
+  if (action === "new-key" && path === undefined) {
+    deps.out(`${deps.newKey()}\n`);
+    deps.err(
+      "Keep it in a file that only the server can read, and a copy of it apart from the database's backups: without it no stored key can be opened.\n",
+    );
+    return 0;
+  }
+  // An option, which there are none of, isn't taken for a path.
+  if (
+    action !== "backup" ||
+    path === undefined ||
+    path === "" ||
+    path.startsWith("-") ||
+    extra.length > 0
+  ) {
+    return failed(USAGE);
+  }
+  if (deps.databasePath === undefined) {
+    return failed(
+      `${ENROLL_ENV.database} is not set: set it to the database's path, as the server has it.`,
+    );
+  }
+  try {
+    await deps.backup(deps.databasePath, path);
+  } catch (thrown) {
+    // Not the error's own text, which may have a path.
+    return failed(
+      thrown instanceof BackupExistsError
+        ? "There is a file at that path already; nothing was written. Name a new one."
+        : `The backup could not be made. Check that ${ENROLL_ENV.database} is this server's database, that this user can read it, and that the folder of the backup exists and can be written to.`,
+    );
+  }
+  deps.err(
+    "Backed up. The keys in it are sealed: keep the sealing key too, somewhere else.\n",
+  );
+  return 0;
+}
