@@ -125,11 +125,13 @@ export interface Transaction {
 
 /**
  * Which transactions to read. Both dates are inclusive, and must be
- * real calendar dates; without one, there is no limit on that side. An `accountId` the budget doesn't have is an
- * error (`not-found`), never an empty list.
+ * real calendar dates; without one, there is no limit on that side. An
+ * `accountId` or a `categoryId` the budget doesn't have is an error
+ * (`not-found`), never an empty list.
  */
 export interface TransactionRange {
   readonly accountId?: string;
+  readonly categoryId?: string;
   readonly start?: string;
   readonly end?: string;
 }

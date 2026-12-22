@@ -63,6 +63,15 @@ describe("the average", () => {
     expect(trend(first).monthlyAverage).toBeNull();
   });
 
+  it("doesn't speak of a first transaction when there is none", () => {
+    expect(trend(null).leftOut).toMatchObject([
+      { count: 4, why: expect.stringContaining("has no transaction") },
+    ]);
+    expect(trend("2026-12").leftOut).toMatchObject([
+      { count: 4, why: expect.stringContaining("first transaction") },
+    ]);
+  });
+
   it("says apart the months the budget doesn't have", () => {
     expect(trend("2026-08", 7).leftOut).toMatchObject([
       { what: "months before the budget starts", count: 7 },

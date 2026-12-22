@@ -201,7 +201,7 @@ function specOf(value: unknown): WorkerSpec | null {
 function rangeOf(value: unknown): TransactionRange | typeof MALFORMED {
   if (
     !isRecord(value) ||
-    ![value.start, value.end, value.accountId].every(
+    ![value.start, value.end, value.accountId, value.categoryId].every(
       (field) => field === undefined || typeof field === "string",
     )
   ) {
@@ -212,6 +212,9 @@ function rangeOf(value: unknown): TransactionRange | typeof MALFORMED {
     ...(typeof value.end === "string" ? { end: value.end } : {}),
     ...(typeof value.accountId === "string"
       ? { accountId: value.accountId }
+      : {}),
+    ...(typeof value.categoryId === "string"
+      ? { categoryId: value.categoryId }
       : {}),
   };
 }

@@ -160,7 +160,10 @@ export function describeTrend(
       {
         what: "listed months not in the average",
         count: over.length - counted.length,
-        why: "They are before the category's first transaction.",
+        why:
+          firstMonth === null
+            ? "The category has no transaction in an on-budget account."
+            : "They are before the category's first transaction.",
       },
     ]),
   };
@@ -198,7 +201,7 @@ export const categoryTrend = defineTool({
           firstMonth: firstMonthOf(
             category.id,
             await reader.accounts(),
-            await reader.transactions({}),
+            await reader.transactions({ categoryId: category.id }),
           ),
           missing,
         },

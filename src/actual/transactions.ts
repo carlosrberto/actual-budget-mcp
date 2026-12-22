@@ -21,6 +21,7 @@
 //   the parent's are read apart.
 
 import * as api from "@actual-app/api";
+import { readCategoryGroups } from "./categories.js";
 import { isDay } from "./days.js";
 import { ActualError } from "./errors.js";
 import { idOrNull, integerOf, type Row, read, rowsData } from "./query.js";
@@ -45,7 +46,7 @@ const FIELDS = [
 export async function readTransactions(
   range: TransactionRange,
 ): Promise<readonly Transaction[]> {
-  const { start, end, accountId } = range;
+  const { start, end, accountId, categoryId } = range;
   for (const day of [start, end]) {
     if (day !== undefined && !isDay(day)) {
       throw new ActualError("invalid-request", {
@@ -59,6 +60,14 @@ export async function readTransactions(
       throw new ActualError("not-found", { reason: "No account has that id." });
     }
   }
+  if (categoryId !== undefined) {
+    const groups = await readCategoryGroups();
+    if (!groups.some((g) => g.categories.some((c) => c.id === categoryId))) {
+      throw new ActualError("not-found", {
+        reason: "No category has that id.",
+      });
+    }
+  }
   // `$and` of two conditions: a `{ $gte, $lte }` pair on one field
   // loses its upper bound in AQL (the plan's rule for every tool).
   const conditions: Row[] = [
@@ -67,9 +76,13 @@ export async function readTransactions(
     ...(accountId === undefined ? [] : [{ account: accountId }]),
   ];
   const query = api.q("transactions").filter({ $and: conditions });
+  // Not in `query`: a split's parent, read below, has no category (the
+  // view gives null for `isParent = 1`).
+  const ofCategory =
+    categoryId === undefined ? query : query.filter({ category: categoryId });
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(query.select(FIELDS).options({ splits: "inline" })),
+      api.aqlQuery(ofCategory.select(FIELDS).options({ splits: "inline" })),
     ),
   );
   const parentNotes = new Map<unknown, unknown>();

@@ -50,6 +50,27 @@ afterAll(async () => {
 
 const cents = (amount: { cents: number } | undefined) => amount?.cents;
 
+it("reads one category's transactions, splits' parts with their split's notes too", async () => {
+  await tools.budget.read(async (reader) => {
+    const all = await reader.transactions({});
+    const ids = new Set(all.flatMap(({ categoryId: id }) => id ?? []));
+    expect(ids.size).toBeGreaterThan(1);
+    expect(
+      all.some((row) => row.parentNotes !== null && row.categoryId !== null),
+    ).toBe(true);
+    for (const categoryId of ids) {
+      expect(await reader.transactions({ categoryId })).toEqual(
+        all.filter((row) => row.categoryId === categoryId),
+      );
+    }
+    const another = userD.categoryIds.food;
+    if (another === undefined) throw new Error("no food category");
+    await expect(
+      reader.transactions({ categoryId: another }),
+    ).rejects.toMatchObject({ code: "not-found" });
+  });
+});
+
 describe("get_budget_month", () => {
   it.each(Object.entries(USER_C_EXPECTED.budget))(
     "gives %s's totals",

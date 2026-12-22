@@ -10,13 +10,19 @@ import type * as z from "zod";
 import { sweepStaleCopies } from "../../src/actual/copies.js";
 import { forkWorker } from "../../src/principals/fork.js";
 import { createWorkerSource } from "../../src/principals/worker-source.js";
-import { budgetAccess, type Tool } from "../../src/tools/index.js";
+import {
+  type BudgetAccess,
+  budgetAccess,
+  type Tool,
+} from "../../src/tools/index.js";
 import type { SeededPerson } from "../global-setup.js";
 import { context } from "./helpers.js";
 
 export interface ToolRunner {
   /** Runs it with arguments as a client sends them; checks its answer too. */
   run<Answer>(tool: Tool, args?: Record<string, unknown>): Promise<Answer>;
+  /** What the tools read through. */
+  readonly budget: BudgetAccess;
   stop(): Promise<void>;
 }
 
@@ -42,8 +48,10 @@ export async function toolRunner(
     sweep: () => sweepStaleCopies(tempRoot),
     log: { write: () => undefined },
   });
-  const toolContext = { budget: budgetAccess(source), today: () => today };
+  const budget = budgetAccess(source);
+  const toolContext = { budget, today: () => today };
   return {
+    budget,
     async run<Answer>(tool: Tool, args: Record<string, unknown> = {}) {
       const answer = await tool.run(tool.input.parse(args), toolContext);
       return (tool.output as z.ZodType<Answer>).parse(answer);

@@ -104,13 +104,23 @@ describe("parseToWorker", () => {
         type: "call",
         id: 3,
         method: "transactions",
-        arg: { start: "2026-01-01", end: "2026-01-31", accountId: "a" },
+        arg: {
+          start: "2026-01-01",
+          end: "2026-01-31",
+          accountId: "a",
+          categoryId: "c",
+        },
       }),
     ).toEqual({
       type: "call",
       id: 3,
       method: "transactions",
-      arg: { start: "2026-01-01", end: "2026-01-31", accountId: "a" },
+      arg: {
+        start: "2026-01-01",
+        end: "2026-01-31",
+        accountId: "a",
+        categoryId: "c",
+      },
     });
   });
 });
