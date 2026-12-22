@@ -29,6 +29,12 @@ export interface Principal {
   readonly apiKey: SecretRef;
   /** Only for a budget with end-to-end encryption. */
   readonly encryptionPassword?: SecretRef;
+  /**
+   * Who this person is at the identity provider, for the `oidc` auth
+   * mode: what the configured claim of their access token says. Not a
+   * secret; the other modes don't read it.
+   */
+  readonly oidcIdentity?: string;
 }
 
 export interface PrincipalMap {
@@ -79,12 +85,16 @@ const ENTRY_FIELDS = new Set([
   "syncId",
   "apiKeyFile",
   "encryptionPasswordFile",
+  "oidcIdentity",
 ]);
+
+/** One line of printable text, as a claim's value is; long enough for any subject. */
+const IDENTITY = /^[^\p{C}\p{Zl}\p{Zp}]{1,512}$/u;
 
 /**
  * Reads the principals file's text:
  * `{ "principals": [ { "id", "serverUrl", "syncId", "apiKeyFile",
- * "encryptionPasswordFile"? }, ... ] }`.
+ * "encryptionPasswordFile"?, "oidcIdentity"? }, ... ] }`.
  */
 export function principalsFromFile(
   text: string,
@@ -174,6 +184,19 @@ function principalFromEntry(
     }
     return { file: path };
   };
+  const identity = entry.oidcIdentity;
+  if (
+    identity !== undefined &&
+    // Compared exactly with a claim, so a stray space is a mistake to
+    // name, not to trim away.
+    (typeof identity !== "string" ||
+      !IDENTITY.test(identity) ||
+      identity.trim() !== identity)
+  ) {
+    throw new PrincipalMapError(
+      `${where}: oidcIdentity must be text, as the token's claim has it, with no spaces around it.`,
+    );
+  }
   return {
     id,
     serverUrl,
@@ -182,6 +205,7 @@ function principalFromEntry(
     ...(entry.encryptionPasswordFile === undefined
       ? {}
       : { encryptionPassword: fileRef("encryptionPasswordFile") }),
+    ...(identity === undefined ? {} : { oidcIdentity: identity }),
   };
 }
 

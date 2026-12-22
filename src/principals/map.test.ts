@@ -87,6 +87,24 @@ describe("principalsFromFile", () => {
     expect(refusal(fileOf()).message).toBe("Its principals list is empty.");
   });
 
+  it("reads who a person is at the identity provider, exactly", () => {
+    const identity = "CgR1c2VyEgVsb2NhbA~|x@example.com, Ünal";
+    const { principals } = principalsFromFile(
+      fileOf({ ...USER_A, oidcIdentity: identity }),
+      deps,
+    );
+    expect(principals[0]?.oidcIdentity).toBe(identity);
+  });
+
+  it.each(["", " ", " a", "a ", "a\nb", "x".repeat(513), 7, null, ["a"]])(
+    "refuses the oidcIdentity %j",
+    (oidcIdentity) => {
+      expect(refusal(fileOf({ ...USER_A, oidcIdentity })).message).toMatch(
+        /^The principal "user-a": oidcIdentity must be text/,
+      );
+    },
+  );
+
   it("refuses two principals with one id", () => {
     expect(
       refusal(fileOf(USER_A, USER_B, { ...USER_B, syncId: "x" })).message,
