@@ -294,6 +294,7 @@ describe("launchHttp", () => {
     port: 8080,
     address: "127.0.0.1",
     allowedHosts: ["mcp.example.com"],
+    allowedOrigins: ["https://client.example"],
     auth: { mode: "tokens", tokensFile: "/tokens.json" },
   };
   const pool: PrincipalPool = {
@@ -339,6 +340,7 @@ describe("launchHttp", () => {
       port: 8080,
       address: "127.0.0.1",
       allowedHosts: ["mcp.example.com"],
+      allowedOrigins: ["https://client.example"],
       publicDocuments,
     });
     expect(await given[0]?.access({})).toEqual({

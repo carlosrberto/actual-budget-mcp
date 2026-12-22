@@ -50,6 +50,7 @@ async function setup(
     port: 0,
     address: "127.0.0.1",
     allowedHosts: ["mcp.example.com"],
+    allowedOrigins: ["https://client.example"],
     access: async (headers) => {
       // As they were: the token is removed from the request afterwards.
       asked.push({ ...headers });
@@ -157,6 +158,7 @@ describe("Origin", () => {
     "http://localhost:3000",
     "https://mcp.example.com",
     "http://[::1]:3000",
+    "https://client.example",
   ])("allows %s", async (origin) => {
     const { send } = await setup(fakeHandler().allowed);
     expect((await send({ headers: { Origin: origin } })).status).toBe(200);
@@ -168,12 +170,23 @@ describe("Origin", () => {
     "nonsense",
     "http://evil.example@localhost",
     "http://localhost/x",
+    "http://client.example",
+    "https://client.example:8443",
+    "https://www.client.example",
+    "https://client.example.evil.example",
   ])("refuses %s with a 403 before asking who it is", async (origin) => {
     const { send, asked, logged } = await setup(fakeHandler().allowed);
     expect((await send({ headers: { Origin: origin } })).status).toBe(403);
     expect(asked).toEqual([]);
     expect(logged).toMatchObject([{ code: "origin-not-allowed" }]);
   });
+});
+
+it("doesn't take an allowed Origin for a Host", async () => {
+  const { send, logged } = await setup(fakeHandler().allowed);
+  const headers = { Host: "client.example" };
+  expect((await send({ headers })).status).toBe(403);
+  expect(logged).toMatchObject([{ code: "host-not-allowed" }]);
 });
 
 describe("the path", () => {

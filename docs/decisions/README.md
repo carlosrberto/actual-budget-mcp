@@ -55,3 +55,4 @@ revisit it.
 | [0013](0013-releases-and-the-image.md) | Releases come from a merged pull request, and the image from the release |
 | [0014](0014-an-app-for-the-bots.md) | Renovate and release-please run as our own GitHub App |
 | [0015](0015-what-the-tools-count.md) | Tools give Actual's own numbers, define spending once, and say what they left out |
+| [0017](0017-origins-have-their-own-setting.md) | An `Origin` is allowed by a setting of its own |

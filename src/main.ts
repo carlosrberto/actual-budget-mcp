@@ -227,11 +227,12 @@ export async function launchHttp(
     },
   });
   try {
-    const { port, address, allowedHosts } = config;
+    const { port, address, allowedHosts, allowedOrigins } = config;
     const handle = await deps.serve({
       port,
       address,
       allowedHosts,
+      allowedOrigins,
       access,
       publicDocuments: deps.auth.publicDocuments,
       log,

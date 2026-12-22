@@ -26,6 +26,7 @@ describe("answersHealth", () => {
       port: 0,
       address: "0.0.0.0",
       allowedHosts: [],
+      allowedOrigins: [],
       access: async () => ({ kind: "unavailable", code: "never-asked" }),
       publicDocuments: new Map(),
       log: silentLog,

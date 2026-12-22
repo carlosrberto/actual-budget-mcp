@@ -109,16 +109,12 @@ it doesn't say which `Origin` Claude sends, or when.
 
 If the log says `origin-not-allowed`, there are two ways:
 
-- **Have the reverse proxy drop the `Origin` header.** Nothing else
-  changes in this server.
-- **Add the site's name** to `ACTUAL_HTTP_ALLOWED_HOSTS`, as in
-  `mcp.example.com,claude.ai`. `claude.ai` is a guess. This allows more
-  than Claude: any request that says it comes from that name, over `http`
-  or `https` and on any port, and any request that gives that name as its
-  `Host`. A token is still needed for all of them.
-
-A setting for origins alone may come with
-[#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8).
+- **Allow that site** in `ACTUAL_HTTP_ALLOWED_ORIGINS`, with its scheme,
+  as in `https://claude.ai`. That one is a guess: the log doesn't say
+  which `Origin` came, but your reverse proxy's log can. It is allowed as
+  an `Origin` only, and a token is still needed.
+- **Have the reverse proxy drop the `Origin` header.** Nothing changes in
+  this server.
 
 Anthropic's own list is
 [Troubleshoot your connector](https://claude.com/docs/connectors/building/troubleshooting.md).

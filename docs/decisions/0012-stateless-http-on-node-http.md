@@ -6,6 +6,8 @@ Status: accepted
 Refines [0001](0001-typescript-on-node.md), which chose Express, and
 closes what [0006](0006-mcp-sdk-v2.md) left to phase 5: sessions, and
 the framework.
+Refined by [0017](0017-origins-have-their-own-setting.md): an `Origin`
+can also be allowed by itself, without being a `Host`.
 
 ## Context
 

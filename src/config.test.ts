@@ -383,6 +383,7 @@ describe("serverConfigFromEnv over HTTP", () => {
       port: 8080,
       address: "127.0.0.1",
       allowedHosts: [],
+      allowedOrigins: [],
       auth: { mode: "tokens", tokensFile: "/etc/mcp/tokens.json" },
       readTimeoutMs: 60_000,
     });
@@ -399,13 +400,34 @@ describe("serverConfigFromEnv over HTTP", () => {
           ...HTTP_ENV,
           [ENV.httpAddress]: "0.0.0.0",
           [ENV.httpAllowedHosts]: "MCP.example.com, 192.0.2.7",
+          [ENV.httpAllowedOrigins]:
+            "https://client.example, http://192.0.2.8:3000",
         },
         filesWith(TOKENS),
       ),
     ).toMatchObject({
       address: "0.0.0.0",
       allowedHosts: ["mcp.example.com", "192.0.2.7"],
+      allowedOrigins: ["https://client.example", "http://192.0.2.8:3000"],
     });
+  });
+
+  it.each([
+    "",
+    "*",
+    "null",
+    "client.example",
+    "https://client.example/",
+    "https://client.example/mcp",
+    "https://client.example:443",
+    "https://Client.example",
+    "https://*.example",
+    "ftp://client.example",
+    "https://client.example,",
+  ])("refuses the allowed origins %j", (origins) => {
+    expect(
+      refusalOf({ ...HTTP_ENV, [ENV.httpAllowedOrigins]: origins }),
+    ).toMatch(new RegExp(`^${ENV.httpAllowedOrigins} is wrong\\.`));
   });
 
   it.each(["", "0", "65536", "http", "80.5", "-1"])(
@@ -478,6 +500,7 @@ describe("serverConfigFromEnv over HTTP", () => {
     ENV.tokensFile,
     ENV.httpAddress,
     ENV.httpAllowedHosts,
+    ENV.httpAllowedOrigins,
   ])("refuses %s over stdio, which doesn't read it", (name) => {
     expect(refusalOf({ ...FULL, [name]: "x" })).toBe(
       `${name} can't be used without ${ENV.httpPort}: only HTTP reads it.`,

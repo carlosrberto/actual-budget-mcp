@@ -83,6 +83,7 @@ export const ENV = {
   tokensFile: "ACTUAL_TOKENS_FILE",
   httpAddress: "ACTUAL_HTTP_ADDRESS",
   httpAllowedHosts: "ACTUAL_HTTP_ALLOWED_HOSTS",
+  httpAllowedOrigins: "ACTUAL_HTTP_ALLOWED_ORIGINS",
 } as const;
 
 /** The one-person form's variables: none may be set with a principals file. */
@@ -99,6 +100,7 @@ const HTTP_VARIABLES = [
   ENV.tokensFile,
   ENV.httpAddress,
   ENV.httpAllowedHosts,
+  ENV.httpAllowedOrigins,
 ] as const;
 
 /** Read only when serving over stdio. */
@@ -185,6 +187,12 @@ export const VARIABLES: readonly Variable[] = [
     required: "no",
     secret: false,
     what: "Over HTTP: the names clients reach this server by, separated by commas, without a scheme or port, such as mcp.example.com. A request for any other name is refused; localhost, 127.0.0.1 and [::1] are always allowed.",
+  },
+  {
+    name: ENV.httpAllowedOrigins,
+    required: "no",
+    secret: false,
+    what: "Over HTTP: websites a request may say it comes from (its `Origin` header), besides the names above, separated by commas, each with its scheme, such as https://client.example.com. Only for a client whose requests are refused with `origin-not-allowed`.",
   },
 ];
 
@@ -326,6 +334,8 @@ export interface HttpConfig extends CommonConfig, HttpListen {
   readonly transport: "http";
   /** The names a request may be for, besides this machine's own. */
   readonly allowedHosts: readonly string[];
+  /** The websites a request may come from, besides those names (decision 0017). */
+  readonly allowedOrigins: readonly string[];
   readonly auth: AuthConfig;
 }
 
@@ -496,6 +506,29 @@ function allowedHostsFromEnv(raw: string | undefined): readonly string[] {
   return names;
 }
 
+/** Whether a value is an origin exactly as a request's `Origin` header has it. */
+function isWebOrigin(value: string): boolean {
+  try {
+    const { protocol, origin } = new URL(value);
+    return (
+      /^https?:$/.test(protocol) && origin === value && !value.includes("*")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function allowedOriginsFromEnv(raw: string | undefined): readonly string[] {
+  if (raw === undefined) return [];
+  const origins = raw.split(",").map((origin) => origin.trim());
+  if (!origins.every(isWebOrigin)) {
+    throw new ConfigError(
+      `${ENV.httpAllowedOrigins} is wrong. It must be origins separated by commas, each a scheme and a name in lowercase, with a port only if it isn't the usual one, and no path or "*", such as https://client.example.com.`,
+    );
+  }
+  return origins;
+}
+
 /** What each auth mode reads: a new mode is a new entry here. */
 const AUTH_MODES: Readonly<
   Record<
@@ -538,6 +571,7 @@ function httpConfig(
     `can't be used with ${ENV.httpPort}: only stdio reads it.`,
   );
   const allowedHosts = allowedHostsFromEnv(env[ENV.httpAllowedHosts]);
+  const allowedOrigins = allowedOriginsFromEnv(env[ENV.httpAllowedOrigins]);
   const mode = authModeFromEnv(env[ENV.authMode]);
   const map = principalsFromEnv(env, files);
   return {
@@ -548,6 +582,7 @@ function httpConfig(
     port,
     address,
     allowedHosts,
+    allowedOrigins,
     auth: AUTH_MODES[mode](env, files, map),
   };
 }

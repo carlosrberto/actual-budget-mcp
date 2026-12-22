@@ -8,9 +8,9 @@
 //
 // 1. Host: a name this server is reached by, else 403. A page whose
 //    domain is rebound to this machine's address still sends its own.
-// 2. Origin, when sent: the same names, else 403. The MCP specification
-//    (2025-11-25 and 2026-07-28, Transports, Security) requires this
-//    check and the 403.
+// 2. Origin, when sent: the same names, or an origin allowed by itself
+//    (decision 0017), else 403. The MCP specification (2025-11-25 and
+//    2026-07-28, Transports, Security) requires this check and the 403.
 // 3. Path: `/mcp`, a document the auth mode publishes, or `/health`,
 //    else 404. So a client looking for OAuth metadata finds it only if
 //    there is any.
@@ -170,6 +170,8 @@ export interface HttpDeps {
   readonly address: string;
   /** Names the server is reached by, besides this machine's own. */
   readonly allowedHosts: readonly string[];
+  /** Sites a request may name as its `Origin`, besides those names: scheme, host and port. */
+  readonly allowedOrigins: readonly string[];
   /** Decides from the headers alone, before the body is read. */
   readonly access: (headers: RequestHeaders) => Promise<Access>;
   /** JSON documents anyone may read, by path: the auth mode's own. */
@@ -233,6 +235,9 @@ const ORIGIN = new RegExp(`^https?://${HOST.source.slice(1)}`, "i");
 
 function createListener(deps: HttpDeps) {
   const hosts = [...localhostAllowedHostnames(), ...deps.allowedHosts];
+  const originAllowed = (origin: string) =>
+    deps.allowedOrigins.includes(origin) ||
+    (ORIGIN.test(origin) && validateOriginHeader(origin, hosts).ok);
   return async (request: IncomingMessage, response: ServerResponse) => {
     const refused = (
       status: number,
@@ -247,10 +252,7 @@ function createListener(deps: HttpDeps) {
     if (!HOST.test(host ?? "") || !validateHostHeader(host, hosts).ok) {
       return refused(403, "host-not-allowed", "This Host is not allowed.");
     }
-    if (
-      origin !== undefined &&
-      (!ORIGIN.test(origin) || !validateOriginHeader(origin, hosts).ok)
-    ) {
+    if (origin !== undefined && !originAllowed(origin)) {
       return refused(403, "origin-not-allowed", "This Origin is not allowed.");
     }
     const path = (request.url ?? "").split("?", 1)[0] ?? "";

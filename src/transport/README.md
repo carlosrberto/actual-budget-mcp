@@ -45,8 +45,10 @@ flowchart TD
     S -- yes --> K[the person's SDK handler reads the body]
 ```
 
-- `Host`, then `Origin`: 403 if not allowed. No `Origin` is fine: only
-  browsers send one.
+- `Host`, then `Origin`: 403 if not allowed. No `Origin` is fine: most
+  clients that aren't a browser send none. One is allowed by the
+  server's own names, or by itself
+  ([decision 0017](../../docs/decisions/0017-origins-have-their-own-setting.md)).
 - The path: anything but `/mcp` is a 404, the one refusal not logged,
   unless it is a `GET` of a document the auth mode publishes, or of
   `/health` (`health-path.ts`), which says only that the server answers.
