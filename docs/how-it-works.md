@@ -15,9 +15,9 @@ flowchart TD
         A["auth<br/>whose token is it?"]
         P["principals<br/>is this person served?"]
         M["tools, over this person's budget only"]
-        Q["this person's queue<br/>one read at a time"]
+        Q["this person's queue<br/>one read or change at a time"]
     end
-    subgraph worker [a worker process, for one person and one read]
+    subgraph worker [a worker process, for one person, and one read or change]
         L["Actual adapter<br/>the only code that uses Actual's library"]
     end
     B[(Actual server)]
@@ -42,7 +42,8 @@ flowchart TD
   ([drawn here](auth/oidc.md#what-happens-when-someone-connects)).
 - **Principals** turns the name into that person's own source of budget
   reads, or refuses it.
-- **Tools** get that one source. They can't name another person, or ask
+- **Tools** get that one source. Those that change a budget exist only
+  for a person whose writes are on. They can't name another person, or ask
   who is calling.
 - **The adapter** runs only in a worker process. The main process never
   loads Actual's library (a test walks its imports).
@@ -96,10 +97,49 @@ sequenceDiagram
 - **A worker that crashes or is killed fails only its own read.** Its
   copy is swept before anyone hears that it failed, and the next question
   starts a new one.
-- **Nothing is written to your budget.** Opening one with Actual's
+- **A read writes nothing to your budget.** Opening one with Actual's
   library normally can (it posts scheduled payments that are due); the
   adapter prevents it
   ([decision 0004](decisions/0004-opening-a-budget-never-writes.md)).
+
+## A change, for someone whose writes are on
+
+A change has a worker of its own, which starts, waits its turn and ends
+as a read's does. Only that worker is told that it may write; one started
+to read refuses to.
+
+```mermaid
+sequenceDiagram
+    participant T as a tool that writes
+    participant S as the main process
+    participant W as the worker
+    participant A as Actual server
+    T->>S: open this person's budget for a change
+    Note over S: Are writes on for them?<br/>If not: refused, no worker
+    S->>W: starts it as for a read, told that it may write
+    W->>A: downloads the budget and its latest changes, with the key
+    A-->>W: the budget
+    Note over W: Clears the key from Actual's library
+    T->>W: add this transaction, or change this category
+    Note over W: Is it done already? Can the budget<br/>hold it as asked? If not: refused
+    Note over W: Makes the change in its copy
+    W->>A: sends that change, with the key for this once
+    A-->>W: has it
+    Note over W: Clears the key again,<br/>and reads the row back
+    W-->>T: the transaction as it is now
+    Note over W: Removes its copy, and exits
+```
+
+- **It answers only once Actual has the change.** If the connection fails
+  or the worker is stopped after it began, the answer is
+  `write-unconfirmed`: it may be saved or not. The same call again finds
+  out, and never saves it twice.
+- **Between the check and the save someone may change the same
+  transaction** in Actual, a second or so. As between two of Actual's own
+  apps, the later one stays.
+
+Why it is built this way:
+[0019](decisions/0019-writes-are-off-and-one-at-a-time.md).
 
 Why a process per person, and per read:
 [0007](decisions/0007-a-worker-per-person.md) and

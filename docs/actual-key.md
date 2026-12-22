@@ -58,7 +58,8 @@ on a new device.
 
 - **Keep it like a password.** Actual has no read-only keys: the key can
   read and change the budget it was made for. This server only reads
-  with it, but anyone holding the key could do more.
+  with it unless [writes are on](../README.md#letting-it-change-a-budget)
+  for you, but anyone holding the key could do more.
 - **Don't share one.** Two people with one key are one person to Actual.
 - **Changing the Actual server's password deletes keys.** On a server
   with a password (one user), it deletes that user's API keys, yours

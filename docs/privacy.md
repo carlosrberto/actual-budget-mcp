@@ -1,7 +1,8 @@
 # Privacy
 
-Read this before you connect anything: the server never changes your
-budget, but it does show it to an AI provider.
+Read this before you connect anything: the server shows your budget to an
+AI provider, and with [writes on](#what-a-write-changes) lets it make
+changes.
 
 - **What a tool returns goes to your AI provider.** The answers (your
   accounts, balances, payees, transactions) are sent to the company
@@ -9,30 +10,51 @@ budget, but it does show it to an AI provider.
   changes where it runs, not where its answers go.
 - **Over HTTP, whoever runs the server can read everyone's budget** it
   serves, **and change it:** it holds their keys, and Actual has no
-  read-only ones. This server only reads, but they could use a key
-  without it. Use one run by someone you trust with that.
+  read-only ones. Whether this server writes or not, they could use a
+  key without it. Use one run by someone you trust with that.
 - **What is asked and answered is never in the server's log.** It names
   the event, the person (their id in the principals file, or `default`),
   the tool, the outcome and how long it took; never a key, a token or a
-  password.
+  password. A change has a line of its own (`write`), with the ids of the
+  transaction, and of the payee if it made one: random-looking codes that
+  say nothing by themselves, but find the row for whoever has the budget.
+
+## What a write changes
+
+Nothing, unless whoever runs the server
+[turned writes on](../README.md#letting-it-change-a-budget) for you: they
+are off for everyone by default. With them on, through this server:
+
+- **Your AI client can,** one at a time, add a transaction to one of your
+  accounts (making its payee, if asked) and change the category of a
+  transaction. It can't delete anything, or change an amount, an account,
+  the budgeted amounts or your rules.
+- **Only in your own budget,** with your own key.
+- **What you ask it to save is sent to Actual,** and seen by everyone who
+  shares that budget, as if you had typed it in the app.
+- **Whether you are asked first is up to your client.** The server tells
+  it which tools write; it can't see whether a person said yes.
+- **Text in the budget can mislead a model,** such as a payee or a note
+  that came with a bank import. Read what the client is about to do before
+  you allow it.
 
 ## Who can do what
 
 | who | what they can reach |
 | --- | --- |
-| your AI provider | every answer a tool gave, and your conversation |
+| your AI provider | every answer a tool gave, and your conversation; with writes on, its model proposes the changes |
 | whoever runs the server over HTTP | your whole budget, and they can change it, with your Actual key; so can whoever steals a copy of their files |
-| whoever has your token | your budget, through this server, until the token is revoked, or expires if you sign in for it |
-| whoever runs the provider you sign in at, or has your account there | your budget, through this server: they can sign in as you |
+| whoever has your token | your budget, through this server, [changes](#what-a-write-changes) too if writes are on for you, until the token is revoked, or expires if you sign in for it |
+| whoever runs the provider you sign in at, or has your account there | your budget, through this server, changes too if writes are on for you: they can sign in as you |
 | whoever has your Actual key | that budget, and they can change it, until the key is revoked |
 | whoever runs an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
-| the others on the same server | nothing of yours: [how that is kept](how-it-works.md#who-holds-which-secret). But where a budget is given to a group (below), everyone in it reads that budget |
+| the others on the same server | nothing of yours: [how that is kept](how-it-works.md#who-holds-which-secret). But where a budget is given to a group (below), everyone in it reads that budget, and changes it if writes are on for it |
 
 **A budget given to a group.** Whoever runs the server can have it know
 people by a [group](auth/oidc.md#set-it-up) at the provider they sign in
 at. Everyone in the group is then one person to the server: they read the
 same budget, with the same Actual key, and the log names the group's entry,
-not who asked. Whoever can add people to the group can give them the
+not who asked, nor who made a change. Whoever can add people to the group can give them the
 budget.
 
 What each provider keeps is in its own terms, which change. The notes

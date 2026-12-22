@@ -16,7 +16,7 @@ tools are off unless configured on, per person.
 ## What is being built
 
 The choices are
-[decision 0018](../decisions/0018-writes-are-off-and-one-at-a-time.md).
+[decision 0019](../decisions/0019-writes-are-off-and-one-at-a-time.md).
 
 - **A setting per person,** `"writes": true` in their entry of the
   principals file, or `ACTUAL_WRITES=true` in the one-person form. Off by
@@ -41,9 +41,9 @@ The choices are
 | tool | what it does | hints |
 | --- | --- | --- |
 | `create_transaction` | adds one plain transaction to one account | not destructive, idempotent |
-| `categorize_transaction` | sets, changes or clears the category of one transaction | destructive, idempotent |
+| `update_transaction_category` | sets, changes or clears the category of one transaction | destructive, idempotent |
 
-`categorize_transaction` replaces a category only when told which one it
+`update_transaction_category` replaces a category only when told which one it
 replaces, and refuses if the transaction has another by then. That is its
 confirmation: it needs no second call, and no state in the server.
 
@@ -51,10 +51,10 @@ confirmation: it needs no second call, and no state in the server.
 
 Each is a test, most against the real Actual:
 
-- **Amounts.** Every currency is stored in hundredths. An amount is a
-  positive number of cents and a direction, never a sign to get wrong; in
-  a currency without decimals it must be a whole number of units, so 715
-  meant as ¥715 is refused, not stored as ¥7.
+- **Amounts.** Actual stores every currency in hundredths, so 1000 meant
+  as ¥1,000 would be ¥10. An amount is text in the currency's own units,
+  as a person writes it, and a direction, never cents nor a sign; decimals
+  are refused in a currency that has none.
 - **Off-budget accounts** can't hold a category: Actual drops it silently
   (`batchUpdateTransactions`). Refused, with the reason.
 - **Transfers.** The payee that stands for an account would make half a
@@ -104,7 +104,7 @@ Each is a test, most against the real Actual:
 
 Left out as the smallest useful set, each a module to add when asked for:
 
-- `set_cleared`; `update_transaction` (amount, date, account, payee,
+- `update_transaction_cleared`; `update_transaction` (amount, date, account, payee,
   notes) and `delete_transaction`, both with a preview first;
 - creating a split or a transfer; categorizing several at once;
 - the budget itself: a category's amount for a month, moving money

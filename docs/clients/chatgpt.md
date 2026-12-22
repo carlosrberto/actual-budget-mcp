@@ -57,9 +57,11 @@ From OpenAI's
 
 - Install the plugin, start a new chat, type `@` and choose it.
 - Each tool call can be opened, and shows all that was sent and answered.
-- ChatGPT asks before a tool that writes. This server's tools all say
-  that they only read, which
-  [ChatGPT respects](https://developers.openai.com/api/docs/guides/custom-mcp-server.md).
+- ChatGPT asks before a tool that writes. Each of this server's tools says
+  whether it does, which
+  [ChatGPT respects](https://developers.openai.com/api/docs/guides/custom-mcp-server.md);
+  none does unless
+  [writes are on](../../README.md#letting-it-change-a-budget) for you.
 - After an update of this server that changes its tools, ChatGPT may need
   to read them again: in a workspace, an admin does it with **Refresh**.
 
