@@ -1,5 +1,12 @@
 # actual-budget-mcp
 
+> [!WARNING]
+> **Under development, not ready for use yet.** It has one tool so far,
+> and its configuration, files and releases may change without notice
+> or a migration path until 1.0. Follow the
+> [issues](https://github.com/carlosrberto/actual-budget-mcp/issues)
+> for progress.
+
 An [MCP](https://modelcontextprotocol.io) server for
 [Actual Budget](https://actualbudget.org) that several people can share:
 each person reaches only their own budgets, with their own Actual
