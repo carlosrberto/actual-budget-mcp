@@ -68,3 +68,4 @@ revisit it.
 | [0026](0026-the-page-needs-oidc.md) | The page needs the `oidc` mode; `tokens` stays with the command |
 | [0027](0027-connection-details-are-a-list.md) | What a client needs to connect is a list from a file, shown once enrolled |
 | [0028](0028-update-and-delete-one-plain-transaction.md) | A transaction is updated or deleted only when plain, and only as the call says it is |
+| [0029](0029-a-split-is-a-transaction-a-transfer-is-a-tool.md) | A split is made with `create_transaction`, a transfer with a tool of its own |

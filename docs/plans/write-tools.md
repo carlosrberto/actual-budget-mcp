@@ -1,8 +1,8 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: the first two tools built and reviewed (#11); `update_transaction`
-and `delete_transaction` in progress (#17); the choices "To confirm" wait
-for the user
+Status: the first two tools built and reviewed (#11); updating, deleting,
+splits and transfers in progress (#17); the choices "To confirm" wait for
+the user
 Updated: 2026-12-22
 
 ## Why a phase of its own
@@ -132,20 +132,47 @@ flowchart TD
     G --> H["answer: as it was, as it is<br/>log: ids only"]
 ```
 
+### Creating a split or a transfer
+
+The same issue; the choices, and how Actual stores both, are
+[decision 0029](../decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `create_transaction`, with `splits` | adds one payment divided among categories | not destructive, idempotent |
+| `create_transfer` | moves money between two accounts: both sides, linked | not destructive, idempotent |
+
+```mermaid
+flowchart LR
+    subgraph split ["a split: one account"]
+        W["the whole: -30.00<br/>payee, no category"] --> P1["part: -10.00, Food"]
+        W --> P2["part: -20.00, Home"]
+    end
+    subgraph transfer ["a transfer: two accounts"]
+        F["Checking: -50.00<br/>payee: Savings"] <-- "each names the other" --> T["Savings: +50.00<br/>payee: Checking"]
+    end
+```
+
+### Order and done
+
 The order of the work:
 
 1. The adapter: the rules as plain functions (`src/actual/edit-rules.ts`), the
    two changes, their line in the worker's protocol.
 2. The two tools, and what was there before in the log line.
 3. The server's instructions: which tool for what (`src/tools/guide.ts`).
-4. End to end against the seeded budgets, then mutations of each guard.
-5. The docs: the README's tools and limits, privacy.md, how-it-works.md.
+4. Splits and transfers: the adapter, then `splits` and `create_transfer`.
+5. End to end against the seeded budgets, then mutations of each guard.
+6. The docs: the README's tools and limits, privacy.md, how-it-works.md.
 
 Done means:
 
 - each change lands once, and changes the fields asked and no other row,
   read back from a fresh download and counted in sync messages;
-- each refusal in decision 0028 leaves the server's copy as it was;
+- each refusal in decisions 0028 and 0029 leaves the server's copy as it was;
+- a split's parts and a transfer's two sides land together, as Actual
+  stores its own, and once; a repeat with any part or side different is
+  refused;
 - a delete whose answer was lost says `write-unconfirmed`, and finds the
   row gone when repeated;
 - with writes off, nothing is different: the reads' allow-only list,
@@ -158,7 +185,7 @@ Done means:
 Left out as the smallest useful set, each a module to add when asked for:
 
 - `update_transaction_cleared`;
-- creating a split or a transfer; categorizing several at once;
+- categorizing several at once; linking two transactions into a transfer;
 - the budget itself: a category's amount for a month, moving money
   between categories, holding for next month, rollover.
 
@@ -166,11 +193,10 @@ Later, if ever asked for: payees, categories and groups, rules, schedules,
 closing and reopening accounts. Never: running bank sync, importing or
 exporting budget files, deleting a budget or an account with history.
 
-What a later tool must not get wrong, found while planning: a transfer is
-made with both sides, linked, after checking that the other side isn't there
-already; a new category doesn't inherit its group's income flag; a budget
-amount on an income category of an envelope budget is a row nobody sees; a
-schedule's range needs a range, not a number.
+What a later tool must not get wrong, found while planning: a new category
+doesn't inherit its group's income flag; a budget amount on an income
+category of an envelope budget is a row nobody sees; a schedule's range
+needs a range, not a number.
 
 ## To confirm
 
@@ -179,8 +205,9 @@ in [decision 0019](../decisions/0019-writes-are-off-and-one-at-a-time.md),
 which says where to change each:
 
 1. **Tools:** `create_transaction` and `update_transaction_category`, and
-   the two of #17, whose own choices are in
-   [decision 0028](../decisions/0028-update-and-delete-one-plain-transaction.md).
+   those of #17, whose own choices are in
+   [decision 0028](../decisions/0028-update-and-delete-one-plain-transaction.md)
+   and [0029](../decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md).
 2. **Opt-in:** per person, on or off, set by whoever runs the server;
    off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the
