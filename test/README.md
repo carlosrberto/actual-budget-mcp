@@ -31,6 +31,15 @@ runs the unit tests only, without Docker.
   and Ana's file uploaded again first with an old `lastUploaded`. New cases from "The
   seed budget" in `docs/plans/v1-server.md` are added there by the
   phase that needs them.
+- `seed/user-c.ts`, `user-d.ts` and `user-e.ts` are the budgets the
+  tools' numbers are checked on: an envelope budget with every awkward
+  case, a tracking budget with every kind of schedule, and thousands of
+  rows. Their answers are worked out by hand next to the rows.
+- `e2e/tools-user-*.test.ts` run the tools over real workers on those
+  budgets, on a day the test chooses (`e2e/tools.ts`), and check that
+  the server's copy didn't change. `e2e/mcp-tools.test.ts` asks every
+  tool of the registry once through MCP; a new tool fails there until
+  it has arguments.
 - `e2e/workers-isolation.test.ts` plays the main process itself: Ana
   and Ben in one principal map, real workers forked from the compiled
   `worker.js`, read through the pool and the unchanged tools. Each sees

@@ -1,7 +1,7 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 5 done, phase 6 built, review findings fixed
-Updated: 2026-12-21
+Status: in progress; phases 0 to 6 done, phase 8 built, waiting for its review
+Updated: 2026-12-22
 
 ## Why another Actual MCP
 
@@ -523,6 +523,30 @@ both run as this repository's own GitHub App
 ([0014](../decisions/0014-an-app-for-the-bots.md)); only a run on GitHub
 can show that.
 
+### Phase 8: the rest of the read-only tools
+
+Built; issue #9 has the checklist. Done after phase 6 (see the order
+below). What is counted and how answers are shaped is
+[decision 0015](../decisions/0015-what-the-tools-count.md).
+
+| tool | answers | from |
+| --- | --- | --- |
+| `get_budget_month` | one month: totals, groups, categories | the budget page's cells |
+| `budget_months` | the months there are, each one's totals | the same |
+| `category_trend` | one category by month, total and average | the same |
+| `spending_summary` | spending in a period, by category, group, payee or account | transactions |
+| `search_transactions` | the rows that match every filter, and their totals | transactions |
+| `net_worth` | assets, debts and net worth by month | transactions |
+| `get_schedules` | scheduled payments, their standing and what is ahead | schedules |
+| `list_categories`, `list_payees` | names and ids | the lists themselves |
+
+Done when each is a module of its own in the registry; each one's
+numbers match answers worked out by hand on a seeded budget, and
+Actual's own app on the same budget; reading through any of them leaves
+the server's copy as it was; and the seed covers "The seed budget"
+above. Of that list, case 8 is a deleted account, whose rows Actual
+deletes with it: the tests check that nothing of it is counted.
+
 ### After the first tool
 
 4. **A worker per person** and the principal map: phase 4, above.
@@ -538,7 +562,7 @@ can show that.
    numbers stay as they are.
 7. **`oidc`**, tested against at least two different providers; then
    claude.ai, Claude Code and ChatGPT connected for real.
-8. **The rest of the v1 tools**, each with its numbers checked.
+8. **The rest of the v1 tools**: phase 8, above.
 9. **Docs:** per auth mode, per client, and the mistakes each invites.
 
 ## Open questions

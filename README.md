@@ -1,9 +1,9 @@
 # actual-budget-mcp
 
 > [!WARNING]
-> **Under development, not ready for use yet.** It has one tool so far,
-> and its configuration, files and releases may change without notice
-> or a migration path until 1.0. Follow the
+> **Under development, not ready for use yet.** Its tools,
+> configuration, files and releases may change without notice or a
+> migration path until 1.0. Follow the
 > [issues](https://github.com/carlosrberto/actual-budget-mcp/issues)
 > for progress.
 
@@ -12,9 +12,8 @@ An [MCP](https://modelcontextprotocol.io) server for
 each person reaches only their own budgets, with their own Actual
 credentials, from Claude, Claude Code or ChatGPT.
 
-**Status:** in progress. One read-only tool, `list_accounts` (your
-accounts, their balances and the totals Actual shows), runs from Claude
-Code: over stdio for one person, or over HTTP for several, each with a
+**Status:** in progress. Ten [read-only tools](#the-tools) run from
+Claude Code: over stdio for one person, or over HTTP for several, each with a
 token of their own, as a container if you like. Each person's budget is read by a process of their
 own, which alone holds their key. The plan is
 [docs/plans/v1-server.md](docs/plans/v1-server.md).
@@ -162,6 +161,29 @@ should be the ones Actual shows next to each account, and the totals
 its **All accounts**, **On budget** and **Off budget** figures. Closed
 accounts are left out unless you ask for them. Each question downloads
 the budget again, so answers include every change synced to the server.
+
+### The tools
+
+All of them only read. Amounts are written in the budget's currency,
+with Actual's sign: money out is negative. Each answer says what it left
+out, and why.
+
+| tool | what it answers |
+| --- | --- |
+| `list_accounts` | Your accounts, their balances and the totals Actual shows. |
+| `get_budget_month` | A month as Actual's budget page shows it: what is left to budget, and each category's budgeted amount, activity and balance. |
+| `spending_summary` | What was spent in a period, by category, category group, payee or account. |
+| `search_transactions` | Transactions by date, account, category, payee, text, size or direction, or those with no category. |
+| `get_schedules` | Scheduled payments: when, how much, what is due or missed, and what the next days add up to. |
+| `category_trend` | One category month by month, with its monthly average. |
+| `net_worth` | Assets, debts and net worth at the end of each month. |
+| `list_categories` | Category groups and their categories. |
+| `budget_months` | The months the budget has, with each one's totals. |
+| `list_payees` | Payees, or those whose name contains some text. |
+
+A transfer between your accounts is not spending, except one with a
+category into an off-budget account. "Today" and "this month" are the
+server's, in its time zone.
 
 ### What the configuration is
 

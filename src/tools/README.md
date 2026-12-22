@@ -17,6 +17,15 @@ returns plain data. It knows nothing about MCP, auth or people.
   it in the budget's currency.
 - Build the answer in a plain function over what the adapter read
   (`describeAccounts`), tested without Actual.
+- What a tool doesn't list or count goes in `leftOut` (`left-out.ts`),
+  with the reason. A cut list keeps totals over every match
+  (`paging.ts`).
+- What counts as spending is decided in `spending.ts` only; days and
+  months as arguments in `periods.ts` and `month-window.ts`; finding an
+  account, category or payee by id or name in `named.ts`, which refuses
+  a name that matches nothing or several.
+- The day it is comes from the context (`today`), never from a clock in
+  a tool, so a test chooses it.
 - `BudgetAccess` (`budget-access.ts`) opens the budget for one read
   and closes it, over a `BudgetSource`: in the server, the person's
   workers (`src/principals/`), which also make a person's reads take
