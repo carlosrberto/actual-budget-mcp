@@ -14,6 +14,7 @@ import {
 } from "../harness/oidc-providers.js";
 import { freePort } from "./http.js";
 import { type PageServer, startPageServer } from "./page.js";
+import { itAdministers } from "./page-admin.js";
 import { itEnrollsPeople } from "./page-enroll.js";
 import { itSignsPeopleIn } from "./page-sign-in.js";
 
@@ -42,4 +43,5 @@ afterAll(() => cleanup.stop(), CONTAINER_HOOK_MS);
 describe("the page, signed in to at Dex", () => {
   itSignsPeopleIn(() => page);
   itEnrollsPeople(() => page, []);
+  itAdministers(() => page);
 });
