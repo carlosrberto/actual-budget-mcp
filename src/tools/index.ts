@@ -2,6 +2,7 @@
 // is its own module, built with defineTool, and knows nothing of its
 // neighbours, MCP or auth.
 
+import { budgetMonths } from "./budget-months.js";
 import { getBudgetMonth } from "./get-budget-month.js";
 import { listAccounts } from "./list-accounts.js";
 import { listCategories } from "./list-categories.js";
@@ -18,6 +19,7 @@ export const TOOLS: readonly Tool[] = [
   searchTransactions,
   netWorth,
   listCategories,
+  budgetMonths,
   listPayees,
 ];
 
