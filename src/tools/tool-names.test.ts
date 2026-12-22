@@ -1,6 +1,7 @@
 // Every registered tool is named by the rule of docs/tool-names.md
 // (decision 0018), and its hints are the ones its verb has.
 
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { silentLog } from "../log/index.js";
 import { toolsFor } from "./index.js";
@@ -22,6 +23,15 @@ const VERBS: Readonly<Record<string, { plural: boolean; hints: VerbHints }>> = {
   delete: { plural: false, hints: REPLACES },
 };
 
+/** Words whose last letter misleads; add one when a name needs it. */
+const PLURAL_WITHOUT_S = ["people"];
+const SINGULAR_WITH_S = ["status"];
+
+function isPlural(word: string): boolean {
+  if (PLURAL_WITHOUT_S.includes(word)) return true;
+  return word.endsWith("s") && !SINGULAR_WITH_S.includes(word);
+}
+
 /** What is wrong with a tool's name, or with its hints for that name. */
 function problems({ name, hints }: Pick<Tool, "name" | "hints">): string[] {
   if (!/^[a-z]+(_[a-z]+)+$/.test(name)) return ["not <verb>_<noun>"];
@@ -29,9 +39,9 @@ function problems({ name, hints }: Pick<Tool, "name" | "hints">): string[] {
   const rule = Object.hasOwn(VERBS, verb) ? VERBS[verb] : undefined;
   if (rule === undefined) return [`no such verb: ${verb}`];
   // The thing an update changes comes before the field, which may be plural.
-  const thing = verb === "update" ? noun[0] : noun.at(-1);
+  const thing = (verb === "update" ? noun[0] : noun.at(-1)) ?? "";
   return [
-    ...(thing?.endsWith("s") === rule.plural
+    ...(isPlural(thing) === rule.plural
       ? []
       : [rule.plural ? "a collection is plural" : "one thing is singular"]),
     ...(["readOnlyHint", "destructiveHint"] as const)
@@ -50,6 +60,8 @@ it.each(ALL.map((tool) => [tool.name, tool] as const))(
   "%s follows the rule",
   (_, tool) => {
     expect(problems(tool)).toEqual([]);
+    const module = `./${tool.name.replaceAll("_", "-")}.ts`;
+    expect(existsSync(new URL(module, import.meta.url)), module).toBe(true);
   },
 );
 
@@ -61,6 +73,8 @@ describe("the rule", () => {
     });
 
   it.each([
+    ["get_status", READS],
+    ["list_people", READS],
     ["update_transaction", REPLACES],
     ["update_transaction_notes", REPLACES],
     ["delete_transaction", REPLACES],

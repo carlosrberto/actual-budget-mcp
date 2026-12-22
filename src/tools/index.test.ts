@@ -42,7 +42,7 @@ describe("the tool registry", () => {
       expect(tool.hints).toEqual({
         readOnlyHint: false,
         destructiveHint: expect.any(Boolean),
-        // A client may repeat a call whose answer was lost.
+        // Each tool's own; both there are so far can be repeated.
         idempotentHint: true,
         openWorldHint: false,
       });

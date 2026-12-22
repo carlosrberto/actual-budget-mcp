@@ -250,7 +250,11 @@ describe("create_transaction", () => {
       expect((await refused(again)).code).toBe("possible-duplicate");
       expect(created).toEqual([]);
       expect(ranges).toEqual([
-        { start: "2026-12-20", end: "2026-12-20", accountId: "checking" },
+        {
+          start: "2026-12-20",
+          end: "2026-12-20",
+          accountId: "checking",
+        },
       ]);
     });
 
@@ -401,7 +405,7 @@ describe("the log of a change", () => {
     ]);
   });
 
-  it("has no line for one that was refused, and no id that is only text", async () => {
+  it("has no line for one that was refused, and only the hash of an id that is text", async () => {
     const asked = {
       transactionId: "the rent of March",
       category: "food",
@@ -416,6 +420,11 @@ describe("the log of a change", () => {
       setCategory: () => Promise.reject(new ActualError("write-unconfirmed")),
     });
     await cut.refused(asked);
-    expect(cut.logged).toEqual([expect.objectContaining({ ids: [] })]);
+    expect(cut.logged).toEqual([
+      expect.objectContaining({
+        ids: [expect.stringMatching(/^sha256:[0-9a-f]{64}$/)],
+      }),
+    ]);
+    expect(JSON.stringify(cut.logged)).not.toContain("rent");
   });
 });

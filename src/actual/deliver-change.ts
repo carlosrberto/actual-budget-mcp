@@ -1,6 +1,6 @@
 // Sends the change made in the copy to Actual's server, and says whether
 // the server has it. The only code that lets a change leave (decision
-// 0018); an open for reading never reaches it.
+// 0019); an open for reading never reaches it.
 //
 // Read in @actual-app/api 26.12.0 (loot-core's src/server/sync/, in
 // dist/index.js):
@@ -10,11 +10,12 @@
 //   equal (`_fullSync`); it throws when they never are, or when a
 //   request fails. So when it resolves after a sync that ran, the server
 //   has the change.
-// - But it also resolves having sent nothing, when syncing is disabled in
-//   the process (`_fullSync`), as under NODE_ENV=test: the `sync` event
-//   of a success then says `syncDisabled`. Or when syncing is stopped
-//   (`fullSync`), with no event at all. So only a success seen here, with
-//   syncing on, counts.
+// - But a sync can also resolve having sent nothing: with syncing
+//   disabled in the process, when the `sync` event of its success says
+//   `syncDisabled` (`_fullSync`), or stopped, with no event at all
+//   (`fullSync`). `api.sync()` turns syncing on first (`syncBudget`), so
+//   neither is expected; still, only a success seen here, with syncing
+//   on, counts.
 // - A change plans a sync of its own a second later
 //   (`scheduleFullSync`); `_fullSync` cancels it. The session is given to
 //   the library for this one sync only, so any other is refused.

@@ -8,7 +8,9 @@
 // with the answer. A change that was refused changed nothing, and has
 // only the `tool` line every call has.
 
+import { createHash } from "node:crypto";
 import type * as z from "zod";
+import { isUuid } from "../actual/ids.js";
 import type { BudgetChanges, Written } from "../actual/index.js";
 import type { Log } from "../log/index.js";
 import { defineTool, toToolFailure } from "./define-tool.js";
@@ -30,16 +32,24 @@ export interface ChangeSpec<Input extends z.ZodType, Output extends z.ZodType>
   extends Omit<ToolSpec<Input, Output>, "run" | "hints"> {
   /** Whether it can replace or remove something that was there. */
   readonly destructive: boolean;
+  /** Whether repeating the same call changes nothing more. */
+  readonly idempotent: boolean;
   run(input: z.output<Input>, context: ChangeContext): Promise<z.input<Output>>;
 }
 
 /** A tool, once it is told whose budget it changes. */
 export type ChangeTool = (deps: ChangeDeps) => Tool;
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-/** An id the client sent is text until it looks like one Actual makes. */
-const loggable = (ids: readonly string[]) => ids.filter((id) => UUID.test(id));
+/**
+ * An id as the log may have it. One that isn't a UUID, as an importer may
+ * give, could be any text: its hash still finds the row, for whoever has
+ * the budget.
+ */
+function loggable(ids: readonly string[]): string[] {
+  return ids.map((id) =>
+    isUuid(id) ? id : `sha256:${createHash("sha256").update(id).digest("hex")}`,
+  );
+}
 
 /** The same changes, each leaving its line in the log. */
 function audited(changes: BudgetChanges, tool: string, log: Log) {
@@ -96,7 +106,7 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
 export function defineChange<Input extends z.ZodType, Output extends z.ZodType>(
   spec: ChangeSpec<Input, Output>,
 ): ChangeTool {
-  const { destructive, run, ...rest } = spec;
+  const { destructive, idempotent, run, ...rest } = spec;
   return ({ budget, log }) => {
     const access: EditAccess = {
       edit: (use) =>
@@ -109,8 +119,7 @@ export function defineChange<Input extends z.ZodType, Output extends z.ZodType>(
       hints: {
         readOnlyHint: false,
         destructiveHint: destructive,
-        // Each finds that it was done already when it is repeated.
-        idempotentHint: true,
+        idempotentHint: idempotent,
         openWorldHint: false,
       },
       run: (input, { today }) => run(input, { budget: access, today }),

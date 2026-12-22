@@ -44,7 +44,8 @@ export interface LogEntry {
   readonly durationMs?: number;
   /**
    * The ids of what a `write` touched, as Actual made them or as made
-   * from the request's key: a UUID each, never text someone chose.
+   * from the request's key: a UUID each, or the hash of one that isn't,
+   * never text someone chose.
    */
   readonly ids?: readonly string[];
   /** How many, for an event about several things (`sweep`). */

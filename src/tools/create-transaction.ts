@@ -168,6 +168,8 @@ export const createTransaction = defineChange({
   input,
   output,
   destructive: false,
+  // The request key makes a repeat find the first.
+  idempotent: true,
   run: async (asked, { budget, today }) => {
     if (asked.payee !== undefined && asked.newPayee !== undefined) {
       throw new ToolFailure(
