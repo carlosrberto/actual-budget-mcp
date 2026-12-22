@@ -78,7 +78,7 @@ export const listPayees = defineTool({
   name: "list_payees",
   title: "List payees",
   description:
-    "Lists the budget's payees by name, with their ids, optionally only those whose name contains `search`. A page at a time: `total` counts every match and `nextOffset` continues. It has no amounts: spending_summary by payee and search_transactions do.",
+    "Lists the budget's payees by name, with their ids, optionally only those whose name contains `search`. A page at a time: `total` counts every match and `nextOffset` continues. It has no amounts: get_spending_summary by payee and search_transactions do.",
   input,
   output,
   hints: READS_ONLY,

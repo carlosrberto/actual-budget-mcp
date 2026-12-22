@@ -7,9 +7,9 @@ import {
   getBudgetMonth,
 } from "../../src/tools/get-budget-month.js";
 import {
-  type GetSchedulesOutput,
-  getSchedules,
-} from "../../src/tools/get-schedules.js";
+  type ListSchedulesOutput,
+  listSchedules,
+} from "../../src/tools/list-schedules.js";
 import { USER_D_EXPECTED, USER_D_TODAY } from "../seed/user-d.js";
 import { context } from "./helpers.js";
 import { type ToolRunner, toolRunner } from "./tools.js";
@@ -42,8 +42,8 @@ it("get_budget_month gives a tracking budget's own totals, hidden ones not in th
   ]);
 });
 
-it("get_schedules says where each stands, and what is ahead", async () => {
-  const answer = await tools.run<GetSchedulesOutput>(getSchedules);
+it("list_schedules says where each stands, and what is ahead", async () => {
+  const answer = await tools.run<ListSchedulesOutput>(listSchedules);
   expect(answer.through).toBe("2031-04-08");
   expect(
     answer.schedules.map((s) => [
@@ -78,8 +78,8 @@ it("get_schedules says where each stands, and what is ahead", async () => {
   expect(byName.get("Parking")?.repeats?.weekends).toBe("moved-after");
 });
 
-it("get_schedules lists the completed one when asked", async () => {
-  const answer = await tools.run<GetSchedulesOutput>(getSchedules, {
+it("list_schedules lists the completed one when asked", async () => {
+  const answer = await tools.run<ListSchedulesOutput>(listSchedules, {
     includeCompleted: true,
   });
   expect(answer.schedules.find((s) => s.name === "Old club")).toMatchObject({

@@ -47,10 +47,11 @@ into a *principal* (a person) or a refusal:
 
 **Tools:** read-only. Write tools are out of v1. The candidates, most
 useful first:
-`get_budget_month`, `spending_summary`, `search_transactions`,
-`list_accounts`, `get_schedules`, `category_trend`, `net_worth`,
-`list_categories`, `budget_months`, `list_payees`. `list_accounts` comes
-first because it is the simplest whole path, not the most useful.
+`get_budget_month`, `get_spending_summary`, `search_transactions`,
+`list_accounts`, `list_schedules`, `get_category_trend`,
+`get_net_worth`, `list_categories`, `list_budget_months`, `list_payees`.
+`list_accounts` comes first because it is the simplest whole path, not
+the most useful.
 
 ## How it fits together
 
@@ -615,12 +616,12 @@ below). What is counted and how answers are shaped is
 | tool | answers | from |
 | --- | --- | --- |
 | `get_budget_month` | one month: totals, groups, categories | the budget page's cells |
-| `budget_months` | the months there are, each one's totals | the same |
-| `category_trend` | one category by month, total and average | the same |
-| `spending_summary` | spending in a period, by category, group, payee or account | transactions |
+| `list_budget_months` | the months there are, each one's totals | the same |
+| `get_category_trend` | one category by month, total and average | the same |
+| `get_spending_summary` | spending in a period, by category, group, payee or account | transactions |
 | `search_transactions` | the rows that match every filter, and their totals | transactions |
-| `net_worth` | assets, debts and net worth by month | transactions |
-| `get_schedules` | scheduled payments, their standing and what is ahead | schedules |
+| `get_net_worth` | assets, debts and net worth by month | transactions |
+| `list_schedules` | scheduled payments, their standing and what is ahead | schedules |
 | `list_categories`, `list_payees` | names and ids | the lists themselves |
 
 Done when each is a module of its own in the registry; each one's

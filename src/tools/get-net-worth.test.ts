@@ -2,7 +2,7 @@
 
 import { expect, it } from "vitest";
 import { row } from "../testing/rows.js";
-import { countingDays } from "./net-worth.js";
+import { countingDays } from "./get-net-worth.js";
 
 const out = row({
   id: "out",

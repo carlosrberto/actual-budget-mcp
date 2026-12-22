@@ -1,4 +1,4 @@
-// spending_summary: how much was spent in a period, and on what. What
+// get_spending_summary: how much was spent in a period, and on what. What
 // counts as spending is spending.ts's; the rest of the period's rows are
 // said in `leftOut`, with their amounts, so nothing disappears silently.
 
@@ -79,7 +79,7 @@ const output = z.strictObject({
   leftOut: leftOutSchema,
 });
 
-export type SpendingSummaryOutput = z.infer<typeof output>;
+export type GetSpendingSummaryOutput = z.infer<typeof output>;
 
 /** What the adapter read, for one summary. */
 export interface SummarizedBudget {
@@ -170,7 +170,7 @@ export function describeSpending(
   budget: SummarizedBudget,
   range: DayRange,
   { groupBy, limit }: { readonly groupBy: Grouping; readonly limit: number },
-): SpendingSummaryOutput {
+): GetSpendingSummaryOutput {
   const { accounts, groups, format, rows } = budget;
   const flowOf = flowIn(accounts, groups);
   const byFlow = Map.groupBy(rows, flowOf);
@@ -224,8 +224,8 @@ export function describeSpending(
   };
 }
 
-export const spendingSummary = defineTool({
-  name: "spending_summary",
+export const getSpendingSummary = defineTool({
+  name: "get_spending_summary",
   title: "Summarize spending",
   description:
     "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first. The current month unless given days. Splits count by their parts, and refunds with a category are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",

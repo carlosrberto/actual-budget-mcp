@@ -1,9 +1,9 @@
-// What get_schedules totals, and what it says it left out.
+// What list_schedules totals, and what it says it left out.
 
 import { expect, it } from "vitest";
 import type { Schedule } from "../actual/index.js";
 import { ACCOUNTS, PAYEES, USD } from "../testing/budget.js";
-import { describeSchedules } from "./get-schedules.js";
+import { describeSchedules } from "./list-schedules.js";
 
 const TODAY = "2026-12-15";
 

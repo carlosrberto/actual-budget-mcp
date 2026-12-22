@@ -132,7 +132,7 @@ const output = z.strictObject({
       net: moneySchema,
     })
     .describe(
-      "Over every match, listed here or not. They add up what matches, transfers and starting balances too, so `out` is not spending: spending_summary has that.",
+      "Over every match, listed here or not. They add up what matches, transfers and starting balances too, so `out` is not spending: get_spending_summary has that.",
     ),
   nextOffset: nextOffsetSchema,
 });
@@ -258,7 +258,7 @@ export const searchTransactions = defineTool({
   name: "search_transactions",
   title: "Search transactions",
   description:
-    "Finds transactions by date, account, category, payee, text, size, direction or cleared state, newest first; every filter given must match. A split is listed as its parts, never as a whole too. A page at a time: `totals` cover every match, and `nextOffset` continues. For how much was spent, use spending_summary: these totals also add up transfers.",
+    "Finds transactions by date, account, category, payee, text, size, direction or cleared state, newest first; every filter given must match. A split is listed as its parts, never as a whole too. A page at a time: `totals` cover every match, and `nextOffset` continues. For how much was spent, use get_spending_summary: these totals also add up transfers.",
   input,
   output,
   hints: READS_ONLY,

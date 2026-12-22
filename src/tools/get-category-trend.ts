@@ -1,4 +1,4 @@
-// category_trend: one category month by month, from the budget page's
+// get_category_trend: one category month by month, from the budget page's
 // own cells, so each month says what get_budget_month says of it.
 
 import * as z from "zod";
@@ -60,7 +60,7 @@ const output = z.strictObject({
   leftOut: leftOutSchema,
 });
 
-export type CategoryTrendOutput = z.infer<typeof output>;
+export type GetCategoryTrendOutput = z.infer<typeof output>;
 
 interface CategoryMonth {
   readonly month: string;
@@ -107,7 +107,7 @@ export function firstMonthOf(
 
 /** The answer, from what the adapter read. */
 export function describeTrend(
-  category: CategoryTrendOutput["category"],
+  category: GetCategoryTrendOutput["category"],
   lines: readonly CategoryMonth[],
   format: BudgetFormat,
   {
@@ -119,7 +119,7 @@ export function describeTrend(
     readonly firstMonth: string | null;
     readonly missing: number;
   },
-): CategoryTrendOutput {
+): GetCategoryTrendOutput {
   const sum = (of: readonly CategoryMonth[]) =>
     of.reduce((total, line) => total + line.category.activity, 0);
   const over = lines.filter((line) => line.month < monthOf(today));
@@ -169,8 +169,8 @@ export function describeTrend(
   };
 }
 
-export const categoryTrend = defineTool({
-  name: "category_trend",
+export const getCategoryTrend = defineTool({
+  name: "get_category_trend",
   title: "Show a category over time",
   description:
     "Shows one category month by month: what was spent (or received), what was budgeted, and the balance, with the total and the monthly average. The last twelve months unless given `start` and `end`. Every number is the one Actual's budget page shows for that month.",

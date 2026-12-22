@@ -15,8 +15,8 @@ rows their own way (read at 26.12.0; the places are cited in the code).
 ## Decision
 
 **A number that Actual shows is Actual's.** `get_budget_month`,
-`budget_months` and `category_trend` answer the budget page's own cells;
-they add nothing up from rows. `net_worth` follows Actual's net worth
+`list_budget_months` and `get_category_trend` answer the budget page's own cells;
+they add nothing up from rows. `get_net_worth` follows Actual's net worth
 report: every account, off-budget and closed too; a month counts
 everything dated in it, later days too; a transfer whose sides have
 different dates counts on the later one. Its `change` is over all the
@@ -34,7 +34,7 @@ different periods, and an uncategorized transfer off budget counts, and
 so does an uncategorized deposit, so a salary just imported would hide a
 month's spending. Here all three are in `leftOut`, with their amounts.
 
-**An average says what it is the average of.** `category_trend` averages
+**An average says what it is the average of.** `get_category_trend` averages
 from the month of the category's first transaction to the last month
 that is over. Actual's budget starts three months before the first
 transaction, and those empty months would lower it.
@@ -84,7 +84,7 @@ closed accounts and those with no amount are in no total either.
 - An answer can be checked against the page of Actual it mirrors, and
   the end-to-end tests pin each to answers worked out by hand.
 - A sum of `search_transactions` is not spending; its description says
-  so, and points to `spending_summary`.
+  so, and points to `get_spending_summary`.
 - Changing one of these is a breaking change for clients. So is a change
   in how Actual computes a page, which these tools then follow.
 - "Today" is the server's day, in its time zone (`TZ` in a container),

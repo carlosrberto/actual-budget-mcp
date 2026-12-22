@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import type { BudgetMonth, BudgetMonthGroup } from "../actual/index.js";
 import { GROUPS, USD } from "../testing/budget.js";
-import { describeBudgetMonths } from "./budget-months.js";
 import { describeBudgetMonth } from "./get-budget-month.js";
+import { describeBudgetMonths } from "./list-budget-months.js";
 
 /** Income has no budget or balance, as in an envelope budget. */
 const amounts = (income: boolean) => ({
@@ -63,7 +63,7 @@ it("says that a tracking budget's totals don't count hidden ones, and what was s
   expect(answer.leftOut[0]?.why).toContain("in no total");
 });
 
-it("budget_months says its ends, and the months it could not list", () => {
+it("list_budget_months says its ends, and the months it could not list", () => {
   expect(
     describeBudgetMonths(["2026-10", "2026-11"], [ENVELOPE], USD, 11),
   ).toMatchObject({

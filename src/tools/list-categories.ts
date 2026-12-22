@@ -85,7 +85,7 @@ export const listCategories = defineTool({
   name: "list_categories",
   title: "List categories",
   description:
-    "Lists the budget's category groups and their categories, with their ids, in the order of Actual's budget page. Says which are income. Hidden ones are left out unless includeHidden is true; `leftOut` says how many. It has no amounts: get_budget_month and spending_summary do.",
+    "Lists the budget's category groups and their categories, with their ids, in the order of Actual's budget page. Says which are income. Hidden ones are left out unless includeHidden is true; `leftOut` says how many. It has no amounts: get_budget_month and get_spending_summary do.",
   input,
   output,
   hints: READS_ONLY,

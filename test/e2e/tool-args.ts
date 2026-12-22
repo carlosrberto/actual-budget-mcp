@@ -5,13 +5,17 @@
 const ARGS: Record<string, Record<string, unknown>> = {
   list_accounts: {},
   get_budget_month: { month: "2026-10" },
-  spending_summary: { start: "2026-10-01", end: "2026-10-31" },
+  get_spending_summary: { start: "2026-10-01", end: "2026-10-31" },
   search_transactions: { text: "Café" },
-  get_schedules: {},
-  category_trend: { category: "Groceries", start: "2026-09", end: "2026-11" },
-  net_worth: { start: "2026-09", end: "2026-11" },
+  list_schedules: {},
+  get_category_trend: {
+    category: "Groceries",
+    start: "2026-09",
+    end: "2026-11",
+  },
+  get_net_worth: { start: "2026-09", end: "2026-11" },
   list_categories: {},
-  budget_months: { start: "2026-09", end: "2026-11" },
+  list_budget_months: { start: "2026-09", end: "2026-11" },
   list_payees: {},
 };
 

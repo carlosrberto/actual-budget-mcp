@@ -43,13 +43,13 @@ out, and why.
 | --- | --- |
 | `list_accounts` | Your accounts, their balances and the totals Actual shows. |
 | `get_budget_month` | A month as Actual's budget page shows it: what is left to budget, and each category's budgeted amount, activity and balance. |
-| `spending_summary` | What was spent in a period, by category, category group, payee or account. |
+| `get_spending_summary` | What was spent in a period, by category, category group, payee or account. |
 | `search_transactions` | Transactions by date, account, category, payee, text, size or direction, or those with no category. |
-| `get_schedules` | Scheduled payments: when, how much, what is due or missed, and what the next days add up to. |
-| `category_trend` | One category month by month, with its monthly average. |
-| `net_worth` | Assets, debts and net worth at the end of each month. |
+| `list_schedules` | Scheduled payments: when, how much, what is due or missed, and what the next days add up to. |
+| `get_category_trend` | One category month by month, with its monthly average. |
+| `get_net_worth` | Assets, debts and net worth at the end of each month. |
 | `list_categories` | Category groups and their categories. |
-| `budget_months` | The months the budget has, with each one's totals. |
+| `list_budget_months` | The months the budget has, with each one's totals. |
 | `list_payees` | Payees, or those whose name contains some text. |
 
 A transfer between your accounts is not spending, except one with a

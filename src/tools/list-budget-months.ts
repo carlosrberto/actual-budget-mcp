@@ -1,4 +1,4 @@
-// budget_months: which months the budget has, and each one's totals, as
+// list_budget_months: which months the budget has, and each one's totals, as
 // get_budget_month gives them for one.
 
 import * as z from "zod";
@@ -24,7 +24,7 @@ const output = z.strictObject({
   leftOut: leftOutSchema,
 });
 
-export type BudgetMonthsOutput = z.infer<typeof output>;
+export type ListBudgetMonthsOutput = z.infer<typeof output>;
 
 /** The answer, from what the adapter read. */
 export function describeBudgetMonths(
@@ -32,7 +32,7 @@ export function describeBudgetMonths(
   months: readonly BudgetMonth[],
   format: BudgetFormat,
   missing: number,
-): BudgetMonthsOutput {
+): ListBudgetMonthsOutput {
   return {
     currency: currencyOf(format),
     first: all[0] ?? "",
@@ -51,11 +51,11 @@ export function describeBudgetMonths(
   };
 }
 
-export const budgetMonths = defineTool({
-  name: "budget_months",
+export const listBudgetMonths = defineTool({
+  name: "list_budget_months",
   title: "List budget months",
   description:
-    "Lists the budget's months with each one's totals: income, budgeted, spent, balance, and what was left to budget (or saved, in a tracking budget). The last twelve unless given `start` and `end`; `first` and `last` say which months the budget has. For one month's categories, use get_budget_month; for one category over time, category_trend.",
+    "Lists the budget's months with each one's totals: income, budgeted, spent, balance, and what was left to budget (or saved, in a tracking budget). The last twelve unless given `start` and `end`; `first` and `last` say which months the budget has. For one month's categories, use get_budget_month; for one category over time, get_category_trend.",
   input,
   output,
   hints: READS_ONLY,

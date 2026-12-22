@@ -1,4 +1,4 @@
-// get_schedules: the scheduled payments, where each stands today, and
+// list_schedules: the scheduled payments, where each stands today, and
 // what they add up to over the days ahead. A schedule is only a plan:
 // nothing here is in a balance until Actual or the person posts it.
 
@@ -105,7 +105,7 @@ const output = z.strictObject({
   leftOut: leftOutSchema,
 });
 
-export type GetSchedulesOutput = z.infer<typeof output>;
+export type ListSchedulesOutput = z.infer<typeof output>;
 
 /** What the adapter read, for one answer. */
 export interface ScheduledBudget {
@@ -130,7 +130,7 @@ export function describeSchedules(
   { schedules, accounts, payees, format }: ScheduledBudget,
   { today, days }: { readonly today: string; readonly days: number },
   includeCompleted: boolean,
-): GetSchedulesOutput {
+): ListSchedulesOutput {
   const through = addDays(today, days - 1);
   const accountOf = namer(accounts);
   const payeeOf = namer(payees);
@@ -278,7 +278,7 @@ export function describeSchedules(
 function amountOf(
   { schedule: { amount }, expected }: Line,
   format: BudgetFormat,
-): GetSchedulesOutput["schedules"][number]["amount"] {
+): ListSchedulesOutput["schedules"][number]["amount"] {
   if (amount === null) return null;
   return {
     kind: amount.kind,
@@ -292,8 +292,8 @@ function amountOf(
 /** Read this far, so a schedule paid long ago still finds its next date. */
 const READ_DAYS = 366;
 
-export const getSchedules = defineTool({
-  name: "get_schedules",
+export const listSchedules = defineTool({
+  name: "list_schedules",
   title: "List scheduled payments",
   description:
     "Lists the budget's scheduled payments and income: who, how much, how often, the next date, and where each stands (due, upcoming, missed, paid), with the days each falls on and the totals to pay and to receive over the next 30 days, or as many as asked. Scheduled payments are not in any balance until they are posted; this never posts one.",

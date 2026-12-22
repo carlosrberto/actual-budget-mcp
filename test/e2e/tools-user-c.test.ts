@@ -4,17 +4,25 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  type BudgetMonthsOutput,
-  budgetMonths,
-} from "../../src/tools/budget-months.js";
-import {
-  type CategoryTrendOutput,
-  categoryTrend,
-} from "../../src/tools/category-trend.js";
-import {
   type GetBudgetMonthOutput,
   getBudgetMonth,
 } from "../../src/tools/get-budget-month.js";
+import {
+  type GetCategoryTrendOutput,
+  getCategoryTrend,
+} from "../../src/tools/get-category-trend.js";
+import {
+  type GetNetWorthOutput,
+  getNetWorth,
+} from "../../src/tools/get-net-worth.js";
+import {
+  type GetSpendingSummaryOutput,
+  getSpendingSummary,
+} from "../../src/tools/get-spending-summary.js";
+import {
+  type ListBudgetMonthsOutput,
+  listBudgetMonths,
+} from "../../src/tools/list-budget-months.js";
 import {
   type ListCategoriesOutput,
   listCategories,
@@ -23,15 +31,10 @@ import {
   type ListPayeesOutput,
   listPayees,
 } from "../../src/tools/list-payees.js";
-import { type NetWorthOutput, netWorth } from "../../src/tools/net-worth.js";
 import {
   type SearchTransactionsOutput,
   searchTransactions,
 } from "../../src/tools/search-transactions.js";
-import {
-  type SpendingSummaryOutput,
-  spendingSummary,
-} from "../../src/tools/spending-summary.js";
 import { USER_C_EXPECTED, USER_C_TODAY } from "../seed/user-c.js";
 import { context } from "./helpers.js";
 import { type ToolRunner, toolRunner } from "./tools.js";
@@ -137,12 +140,12 @@ describe("get_budget_month", () => {
   });
 });
 
-describe("spending_summary", () => {
+describe("get_spending_summary", () => {
   const october = { start: "2026-10-01", end: "2026-10-31" };
 
   it("adds up October by category, and says what it left out", async () => {
-    const answer = await tools.run<SpendingSummaryOutput>(
-      spendingSummary,
+    const answer = await tools.run<GetSpendingSummaryOutput>(
+      getSpendingSummary,
       october,
     );
     const { total, lines, leftOut } = USER_C_EXPECTED.spendingOctober;
@@ -163,10 +166,13 @@ describe("spending_summary", () => {
     ["category_group", ["Home", "Daily", "Old Things", null]],
     ["account", ["Checking", "Credit Card"]],
   ])("gives the same total by %s", async (groupBy, names) => {
-    const answer = await tools.run<SpendingSummaryOutput>(spendingSummary, {
-      ...october,
-      groupBy,
-    });
+    const answer = await tools.run<GetSpendingSummaryOutput>(
+      getSpendingSummary,
+      {
+        ...october,
+        groupBy,
+      },
+    );
     expect(answer.total.cents).toBe(USER_C_EXPECTED.spendingOctober.total);
     expect(answer.lines.map((line) => line.name)).toEqual(names);
     expect(answer.lines.reduce((sum, l) => sum + l.amount.cents, 0)).toBe(
@@ -175,10 +181,13 @@ describe("spending_summary", () => {
   });
 
   it("adds up by payee, refund taken off", async () => {
-    const answer = await tools.run<SpendingSummaryOutput>(spendingSummary, {
-      ...october,
-      groupBy: "payee",
-    });
+    const answer = await tools.run<GetSpendingSummaryOutput>(
+      getSpendingSummary,
+      {
+        ...october,
+        groupBy: "payee",
+      },
+    );
     // -4321 - 6000 + 2500
     expect(
       answer.lines.find((l) => l.name === "Corner Market")?.amount.cents,
@@ -186,10 +195,13 @@ describe("spending_summary", () => {
   });
 
   it("shows a category that got more back than it spent, last", async () => {
-    const answer = await tools.run<SpendingSummaryOutput>(spendingSummary, {
-      start: "2027-03-01",
-      end: "2027-03-31",
-    });
+    const answer = await tools.run<GetSpendingSummaryOutput>(
+      getSpendingSummary,
+      {
+        start: "2027-03-01",
+        end: "2027-03-31",
+      },
+    );
     // -333 + 900; the uncategorized 12345 is not taken off.
     expect(answer.total.cents).toBe(567);
     expect(answer.leftOut).toMatchObject([
@@ -206,10 +218,13 @@ describe("spending_summary", () => {
     ["February's last day", "2027-02-01", "2027-02-28", -222],
     ["the whole current month, later days in", undefined, undefined, -5555],
   ])("counts %s", async (_, start, end, total) => {
-    const answer = await tools.run<SpendingSummaryOutput>(spendingSummary, {
-      ...(start === undefined ? {} : { start }),
-      ...(end === undefined ? {} : { end }),
-    });
+    const answer = await tools.run<GetSpendingSummaryOutput>(
+      getSpendingSummary,
+      {
+        ...(start === undefined ? {} : { start }),
+        ...(end === undefined ? {} : { end }),
+      },
+    );
     expect(answer.total.cents).toBe(total);
   });
 });
@@ -299,7 +314,7 @@ describe("search_transactions", () => {
       await expect(search(args)).rejects.toMatchObject({ code: "not-found" });
     }
     await expect(
-      tools.run(categoryTrend, { category: userD.categoryIds.food }),
+      tools.run(getCategoryTrend, { category: userD.categoryIds.food }),
     ).rejects.toMatchObject({ code: "not-found" });
     // Deleted, so no longer an account.
     await expect(search({ account: "Gone Bank" })).rejects.toMatchObject({
@@ -309,8 +324,8 @@ describe("search_transactions", () => {
 });
 
 describe("over months", () => {
-  it("net_worth follows every account month by month", async () => {
-    const answer = await tools.run<NetWorthOutput>(netWorth, {
+  it("get_net_worth follows every account month by month", async () => {
+    const answer = await tools.run<GetNetWorthOutput>(getNetWorth, {
       start: "2026-09",
     });
     expect(
@@ -327,9 +342,9 @@ describe("over months", () => {
     expect(answer.accounts).toEqual({ counted: 4, offBudget: 2, closed: 0 });
   });
 
-  it("category_trend gives the budget page's own numbers", async () => {
+  it("get_category_trend gives the budget page's own numbers", async () => {
     const { months, total, monthlyAverage } = USER_C_EXPECTED.groceriesTrend;
-    const answer = await tools.run<CategoryTrendOutput>(categoryTrend, {
+    const answer = await tools.run<GetCategoryTrendOutput>(getCategoryTrend, {
       category: "groceries",
       start: "2026-09",
     });
@@ -344,9 +359,9 @@ describe("over months", () => {
     expect(answer.monthlyAverage?.amount.cents).toBe(monthlyAverage);
   });
 
-  it("category_trend averages from the category's first transaction, not the budget's first month", async () => {
+  it("get_category_trend averages from the category's first transaction, not the budget's first month", async () => {
     // No `start`: the budget's own first three months come too, at zero.
-    const answer = await tools.run<CategoryTrendOutput>(categoryTrend, {
+    const answer = await tools.run<GetCategoryTrendOutput>(getCategoryTrend, {
       category: "Groceries",
     });
     expect(answer.months.map((m) => [m.month, m.activity.cents])).toEqual([
@@ -367,8 +382,8 @@ describe("over months", () => {
     ]);
   });
 
-  it("budget_months says what the budget has, and starts where it starts", async () => {
-    const answer = await tools.run<BudgetMonthsOutput>(budgetMonths);
+  it("list_budget_months says what the budget has, and starts where it starts", async () => {
+    const answer = await tools.run<ListBudgetMonthsOutput>(listBudgetMonths);
     // Three months before the first transaction.
     expect(answer.first).toBe("2026-06");
     expect(answer.months.map((m) => m.month)).toEqual([

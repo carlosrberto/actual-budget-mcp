@@ -1,4 +1,4 @@
-// net_worth: what every account adds up to at the end of each month, as
+// get_net_worth: what every account adds up to at the end of each month, as
 // Actual's net worth report computes it (26.12.0,
 // net-worth-spreadsheet.ts in packages/desktop-client/src/components/
 // reports/spreadsheets/):
@@ -46,7 +46,7 @@ const output = z.strictObject({
     ),
 });
 
-export type NetWorthOutput = z.infer<typeof output>;
+export type GetNetWorthOutput = z.infer<typeof output>;
 
 /** The day each row counts from: a transfer's, when its later side is dated. */
 export function countingDays(
@@ -71,7 +71,7 @@ export function describeNetWorth(
   allRows: readonly Transaction[],
   months: readonly string[],
   format: BudgetFormat,
-): NetWorthOutput {
+): GetNetWorthOutput {
   const known = new Set(accounts.map((account) => account.id));
   const rows = allRows.filter((row) => known.has(row.accountId));
   const dayOf = countingDays(rows);
@@ -117,8 +117,8 @@ export function describeNetWorth(
   };
 }
 
-export const netWorth = defineTool({
-  name: "net_worth",
+export const getNetWorth = defineTool({
+  name: "get_net_worth",
   title: "Show net worth",
   description:
     "Shows net worth at the end of each month, with assets, debts and the change, as Actual's net worth report computes it: every account, off-budget and closed ones too. The last twelve months unless given `start` and `end`. For each account's balance now, use list_accounts.",

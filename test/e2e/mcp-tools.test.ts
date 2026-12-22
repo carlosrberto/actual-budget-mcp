@@ -38,10 +38,10 @@ it.each(TOOLS.map((tool) => tool.name))("%s answers", async (name) => {
 });
 
 it.each([
-  ["category_trend", { category: "Secret Hobby" }, "not-found"],
+  ["get_category_trend", { category: "Secret Hobby" }, "not-found"],
   ["search_transactions", { payee: "Secret Hobby" }, "not-found"],
   ["search_transactions", { start: "2026-02-31" }, ""],
-  ["net_worth", { start: "2026-12", end: "2026-01" }, "invalid-request"],
+  ["get_net_worth", { start: "2026-12", end: "2026-01" }, "invalid-request"],
 ])(
   "%s refuses %j, saying nothing of what was asked",
   async (name, args, code) => {

@@ -6,5 +6,5 @@ import { context } from "./helpers.js";
 import { itWritesNothing } from "./write-nothing.js";
 
 itWritesNothing(context().userD, USER_D_TODAY, {
-  category_trend: { category: "Food", start: "2026-09", end: "2026-11" },
+  get_category_trend: { category: "Food", start: "2026-09", end: "2026-11" },
 });

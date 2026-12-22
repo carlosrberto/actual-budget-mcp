@@ -1,4 +1,4 @@
-// A budget month's totals, as get_budget_month and budget_months both
+// A budget month's totals, as get_budget_month and list_budget_months both
 // give them, for the two kinds of budget Actual has.
 
 import * as z from "zod";

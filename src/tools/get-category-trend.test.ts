@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BudgetMonthCategory } from "../actual/index.js";
 import { ACCOUNTS, USD } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
-import { describeTrend, firstMonthOf } from "./category-trend.js";
+import { describeTrend, firstMonthOf } from "./get-category-trend.js";
 
 const FOOD = {
   id: "food",

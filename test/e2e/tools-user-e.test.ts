@@ -3,6 +3,10 @@
 
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {
+  type GetSpendingSummaryOutput,
+  getSpendingSummary,
+} from "../../src/tools/get-spending-summary.js";
+import {
   type ListPayeesOutput,
   listPayees,
 } from "../../src/tools/list-payees.js";
@@ -10,10 +14,6 @@ import {
   type SearchTransactionsOutput,
   searchTransactions,
 } from "../../src/tools/search-transactions.js";
-import {
-  type SpendingSummaryOutput,
-  spendingSummary,
-} from "../../src/tools/spending-summary.js";
 import { USER_E_EXPECTED } from "../seed/user-e.js";
 import { context } from "./helpers.js";
 import { type ToolRunner, toolRunner } from "./tools.js";
@@ -46,8 +46,8 @@ it("search_transactions totals every match and lists one page", async () => {
   expect(last.nextOffset).toBeNull();
 });
 
-it("spending_summary cuts its lines, never its total", async () => {
-  const answer = await tools.run<SpendingSummaryOutput>(spendingSummary, {
+it("get_spending_summary cuts its lines, never its total", async () => {
+  const answer = await tools.run<GetSpendingSummaryOutput>(getSpendingSummary, {
     start: "2025-01-01",
     end: "2025-12-31",
     groupBy: "payee",
@@ -78,7 +78,7 @@ it("spending_summary cuts its lines, never its total", async () => {
 it.each([
   [searchTransactions, { limit: 100 }],
   [
-    spendingSummary,
+    getSpendingSummary,
     { start: "2025-01-01", end: "2025-12-31", groupBy: "payee", limit: 200 },
   ],
   [listPayees, { limit: 200 }],

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { ACCOUNTS, GROUPS, PAYEES, USD } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
-import { describeSpending } from "./spending-summary.js";
+import { describeSpending } from "./get-spending-summary.js";
 
 const RANGE = { start: "2026-10-01", end: "2026-10-31" };
 const BUDGET = {

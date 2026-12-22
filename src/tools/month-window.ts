@@ -26,7 +26,7 @@ export function monthWindow(
     if (month !== undefined && !has.has(month)) {
       throw new ToolFailure(
         "not-found",
-        "The budget doesn't have every month asked for. budget_months, with no arguments, says its first and last.",
+        "The budget doesn't have every month asked for. list_budget_months, with no arguments, says its first and last.",
       );
     }
   }

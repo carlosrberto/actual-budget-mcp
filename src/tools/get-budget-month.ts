@@ -129,7 +129,7 @@ export const getBudgetMonth = defineTool({
   name: "get_budget_month",
   title: "Get a budget month",
   description:
-    "Gives one month of the budget as Actual's budget page shows it: the money left to budget (or, for a tracking budget, what was saved), income, budgeted, spent, and each category's budgeted amount, activity and balance. The current month unless given one. Use it for what is left to spend in a category, or what is overspent. budget_months lists the months there are.",
+    "Gives one month of the budget as Actual's budget page shows it: the money left to budget (or, for a tracking budget, what was saved), income, budgeted, spent, and each category's budgeted amount, activity and balance. The current month unless given one. Use it for what is left to spend in a category, or what is overspent. list_budget_months lists the months there are.",
   input,
   output,
   hints: READS_ONLY,
