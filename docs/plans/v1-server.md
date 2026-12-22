@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 6 and 8 done, phase 9 built, waiting for its review
+Status: in progress; phases 0 to 6, 8 and 9 done, phase 7 in progress
 Updated: 2026-12-22
 
 ## Why another Actual MCP
@@ -528,6 +528,82 @@ both run as this repository's own GitHub App
 ([0014](../decisions/0014-an-app-for-the-bots.md)); only a run on GitHub
 can show that.
 
+### Phase 7: signing in with OAuth
+
+Status: in progress (#8)
+
+The second auth mode for HTTP, `oidc`: each person signs in at an OIDC
+provider that the deployment already has, and their client sends the
+access token it got there. This server is an OAuth 2.1 *resource
+server* only: it verifies tokens, and issues none. The rules are the MCP
+authorization specification's, 2026-07-28 and 2025-11-25 (read on
+2026-12-22), which agree on what a server must do:
+
+- serve the protected-resource metadata of RFC 9728, naming at least one
+  authorization server;
+- answer a missing or invalid token, an expired one included, with a 401
+  whose challenge points to that metadata (`resource_metadata`), and
+  should name the scopes to ask for;
+- accept only tokens issued for it (the audience), and pass none on;
+- never take a token from the URL.
+
+What it builds:
+
+- **The `oidc` mode**, a module behind `Authenticator`
+  ([0016](../decisions/0016-oidc-a-resource-server.md)):
+  - `provider-keys.ts`: the provider's keys, found by discovery, kept for
+    a while and read again when a token names a key not among them;
+  - `access-token.ts`: a token to its claims or a refusal: signature,
+    allowed algorithms, issuer, audience, times;
+  - `claim.ts`: the claim that says who it is, `sub` unless configured,
+    to one person of the principals file, or a refusal;
+  - `oidc.ts`: the mode itself, and the metadata document;
+  - `oidc-config.ts`: what it is configured with, checked at start.
+- **The mapping:** an entry of the principals file gets `oidcIdentity`,
+  the value the claim has for that person. `ACTUAL_OIDC_CLAIM` names the
+  claim: a top-level one by its name, or one inside another by a JSON
+  Pointer. A provider whose `sub` is opaque, or encodes something else,
+  needs no code of its own: the value is compared as it is, or another
+  claim is chosen. A claim that is a list (groups) matches by any of its
+  values, and whoever matches two people is refused.
+- **Configuration:** `ACTUAL_OIDC_ISSUER`, `ACTUAL_OIDC_PUBLIC_URL`,
+  `ACTUAL_OIDC_AUDIENCE`, `ACTUAL_OIDC_CLAIM`, `ACTUAL_OIDC_SCOPES`.
+- **Origins get a setting of their own,** `ACTUAL_HTTP_ALLOWED_ORIGINS`
+  ([0017](../decisions/0017-origins-have-their-own-setting.md)), left
+  open by phase 9: allowing `claude.ai` as a `Host` to let its `Origin`
+  in allowed too much.
+- **The docs:** a page for the mode with its sequence diagram, the client
+  pages, and every "not built yet" gone.
+
+Out of scope: opaque tokens (RFC 7662, "later" in the table above),
+several providers at once, scopes as permissions (every tool reads), and
+running a provider.
+
+Done means:
+
+- unit tests for each refusal: no token, two, malformed, a forged
+  signature, `none`, an HMAC keyed with the public key, an algorithm not
+  allowed, an unknown key, a wrong issuer, a wrong audience, expired, not
+  valid yet, another kind of JWT, a claim missing or not text, an email
+  not verified, nobody's identity, two people's;
+- the keys: read once for many tokens, read again after a rotation, not
+  more often than the limit however many bad tokens come, and a 503, not
+  a 401, when the provider can't be read;
+- refuses to start: a missing or malformed setting, no identity in the
+  principals file, one identity for two people, a setting of another
+  auth mode;
+- end to end with Dex and Keycloak in containers, through the MCP SDK's
+  own client signing in from nothing but this server's address: user A
+  and user B each reach only their own budget; someone the provider knows
+  and the principals file doesn't gets a 403; a token the same provider
+  made for another service gets a 401; no worker started and Actual not
+  asked for any refusal;
+- the `tokens` and stdio suites pass unchanged;
+- no token in the log or an answer;
+- mutation checks: removing each check fails a test;
+- claude.ai, Claude Code and ChatGPT, each connected for real by the user
+  (their accounts): listed on the issue.
+
 ### Phase 8: the rest of the read-only tools
 
 Status: done (#9)
@@ -556,7 +632,7 @@ deletes with it: the tests check that nothing of it is counted.
 
 ### Phase 9: docs per auth mode and per client
 
-Status: built (#10), waiting for its review
+Status: done (#10)
 
 Someone who has never seen this repository can choose an auth mode,
 set it up, connect their client, and know who can read their budget,
@@ -627,14 +703,7 @@ was tried through an OAuth proxy, and answered). The pages say so.
    documents stdio and tokens, and phase 7 adds the `oidc` pages to
    those docs itself. The write tools wait until v1 is whole. The
    numbers stay as they are.
-7. **`oidc`**, tested against at least two different providers; then
-   claude.ai, Claude Code and ChatGPT connected for real. To settle there:
-   Claude's docs warn that a strict `Origin` check refuses its requests,
-   and this server's allows only the names it is reached by. Adding
-   `claude.ai` to `ACTUAL_HTTP_ALLOWED_HOSTS` lets it in, but allows it
-   as a `Host` too, and any scheme or port of that origin: decide whether
-   origins get a setting of their own. No page of Anthropic's or OpenAI's
-   says which `Origin` they send, so find out from a real client.
+7. **`oidc`**: phase 7, above.
 8. **The rest of the v1 tools**: phase 8, above.
 9. **Docs:** phase 9, above.
 
