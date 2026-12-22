@@ -89,7 +89,9 @@ export interface SeedTransaction {
 export interface SeedDueSchedule {
   readonly name: string;
   readonly account: string;
-  readonly payee: string;
+  /** A payee by name, made if new. Not with `transferTo`. */
+  readonly payee?: string;
+  readonly transferTo?: string;
   readonly amount: number;
 }
 

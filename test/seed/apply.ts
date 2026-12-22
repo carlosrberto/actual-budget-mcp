@@ -53,7 +53,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as api from "@actual-app/api";
-import type { SeedBudget, SeededBudget, SeedTransaction } from "./model.js";
+import type {
+  SeedBudget,
+  SeededBudget,
+  SeedSchedule,
+  SeedTransaction,
+} from "./model.js";
 
 /** Today as Actual's `currentDay()` writes it: local time, yyyy-MM-dd. */
 export function today(): string {
@@ -225,7 +230,7 @@ async function fill(budget: SeedBudget, actual: Library): Promise<Ids> {
   }
 
   for (const schedule of budget.dueSchedules ?? []) {
-    const payee = await payeeNamed(schedule.payee);
+    const payee = await payeeOf(schedule, ids);
     await api.createSchedule({
       name: schedule.name,
       posts_transaction: true,
@@ -347,6 +352,23 @@ async function payeeNamed(name: string): Promise<string> {
   );
 }
 
+/** The payee of a schedule: one by name, or the one an account has. */
+async function payeeOf(
+  {
+    name,
+    payee,
+    transferTo,
+  }: Pick<SeedSchedule, "name"> &
+    Partial<Pick<SeedSchedule, "payee" | "transferTo">>,
+  { accountIds }: Pick<Ids, "accountIds">,
+): Promise<string> {
+  if (transferTo === undefined) return payeeNamed(payee ?? "");
+  const other = lookup(accountIds, transferTo, "account");
+  const found = (await api.getPayees()).find((p) => p.transfer_acct === other);
+  if (found === undefined) throw new Error(`No payee for "${name}"`);
+  return found.id;
+}
+
 /**
  * Schedules, and the rows that pay them. A completed one is made, then
  * completed, as in the app.
@@ -359,15 +381,7 @@ async function addSchedules(
   const made = new Map<string, string>();
   for (const schedule of budget.schedules ?? []) {
     const { name, amount, amountOp, date } = schedule;
-    const other =
-      schedule.transferTo === undefined
-        ? undefined
-        : lookup(ids.accountIds, schedule.transferTo, "account");
-    const payee =
-      other === undefined
-        ? await payeeNamed(schedule.payee ?? "")
-        : (await api.getPayees()).find((p) => p.transfer_acct === other)?.id;
-    if (payee === undefined) throw new Error(`No payee for "${name}"`);
+    const payee = await payeeOf(schedule, ids);
     const id = await api.createSchedule({
       name,
       posts_transaction: false,

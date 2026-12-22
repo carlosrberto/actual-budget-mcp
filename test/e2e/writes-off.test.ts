@@ -28,6 +28,15 @@ afterAll(async () => {
   await proxy?.close();
 });
 
+const CURRENT = {
+  account: "Everyday Checking",
+  date: "2026-12-01",
+  amountCents: -100,
+  payee: null,
+  category: null,
+  notes: null,
+};
+
 const CALLS = [
   {
     name: "create_transaction",
@@ -40,8 +49,30 @@ const CALLS = [
     },
   },
   {
+    name: "create_transfer",
+    arguments: {
+      from: "Everyday Checking",
+      to: "Travel Card",
+      date: "2026-12-01",
+      amount: "1",
+      requestKey: "writes-off-2",
+    },
+  },
+  {
     name: "update_transaction_category",
     arguments: { transactionId: "t", category: null, currentCategory: null },
+  },
+  {
+    name: "update_transaction",
+    arguments: {
+      transactionId: "t",
+      current: CURRENT,
+      changes: { notes: "x" },
+    },
+  },
+  {
+    name: "delete_transaction",
+    arguments: { transactionId: "t", current: CURRENT },
   },
 ];
 

@@ -64,12 +64,16 @@ it("refuses decimals of a yen", async () => {
 });
 
 /**
- * Adds a transaction, and ends the request that sends it with `end`. The
+ * Makes a change, and ends the request that sends it with `end`. The
  * first sync is the open's.
  */
-async function cutShort(args: Record<string, unknown>, end: () => void) {
+async function cutShort(
+  tool: string,
+  args: Record<string, unknown>,
+  end: () => void,
+) {
   const opening = proxy.holdNext(SYNC_PATH);
-  const refused = g.refused("create_transaction", args);
+  const refused = g.refused(tool, args);
   await heldDuring(opening.held, refused);
   const sending = proxy.holdNext(SYNC_PATH);
   proxy.release();
@@ -91,7 +95,7 @@ it.each([
   async (_, date, end, createdByRepeat) => {
     const args = { ...NEW, date, requestKey: `g-cut-${date}` };
     const before = await g.messages();
-    const said = await cutShort(args, end);
+    const said = await cutShort("create_transaction", args, end);
     expect(said).toContain("write-unconfirmed");
     expect(said).toContain("never saved twice");
     expect((await g.messages()) === before).toBe(createdByRepeat);
@@ -99,6 +103,63 @@ it.each([
     const { created, transaction } = await g.call("create_transaction", args);
     expect(created).toBe(createdByRepeat);
     expect(await g.rows({ start: date, end: date })).toEqual([transaction]);
+  },
+);
+
+const LOST = [
+  ["never reached Actual", () => proxy.refuse(), true],
+  ["reached it, its answer lost", () => proxy.releaseLosingAnswer(), false],
+] as const;
+
+/** Adds one to change, and says what it is as the tools take it. */
+async function added(date: string, requestKey: string) {
+  const { transaction } = await g.call("create_transaction", {
+    ...NEW,
+    date,
+    requestKey,
+  });
+  return {
+    transactionId: transaction.id,
+    current: {
+      account: "Wallet",
+      date,
+      amountCents: -100000,
+      payee: null,
+      category: null,
+      notes: null,
+    },
+  };
+}
+
+it.each(LOST)(
+  "says that an update that %s may be saved, and a repeat finds out",
+  async (_, end, changedByRepeat) => {
+    const date = changedByRepeat ? "2026-12-10" : "2026-12-11";
+    const row = await added(date, `g-update-${date}`);
+    const args = { ...row, changes: { amount: "2000", direction: "out" } };
+    const said = await cutShort("update_transaction", args, end);
+    expect(said).toContain("write-unconfirmed");
+    const { changed } = await g.call("update_transaction", args);
+    expect(changed).toBe(changedByRepeat);
+    expect(await g.rows({ start: date, end: date })).toMatchObject([
+      { id: row.transactionId, amount: { cents: -200000 } },
+    ]);
+  },
+);
+
+it.each(LOST)(
+  "says that a delete that %s may be saved, and a repeat finds out",
+  async (_, end, deletedByRepeat) => {
+    const date = deletedByRepeat ? "2026-12-12" : "2026-12-13";
+    const row = await added(date, `g-delete-${date}`);
+    const said = await cutShort("delete_transaction", row, end);
+    expect(said).toContain("write-unconfirmed");
+    const { deleted } = await g.call<{ deleted: boolean }>(
+      "delete_transaction",
+      row,
+    );
+    expect(deleted).toBe(deletedByRepeat);
+    expect(await g.rows({ start: date, end: date })).toEqual([]);
   },
 );
 
@@ -134,7 +195,7 @@ it("logged each unconfirmed change as a warning, with its id", () => {
   const writes = logLines(g.server.stderr()).filter(
     (line) => line.event === "write" && line.outcome === "failed",
   );
-  expect(writes).toHaveLength(2);
+  expect(writes).toHaveLength(6);
   for (const line of writes) {
     expect(line).toMatchObject({
       level: "warn",
