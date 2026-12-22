@@ -67,4 +67,6 @@ USER 1000:1000
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
   CMD ["node", "/app/dist/index.js", "health"]
-ENTRYPOINT ["node", "/app/dist/index.js"]
+# Node 26.15.1 says as text, in the log of JSON lines, that `node:sqlite` is
+# experimental, when the page where people enroll is on (decision 0020).
+ENTRYPOINT ["node", "--disable-warning=ExperimentalWarning", "/app/dist/index.js"]

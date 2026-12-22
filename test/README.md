@@ -127,7 +127,8 @@ IMAGE=actual-budget-mcp:dev pnpm test:image
 
 It tests what only the image can get wrong, run as the README says to:
 its user, what is in it, its health check, the mounted files, the
-`token` command inside it, a stop during a read. The container reaches
+`token` command inside it, the page where people enroll (served, not signed
+in to), a stop during a read. The container reaches
 Actual by its address on Docker's bridge network, not through the
 forwarder, which listens on this machine only. The read that gets
 stopped is held by pausing Actual's container, so nothing else can use

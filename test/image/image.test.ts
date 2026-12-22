@@ -6,12 +6,16 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
+import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
+import { ENV } from "../../src/config.js";
+import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 import { connect, rawCall } from "../e2e/http.js";
 import { leakedSecrets, logLines } from "../e2e/mcp.js";
 import {
   type Container,
   copiesIn,
   docker,
+  getAs,
   HARDENED,
   image,
   inspect,
@@ -28,6 +32,7 @@ const run = `abm-image-${randomBytes(4).toString("hex")}`;
 const names = {
   server: `${run}-server`,
   stopped: `${run}-stopped`,
+  page: `${run}-page`,
   volume: `${run}-data`,
 };
 
@@ -55,6 +60,7 @@ afterAll(async () => {
   // Each may not be there, if a test failed before making it.
   await docker("rm", "-f", names.server).catch(() => undefined);
   await docker("rm", "-f", names.stopped).catch(() => undefined);
+  await docker("rm", "-f", names.page).catch(() => undefined);
   await docker("volume", "rm", names.volume).catch(() => undefined);
   await place?.remove();
 });
@@ -201,6 +207,50 @@ describe("a new volume, as the image's own user", () => {
       ...["--entrypoint", "sh", image(), "-c", script],
     );
     expect(stdout.trim().split("\n")[1]).toBe("1000 600");
+  });
+});
+
+describe("the page where people enroll", () => {
+  it("is served, over a database only the server's user can read", async () => {
+    // Nobody signs in here (test/e2e/page-*.test.ts do), so the provider
+    // may be one that isn't there: the server starts without it.
+    const sealing = await docker(
+      ...["run", "--rm", image(), "enrollment", "new-key"],
+    );
+    await place.write("secrets/sealing-key", sealing.stdout);
+    const env = {
+      [ENV.authMode]: "oidc",
+      [ENV.httpAllowedHosts]: "mcp.example.com",
+      // The image names a file; empty, there is none.
+      [ENV.principalsFile]: "",
+      [OIDC_ENV.oidcIssuer]: "https://id.invalid",
+      [OIDC_ENV.oidcPublicUrl]: "https://mcp.example.com/mcp",
+      [ENROLL_ENV.database]: "/data/people.sqlite",
+      [ENROLL_ENV.keyFile]: "/config/secrets/sealing-key",
+      [ENROLL_ENV.serverUrl]: "https://actual.example.com",
+      [ENROLL_ENV.clientId]: "the-page",
+      [ENROLL_ENV.allowed]: "budgets",
+      [ENROLL_ENV.admins]: "admins",
+    };
+    const settings = Object.entries(env).flatMap(([name, value]) => [
+      "-e",
+      `${name}=${value}`,
+    ]);
+    const page = await serve(names.page, [...options, ...settings]);
+    const start = await getAs(page.origin, "mcp.example.com", "/enroll");
+    expect(start.status).toBe(200);
+    expect(start.body).toContain("Sign in");
+    const { stdout } = await docker(
+      ...["exec", names.page, "stat", "-c", "%a", "/data/people.sqlite"],
+    );
+    expect(stdout.trim()).toBe("600");
+    const inside = (...args: string[]) =>
+      docker("exec", names.page, "node", "dist/index.js", ...args);
+    await inside("enrollment", "backup", "/data/copy.sqlite");
+    // Every line is JSON: `logLines` fails on Node's own warning.
+    const log = await page.log();
+    expect(logLines(log).some(({ event }) => event === "start")).toBe(true);
+    expect(leakedSecrets(log, [sealing.stdout.trim()])).toEqual([]);
   });
 });
 

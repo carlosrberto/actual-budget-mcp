@@ -8,6 +8,7 @@
 
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -52,6 +53,8 @@ export async function until(
 export interface Place {
   /** `docker run` options: the two mounts. */
   readonly mounts: readonly string[];
+  /** Writes a file of the configuration folder, for this user alone. */
+  write(name: string, text: string): Promise<void>;
   /** Removes both folders, keys included. */
   remove(): Promise<void>;
 }
@@ -92,6 +95,7 @@ export async function makePlace(): Promise<Place> {
     }),
   );
   return {
+    write,
     mounts: ["-v", `${config}:/config:ro`, "-v", `${data}:/data`],
     remove: () => rm(dir, { recursive: true, force: true }),
   };
@@ -124,6 +128,24 @@ export interface Container {
   readonly url: string;
   readonly origin: string;
   log(): Promise<string>;
+}
+
+/** One GET, for a name that isn't where the container is. */
+export function getAs(
+  origin: string,
+  host: string,
+  path: string,
+): Promise<{ status: number | undefined; body: string }> {
+  return new Promise((resolve, reject) => {
+    get(`${origin}${path}`, { headers: { host } }, (answer) => {
+      let body = "";
+      answer.setEncoding("utf8");
+      answer.on("data", (chunk: string) => {
+        body += chunk;
+      });
+      answer.on("end", () => resolve({ status: answer.statusCode, body }));
+    }).on("error", reject);
+  });
 }
 
 /** Starts the server and waits until its own health check passes. */
