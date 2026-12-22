@@ -136,6 +136,8 @@ describe("create_transaction", () => {
         changed = true;
         return {
           transaction: row({ ...rest, payeeId: PAYEE_ID }),
+          schedule: null,
+          scheduleChecked: true,
           parts: [],
           changed,
         };
@@ -222,6 +224,8 @@ describe("create_transaction", () => {
           created.push(asked);
           return {
             transaction: row({ id: asked.id, amount: asked.amount }),
+            schedule: null,
+            scheduleChecked: true,
             parts: (asked.parts ?? []).map((part) =>
               row({ ...part, parentId: asked.id }),
             ),
@@ -260,6 +264,28 @@ describe("create_transaction", () => {
       expect(withParts(part, { amount: "2.5" })).toBe(false);
       expect(withParts(part, { ...part, payee: "Account card" })).toBe(false);
       expect(withParts(...Array(31).fill(part))).toBe(false);
+    });
+  });
+
+  it("says which schedule it pays, or that none was looked for", async () => {
+    const answering = (scheduleChecked: boolean, name: string | null) =>
+      setup(createTransaction, {
+        createTransaction: async ({ id }) => ({
+          transaction: row({ id }),
+          parts: [],
+          changed: true,
+          schedule: scheduleChecked ? { id: "s1", name } : null,
+          scheduleChecked,
+        }),
+      });
+    for (const name of ["Rent", null]) {
+      const linked = await answering(true, name).call(SPENT);
+      expect(linked).toMatchObject({ schedule: { id: "s1", name } });
+      expect(linked).not.toHaveProperty("scheduleNotChecked");
+    }
+    expect(await answering(false, null).call(SPENT)).toMatchObject({
+      schedule: null,
+      scheduleNotChecked: true,
     });
   });
 

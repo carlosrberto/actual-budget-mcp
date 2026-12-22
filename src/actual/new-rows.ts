@@ -30,6 +30,23 @@ export interface NewRow {
   readonly parent_id?: string;
   readonly sort_order?: number;
   readonly transfer_id?: string;
+  readonly schedule?: string;
+}
+
+/**
+ * The rows with the schedule they pay: both sides of a transfer, and of a
+ * split the whole alone, as Actual links its own (`addTransfer`,
+ * `makeChild`).
+ */
+export function linkedTo(
+  scheduleId: string | null,
+  rows: readonly NewRow[],
+): NewRow[] {
+  return rows.map((row) =>
+    scheduleId === null || row.is_child === true
+      ? row
+      : { ...row, schedule: scheduleId },
+  );
 }
 
 const categoryOf = (category: string | null) =>

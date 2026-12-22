@@ -1,0 +1,78 @@
+# 0030. A new transaction is linked to the schedule it pays, and takes nothing else from the rules
+
+Date: 2026-12-22
+Status: accepted; the choices under "To confirm" were taken with the user
+away, and wait for them. Changes one thing in
+[0019](0019-writes-are-off-and-one-at-a-time.md), row 6: rules are run,
+for the schedule alone
+
+## Context
+
+Actual knows that a scheduled payment was made only by a transaction
+linked to its schedule. `create_transaction` made no link, so a schedule
+that posts by itself added the same payment a second time. Read in
+`@actual-app/api` 26.12.0 (loot-core, bundled in its `dist/index.js`; paths
+are Actual's, at the tag `v26.12.0`):
+
+- **Paid** means that a transaction with that `schedule` is dated on the
+  schedule's next day or after; or up to two days before, unless the day is
+  exact or the schedule posts by itself (`getHasTransactionsQuery`,
+  `getScheduleOccurrenceMatchStartDate`, `shared/schedules.ts`). Its payee
+  and amount aren't looked at.
+- **A schedule is a rule** whose conditions are its payee, account, amount
+  and day, and whose action is `link-schedule` (`server/schedules/app.ts`).
+  Actual's app runs the rules over a transaction being typed in, with the
+  message `rules-run`, and fills its empty fields from what comes back, the
+  schedule among them (desktop-client's `TransactionList.tsx`,
+  `onApplyRules`; `transactions/table/utils.ts`, `shouldApplyRuleChange`).
+- **`rules-run` saves no transaction.** The rules of completed schedules
+  are left out (`runRules`, `server/transactions/transaction-rules.ts`).
+- **It can make a payee,** when a rule sets the payee by a name that no
+  payee has (`resolvePayeeNameForRules`, the same file). The next sync
+  would send that payee too.
+- **Both sides of a transfer get the schedule** found for either
+  (`addTransfer`, `server/transactions/transfer.ts`). The parts of a split
+  get none (`makeChild`, `shared/transactions.ts`).
+
+## Decision
+
+**Before it adds a transaction, this server runs `rules-run` on it and
+keeps the schedule alone.** On a split, that is the whole; on a transfer,
+each side until one has a schedule, which both then get. Everything else
+the rules would do (a category, notes, an amount, a split, a delete) is
+dropped: what is saved is what was asked, plus the link.
+
+**The answer names the schedule,** read back from the saved row.
+
+**When a rule may make a payee, none is run.** The rules are read first.
+If any sets the payee by a name nobody has, or by one it computes, the
+transaction is added without looking for a schedule, and the answer says
+so (`scheduleNotChecked`). If a payee was made all the same, the call
+fails and nothing is sent.
+
+**A repeat of a request runs no rule.** It answers with the stored link,
+which isn't compared: the person may have changed it since.
+
+## To confirm
+
+| # | choice | to change it |
+| --- | --- | --- |
+| 1 | **Always on:** no argument turns the link off. A wrong one is removed in Actual. | `add` in `src/actual/changes.ts` |
+| 2 | **A rule that may make a payee turns the link off** for every transaction of that budget, and the answer says so, rather than refusing to add. | `mayMakePayee` in `src/actual/schedule-link.ts` |
+| 3 | **An update doesn't link or unlink,** as in Actual, which runs rules only on a new transaction. | `updateTransaction` in `src/actual/changes.ts` |
+
+## Alternatives
+
+- **Matching the schedules here,** from their payee, account, amount and
+  day. It would be a second version of Actual's rules, wrong wherever a
+  person has edited a schedule's rule.
+- **`api.addTransactions`,** which runs the rules and keeps all they do. It
+  can change what was asked (0019).
+
+## Consequences
+
+- `rules-run` is one of the library's own messages, not a documented
+  function. An upgrade may change it; the end-to-end test that pays a due
+  schedule and then runs Actual's schedules would fail.
+- A payment dated before the day of a schedule that posts by itself is
+  linked, and still posted on the day: Actual counts only from that day on.

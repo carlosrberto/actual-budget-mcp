@@ -46,6 +46,8 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
         payee === null ? null : "id" in payee ? payee.id : PAYEE_ID;
       return {
         transaction: row({ ...rest, payeeId }),
+        schedule: null,
+        scheduleChecked: true,
         parts: [],
         changed: true,
       };
@@ -82,6 +84,8 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
           cleared,
         }),
         changed: true,
+        schedule: null,
+        scheduleChecked: true,
       };
     },
     updateTransaction: async (asked) => {

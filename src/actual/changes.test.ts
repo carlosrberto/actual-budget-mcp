@@ -29,6 +29,11 @@ const { readTransaction, readParts, dead } = vi.hoisted(() => ({
   /** What a query for deleted rows finds. */
   dead: { rows: [] as unknown[] },
 }));
+const { findSchedule, readScheduleOf } = vi.hoisted(() => ({
+  findSchedule: vi.fn(),
+  readScheduleOf: vi.fn(),
+}));
+vi.mock("./schedule-link.js", () => ({ findSchedule, readScheduleOf }));
 vi.mock("./transactions.js", () => ({ readTransaction, readParts }));
 vi.mock("./categories.js", () => ({
   readCategoryGroups: async () => GROUPS,
@@ -94,6 +99,10 @@ beforeEach(() => {
   budget.payees = PAYEES;
   finding();
   readParts.mockReset().mockResolvedValue([]);
+  findSchedule
+    .mockReset()
+    .mockResolvedValue({ scheduleId: null, checked: true });
+  readScheduleOf.mockReset().mockResolvedValue(null);
   dead.rows = [];
 });
 
@@ -257,6 +266,8 @@ describe("a transfer", () => {
       from: expect.objectContaining({ id: ID }),
       to: expect.objectContaining({ id: OTHER }),
       changed: true,
+      schedule: null,
+      scheduleChecked: true,
     });
     expect(sent).toEqual([
       [
@@ -295,6 +306,76 @@ describe("a transfer", () => {
     await expect(setup().changes.createTransfer(MOVE)).rejects.toMatchObject({
       code: "write-unconfirmed",
     });
+  });
+});
+
+describe("the schedule it pays", () => {
+  const RENT = { id: "s1", name: "Rent" };
+  const addedBy = (sent: unknown[]) =>
+    (sent.at(-1) as [string, { added: Record<string, unknown>[] }])[1].added;
+
+  it("is on the row sent, and in the answer as stored", async () => {
+    finding(null, stored());
+    findSchedule.mockResolvedValue({ scheduleId: "s1", checked: true });
+    readScheduleOf.mockResolvedValue(RENT);
+    const { changes, sent } = setup();
+    expect(await changes.createTransaction(NEW)).toMatchObject({
+      schedule: RENT,
+      scheduleChecked: true,
+    });
+    expect(addedBy(sent)).toEqual([
+      expect.objectContaining({ id: ID, category: "food", schedule: "s1" }),
+    ]);
+  });
+
+  it("is looked for with a payee just made, by its id", async () => {
+    finding(null, stored());
+    await setup().changes.createTransaction({
+      ...NEW,
+      payee: { newName: "Book Shop" },
+    });
+    expect(findSchedule.mock.calls[0]?.[1]).toMatchObject([
+      { payee: "made-payee" },
+    ]);
+  });
+
+  it("says when none was looked for", async () => {
+    finding(null, stored());
+    findSchedule.mockResolvedValue({ scheduleId: null, checked: false });
+    expect(await setup().changes.createTransaction(NEW)).toMatchObject({
+      schedule: null,
+      scheduleChecked: false,
+    });
+  });
+
+  it("sends nothing when looking for it fails", async () => {
+    finding(null);
+    findSchedule.mockRejectedValue(new ActualError("actual-error"));
+    const deliver = vi.fn(async () => undefined);
+    const { changes, sent } = setup(deliver);
+    await expect(changes.createTransaction(NEW)).rejects.toMatchObject({
+      code: "actual-error",
+    });
+    expect(sent).toEqual([]);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("is write-unconfirmed when it can't be read back", async () => {
+    finding(null, stored());
+    readScheduleOf.mockRejectedValue(new Error("broken"));
+    await expect(setup().changes.createTransaction(NEW)).rejects.toMatchObject({
+      code: "write-unconfirmed",
+    });
+  });
+
+  it("of a repeat is the stored one: no rule is run again", async () => {
+    finding(stored({ ...NEW, payeeId: "p1" }));
+    readScheduleOf.mockResolvedValue(RENT);
+    expect(await setup().changes.createTransaction(NEW)).toMatchObject({
+      changed: false,
+      schedule: RENT,
+    });
+    expect(findSchedule).not.toHaveBeenCalled();
   });
 });
 
@@ -472,6 +553,8 @@ describe("a request key used before", () => {
       transaction: first.transaction,
       parts: [],
       changed: false,
+      schedule: null,
+      scheduleChecked: true,
     });
     await expect(
       changes.createTransaction({ ...NEW, notes: "milk" }),

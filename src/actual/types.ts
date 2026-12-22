@@ -400,13 +400,26 @@ export interface Written {
   readonly changed: boolean;
 }
 
+/** A schedule, by its id and its name if it has one. */
+export interface ScheduleRef {
+  readonly id: string;
+  readonly name: string | null;
+}
+
+/** The schedule something added pays, by the person's rules (decision 0030). */
+export interface Linked {
+  readonly schedule: ScheduleRef | null;
+  /** False when it wasn't looked for: a rule might have made a payee. */
+  readonly scheduleChecked: boolean;
+}
+
 /** What adding a transaction left: a split's parts too, in their order. */
-export interface Created extends Written {
+export interface Created extends Written, Linked {
   readonly parts: readonly Transaction[];
 }
 
 /** What adding a transfer left: its two sides. */
-export interface Transferred {
+export interface Transferred extends Linked {
   readonly from: Transaction;
   readonly to: Transaction;
   /** False when a repeat found it made already: nothing was sent. */

@@ -41,6 +41,9 @@ const ALLOWED: Readonly<
     calls: [],
     messages: ["payee-create", "transactions-batch-update"],
   },
+  // Runs the rules over a row to be added, to find its schedule: a change
+  // may come of it, so changes.ts alone uses it.
+  "schedule-link.ts": { calls: ["getRules"], messages: ["rules-run"] },
   "deliver-change.ts": { calls: ["sync"], messages: ["subscribe-set-token"] },
 };
 
@@ -137,6 +140,16 @@ it("allows a change, and sending it, each in its own module only", () => {
   for (const name of [...others, "changes.ts"]) {
     expect(leftOver(name, sync)).toEqual([sync]);
   }
+});
+
+it("has the rules run by changes.ts alone", () => {
+  const run = 'await lib.send("rules-run", { transaction });';
+  expect(leftOver("schedule-link.ts", run)).toEqual([]);
+  expect(leftOver("transactions.ts", run)).toEqual([run]);
+  const using = modules.filter(({ source }) =>
+    source.includes('from "./schedule-link.js"'),
+  );
+  expect(using.map(({ name }) => name)).toEqual(["changes.ts"]);
 });
 
 it("has the changes made and sent by local.ts alone, for openToEdit", () => {

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ACCOUNTS } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
 import type { ActualError } from "./errors.js";
-import { rowsOfTransaction, rowsOfTransfer } from "./new-rows.js";
+import { linkedTo, rowsOfTransaction, rowsOfTransfer } from "./new-rows.js";
 import { checkNewTransfer, checkTransferRepeat } from "./transfer-rules.js";
 import type { NewTransfer, Transaction } from "./types.js";
 import type { BudgetParts } from "./write-rules.js";
@@ -209,6 +209,33 @@ describe("the rows of a split", () => {
       { ...child, id: "a", sort_order: 0 },
       { ...child, id: "b", notes: "x", sort_order: -1 },
     ]);
+  });
+});
+
+describe("linkedTo", () => {
+  const plain = {
+    id: "a",
+    account: "x",
+    date: "2026-12-01",
+    amount: 1,
+    cleared: true,
+  };
+
+  it("links both sides of a transfer, and of a split the whole alone", () => {
+    const sides = rowsOfTransfer(MOVE, PARTS);
+    expect(linkedTo("s1", sides)).toEqual(
+      sides.map((side) => ({ ...side, schedule: "s1" })),
+    );
+    const whole = { ...plain, is_parent: true as const };
+    const part = { ...plain, is_child: true as const, parent_id: "a" };
+    expect(linkedTo("s1", [whole, part])).toEqual([
+      { ...whole, schedule: "s1" },
+      part,
+    ]);
+  });
+
+  it("leaves the rows as they are without one", () => {
+    expect(linkedTo(null, [plain])).toEqual([plain]);
   });
 });
 

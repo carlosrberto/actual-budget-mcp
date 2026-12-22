@@ -10,7 +10,8 @@
 //   as given: `added` with the id they bring, `updated` with the given
 //   fields alone. Unlike `api.addTransactions`, it runs none of the
 //   person's rules, which could change the category or the amount asked
-//   for. `learnCategories` left out, it learns no rule either; with
+//   for; the schedule they name is found apart (schedule-link.ts).
+//   `learnCategories` left out, it learns no rule either; with
 //   `runTransfers: false` it touches no other row. `deleted` marks the
 //   row, and the parts of a split.
 // - A row's id is what a repeat is found by, not `imported_id`: a file
@@ -27,8 +28,14 @@ import * as api from "@actual-app/api";
 import { readCategoryGroups, readPayees } from "./categories.js";
 import { checkRemoval, checkUpdate, pending } from "./edit-rules.js";
 import { ActualError } from "./errors.js";
-import { rowsOfTransaction, rowsOfTransfer } from "./new-rows.js";
+import {
+  linkedTo,
+  type NewRow,
+  rowsOfTransaction,
+  rowsOfTransfer,
+} from "./new-rows.js";
 import { read, rowsData } from "./query.js";
+import { findSchedule, readScheduleOf } from "./schedule-link.js";
 import {
   readParts as readSplitParts,
   readTransaction,
@@ -146,6 +153,25 @@ export function createChanges(
       ? await library.send("payee-create", { name: payee.newName })
       : (payee?.id ?? null);
 
+  /**
+   * Adds the rows, linked to the schedule they pay. Resolves to whether
+   * one was looked for.
+   */
+  const add = async (rows: readonly NewRow[]): Promise<boolean> => {
+    // A split's parts pay nothing by themselves.
+    const paying = rows.filter((row) => row.is_child !== true);
+    const { scheduleId, checked } = await findSchedule(
+      library,
+      paying,
+      readPayees,
+    );
+    await library.send("transactions-batch-update", {
+      added: linkedTo(scheduleId, rows),
+      runTransfers: false,
+    });
+    return checked;
+  };
+
   const existing = (stored: StoredRow | null): StoredRow => {
     if (stored !== null) return stored;
     throw new ActualError("not-found", {
@@ -159,23 +185,30 @@ export function createChanges(
       if (stored !== null) {
         const parts = await readSplitParts(asked.id);
         checkRepeat(stored.transaction, asked, await readPayees(), parts);
-        return { transaction: stored.transaction, parts, changed: false };
+        return {
+          transaction: stored.transaction,
+          parts,
+          changed: false,
+          schedule: await readScheduleOf(asked.id),
+          scheduleChecked: true,
+        };
       }
       if (await wasDeleted(asked.id)) throw deletedKey();
       checkNewTransaction(asked, await readBudget());
+      let scheduleChecked = false;
       const written = await change(asked.id, async () => {
         const payeeId = await payeeIdOf(asked.payee);
-        await library.send("transactions-batch-update", {
-          added: rowsOfTransaction(asked, payeeId),
-          runTransfers: false,
-        });
+        scheduleChecked = await add(rowsOfTransaction(asked, payeeId));
       });
-      if (asked.parts === undefined) return { ...written, parts: [] };
-      const parts = await readBack(() => readSplitParts(asked.id));
-      if (parts.length !== asked.parts.length) {
+      const schedule = await readBack(() => readScheduleOf(asked.id));
+      const parts =
+        asked.parts === undefined
+          ? []
+          : await readBack(() => readSplitParts(asked.id));
+      if (parts.length !== (asked.parts?.length ?? 0)) {
         throw new ActualError("write-unconfirmed");
       }
-      return { ...written, parts };
+      return { ...written, parts, schedule, scheduleChecked };
     },
 
     async createTransfer(asked) {
@@ -187,6 +220,8 @@ export function createChanges(
           from: from.transaction,
           to: to.transaction,
           changed: false,
+          schedule: await readScheduleOf(asked.fromId),
+          scheduleChecked: true,
         };
       }
       if ((await wasDeleted(asked.fromId)) || (await wasDeleted(asked.toId))) {
@@ -196,12 +231,10 @@ export function createChanges(
       if (from !== null || to !== null) throw usedKey();
       const budget = await readBudget();
       checkNewTransfer(asked, budget);
-      await commit(() =>
-        library.send("transactions-batch-update", {
-          added: rowsOfTransfer(asked, budget),
-          runTransfers: false,
-        }),
-      );
+      let scheduleChecked = false;
+      await commit(async () => {
+        scheduleChecked = await add(rowsOfTransfer(asked, budget));
+      });
       const [left, entered] = await readBack(() => readBoth(ids));
       if (left === null || entered === null) {
         throw new ActualError("write-unconfirmed");
@@ -210,6 +243,8 @@ export function createChanges(
         from: left.transaction,
         to: entered.transaction,
         changed: true,
+        schedule: await readBack(() => readScheduleOf(asked.fromId)),
+        scheduleChecked,
       };
     },
 

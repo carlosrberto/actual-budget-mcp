@@ -12,6 +12,7 @@ import { defineChange } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
+import { schedulePaid, schedulePaidOutput } from "./schedule-paid.js";
 import {
   allowDuplicateInput,
   amountInput,
@@ -57,6 +58,7 @@ const output = z.strictObject({
     "The side the money left, as in Actual now.",
   ),
   to: transactionSchema.describe("The side it entered, as in Actual now."),
+  ...schedulePaidOutput,
 });
 
 /** Refuses one that may be there already, on either account. */
@@ -123,15 +125,16 @@ export const createTransfer = defineChange({
           await sameDay(wanted.toAccountId),
         );
       }
-      const { from, to, changed } = await open.createTransfer(wanted);
+      const made = await open.createTransfer(wanted);
       // Nothing is read after the change: a failure then would look like
       // one of the change.
       const describe = describer({ accounts, groups, payees, format });
       return {
         currency: currencyOf(format),
-        created: changed,
-        from: describe(from),
-        to: describe(to),
+        created: made.changed,
+        from: describe(made.from),
+        to: describe(made.to),
+        ...schedulePaid(made),
       };
     });
   },

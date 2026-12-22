@@ -18,6 +18,7 @@ import { defineChange } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
+import { schedulePaid, schedulePaidOutput } from "./schedule-paid.js";
 import {
   allowDuplicateInput,
   amountInput,
@@ -82,6 +83,7 @@ const output = z.strictObject({
   transaction: transactionSchema.describe(
     "As it is in Actual now. Of a split, the whole.",
   ),
+  ...schedulePaidOutput,
   parts: z
     .array(transactionSchema)
     .optional()
@@ -132,7 +134,7 @@ export const createTransaction = defineChange({
   name: "create_transaction",
   title: "Add a transaction",
   description:
-    "Adds one transaction to one account of the person's budget, and answers with it as saved. Only when the person asks for it. For one payment divided among categories, give `splits`. Not for money moved between accounts: that is create_transfer. The person's rules in Actual are not applied: give the category if it is known.",
+    "Adds one transaction to one account of the person's budget, and answers with it as saved. Only when the person asks for it. For one payment divided among categories, give `splits`. Not for money moved between accounts: that is create_transfer. It is linked to the schedule it pays, if any. The person's rules in Actual fill in nothing else: give the category if it is known.",
   input,
   output,
   destructive: false,
@@ -191,6 +193,7 @@ export const createTransaction = defineChange({
         currency: currencyOf(format),
         created: made.changed,
         transaction: describe(transaction),
+        ...schedulePaid(made),
         ...(made.parts.length === 0 ? {} : { parts: made.parts.map(describe) }),
       };
     });
