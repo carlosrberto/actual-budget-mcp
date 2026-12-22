@@ -54,8 +54,16 @@ containers and their tokens looked at (Dex 2.46.1, Keycloak 26.8.4):
   `oidcIdentity`, compared exactly. No provider's format is decoded. The
   value isn't a secret, so it can be in that file.
 - **A list matches by any of its values,** so a group can be a person here
-  too. Whoever matches two people is refused.
-- **`email` counts only with `email_verified: true`.** Without it, someone
+  too. Whoever matches two people is refused. `sub` and `email`, one
+  person's by definition, are never taken as lists.
+- **That is the one exception to "each person's Actual credential is used
+  only for that person's requests".** An entry matched by a group is one
+  principal with one credential, whoever of the group asks. It takes a
+  deployment that names a group as its claim and gives the group's name to
+  an entry; no other claim does it. Then whoever manages the group at the
+  provider decides who reads that budget, and the log can't tell its members
+  apart. People of different entries are kept apart as ever.
+- **`email` counts only with `email_verified: true`** next to it. Without it, someone
   could sign up at an open provider with another person's address and
   read their budget.
 - **Not served is a 403 without a challenge;** signing in again wouldn't
@@ -65,8 +73,20 @@ containers and their tokens looked at (Dex 2.46.1, Keycloak 26.8.4):
   names one we don't have, but at most every 30 seconds, and 5 seconds
   after a failure. Nobody who sends made-up tokens can have us ask the
   provider more than that.
-- **The server starts without the provider.** It may come up later, and
-  every request is refused until it does.
+- **The documents are read up to 1 MiB each,** and for 5 seconds. The
+  process that reads them is everyone's.
+- **A key we don't have, too soon to look again, is a 503.** It may be new,
+  and a 401 would have the client throw away a good token. If we have just
+  looked for it, it is a 401.
+- **The server starts without the provider,** which may come up later;
+  every request is refused until it does. It tries to read the keys once as
+  it starts, and logs a warning that names the setting if it can't. It
+  doesn't stop, even when what answers is another issuer's: that too may be
+  the provider half started, and a restart of both mustn't depend on which
+  is first.
+- **An ID token is refused when it has a `c_hash`,** which no access token
+  has. That matters only where a client's ID is the audience: otherwise no
+  ID token is for this server.
 - **Scopes are asked for, not checked.** The challenge and the metadata
   carry `ACTUAL_OIDC_SCOPES` (`openid` by default), since a provider may
   need one to give the claim. Every tool only reads, so there is nothing
@@ -81,6 +101,12 @@ containers and their tokens looked at (Dex 2.46.1, Keycloak 26.8.4):
   registration for clients that need it. Far more to get right, with a
   store of clients and codes, and the specification lets it be another
   program.
+- **Refusing every ID token,** by `at_hash` or `nonce`, or only taking
+  `at+jwt` as RFC 9068 asks. Dex's access token is an ID token made over a
+  random value (2.46.1, server/tokens/issuer.go, `SignAccessToken`), with
+  both claims and no type: each of these would refuse all of its access
+  tokens. As a setting it would be for those who had read why, and they are
+  better served by an audience that isn't a client's.
 - **Token introspection (RFC 7662).** It covers opaque tokens, at a request
   to the provider for each of ours and a credential to make it. The plan
   has it as a later mode.
@@ -99,8 +125,9 @@ containers and their tokens looked at (Dex 2.46.1, Keycloak 26.8.4):
   setting, and the docs say to keep it short. Taking someone off the
   principals file needs a restart, as before.
 - An audience that other services share lets their tokens in. With a
-  client's id as the audience, that client must be used for nothing else;
-  its ID tokens, which are for it too, are then as good as access tokens.
+  client's id as the audience, that client must be used for nothing else,
+  and an ID token it got from a refresh, which has no `c_hash`, is as good
+  as an access token. ID tokens can travel in URLs (`id_token_hint`).
 - `/federated_claims/user_id`, and the like, are only unique within where
   the person came from. With several sources behind one provider, `sub` is
   the safe one. The docs say so; the server can't tell.

@@ -233,6 +233,13 @@ describe("refused with a 401", () => {
     },
   );
 
+  it("an ID token, when it says it is one", async () => {
+    const { askWith } = setup();
+    expect(await askWith({ c_hash: "x" })).toEqual(refused("id-token"));
+    // Some providers' access tokens have these as well.
+    expect(await askWith({ at_hash: "x", nonce: "x" })).toEqual(USER_A);
+  });
+
   it("one past its time, allowing for the clocks", async () => {
     const { provider, ask } = setup();
     const token = await provider.token(key);
@@ -292,7 +299,7 @@ it("publishes where to sign in, at the address its challenge names", () => {
       new URL(METADATA_URL).pathname,
       {
         resource: PUBLIC_URL,
-        resource_name: "Actual Budget",
+        resource_name: "Actual Budget MCP server",
         authorization_servers: [ISSUER],
         scopes_supported: ["openid", "email"],
         bearer_methods_supported: ["header"],

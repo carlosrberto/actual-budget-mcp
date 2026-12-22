@@ -17,6 +17,7 @@ import {
   createProviderKeys,
   FAILED_PAUSE_MS,
   MAX_AGE_MS,
+  MAX_DOCUMENT_BYTES,
   REREAD_PAUSE_MS,
 } from "./provider-keys.js";
 
@@ -27,16 +28,17 @@ beforeAll(async () => {
 });
 
 function setup(provider: FakeProvider, issuer = ISSUER) {
-  const keys = createProviderKeys(issuer, provider);
+  const { find: keys, check } = createProviderKeys(issuer, provider);
   const find = (kid: string | undefined) =>
     keys(
       { alg: "RS256", ...(kid === undefined ? {} : { kid }) },
       { payload: "", signature: "" },
     );
-  return { find, reads: () => provider.asked.length / 2 };
+  return { find, check, reads: () => provider.asked.length / 2 };
 }
 
 const NO_KEY = errors.JWKSNoMatchingKey;
+const TOO_SOON = { code: "key-not-known-yet" };
 const UNREACHABLE = { code: "provider-unreachable" };
 const MISCONFIGURED = { code: "provider-misconfigured" };
 
@@ -59,17 +61,21 @@ describe("the provider's keys", () => {
     provider.pass(REREAD_PAUSE_MS);
     expect(await find("two")).toMatchObject({ type: "public" });
     expect(reads()).toBe(2);
+    await expect(find("one")).rejects.toMatchObject(TOO_SOON);
+    provider.pass(REREAD_PAUSE_MS);
     await expect(find("one")).rejects.toThrow(NO_KEY);
   });
 
   it("are not read again on demand, however many unknown keys come", async () => {
     const provider = fakeProvider(one);
     const { find, reads } = setup(provider);
+    // Read for this very token, so its key isn't there.
+    await expect(find("forged")).rejects.toThrow(NO_KEY);
     for (let i = 0; i < 20; i++) {
-      await expect(find(`forged-${i}`)).rejects.toThrow(NO_KEY);
+      await expect(find(`forged-${i}`)).rejects.toMatchObject(TOO_SOON);
     }
     provider.pass(REREAD_PAUSE_MS - 1);
-    await expect(find("forged")).rejects.toThrow(NO_KEY);
+    await expect(find("forged")).rejects.toMatchObject(TOO_SOON);
     expect(reads()).toBe(1);
     provider.pass(1);
     await Promise.all(
@@ -78,6 +84,17 @@ describe("the provider's keys", () => {
       ),
     );
     expect(reads()).toBe(2);
+  });
+
+  it("can't be told from made-up ones just after a rotation", async () => {
+    const provider = fakeProvider(one);
+    const { find } = setup(provider);
+    await find("one");
+    provider.publish(one, two);
+    await expect(find("two")).rejects.toMatchObject(TOO_SOON);
+    expect(await find("one")).toMatchObject({ type: "public" });
+    provider.pass(REREAD_PAUSE_MS);
+    expect(await find("two")).toMatchObject({ type: "public" });
   });
 
   it("stop working once withdrawn, after the longest they are kept", async () => {
@@ -113,6 +130,21 @@ describe("the provider's keys", () => {
 });
 
 describe("a provider that can't be read", () => {
+  it("is known before any token comes, and costs no other reading", async () => {
+    const provider = fakeProvider(one);
+    const good = provider.answers;
+    provider.answers = {};
+    const { find, check } = setup(provider);
+    expect(await check()).toBe("provider-unreachable");
+    await expect(find("one")).rejects.toMatchObject(UNREACHABLE);
+    expect(provider.asked).toHaveLength(1);
+    provider.answers = good;
+    provider.pass(FAILED_PAUSE_MS);
+    expect(await check()).toBeNull();
+    expect(await find("one")).toMatchObject({ type: "public" });
+    expect(provider.asked).toHaveLength(3);
+  });
+
   it("is an outage, tried again after a pause and not before", async () => {
     const provider = fakeProvider(one);
     const good = provider.answers;
@@ -157,6 +189,10 @@ describe("a provider that can't be read", () => {
       "a key set over plain http",
       { issuer: ISSUER, jwks_uri: "http://id.example.test/keys" },
     ],
+    [
+      "a key set on this machine, from a provider that isn't",
+      { issuer: ISSUER, jwks_uri: "http://localhost:9000/keys" },
+    ],
     ["something else", ["hello"]],
     ["null", new Response("null")],
     ["not JSON", new Response("<html>")],
@@ -177,6 +213,34 @@ describe("a provider that can't be read", () => {
     );
   });
 
+  it.each([
+    ["discovery", DISCOVERY_URL],
+    ["key set", KEYS_URL],
+  ])("is misconfigured when its %s is too large", async (_what, url) => {
+    const provider = fakeProvider(one);
+    const good = JSON.stringify(provider.answers[url]);
+    const { find } = setup(provider);
+    provider.answers[url] = new Response(
+      good.padEnd(MAX_DOCUMENT_BYTES + 1, " "),
+    );
+    await expect(find("one")).rejects.toMatchObject(MISCONFIGURED);
+    provider.answers[url] = new Response(good.padEnd(MAX_DOCUMENT_BYTES, " "));
+    provider.pass(FAILED_PAUSE_MS);
+    expect(await find("one")).toMatchObject({ type: "public" });
+  });
+
+  it("is unreachable when it stops halfway through an answer", async () => {
+    const provider = fakeProvider(one);
+    provider.answers[KEYS_URL] = new Response(
+      new ReadableStream({
+        pull: (controller) => controller.error(new Error("aborted")),
+      }),
+    );
+    await expect(setup(provider).find("one")).rejects.toMatchObject(
+      UNREACHABLE,
+    );
+  });
+
   it.each([302, 500])("is unreachable when it answers %i", async (status) => {
     const provider = fakeProvider(one);
     provider.answers[KEYS_URL] = Response.json({ keys: [one.jwk] }, { status });
@@ -188,7 +252,7 @@ describe("a provider that can't be read", () => {
   it("isn't followed to another address, nor waited for without end", async () => {
     const provider = fakeProvider(one);
     const given: (RequestInit | undefined)[] = [];
-    const keys = createProviderKeys(ISSUER, {
+    const { find: keys } = createProviderKeys(ISSUER, {
       now: provider.now,
       fetch: (input, init) => {
         given.push(init);
@@ -201,6 +265,22 @@ describe("a provider that can't be read", () => {
       expect(init).toMatchObject({ redirect: "manual" });
       expect(init?.signal).toBeInstanceOf(AbortSignal);
     }
+  });
+});
+
+it("may have its key set over plain http when it is on this machine", async () => {
+  const issuer = "http://localhost:9000";
+  const provider = fakeProvider(one);
+  const keysUrl = `${issuer}/keys`;
+  provider.answers = {
+    [`${issuer}/.well-known/openid-configuration`]: {
+      issuer,
+      jwks_uri: keysUrl,
+    },
+    [keysUrl]: { keys: [one.jwk] },
+  };
+  expect(await setup(provider, issuer).find("one")).toMatchObject({
+    type: "public",
   });
 });
 

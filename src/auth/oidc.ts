@@ -17,16 +17,25 @@ import { createTokenCheck } from "./access-token.js";
 import { bearerChallenges, bearerToken } from "./bearer.js";
 import { personOf } from "./claim.js";
 import type { OidcAuthConfig } from "./oidc-config.js";
-import { createProviderKeys, type ProviderDeps } from "./provider-keys.js";
+import {
+  createProviderKeys,
+  type ProviderDeps,
+  type ProviderProblem,
+} from "./provider-keys.js";
 import type { HttpAuth } from "./types.js";
 
 /** RFC 9728, section 3.1: this goes between the address's host and its path. */
 const METADATA_PREFIX = "/.well-known/oauth-protected-resource";
 
+export interface OidcAuth extends HttpAuth {
+  /** Reads the provider's keys as a first token would; why it can't, or null. */
+  checkProvider(): Promise<ProviderProblem | null>;
+}
+
 export function createOidcAuth(
   config: OidcAuthConfig,
   deps: ProviderDeps,
-): HttpAuth {
+): OidcAuth {
   const { issuer, publicUrl, audiences, claim, scopes, people } = config;
   const { origin, pathname } = new URL(publicUrl);
   const metadataPath = `${METADATA_PREFIX}${pathname}`;
@@ -37,12 +46,10 @@ export function createOidcAuth(
       scope: scopes.join(" "),
     },
   );
-  const check = createTokenCheck(
-    { issuer, audiences },
-    createProviderKeys(issuer, deps),
-    deps.now,
-  );
+  const keys = createProviderKeys(issuer, deps);
+  const check = createTokenCheck({ issuer, audiences }, keys.find, deps.now);
   return {
+    checkProvider: keys.check,
     authenticator: {
       async authenticate(headers) {
         const sent = bearerToken(headers);
@@ -72,7 +79,8 @@ export function createOidcAuth(
         metadataPath,
         {
           resource: publicUrl,
-          resource_name: "Actual Budget",
+          // Shown to whoever signs in (RFC 9728, section 2).
+          resource_name: "Actual Budget MCP server",
           authorization_servers: [issuer],
           scopes_supported: scopes,
           bearer_methods_supported: ["header"],

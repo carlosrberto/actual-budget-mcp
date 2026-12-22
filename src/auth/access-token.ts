@@ -49,6 +49,7 @@ export type TokenRefusal =
   | "unknown-key"
   | "bad-signature"
   | "wrong-token-type"
+  | "id-token"
   | "wrong-issuer"
   | "wrong-audience"
   | "expired-token"
@@ -83,6 +84,13 @@ export function createTokenCheck(
       });
       if (!isAccessTokenType(protectedHeader.typ)) {
         return { kind: "refused", code: "wrong-token-type" };
+      }
+      // The hash of a sign-in's code, which only an ID token has (OpenID
+      // Connect Core 1.0, section 3.3.2.11). `at_hash` and `nonce` don't
+      // tell: Dex 2.46.1 has both in its access tokens too
+      // (server/tokens/issuer.go, `SignAccessToken`). See decision 0016.
+      if (payload.c_hash !== undefined) {
+        return { kind: "refused", code: "id-token" };
       }
       const latest = at.getTime() / 1000 + CLOCK_SKEW_SECONDS;
       if (payload.iat !== undefined && payload.iat > latest) {

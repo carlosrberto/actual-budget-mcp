@@ -51,10 +51,10 @@ export interface FakeProvider {
   ): Promise<string>;
 }
 
-/** Answers `value` as JSON; a Response as it is; an Error as a failed request. */
+/** Answers `value` as JSON; a Response as it is, so only once; an Error as a failed request. */
 function answer(value: unknown): Response {
   if (value instanceof Error) throw value;
-  if (value instanceof Response) return value.clone();
+  if (value instanceof Response) return value;
   return Response.json(value ?? null, {
     status: value === undefined ? 404 : 200,
   });

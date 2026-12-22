@@ -11,7 +11,9 @@
 //   token can be checked: an outage, never a pass.
 // - A token that names a key we don't have may mean a rotation, so they
 //   are read again. Anyone can send such a token, so not more often than
-//   REREAD_PAUSE_MS; requests at the same time share one reading.
+//   REREAD_PAUSE_MS; requests at the same time share one reading. In
+//   between we can't tell a new key from a made-up one, and say so: a
+//   client told that its token is bad would throw away a good one.
 // - A reading that fails is tried again after FAILED_PAUSE_MS, however
 //   many ask meanwhile. It leaves the keys we have in use.
 //
@@ -27,6 +29,7 @@ import {
   type JSONWebKeySet,
   type JWTVerifyGetKey,
 } from "jose";
+import { limitedText, TooLargeError } from "./limited-text.js";
 import { secureUrl } from "./secure-url.js";
 
 export const MAX_AGE_MS = 10 * 60_000;
@@ -34,12 +37,16 @@ export const REREAD_PAUSE_MS = 30_000;
 export const FAILED_PAUSE_MS = 5000;
 /** For each of the two documents. */
 const FETCH_TIMEOUT_MS = 5000;
+/** For each too: far more than any provider's, and little to hold. */
+export const MAX_DOCUMENT_BYTES = 1024 * 1024;
 
 export type ProviderProblem =
   /** No answer, or not a 200. */
   | "provider-unreachable"
   /** It answered something else than the documents of this issuer. */
-  | "provider-misconfigured";
+  | "provider-misconfigured"
+  /** A key we don't have, too soon after a reading to look for it again. */
+  | "key-not-known-yet";
 
 /** The provider's keys can't be had now; says nothing of the token. */
 export class ProviderError extends Error {
@@ -54,15 +61,21 @@ export interface ProviderDeps {
   readonly now: () => Date;
 }
 
-/**
- * Finds the key a token says it was signed with. Rejects with a
- * ProviderError when the keys can't be had, and with one of jose's errors
- * when they can and none fits.
- */
+export interface ProviderKeys {
+  /**
+   * Finds the key a token says it was signed with. Rejects with a
+   * ProviderError when the keys can't be had, and with one of jose's
+   * errors when they can and none fits.
+   */
+  readonly find: JWTVerifyGetKey;
+  /** Has the keys, reading them if need be; why it can't, or null. */
+  readonly check: () => Promise<ProviderProblem | null>;
+}
+
 export function createProviderKeys(
   issuer: string,
   deps: ProviderDeps,
-): JWTVerifyGetKey {
+): ProviderKeys {
   let held: { readonly find: JWTVerifyGetKey; readonly at: number } | null =
     null;
   let last: { readonly at: number; readonly failure: ProviderError | null } = {
@@ -105,23 +118,32 @@ export function createProviderKeys(
     return true;
   };
 
-  return async (header, token) => {
+  const check = async () => {
     if (current() === null) await readAgain();
-    const find = current();
-    if (find === null) {
+    if (current() !== null) return null;
+    return last.failure?.code ?? "provider-unreachable";
+  };
+
+  const find: JWTVerifyGetKey = async (header, token) => {
+    const justRead = current() === null && (await readAgain());
+    const known = current();
+    if (known === null) {
       throw last.failure ?? new ProviderError("provider-unreachable");
     }
     try {
-      return await find(header, token);
+      return await known(header, token);
     } catch (thrown) {
       if (!(thrown instanceof errors.JWKSNoMatchingKey)) throw thrown;
+      if (justRead) throw thrown;
       const read = await readAgain();
       // The key may be one we failed to hear of.
       if (last.failure !== null) throw last.failure;
-      if (!read) throw thrown;
-      return (current() ?? find)(header, token);
+      if (!read) throw new ProviderError("key-not-known-yet");
+      return (current() ?? known)(header, token);
     }
   };
+
+  return { find, check };
 }
 
 async function readKeys(
@@ -136,13 +158,23 @@ async function readKeys(
   if (
     named !== issuer ||
     typeof keysUrl !== "string" ||
-    secureUrl(keysUrl) === null
+    !mayHoldKeysOf(issuer, keysUrl)
   ) {
     throw new ProviderError("provider-misconfigured");
   }
   const keys = await readJson(keysUrl, fetch);
   // Throws when it isn't a key set.
   return createLocalJWKSet(keys as unknown as JSONWebKeySet);
+}
+
+/**
+ * Plain http, which is only ever to this machine, only for a provider
+ * that is on it too: another's document mustn't aim a request at us.
+ */
+function mayHoldKeysOf(issuer: string, keysUrl: string): boolean {
+  const url = secureUrl(keysUrl);
+  if (url === null) return false;
+  return url.protocol === "https:" || issuer.startsWith("http:");
 }
 
 async function readJson(
@@ -155,12 +187,21 @@ async function readJson(
       headers: { Accept: "application/json" },
       // The address was checked; where it redirects to wasn't.
       redirect: "manual",
+      // Of the body too, not only of its first byte.
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    text = await response.text();
-    if (response.status !== 200) throw new Error("not a 200");
-  } catch {
-    throw new ProviderError("provider-unreachable");
+    if (response.status !== 200) {
+      // Not waited for, whatever becomes of it: nothing more is read.
+      response.body?.cancel().catch(() => undefined);
+      throw new ProviderError("provider-unreachable");
+    }
+    text = await limitedText(response, MAX_DOCUMENT_BYTES);
+  } catch (thrown) {
+    throw new ProviderError(
+      thrown instanceof TooLargeError
+        ? "provider-misconfigured"
+        : "provider-unreachable",
+    );
   }
   let value: unknown;
   try {
