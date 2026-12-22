@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bearerToken } from "./bearer.js";
+import { bearerChallenges, bearerToken } from "./bearer.js";
 
 describe("bearerToken", () => {
   it.each([["Bearer abc_-.~+/12=="], ["bearer abc_-.~+/12=="]])(
@@ -32,6 +32,16 @@ describe("bearerToken", () => {
   it("never picks between two headers, even equal ones", () => {
     expect(bearerToken({ authorization: ["Bearer a", "Bearer a"] })).toEqual({
       kind: "malformed",
+    });
+  });
+});
+
+describe("bearerChallenges", () => {
+  it("names an error only when there was a token, and what the mode adds in both", () => {
+    expect(bearerChallenges("It is wrong", { scope: "a b" })).toEqual({
+      noToken: 'Bearer realm="actual-budget-mcp", scope="a b"',
+      badToken:
+        'Bearer realm="actual-budget-mcp", error="invalid_token", error_description="It is wrong", scope="a b"',
     });
   });
 });

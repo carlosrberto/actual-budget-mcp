@@ -12,13 +12,14 @@
 //   such a file through.
 
 import { timingSafeEqual } from "node:crypto";
-import {
-  bearerToken,
-  CHALLENGE_BAD_TOKEN,
-  CHALLENGE_NO_TOKEN,
-} from "./bearer.js";
+import { bearerChallenges, bearerToken } from "./bearer.js";
 import { hashToken, isToken, type TokenEntry } from "./tokens-file.js";
 import type { Authentication, Authenticator } from "./types.js";
+
+/** This mode's challenges name no way to sign in: there is none. */
+export const CHALLENGES = bearerChallenges(
+  "The access token is malformed, unknown or revoked",
+);
 
 /** Every entry the presented token matches; the file's own check allows one at most. */
 export function entriesFor(
@@ -34,7 +35,7 @@ export function entriesFor(
 const refused = (code: string): Authentication => ({
   kind: "refused",
   code,
-  challenge: code === "no-token" ? CHALLENGE_NO_TOKEN : CHALLENGE_BAD_TOKEN,
+  challenge: code === "no-token" ? CHALLENGES.noToken : CHALLENGES.badToken,
 });
 
 /** `readEntries` gives the tokens file's entries as they are now, or rejects. */

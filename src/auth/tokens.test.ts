@@ -2,8 +2,7 @@
 // a refusal, and a file that can't be used is an outage, not a refusal.
 
 import { describe, expect, it } from "vitest";
-import { CHALLENGE_BAD_TOKEN, CHALLENGE_NO_TOKEN } from "./bearer.js";
-import { createTokenAuthenticator } from "./tokens.js";
+import { CHALLENGES, createTokenAuthenticator } from "./tokens.js";
 import { hashToken, newToken, type TokenEntry } from "./tokens-file.js";
 
 const tokenA = newToken();
@@ -47,7 +46,7 @@ describe("the tokens mode", () => {
     expect(await ask(`Bearer ${tokenB}`)).toEqual({
       kind: "refused",
       code: "unknown-token",
-      challenge: CHALLENGE_BAD_TOKEN,
+      challenge: CHALLENGES.badToken,
     });
   });
 
@@ -71,9 +70,9 @@ describe("the tokens mode", () => {
     expect(await ask()).toEqual({
       kind: "refused",
       code: "no-token",
-      challenge: CHALLENGE_NO_TOKEN,
+      challenge: CHALLENGES.noToken,
     });
-    expect(CHALLENGE_NO_TOKEN).not.toContain("error");
+    expect(CHALLENGES.noToken).not.toContain("error");
     expect(reads()).toBe(0);
   });
 
@@ -82,7 +81,7 @@ describe("the tokens mode", () => {
     const malformed = {
       kind: "refused",
       code: "malformed-token",
-      challenge: CHALLENGE_BAD_TOKEN,
+      challenge: CHALLENGES.badToken,
     };
     expect(await ask(tokenA)).toEqual(malformed);
     expect(await ask("Bearer nonsense")).toEqual(malformed);

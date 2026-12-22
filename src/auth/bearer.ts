@@ -31,8 +31,27 @@ export function bearerToken(headers: RequestHeaders): BearerToken {
 
 const REALM = "actual-budget-mcp";
 
-/** For a request with no token: no error code (RFC 6750, section 3.1). */
-export const CHALLENGE_NO_TOKEN = `Bearer realm="${REALM}"`;
+/** What a mode adds to its challenges: names and values with no `"` or `\`. */
+export type ChallengeParameters = Readonly<Record<string, string>>;
 
-/** For a token that was not accepted; the same whatever the reason. */
-export const CHALLENGE_BAD_TOKEN = `Bearer realm="${REALM}", error="invalid_token", error_description="The access token is malformed, unknown or revoked"`;
+export interface Challenges {
+  /** For a request with no token: no error code (RFC 6750, section 3.1). */
+  readonly noToken: string;
+  /** For a token that was not accepted; the same whatever the reason. */
+  readonly badToken: string;
+}
+
+/** A mode's two challenges; `why` says what a bad token may be, to its holder. */
+export function bearerChallenges(
+  why: string,
+  parameters: ChallengeParameters = {},
+): Challenges {
+  const challenge = (more: ChallengeParameters) =>
+    `Bearer ${Object.entries({ realm: REALM, ...more, ...parameters })
+      .map(([name, value]) => `${name}="${value}"`)
+      .join(", ")}`;
+  return {
+    noToken: challenge({}),
+    badToken: challenge({ error: "invalid_token", error_description: why }),
+  };
+}
