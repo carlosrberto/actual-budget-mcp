@@ -26,7 +26,7 @@ themselves.
 - `enrollment-command.ts`: `new-key` prints a sealing key, alone on stdout
   ([decision 0021](../../docs/decisions/0021-keys-at-rest-are-sealed.md));
   `backup <path>` copies the database to a new file while a server may be
-  using it.
+  using it, and never into the sealing key's folder.
 - `enrollment.ts` wires them to the environment and the terminal.
 
 Knows nothing of who is enrolled, and never opens a sealed key.

@@ -17,6 +17,7 @@ async function run(args: string[], more: Partial<EnrollmentCommandDeps> = {}) {
   const code = await runEnrollmentCommand(args, {
     newKey: () => "a-new-key",
     databasePath: "/data/people.sqlite",
+    isBesideKey: (path) => path.startsWith("/keys/"),
     backup: async (from, to) => {
       backups.push([from, to]);
     },
@@ -45,6 +46,13 @@ describe("enrollment backup", () => {
     const { code, out, backups } = await run(["backup", "copy.sqlite"]);
     expect({ code, out }).toEqual({ code: 0, out: "" });
     expect(backups).toEqual([["/data/people.sqlite", "copy.sqlite"]]);
+  });
+
+  it("isn't made in the sealing key's folder", async () => {
+    const answer = await run(["backup", "/keys/copy.sqlite"]);
+    expect(answer).toMatchObject({ code: 1, out: "", backups: [] });
+    expect(answer.err).toContain("in the sealing key's folder");
+    expect(answer.err).not.toContain("/keys/");
   });
 
   it("needs the variable", async () => {

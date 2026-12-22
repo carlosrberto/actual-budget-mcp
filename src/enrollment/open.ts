@@ -15,7 +15,7 @@ import type { RandomBytes } from "./key-file.js";
 import { enrolledList } from "./list.js";
 import { createPeople, type People } from "./people.js";
 import { DatabaseError, type DatabaseProblem } from "./problems.js";
-import { createSealer, type Sealer } from "./seal.js";
+import type { Sealer } from "./seal.js";
 import { ENROLL_ENV } from "./variables.js";
 
 export interface Enrolled {
@@ -59,7 +59,7 @@ export function openEnrolled(
     );
   }
   try {
-    const sealer = createSealer(config.sealingKeys, random);
+    const sealer = config.sealerWith(random);
     const people = createPeople({ database, sealer, now });
     refuseUnknownKeys(people, sealer);
     sealAgain(people, log);

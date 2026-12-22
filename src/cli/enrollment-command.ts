@@ -13,6 +13,8 @@ export interface EnrollmentCommandDeps {
   readonly newKey: () => string;
   /** The database's path, when the environment names one. */
   readonly databasePath: string | undefined;
+  /** Whether a path is in the folder of the sealing key's file. */
+  readonly isBesideKey: (path: string) => boolean;
   readonly backup: (from: string, to: string) => Promise<void>;
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
@@ -55,6 +57,11 @@ export async function runEnrollmentCommand(
   if (deps.databasePath === undefined) {
     return failed(
       `${ENROLL_ENV.database} is not set: set it to the database's path, as the server has it.`,
+    );
+  }
+  if (deps.isBesideKey(path)) {
+    return failed(
+      "That is in the sealing key's folder, where one copy would take both; nothing was written. Name a path somewhere else.",
     );
   }
   try {

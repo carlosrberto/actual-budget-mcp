@@ -4,20 +4,15 @@
 // the claim that says who someone is, and this server's address (decision
 // 0026).
 
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-} from "node:path";
+import { dirname, resolve } from "node:path";
 import { serverUrlProblem } from "../actual/connection.js";
 import { type ClaimPath, claimPath } from "../auth/claim.js";
 import { isScope, type OidcAuthConfig } from "../auth/oidc-config.js";
 import { ConfigError, type Env } from "../variables.js";
 import { type Detail, DetailsError, detailsFrom } from "./details.js";
-import { KeyFileError, type SealingKey, sealingKeysFrom } from "./key-file.js";
+import { KeyFileError, type RandomBytes, sealingKeysFrom } from "./key-file.js";
+import { inRealFolder, isInside, type RealPath } from "./place.js";
+import { createSealer, type Sealer } from "./seal.js";
 import { ENROLL_ENV, ENROLL_VARIABLES } from "./variables.js";
 
 /** Who may do what, by the values of one claim (decision 0023). */
@@ -29,8 +24,8 @@ export interface RuleConfig {
 
 export interface EnrollConfig {
   readonly databasePath: string;
-  /** The first seals; all open. */
-  readonly sealingKeys: readonly [SealingKey, ...SealingKey[]];
+  /** With the keys of the key file, which nothing else here has. */
+  readonly sealerWith: (random: RandomBytes) => Sealer;
   /** The Actual server of everyone who enrolls. */
   readonly serverUrl: string;
   readonly client: {
@@ -52,8 +47,7 @@ export interface EnrollContext {
     readonly path: string;
     readonly text: string;
   };
-  /** A path with every link followed; throws when nothing is there. */
-  readonly realPath: (path: string) => string;
+  readonly realPath: RealPath;
 }
 
 const DEFAULT_SCOPES = "openid profile email";
@@ -83,7 +77,7 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
   const secret = clientSecretFrom(context);
   return {
     databasePath,
-    sealingKeys: sealingKeysOf(context, databasePath),
+    sealerWith: sealerOf(context, databasePath),
     serverUrl: serverUrlFrom(env),
     client: {
       id: clientIdFrom(env, auth),
@@ -110,7 +104,7 @@ function required(env: Env, name: string): string {
 function databasePathFrom({ env, realPath }: EnrollContext): string {
   const path = resolve(required(env, ENROLL_ENV.database));
   try {
-    return join(realPath(dirname(path)), basename(path));
+    return inRealFolder(path, realPath);
   } catch {
     throw wrong(
       ENROLL_ENV.database,
@@ -119,22 +113,17 @@ function databasePathFrom({ env, realPath }: EnrollContext): string {
   }
 }
 
-const isInside = (path: string, folder: string) => {
-  const way = relative(folder, path);
-  return way !== "" && !way.startsWith("..") && !isAbsolute(way);
-};
-
-function sealingKeysOf(
+function sealerOf(
   { env, readFileOf, realPath }: EnrollContext,
   databasePath: string,
-): EnrollConfig["sealingKeys"] {
+): EnrollConfig["sealerWith"] {
   const name = ENROLL_ENV.keyFile;
   required(env, name);
   const { path, text } = readFileOf(name);
   // By its real place and by its name: a link in the database's folder
   // would do no harm, but isn't what anyone wants there.
   const folder = dirname(databasePath);
-  const named = join(realPath(dirname(path)), basename(path));
+  const named = inRealFolder(path, realPath);
   if (isInside(realPath(path), folder) || isInside(named, folder)) {
     throw wrong(
       name,
@@ -142,7 +131,8 @@ function sealingKeysOf(
     );
   }
   try {
-    return sealingKeysFrom(text);
+    const keys = sealingKeysFrom(text);
+    return (random) => createSealer(keys, random);
   } catch (thrown) {
     if (thrown instanceof KeyFileError) throw wrong(name, thrown.message);
     throw thrown;

@@ -2,10 +2,12 @@
 // missing, empty or malformed refuses to start, as does the page with a
 // mode or a transport that can't have it.
 
+import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { OIDC_ENV } from "../auth/oidc-mode.js";
 import { TOKENS_ENV } from "../auth/tokens-mode.js";
 import { ConfigError, ENV, serverConfigFromEnv } from "../config.js";
+import { sealingKeysFrom } from "./key-file.js";
 import { ENROLL_ENV } from "./variables.js";
 
 const KEY_LINE = Buffer.alloc(32, 7).toString("base64url");
@@ -96,7 +98,7 @@ describe("the page's settings", () => {
   it("are read, with what can be left out by default", () => {
     expect(enrollmentOf()).toEqual({
       databasePath: "/data/people.sqlite",
-      sealingKeys: [{ id: expect.any(String), bytes: Buffer.alloc(32, 7) }],
+      sealerWith: expect.any(Function),
       serverUrl: "https://actual.example.test",
       client: { id: "the-page" },
       scopes: ["openid", "profile", "email"],
@@ -107,6 +109,12 @@ describe("the page's settings", () => {
       },
       details: [],
     });
+  });
+
+  it("give a sealer with the key file's keys, and not the keys", () => {
+    const config = enrollmentOf();
+    const [key] = sealingKeysFrom(Buffer.alloc(32, 7).toString("base64url"));
+    expect(config?.sealerWith(randomBytes).currentKeyId).toBe(key.id);
   });
 
   it("are read as given", () => {

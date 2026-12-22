@@ -312,7 +312,7 @@ export function itEnrollsPeople(
 
     it("no secret is in the log, the database or its backup", async () => {
       const { files, server, env, pageUrl } = running();
-      const backup = join(dirname(files.keyPath), "copy.sqlite");
+      const backup = join(dirname(files.databasePath), "copy.sqlite");
       await promisify(execFile)(
         process.execPath,
         [serverEntry, "enrollment", "backup", backup],

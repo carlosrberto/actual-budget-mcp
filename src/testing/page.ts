@@ -111,7 +111,7 @@ export function pageTests() {
     const page = startPage(
       {
         databasePath: "",
-        sealingKeys: sealingKeysFrom(Buffer.alloc(32, 1).toString("base64url")),
+        sealerWith: () => sealer,
         serverUrl: SERVER,
         client: PAGE_CLIENT,
         scopes: ["openid"],
