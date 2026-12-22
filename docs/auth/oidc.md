@@ -65,6 +65,19 @@ flow, PKCE, and the redirect address on the client's page
   them can use the tokens it receives to read budgets here. So don't use
   one that a provider puts in every token (such as Keycloak's `account`),
   and make a client for this server alone if its ID is the audience.
+- **With a client's ID as the audience, that client's ID tokens can open a
+  budget too.** An ID token tells the client who signed in, and is for the
+  client's ID; if that is this server's audience, it is for this server as
+  well. ID tokens are handled with less care: a client may send an old one
+  back to the provider in the address of its sign-in page
+  (`id_token_hint`, which
+  [ChatGPT may do](https://developers.openai.com/plugins/build/auth.md)),
+  and addresses end up in browser histories and logs. This server refuses
+  the ID token of a sign-in when it can tell (it has a `c_hash`), but not
+  one from a refresh, which in Dex looks just like an access token. So
+  **prefer a provider that can put this server's address in `aud`**: then
+  no ID token is for this server. If yours can't, use that client for
+  nothing else, and make its tokens short-lived.
 - **A short life for access tokens:** minutes, not days. One already given
   works until it expires, even after its person signs out or is removed at
   the provider. Dex's last 24 hours unless its `expiry.idTokens` says
@@ -81,8 +94,8 @@ names another claim, if you must:
 | --- | --- | --- |
 | `sub` (the default) | nearly always | it may look like noise: some providers that pass people on from another one (brokers) encode where they came from in it. Copy it as it is; this server never decodes it |
 | `/federated_claims/user_id` | a broker that also gives the id as it was at the source; Dex does, with the scope `federated:id` | it is unique only within that source. With several behind one provider, two people can have the same one: use `sub` |
-| `email` | you know people's addresses and not their ids | it counts only if the token also says `email_verified: true`. If an address passes to someone else, so does the budget |
-| `groups` | the people of a group share one budget | any value of the list can match; someone whose groups match two entries is refused |
+| `email` | you know people's addresses and not their ids | it counts only if the token says `email_verified: true` next to it, also when it is inside another claim. An address in a claim of any other name isn't checked so. If an address passes to someone else, so does the budget |
+| `groups` | the people of a group share one budget | **everyone in the group is one person here,** with one Actual key, and the log can't say which of them asked. Whoever manages the group at the provider grants the budget: adding someone is enough, with no change here. Any value of the list can match; someone whose groups match two entries is refused |
 
 A name that starts with `/` is a path into the token
 ([JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901)); any other is the
@@ -161,6 +174,16 @@ sign in. To see that it does, this should print the provider's address:
 curl -s https://mcp.example.com/.well-known/oauth-protected-resource/mcp
 ```
 
+**If the address has more before `/mcp`,** as in
+`https://example.com/budget/mcp`, the proxy treats the two paths
+differently, because this server answers MCP only at `/mcp`, and the
+metadata where the address says:
+
+| a request for | goes to this server as |
+| --- | --- |
+| `/budget/mcp` | `/mcp`: without the prefix |
+| `/.well-known/oauth-protected-resource/budget/mcp` | the same, unchanged |
+
 **7. Each person connects their client,** with the server's address, and
 signs in as themselves.
 
@@ -197,7 +220,8 @@ sequenceDiagram
 - **The token is checked here,** with the provider's public keys. The
   provider isn't asked about each request: the keys are kept for up to 10
   minutes, and read again when a token names one that isn't among them
-  (every 30 seconds at most).
+  (every 30 seconds at most; until it may look again, the answer to such a
+  token is a `503`, as the key may be new).
 - **Then it is taken off the request.** No tool and no worker sees it, and
   it is never sent to Actual, which gets that person's own
   [API key](../actual-key.md).
@@ -206,7 +230,9 @@ sequenceDiagram
   worker, their budget.
 - **If the provider is down,** people go on until the keys are 10 minutes
   old, or their token expires. Then everyone gets a `503` until it is
-  back. The server starts without it.
+  back. The server starts without it, and says so: as it starts it tries
+  to read the keys, and logs a warning (`"event":"start"`, with one of the
+  `provider-` codes below) if it can't. A mistyped issuer shows there.
 
 Why it is built this way:
 [decision 0016](../decisions/0016-oidc-a-resource-server.md).
@@ -226,13 +252,15 @@ The server's log has a line for each request it refused:
 | 401 | `token-not-valid-yet` | the provider's clock is over 30 seconds ahead of this one's |
 | 401 | `algorithm-not-allowed` | signed with a shared secret (`HS256`) or not at all: choose RS256 or ES256 in the provider |
 | 401 | `wrong-token-type` | a JWT of another kind, by its own header |
+| 401 | `id-token` | the client sent its ID token instead of the access token |
 | 401 | `unknown-key`, `bad-signature` | not signed with a key the provider publishes |
 | 403 | `unknown-identity` | a good token of someone who isn't listed: check `oidcIdentity`, and restart after changing it |
 | 403 | `claim-missing` | the token has no such claim, or it isn't text: check `ACTUAL_OIDC_CLAIM`, and whether the provider needs a scope to give it (`ACTUAL_OIDC_SCOPES`) |
 | 403 | `email-not-verified` | the claim is `email`, and the token doesn't say it is verified |
 | 403 | `ambiguous-identity` | the claim's list matches two people |
 | 503 | `provider-unreachable` | the provider didn't answer this server, or not with a `200` within a few seconds |
-| 503 | `provider-misconfigured` | its discovery document names another issuer, or has no key set over HTTPS: compare `ACTUAL_OIDC_ISSUER` with the document's `issuer` |
+| 503 | `key-not-known-yet` | the token names a key this server doesn't have, and it looked less than 30 seconds ago: normal just after the provider changes its keys |
+| 503 | `provider-misconfigured` | its discovery document names another issuer, has no key set over HTTPS, or is over 1 MiB: compare `ACTUAL_OIDC_ISSUER` with the document's `issuer` |
 
 `host-not-allowed` and `origin-not-allowed` are as
 [in the other mode](../clients/claude.md#when-it-doesnt-connect).

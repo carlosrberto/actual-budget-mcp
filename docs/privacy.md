@@ -26,7 +26,14 @@ budget, but it does show it to an AI provider.
 | whoever runs the provider you sign in at, or has your account there | your budget, through this server: they can sign in as you |
 | whoever has your Actual key | that budget, and they can change it, until the key is revoked |
 | whoever runs an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
-| the others on the same server | nothing of yours: [how that is kept](how-it-works.md#who-holds-which-secret) |
+| the others on the same server | nothing of yours: [how that is kept](how-it-works.md#who-holds-which-secret). But where a budget is given to a group (below), everyone in it reads that budget |
+
+**A budget given to a group.** Whoever runs the server can have it know
+people by a [group](auth/oidc.md#set-it-up) at the provider they sign in
+at. Everyone in the group is then one person to the server: they read the
+same budget, with the same Actual key, and the log names the group's entry,
+not who asked. Whoever can add people to the group can give them the
+budget.
 
 What each provider keeps is in its own terms, which change. The notes
 below were read on 2026-12-22, and link to where.
