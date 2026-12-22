@@ -65,6 +65,13 @@ export function today(): string {
 /** A `lastUploaded` date far past Actual's upload frequency (7 days). */
 export const LONG_AGO = "2001-01-01";
 
+/**
+ * What `init` answers: the library's own message handlers. Not
+ * `api.internal`, which plain Node reads once, as null, when it imports
+ * the library (a CommonJS module).
+ */
+type Library = Awaited<ReturnType<typeof api.init>>;
+
 type Ids = Omit<SeededBudget, "syncId" | "cloudFileId">;
 
 const ALL_TIME = ["1900-01-01", "2999-12-31"] as const;
@@ -87,7 +94,7 @@ export async function seedBudgets(
     for (const budget of budgets) {
       let ids: Ids | undefined;
       await api.runImport(budget.name, async () => {
-        ids = await fill(budget);
+        ids = await fill(budget, actual);
       });
       if (!ids) throw new Error("unreachable");
       // The imported budget is loaded, with syncing on. Keep the
@@ -118,6 +125,7 @@ export async function seedBudgets(
         budget.transactions.filter((row) => row.afterUpload),
         ids,
       );
+      await addBudgeted(budget, ids);
       if (budget.renamedAfterUpload !== undefined) {
         await actual.send("save-prefs", {
           budgetName: budget.renamedAfterUpload,
@@ -154,7 +162,7 @@ export async function seedBudgets(
   }
 }
 
-async function fill(budget: SeedBudget): Promise<Ids> {
+async function fill(budget: SeedBudget, actual: Library): Promise<Ids> {
   // Start from a budget with no expense categories, so every category
   // in it is one the seed declares.
   const groups = await api.getCategoryGroups();
@@ -171,14 +179,14 @@ async function fill(budget: SeedBudget): Promise<Ids> {
       : await api.createCategoryGroup({
           name: group.name,
           is_income: false,
-          hidden: false,
+          hidden: group.hidden === true,
         });
     for (const category of group.categories) {
       categoryIds[category.key] = await api.createCategory({
         name: category.name,
         group_id: groupId,
-        is_income: group.income === true,
-        hidden: false,
+        is_income: group.income === true || category.isIncome === true,
+        hidden: category.hidden === true,
       });
     }
   }
@@ -207,15 +215,17 @@ async function fill(budget: SeedBudget): Promise<Ids> {
   }
 
   const ids = { accountIds, categoryIds, payeeIds: {} };
-  await addRows(
-    budget.transactions.filter((row) => !row.afterUpload && !row.afterClose),
-    ids,
-  );
+  if (budget.inBulk) {
+    await addInBulk(budget.transactions, ids);
+  } else {
+    await addRows(
+      budget.transactions.filter((row) => !row.afterUpload && !row.afterClose),
+      ids,
+    );
+  }
 
   for (const schedule of budget.dueSchedules ?? []) {
-    const payee =
-      (await api.getPayees()).find((p) => p.name === schedule.payee)?.id ??
-      (await api.createPayee({ name: schedule.payee }));
+    const payee = await payeeNamed(schedule.payee);
     await api.createSchedule({
       name: schedule.name,
       posts_transaction: true,
@@ -230,10 +240,14 @@ async function fill(budget: SeedBudget): Promise<Ids> {
   for (const [id, value] of Object.entries(budget.prefs ?? {})) {
     // The seed's ids are Actual's own pref ids, which the library types
     // as a union of literals; the e2e tests read each one back.
-    await api.internal?.send("preferences/save", { id: id as never, value });
+    await actual.send("preferences/save", { id: id as never, value });
   }
 
+  await addSchedules(budget, ids, actual);
+
   for (const account of budget.accounts) {
+    if (account.deleteAtEnd)
+      await api.deleteAccount(lookup(accountIds, account.key, "account"));
     if (account.closeAtEnd)
       await api.closeAccount(lookup(accountIds, account.key, "account"));
   }
@@ -266,6 +280,18 @@ async function addRows(
         runTransfers: row.transferTo !== undefined,
       },
     );
+    if (row.arrivesOn !== undefined && row.transferTo !== undefined) {
+      const otherId = lookup(ids.accountIds, row.transferTo, "account");
+      const arrived = (
+        await api.getTransactions(otherId, row.date, row.date)
+      ).filter((t) => t.amount === -row.amount && t.transfer_id);
+      if (arrived.length !== 1 || !arrived[0]) {
+        throw new Error(`Can't find the transfer's other side on ${row.date}`);
+      }
+      // Actual keeps the two sides' amounts and notes the same, but not
+      // their dates (`updateTransfer`).
+      await api.updateTransaction(arrived[0].id, { date: row.arrivesOn });
+    }
     if (row.reconciled) {
       const added = (
         await api.getTransactions(accountId, row.date, row.date)
@@ -277,6 +303,97 @@ async function addRows(
     }
   }
   Object.assign(ids, { payeeIds: await namedPayees() });
+}
+
+/** Rows with no transfer or anything else done after they are added. */
+async function addInBulk(
+  rows: readonly SeedTransaction[],
+  ids: Ids,
+): Promise<void> {
+  const noTransfers = () => {
+    throw new Error("A budget added in bulk can't have transfers");
+  };
+  for (const [account, members] of Map.groupBy(rows, (row) => row.account)) {
+    await api.addTransactions(
+      lookup(ids.accountIds, account, "account"),
+      members.map((row) => toImport(row, ids.categoryIds, noTransfers)),
+    );
+  }
+}
+
+async function payeeNamed(name: string): Promise<string> {
+  const payees = await api.getPayees();
+  return (
+    payees.find((payee) => payee.name === name)?.id ??
+    (await api.createPayee({ name }))
+  );
+}
+
+/**
+ * Schedules, and the rows that pay them. A completed one is made, then
+ * completed, as in the app.
+ */
+async function addSchedules(
+  budget: SeedBudget,
+  ids: Ids,
+  actual: Library,
+): Promise<void> {
+  const made = new Map<string, string>();
+  for (const schedule of budget.schedules ?? []) {
+    const { name, amount, amountOp, date } = schedule;
+    const other =
+      schedule.transferTo === undefined
+        ? undefined
+        : lookup(ids.accountIds, schedule.transferTo, "account");
+    const payee =
+      other === undefined
+        ? await payeeNamed(schedule.payee ?? "")
+        : (await api.getPayees()).find((p) => p.transfer_acct === other)?.id;
+    if (payee === undefined) throw new Error(`No payee for "${name}"`);
+    const id = await api.createSchedule({
+      name,
+      posts_transaction: false,
+      payee,
+      account: lookup(ids.accountIds, schedule.account, "account"),
+      amount,
+      amountOp,
+      date,
+    });
+    made.set(name, id);
+    if (schedule.completed) {
+      // `api.updateSchedule` refuses this field; the app uses this.
+      await actual.send("schedule/update", {
+        schedule: { id, completed: true },
+      });
+    }
+  }
+  for (const row of budget.transactions) {
+    if (row.schedule === undefined) continue;
+    const id = made.get(row.schedule);
+    if (id === undefined) throw new Error(`No schedule "${row.schedule}"`);
+    const accountId = lookup(ids.accountIds, row.account, "account");
+    const [paid] = await api.getTransactions(accountId, row.date, row.date);
+    if (paid === undefined) throw new Error("No row to link to its schedule");
+    // `schedule` is a field of the app's rows its API types leave out.
+    await api.updateTransaction(paid.id, { schedule: id } as object);
+  }
+}
+
+/**
+ * The budget page's own amounts. After the import, as a change synced
+ * like any other: only then does the budget have its months.
+ */
+async function addBudgeted(budget: SeedBudget, ids: Ids): Promise<void> {
+  const category = (key: string) => lookup(ids.categoryIds, key, "category");
+  for (const { month, category: key, amount } of budget.budgeted ?? []) {
+    await api.setBudgetAmount(month, category(key), amount);
+  }
+  for (const { month, category: key } of budget.rollsOver ?? []) {
+    await api.setBudgetCarryover(month, category(key), true);
+  }
+  for (const { month, amount } of budget.held ?? []) {
+    await api.holdBudgetForNextMonth(month, amount);
+  }
 }
 
 async function namedPayees(): Promise<Record<string, string>> {
@@ -309,7 +426,9 @@ function toImport(
       ? {
           subtransactions: row.splits.map((split) => ({
             amount: split.amount,
-            category: lookup(categoryIds, split.category, "category"),
+            ...(split.category !== undefined
+              ? { category: lookup(categoryIds, split.category, "category") }
+              : {}),
             ...(split.notes !== undefined ? { notes: split.notes } : {}),
           })),
         }

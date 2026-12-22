@@ -1,5 +1,5 @@
 // Vitest global setup for the end-to-end project: starts a real Actual
-// server, seeds two people's budgets, makes one API key per person
+// server, seeds each person's budget, makes one API key per person
 // scoped to that person's budget, and hands the test files what they
 // need through `provide`. Runs in Vitest's main process, never in a test
 // file's process.
@@ -23,6 +23,9 @@ import { startHoldProxy } from "./harness/hold-proxy.js";
 import { seedBudgets } from "./seed/apply.js";
 import { ANA, BEN } from "./seed/budgets.js";
 import type { SeededBudget } from "./seed/model.js";
+import { USER_C } from "./seed/user-c.js";
+import { USER_D } from "./seed/user-d.js";
+import { USER_E } from "./seed/user-e.js";
 
 export interface SeededPerson {
   readonly syncId: string;
@@ -42,6 +45,10 @@ export interface E2eContext {
   readonly containerId: string;
   readonly ana: SeededPerson;
   readonly ben: SeededPerson;
+  /** What each of these budgets is for: test/seed/user-*.ts. */
+  readonly userC: SeededPerson;
+  readonly userD: SeededPerson;
+  readonly userE: SeededPerson;
 }
 
 declare module "vitest" {
@@ -121,10 +128,15 @@ export default async function setup(
     const password = randomBytes(24).toString("base64url");
     const benEncryption = randomBytes(24).toString("base64url");
     await bootstrap(server.url, password);
-    const [ana, ben] = await seedBudgets(server.url, password, [ANA, BEN], {
-      [BEN.name]: benEncryption,
-    });
-    if (!ana || !ben) throw new Error("The seed did not return both budgets");
+    const [ana, ben, userC, userD, userE] = await seedBudgets(
+      server.url,
+      password,
+      [ANA, BEN, USER_C, USER_D, USER_E],
+      { [BEN.name]: benEncryption },
+    );
+    if (!ana || !ben || !userC || !userD || !userE) {
+      throw new Error("The seed did not return every budget");
+    }
     const token = await login(server.url, password);
     const person = async (name: string, seeded: SeededBudget) => ({
       syncId: seeded.syncId,
@@ -143,6 +155,9 @@ export default async function setup(
       containerId: server.containerId,
       ana: await person("ana", ana),
       ben: { ...(await person("ben", ben)), encryptionPassword: benEncryption },
+      userC: await person("user-c", userC),
+      userD: await person("user-d", userD),
+      userE: await person("user-e", userE),
     });
   } catch (error) {
     await forwarder?.close();

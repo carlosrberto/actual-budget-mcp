@@ -3,12 +3,17 @@
 // rows to budgets.ts; the right answers stay hand-written next to the
 // data, never computed by the code that seeds it.
 //
-// Amounts are integer cents. Dates are YYYY-MM-DD and all in the past,
-// so nothing depends on the day the tests run.
+// Amounts are integer cents. Dates are YYYY-MM-DD: all in the
+// past, or years ahead, so nothing depends on the day the tests run.
+
+import type * as api from "@actual-app/api";
 
 export interface SeedCategory {
   readonly key: string;
   readonly name: string;
+  readonly hidden?: true;
+  /** An income category, though its group is a spending one. */
+  readonly isIncome?: true;
 }
 
 export interface SeedGroup {
@@ -18,6 +23,7 @@ export interface SeedGroup {
    * a new group (the budget starts with one, named "Income").
    */
   readonly income?: true;
+  readonly hidden?: true;
   readonly categories: readonly SeedCategory[];
 }
 
@@ -29,11 +35,14 @@ export interface SeedAccount {
   readonly startingBalance: { readonly amount: number; readonly date: string };
   /** Closed after every transaction is in; its balance must be zero by then. */
   readonly closeAtEnd?: true;
+  /** Deleted after every transaction is in, which deletes its rows too. */
+  readonly deleteAtEnd?: true;
 }
 
 export interface SeedSplit {
   readonly amount: number;
-  readonly category: string;
+  /** Uncategorized without one. */
+  readonly category?: string;
   readonly notes?: string;
 }
 
@@ -50,6 +59,10 @@ export interface SeedTransaction {
    * `runTransfers: true`, so Actual makes the other side itself.
    */
   readonly transferTo?: string;
+  /** The date of the transfer's other side, when it arrives later. */
+  readonly arrivesOn?: string;
+  /** The schedule it pays, by name. */
+  readonly schedule?: string;
   readonly splits?: readonly SeedSplit[];
   /** Actual's default is cleared. */
   readonly cleared?: false;
@@ -80,6 +93,27 @@ export interface SeedDueSchedule {
   readonly amount: number;
 }
 
+/** Any other schedule. Its first date is far off, so nothing posts it. */
+export interface SeedSchedule {
+  readonly name: string;
+  readonly account: string;
+  /** A payee by name, made if new. Not with `transferTo`. */
+  readonly payee?: string;
+  readonly transferTo?: string;
+  readonly amount: number | { readonly num1: number; readonly num2: number };
+  readonly amountOp: "is" | "isapprox" | "isbetween";
+  /** A day, or a recurrence as Actual stores it (`RecurConfig`). */
+  readonly date: Parameters<typeof api.createSchedule>[0]["date"];
+  readonly completed?: true;
+}
+
+/** A category's amount for a month, on Actual's budget page. */
+export interface SeedBudgeted {
+  readonly month: string;
+  readonly category: string;
+  readonly amount: number;
+}
+
 export interface SeedBudget {
   /** The budget's name in Actual; unique per seeded server. */
   readonly name: string;
@@ -87,6 +121,23 @@ export interface SeedBudget {
   readonly accounts: readonly SeedAccount[];
   readonly transactions: readonly SeedTransaction[];
   readonly dueSchedules?: readonly SeedDueSchedule[];
+  readonly schedules?: readonly SeedSchedule[];
+  readonly budgeted?: readonly SeedBudgeted[];
+  /** Overspending stays with the category, from `month` on. */
+  readonly rollsOver?: readonly {
+    readonly month: string;
+    readonly category: string;
+  }[];
+  /** Money held in a month for the next one. */
+  readonly held?: readonly {
+    readonly month: string;
+    readonly amount: number;
+  }[];
+  /**
+   * Add plain rows in one call: thousands of them one at a time would
+   * take minutes.
+   */
+  readonly inBulk?: true;
   /**
    * Synced preferences (Settings, in Actual's app), by id: how the
    * budget writes amounts, e.g. `defaultCurrencyCode`.
