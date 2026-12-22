@@ -68,8 +68,10 @@ describe("the provider's keys", () => {
     for (let i = 0; i < 20; i++) {
       await expect(find(`forged-${i}`)).rejects.toThrow(NO_KEY);
     }
+    provider.pass(REREAD_PAUSE_MS - 1);
+    await expect(find("forged")).rejects.toThrow(NO_KEY);
     expect(reads()).toBe(1);
-    provider.pass(REREAD_PAUSE_MS);
+    provider.pass(1);
     await Promise.all(
       Array.from({ length: 20 }, (_, i) =>
         expect(find(`forged-${i}`)).rejects.toThrow(NO_KEY),
