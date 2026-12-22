@@ -4,6 +4,10 @@
 // and children both, and a text also matches the notes of the split a
 // child belongs to, which the child itself doesn't have.
 //
+// A row names its account, payee and category without their ids, which
+// would be most of the answer: the names are what the filters take, and
+// the list tools have the ids.
+//
 // "Uncategorized" is the app's own list of that name (26.12.0,
 // `uncategorizedTransactions` in packages/desktop-client/src/queries):
 // on budget, with no category, and not a transfer to another on-budget
@@ -25,7 +29,7 @@ import {
   money,
   moneySchema,
 } from "./money.js";
-import { namedInput, namedSchema, namer, pick } from "./named.js";
+import { namedInput, namer, pick } from "./named.js";
 import { nextOffsetSchema, pageInput, pageOf } from "./paging.js";
 import { type DayRange, daySchema, openRange } from "./periods.js";
 import { sumOf } from "./spending.js";
@@ -71,7 +75,7 @@ const input = z.strictObject({
     .boolean()
     .optional()
     .describe("Only cleared ones (true) or uncleared ones (false)."),
-  ...pageInput(50, 200),
+  ...pageInput(50, 100),
 });
 
 type Asked = z.output<typeof input>;
@@ -85,11 +89,12 @@ const output = z.strictObject({
       amount: moneySchema.describe(
         "Negative is money out, positive money in, as in Actual.",
       ),
-      account: namedSchema.nullable(),
-      payee: namedSchema.nullable(),
-      category: namedSchema.nullable(),
+      account: z.string().nullable(),
+      payee: z.string().nullable(),
+      category: z.string().nullable(),
       notes: z.string().nullable(),
-      transferTo: namedSchema
+      transferTo: z
+        .string()
         .optional()
         .describe(
           "Only on a transfer: the other account, whichever way the money went.",
@@ -105,7 +110,7 @@ const output = z.strictObject({
         .optional()
         .describe("Only on the row an account started with."),
       cleared: z.boolean(),
-      reconciled: z.boolean(),
+      reconciled: z.literal(true).optional(),
     }),
   ),
   totals: z
@@ -204,17 +209,17 @@ export function describeSearch(
         id: row.id,
         date: row.date,
         amount: inCurrency(row.amount),
-        account: accountOf(row.accountId),
-        payee: payeeOf(row.payeeId),
-        category: categoryOf(row.categoryId),
+        account: accountOf(row.accountId)?.name ?? null,
+        payee: payeeOf(row.payeeId)?.name ?? null,
+        category: categoryOf(row.categoryId)?.name ?? null,
         notes: row.notes,
-        ...(other === null ? {} : { transferTo: other }),
+        ...(other === null ? {} : { transferTo: other.name }),
         ...(row.parentId === null
           ? {}
           : { split: { id: row.parentId, notes: row.parentNotes } }),
         ...(row.startingBalance ? { startingBalance: true as const } : {}),
         cleared: row.cleared,
-        reconciled: row.reconciled,
+        ...(row.reconciled ? { reconciled: true as const } : {}),
       };
     }),
     totals: {

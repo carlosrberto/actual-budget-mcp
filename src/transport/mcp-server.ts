@@ -19,7 +19,10 @@
 //   against `outputSchema`, and an `isError` one is not.
 // - Without `content`, the SDK fills in the JSON of
 //   `structuredContent` as one text block; it is given here anyway, so
-//   that what a client without structured output reads is ours.
+//   that what a client without structured output reads is ours. So an
+//   answer goes out twice, as the MCP spec asks (2025-11-25, "Structured
+//   Content": a tool that returns it SHOULD also return its JSON as
+//   text); a tool's own limits keep it small.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Log } from "../log/index.js";

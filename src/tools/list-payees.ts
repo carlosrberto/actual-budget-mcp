@@ -22,7 +22,7 @@ const input = z.strictObject({
     .boolean()
     .default(false)
     .describe("Also list the payees that stand for a transfer to an account."),
-  ...pageInput(100, 500),
+  ...pageInput(100, 200),
 });
 
 const output = z.strictObject({

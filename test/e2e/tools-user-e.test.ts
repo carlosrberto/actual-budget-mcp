@@ -72,6 +72,26 @@ it("spending_summary cuts its lines, never its total", async () => {
   });
 });
 
+// Claude Code saves an answer of over 50,000 characters to a file
+// instead of giving it to the model (its docs, "MCP output limits and
+// warnings"); half of that leaves room for longer names and notes.
+it.each([
+  [searchTransactions, { limit: 100 }],
+  [
+    spendingSummary,
+    { start: "2025-01-01", end: "2025-12-31", groupBy: "payee", limit: 200 },
+  ],
+  [listPayees, { limit: 200 }],
+])("%#: the largest page stays small", async (tool, args) => {
+  const answer = JSON.stringify(await tools.run(tool, args));
+  expect(answer.length).toBeGreaterThan(5_000);
+  expect(answer.length).toBeLessThan(30_000);
+  const { limit } = args;
+  expect(tool.input.safeParse({ ...args, limit: limit + 1 }).success).toBe(
+    false,
+  );
+});
+
 it("list_payees gives every one once, page by page", async () => {
   const names: string[] = [];
   let offset: number | null = 0;
