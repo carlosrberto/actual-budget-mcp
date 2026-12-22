@@ -91,11 +91,18 @@ export function createChanges(
     }
     used = true;
     await read(make);
-    await deliver();
-    const stored = await readTransaction(id);
-    // Sent and accepted, and gone again: deleted by someone meanwhile.
-    if (stored === null) throw new ActualError("write-unconfirmed");
-    return { transaction: stored.transaction, changed: true };
+    // From here on it may be saved, so whatever fails says so.
+    try {
+      await deliver();
+      const stored = await readTransaction(id);
+      // Sent and accepted, and gone again: deleted by someone meanwhile.
+      if (stored === null) throw new ActualError("write-unconfirmed");
+      return { transaction: stored.transaction, changed: true };
+    } catch (thrown) {
+      throw thrown instanceof ActualError && thrown.code === "write-unconfirmed"
+        ? thrown
+        : new ActualError("write-unconfirmed");
+    }
   };
 
   return {
