@@ -8,19 +8,20 @@ budget, but it does show it to an AI provider.
   whose model you are talking to. Running the server on your own machine
   changes where it runs, not where its answers go.
 - **Over HTTP, whoever runs the server can read everyone's budget** it
-  serves: it holds their keys. Use one run by someone you trust with
-  that.
+  serves, **and change it:** it holds their keys, and Actual has no
+  read-only ones. This server only reads, but they could use a key
+  without it. Use one run by someone you trust with that.
 - **What is asked and answered is never in the server's log.** It names
   the event, the person (their id in the principals file, or `default`),
   the tool, the outcome and how long it took; never a key, a token or a
   password.
 
-## Who can read what
+## Who can do what
 
-| who | what they can read |
+| who | what they can reach |
 | --- | --- |
 | your AI provider | every answer a tool gave, and your conversation |
-| whoever runs the server over HTTP | your whole budget, with your Actual key; a stolen copy of their files can too |
+| whoever runs the server over HTTP | your whole budget, and they can change it, with your Actual key; so can whoever steals a copy of their files |
 | whoever has your token | your budget, through this server, until the token is revoked |
 | whoever has your Actual key | that budget, and they can change it, until the key is revoked |
 | whoever runs an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
@@ -55,9 +56,16 @@ below were read on 2026-12-22, and link to where.
 - **Your token is stored by Anthropic,** encrypted
   ([its docs](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)),
   and Anthropic's servers call this one.
-- **Your chats are kept until you delete them,** then removed within 30
-  days
-  ([How long do you store my data?](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data)).
+- **On a Free, Pro, Max or Ultra plan,** a chat you delete is removed
+  from Anthropic's storage within 30 days, but
+  ([How long do you store my data?](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data)):
+  - if you let your chats improve its models, it may keep them,
+    de-identified, for up to 5 years;
+  - if its safety systems flag a chat, it keeps what was asked and
+    answered for up to 2 years, and their scores for up to 7;
+  - what you send as feedback (thumbs up or down) is kept for 5 years.
+- **On a Team or Enterprise plan,** other terms apply: that page is about
+  the personal plans.
 - **Training:** if you let your chats improve its models, Anthropic says
   that this
   [leaves out raw content from connectors](https://privacy.claude.com/en/articles/10023580-is-my-data-used-for-model-training),
@@ -74,10 +82,12 @@ below were read on 2026-12-22, and link to where.
   ([Chat and file retention](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt)).
 - **Training:** on a Free, Plus, Go or Pro plan, OpenAI
   [may train on what connected apps return](https://help.openai.com/en/articles/11487775-connected-apps-in-chatgpt)
-  if **Improve the model for everyone** is on, in **Data controls**. On
+  if the setting **Improve the model for everyone** is on. On
   Business, Enterprise and Edu it doesn't by default.
-- **In a company's workspace,** an administrator may be able to read
-  conversations.
+- **In an Enterprise or Edu workspace,** conversations, those using apps
+  included, are
+  [available to the organization](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+  through OpenAI's Compliance API.
 
 ## Stopping
 
