@@ -6,7 +6,7 @@
 // From node:crypto's documentation (26): a GCM tag may be given shorter
 // unless `authTagLength` says otherwise, so it is always said.
 
-import { createCipheriv, createDecipheriv } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash } from "node:crypto";
 import type { RandomBytes, SealingKey } from "./key-file.js";
 
 /** What is sealed. */
@@ -65,6 +65,18 @@ function boundTo(to: SealedTo): Buffer {
     ]),
     "utf8",
   );
+}
+
+/**
+ * Another one whenever the sealed value, or anything it is bound to, is
+ * another: to know that a row is no longer the one that was opened,
+ * without opening it.
+ */
+export function sealDigest(to: SealedTo, { keyId, bytes }: Sealed): string {
+  return createHash("sha256")
+    .update(JSON.stringify([boundTo(to).toString("utf8"), keyId]))
+    .update(bytes)
+    .digest("base64url");
 }
 
 /** The first key seals; each opens what it sealed. */

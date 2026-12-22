@@ -8,8 +8,8 @@ import { createPrincipalPool } from "./principals/pool.js";
 import type { WorkerSource } from "./principals/worker-source.js";
 import { fakeList, fakePerson, found } from "./testing/fake-people.js";
 
-const person = (id: string, revision = 0) =>
-  found(fakePerson(id, { writes: id === "user-b", revision }));
+const person = (id: string, stamp = "0") =>
+  found(fakePerson(id, { writes: id === "user-b", stamp }));
 
 function setup(
   ids: string[],
@@ -94,7 +94,7 @@ describe("access over HTTP", () => {
       principalId: "user-a",
     });
     const before = await access({});
-    people.answers.set("user-a", person("user-a", 1));
+    people.answers.set("user-a", person("user-a", "1"));
     const after = await access({});
     if (before.kind !== "allowed" || after.kind !== "allowed") {
       throw new Error("refused");

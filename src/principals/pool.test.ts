@@ -1,4 +1,4 @@
-// The pool: one source per person and revision, made on first use and
+// The pool: one source per person and stamp, made on first use and
 // kept; whoever the directory doesn't give gets none, and loses the one
 // they had; a source replaced is stopped once, and the next one waits for
 // its workers to be gone.
@@ -108,12 +108,12 @@ describe("the principal pool", () => {
     expect(made).toEqual([]);
   });
 
-  it("makes another for a new revision, and stops the old one once", async () => {
+  it("makes another for a new stamp, and stops the old one once", async () => {
     const people = two();
     const { pool, made } = setup(people);
     const old = sourceOf(pool.sourceFor("user-a"));
     const other = sourceOf(pool.sourceFor("user-b"));
-    people.answers.set("user-a", found(fakePerson("user-a", { revision: 1 })));
+    people.answers.set("user-a", found(fakePerson("user-a", { stamp: "1" })));
     const next = sourceOf(pool.sourceFor("user-a"));
     expect(next).not.toBe(old);
     expect(sourceOf(pool.sourceFor("user-a"))).toBe(next);
@@ -128,8 +128,8 @@ describe("the principal pool", () => {
   it("waits for every source before, not only the last", async () => {
     const people = two();
     const { pool, made } = setup(people);
-    for (const revision of [1, 2, 3]) {
-      people.answers.set("user-a", found(fakePerson("user-a", { revision })));
+    for (const stamp of ["1", "2", "3"]) {
+      people.answers.set("user-a", found(fakePerson("user-a", { stamp })));
       pool.sourceFor("user-a");
     }
     made[1]?.end();
@@ -186,7 +186,7 @@ describe("the principal pool", () => {
     const { pool, made } = setup(people);
     pool.sourceFor("user-a");
     pool.sourceFor("user-b");
-    people.answers.set("user-a", found(fakePerson("user-a", { revision: 1 })));
+    people.answers.set("user-a", found(fakePerson("user-a", { stamp: "1" })));
     pool.sourceFor("user-a");
     const stopped = pool.stop();
     expect(made.map(({ stops }) => stops)).toEqual([1, 1, 1]);

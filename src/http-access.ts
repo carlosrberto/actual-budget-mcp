@@ -25,7 +25,7 @@ export interface AccessDeps {
 export function createAccess(
   deps: AccessDeps,
 ): (headers: RequestHeaders) => Promise<Access> {
-  // By source, which is by person and revision; gone when the pool lets
+  // By source, which is by person and stamp; gone when the pool lets
   // the source go. Not closed then: that would cut the answer of a call
   // whose worker was stopped, which says so by itself.
   const handlers = new WeakMap<EditableSource, McpHttpHandler>();

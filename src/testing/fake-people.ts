@@ -13,7 +13,7 @@ export function fakePerson(id: string, more: Partial<Person> = {}): Person {
   return {
     id,
     writes: false,
-    revision: 0,
+    stamp: "0",
     workerSpec: () => {
       throw new Error("no worker is started in this test");
     },

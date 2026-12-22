@@ -26,11 +26,17 @@ for the key to be stored apart from the data.
   the sealing key, can't move a key to another person's row, give a row to
   another identity, point a key at a server of their own, or turn writes on:
   the row no longer opens. Changing any of these seals again.
+- **A worker already made for the row doesn't outlive it.** The row is opened
+  as a worker starts, not at each request; so each request compares a digest
+  of all of the above, the sealing key's id and the sealed bytes with that of
+  the row the worker source was made for (0025). And a row whose id isn't the
+  one made from its issuer, claim and identity is refused when it is found.
 - **The sealing key is a file,** `ACTUAL_ENROLL_KEY_FILE`: 32 random bytes in
   base64url, made by `enrollment new-key`. The file isn't made by the server
   at start: a lost one would be silently replaced, and every row lost. Its
   path may not be in the database's folder, so that one backup or one mount
-  doesn't take both by accident: the server refuses to start.
+  doesn't take both by accident: the server refuses to start. For the same
+  reason `enrollment backup` refuses to write into the key file's folder.
 - **Rotation is a list.** The file has a key per line. The first seals; all
   open. To rotate: put a new line first, restart, and the server seals every
   row again in one transaction before it listens; then drop the old line and

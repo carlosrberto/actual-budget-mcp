@@ -19,9 +19,9 @@ Knows nothing of MCP or auth; never loads Actual's library.
   by identity or by id, one answer over several lists of people. Two
   matches are a refusal wherever they are, and a list that can't be read
   is never "nobody". `fileList` makes the principal map one of the lists.
-  A person comes with a revision, and with their worker's spec as a
-  function.
-- `pool.ts`: one source per person and revision, made on first use and
+  A person comes with a stamp, another whenever what a worker is started
+  with is another, and with their worker's spec as a function.
+- `pool.ts`: one source per person and stamp, made on first use and
   kept; refusals come before anything is made, and stop the source the
   person had. A source that replaces another starts no worker until the
   other's are gone. `drop` ends one person's, `stop` all of them.

@@ -15,6 +15,14 @@ end up in both.
   refusal, `ambiguous-identity`, as two entries of a file already are. There is
   no precedence: either choice would, some day, silently open the budget that
   wasn't meant.
+- **While the database can't be read,** the file's people are served all the
+  same, someone who is in both included: that they are can't be told then, and
+  the budget they get is the one whoever runs the server gave them.
+- **A person comes with a stamp** of all that their worker is started with,
+  and a source is kept only while the stamp is the same. For someone enrolled
+  it is the row's revision and a digest of everything the row's seal covers
+  (0021). The revision alone wouldn't do: it is a column like the others, and
+  someone who changes a row in the file can leave it as it was.
 - **The page doesn't let it happen:** whoever is in the file is told that their
   access is set by whoever runs the server, and can't enroll. If the file gains
   an identity the database has, the server starts, refuses that person, and

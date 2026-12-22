@@ -1,7 +1,7 @@
 // Who may be served, asked at each request (decision 0025): one answer
 // over several lists of people. The principals file is a list, read at
 // start (`fileList`); another may change while the server runs, which is
-// why nothing here is kept, and why a person has a revision.
+// why nothing here is kept, and why a person has a stamp.
 //
 // No list wins over another. Someone found in two is a refusal, as two
 // entries of one list are: either choice would some day open the budget
@@ -33,8 +33,11 @@ export interface Person {
   readonly id: string;
   /** Whether their budget may be changed (decision 0019). */
   readonly writes: boolean;
-  /** Another one whenever anything that matters to a worker changed. */
-  readonly revision: number;
+  /**
+   * Another one whenever anything that matters to a worker is another,
+   * whoever changed it: compared, and never read.
+   */
+  readonly stamp: string;
   /**
    * What their worker needs. Called as each worker starts, and not kept,
    * so that a stored credential is opened only then (decision 0021).
@@ -83,7 +86,7 @@ export function createDirectory(lists: readonly PeopleList[]): PeopleList {
 }
 
 /** The file is read once, so its people never change while the server runs. */
-const FILE_REVISION = 0;
+const FILE_STAMP = "file";
 
 /**
  * The people of the principals file (or the one person of the
@@ -121,7 +124,7 @@ function foundInFile(principal: Principal): Found {
     person: {
       id,
       writes,
-      revision: FILE_REVISION,
+      stamp: FILE_STAMP,
       // Its secrets are refs, never read here when they are files.
       workerSpec: () => ({
         serverUrl,

@@ -146,10 +146,6 @@ describe("someone enrolled while the server runs", () => {
         syncId: userD.syncId,
       }),
     );
-    // Seen as it is only by a worker started for this revision.
-    files.withPeople((_, database) =>
-      database.run("UPDATE people SET revision = revision + 1"),
-    );
     const before = oidc.proxy.requests.length;
     const { body } = await askAs(B);
     expect(body).toContain('"isError":true');
@@ -161,6 +157,23 @@ describe("someone enrolled while the server runs", () => {
       people.enroll(who(B), enrollmentOf(context().userB)),
     );
     expect((await askAs(B)).body).not.toContain('"isError":true');
+  });
+
+  it("isn't read by whoever their row is given to, though it was in use", async () => {
+    const { userA, userB } = context();
+    expect(isOf((await askAs(B)).body, userB, userA)).toBe(true);
+    const give = (from: string, to: string) =>
+      files.withPeople((_, database) =>
+        database.run(
+          "UPDATE people SET identity = :to WHERE identity = :from",
+          { from, to },
+        ),
+      );
+    expect(give(B, "subject-other")).toBe(1);
+    await isRefused("subject-other", 403, "seal-broken");
+    await isRefused(B, 403, "unknown-identity");
+    give("subject-other", B);
+    expect(isOf((await askAs(B)).body, userB, userA)).toBe(true);
   });
 
   it("is refused when they are in the file too; the others aren't", async () => {

@@ -5,8 +5,14 @@
 import { ActualError } from "../actual/errors.js";
 import type { Log } from "../log/index.js";
 import type { Found, PeopleList } from "../principals/directory.js";
-import { credentialOf, type EnrolledPerson, type People } from "./people.js";
-import type { Sealer } from "./seal.js";
+import { isIdentity } from "../principals/map.js";
+import {
+  credentialOf,
+  type EnrolledPerson,
+  type People,
+  personId,
+} from "./people.js";
+import { type Sealer, sealDigest } from "./seal.js";
 
 export interface EnrolledListDeps {
   readonly people: Pick<People, "find" | "byId">;
@@ -25,6 +31,16 @@ export function refusalOf(
   return person.serverUrl === serverUrl ? null : "server-changed";
 }
 
+/**
+ * The row's revision, and a digest of all that its seal covers: a change
+ * made in the file, by someone who leaves the revision alone, is one too.
+ */
+function stampOf({ revision, stored, ...to }: EnrolledPerson): string {
+  if (stored === null) return `${revision}`;
+  const { syncId, sealed } = stored;
+  return `${revision} ${sealDigest({ ...to, syncId }, sealed)}`;
+}
+
 export function enrolledList(deps: EnrolledListDeps): PeopleList {
   const { people, sealer, serverUrl, log } = deps;
 
@@ -36,16 +52,21 @@ export function enrolledList(deps: EnrolledListDeps): PeopleList {
       return { kind: "unavailable", code: "enrollment-unreadable" };
     }
     if (person === null) return { kind: "none" };
+    // Whoever finds a row by who they are must find their own: given to
+    // someone else, or with another's id, it is nobody's.
+    if (person.id !== personId(person)) {
+      return { kind: "refused", code: "seal-broken" };
+    }
     const code = refusalOf(person, serverUrl);
     if (code !== null) return { kind: "refused", code };
-    const { id, writes, revision, stored } = person;
+    const { id, writes, stored } = person;
     const enrolled = person;
     return {
       kind: "person",
       person: {
         id,
         writes,
-        revision,
+        stamp: stampOf(person),
         workerSpec() {
           const credential = credentialOf(enrolled, sealer);
           if (credential === null || stored === null) {
@@ -78,7 +99,9 @@ export function enrolledList(deps: EnrolledListDeps): PeopleList {
     find({ issuer, claim, value }) {
       // Who enrolled is one person, never one of a list's (decision 0023):
       // a claim that is a list is of a group, whoever is in it.
-      if (typeof value !== "string") return { kind: "none" };
+      if (typeof value !== "string" || !isIdentity(value)) {
+        return { kind: "none" };
+      }
       return found(() => people.find({ issuer, claim, identity: value }));
     },
     byId: (id) => found(() => people.byId(id)),

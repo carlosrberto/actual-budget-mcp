@@ -13,9 +13,10 @@ import { tempDirs } from "../testing/temp-dir.js";
 import { ConfigError } from "../variables.js";
 import type { EnrollConfig } from "./config.js";
 import { openDatabase } from "./database.js";
-import { sealingKeysFrom } from "./key-file.js";
+import { type RandomBytes, sealingKeysFrom } from "./key-file.js";
 import { type Enrolled, openEnrolled } from "./open.js";
 import { personId, type Who } from "./people.js";
+import { createSealer } from "./seal.js";
 import { ENROLL_ENV } from "./variables.js";
 
 const SERVER = "https://actual.example.test";
@@ -37,12 +38,14 @@ const B = who("subject-b");
 const ID_A = personId(A);
 const PLAIN = "actual_plain-key-a";
 
-const keysOf = (...bytes: number[]) =>
-  sealingKeysFrom(
+const sealerWith = (...bytes: number[]) => {
+  const keys = sealingKeysFrom(
     bytes
       .map((byte) => Buffer.alloc(32, byte).toString("base64url"))
       .join("\n"),
   );
+  return { sealerWith: (random: RandomBytes) => createSealer(keys, random) };
+};
 
 const newDir = tempDirs("abm-open-");
 const open: Enrolled[] = [];
@@ -59,7 +62,7 @@ function setup(
   const enrolled = openEnrolled(
     {
       databasePath: path,
-      sealingKeys: keysOf(1),
+      ...sealerWith(1),
       serverUrl: SERVER,
       client: { id: "the-page" },
       scopes: ["openid"],
@@ -117,7 +120,7 @@ describe("an enrolled person", () => {
     people.enroll(A, ENROLLMENT);
     const person = personIn(list.find(asking(A)));
     expect(person).toMatchObject({ id: ID_A, writes: false });
-    expect(personIn(list.byId(ID_A)).revision).toBe(person.revision);
+    expect(personIn(list.byId(ID_A)).stamp).toBe(person.stamp);
     expect(person.workerSpec()).toEqual({
       serverUrl: SERVER,
       syncId: "sync-a",
@@ -140,11 +143,15 @@ describe("an enrolled person", () => {
   it("is as they are at each question", () => {
     const { list, people } = setup();
     people.enroll(A, ENROLLMENT);
-    const before = personIn(list.byId(ID_A)).revision;
+    const before = personIn(list.byId(ID_A)).stamp;
     people.setWrites(ID_A, true);
     const after = personIn(list.byId(ID_A));
     expect(after.writes).toBe(true);
-    expect(after.revision).not.toBe(before);
+    expect(after.stamp).not.toBe(before);
+    // Stopped and let back in is another, though nothing sealed changed.
+    people.disable(ID_A);
+    people.enable(ID_A);
+    expect(personIn(list.byId(ID_A)).stamp).not.toBe(after.stamp);
     people.disable(ID_A);
     const disabled = { kind: "refused", code: "person-disabled" };
     expect(list.find(asking(A))).toEqual(disabled);
@@ -206,7 +213,7 @@ describe("the start", () => {
 
   it("refuses a key file without a key that sealed someone's, and frees the database", () => {
     const path = withUserA();
-    expect(refusal(path, { sealingKeys: keysOf(2) })).toMatch(
+    expect(refusal(path, sealerWith(2))).toMatch(
       new RegExp(`^${ENROLL_ENV.keyFile} is wrong. .*1 of the people`),
     );
     expect(personIn(setup(path).list.byId(ID_A)).id).toBe(ID_A);
@@ -214,8 +221,8 @@ describe("the start", () => {
 
   it("seals everyone's again with a new first key, so the old can go", () => {
     const path = withUserA();
-    setup(path, { sealingKeys: keysOf(2, 1) }).close();
-    const { list, logged } = setup(path, { sealingKeys: keysOf(2) });
+    setup(path, sealerWith(2, 1)).close();
+    const { list, logged } = setup(path, sealerWith(2));
     expect(personIn(list.byId(ID_A)).workerSpec().apiKey).toEqual({
       value: PLAIN,
     });
@@ -231,7 +238,7 @@ describe("the start", () => {
       path,
       "UPDATE people SET sync_id = 'x' WHERE identity = 'subject-a'",
     );
-    const { list, logged } = setup(path, { sealingKeys: keysOf(2, 1) });
+    const { list, logged } = setup(path, sealerWith(2, 1));
     expect(logged).toEqual([
       expect.objectContaining({ code: "seal-broken", principal: ID_A }),
     ]);

@@ -3,8 +3,8 @@
 // names a person; one that the directory doesn't find, or refuses, gets no
 // source, so no worker is ever started for it.
 //
-// A source belongs to a person's id and revision (decision 0025). When the
-// directory gives another revision, or no longer gives the person, the
+// A source belongs to a person's id and stamp (decision 0025). When the
+// directory gives another stamp, or no longer gives the person, the
 // source made before is stopped: a read under way ends there, and a change
 // as unconfirmed. The next one starts no worker until the last of the old
 // is gone, so two copies of one budget never coexist.
@@ -50,7 +50,7 @@ export type MakeSource = (
 ) => WorkerSource;
 
 interface Kept {
-  readonly revision: number;
+  readonly stamp: string;
   readonly source: WorkerSource;
 }
 
@@ -94,12 +94,12 @@ export function createPrincipalPool(
       }
       const { person } = found;
       const kept = sources.get(id);
-      if (kept?.revision === person.revision) {
+      if (kept?.stamp === person.stamp) {
         return { ok: true, person, source: kept.source };
       }
       void drop(id);
       const source = makeSource(person, stopping.get(id));
-      sources.set(id, { revision: person.revision, source });
+      sources.set(id, { stamp: person.stamp, source });
       if (stopped) source.dispose();
       return { ok: true, person, source };
     },
