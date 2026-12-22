@@ -46,8 +46,10 @@ export interface Sessions {
   keepKey(session: Session, key: PastedKey): void;
   /** The budgets of the key kept, to pick from; null when there is none. */
   budgetsOf(session: Session): readonly ListedBudget[] | null;
-  /** The key, to try one of its budgets with; null when there is none. */
-  takeTry(session: Session): PastedKey | null;
+  /** The key kept, whole; null when there is none. */
+  keyOf(session: Session): PastedKey | null;
+  /** Counts one try of a budget with the key kept. */
+  countTry(session: Session): void;
   forgetKey(session: Session): void;
   end(session: Session): void;
   /** Ends all of one person's: an admin stopped them. */
@@ -129,13 +131,12 @@ export function createSessions(deps: {
       one.key = { pasted, at: deps.now().getTime(), tries: 0 };
     },
     budgetsOf: (session) => keptOf(session)?.key?.pasted.budgets ?? null,
-    takeTry(session) {
+    keyOf: (session) => keptOf(session)?.key?.pasted ?? null,
+    countTry(session) {
       const one = keptOf(session);
-      const key = one?.key;
-      if (one === undefined || key === undefined) return null;
-      key.tries += 1;
-      if (key.tries >= MAX_TRIES) delete one.key;
-      return key.pasted;
+      if (one?.key === undefined) return;
+      one.key.tries += 1;
+      if (one.key.tries >= MAX_TRIES) delete one.key;
     },
     forgetKey(session) {
       const one = keptOf(session);

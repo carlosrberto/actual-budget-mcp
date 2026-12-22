@@ -70,16 +70,17 @@ describe("signing in", () => {
     const pending = mine.cookies.get(SIGN_IN_COOKIE) ?? "";
     expect((await mine.get(back)).status).toBe(303);
     expect((await mine.get(back)).status).toBe(403);
-    // Even with the cookie kept: the code was used.
+    // Even with the cookie kept, and a code not used yet: its state was.
     mine.cookies.set(SIGN_IN_COOKIE, pending);
-    expect((await mine.get(back)).status).toBe(403);
+    const fresh = `/enroll/callback?${provider.approve(sent.location ?? "")}`;
+    expect((await mine.get(fresh)).status).toBe(403);
     expect(await isSignedIn(other)).toBe(false);
     expect(logged.map(({ code }) => code)).toEqual([
       "sign-in-not-started",
       "answer-not-ours",
       "signed-in",
       "sign-in-not-started",
-      "code-refused",
+      "sign-in-not-started",
     ]);
   });
 
@@ -221,6 +222,24 @@ describe("a form", () => {
     expect(await isSignedIn(visitor)).toBe(true);
   });
 
+  it("names who was refused in the log, and nothing more", async () => {
+    const { visitor, logged } = await ready();
+    await visitor.post("/enroll/sign-out", "form_token=x");
+    expect(logged).toEqual([
+      {
+        level: "warn",
+        event: "enroll",
+        outcome: "failed",
+        code: "bad-form-token",
+        principal: personId({
+          issuer: "https://id.example.test/realm",
+          claim: "sub",
+          identity: "subject-a",
+        }),
+      },
+    ]);
+  });
+
   it("is taken from a browser that doesn't say its site", async () => {
     const { visitor } = await ready();
     const headers = { "sec-fetch-site": undefined };
@@ -295,7 +314,10 @@ describe("every answer", () => {
         "Content-Security-Policy":
           "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
         "Referrer-Policy": "same-origin",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": "same-origin",
         "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
       });
     }
   });
@@ -329,9 +351,15 @@ describe("every answer", () => {
 
   it("says that nothing works while the database can't be read", async () => {
     const { signIn, database, logged } = setup(key);
+    const { browser } = await signIn();
+    const before = browser.cookies.get(SESSION_COOKIE);
     database.run("ALTER TABLE people RENAME TO gone");
-    const { answer } = await signIn();
+    const { answer } = await signIn({ sub: "subject-b" }, browser);
     expect(answer.status).toBe(503);
     expect(logged.at(-1)).toMatchObject({ code: "enrollment-unreadable" });
+    // Whoever was signed in still is.
+    database.run("ALTER TABLE gone RENAME TO people");
+    expect(browser.cookies.get(SESSION_COOKIE)).toBe(before);
+    expect(await isSignedIn(browser)).toBe(true);
   });
 });

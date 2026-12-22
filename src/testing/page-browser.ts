@@ -16,6 +16,8 @@ type Headers = Readonly<Record<string, string | readonly string[] | undefined>>;
 
 export interface PageBrowser {
   readonly cookies: Map<string, string>;
+  /** What happens while the body of a form is on its way. */
+  whileSending: (() => unknown) | undefined;
   get(path: string, headers?: Headers): Promise<Shown>;
   /** `fields` as text is the form's body as it is, without the token. */
   post(
@@ -58,7 +60,10 @@ export function pageBrowser(
             : [[name, typeof value === "string" ? [value] : value]],
         ),
       ),
-      readBody: async (max) => (Buffer.byteLength(body) > max ? null : body),
+      readBody: async (max) => {
+        await browser.whileSending?.();
+        return Buffer.byteLength(body) > max ? null : body;
+      },
     });
     for (const set of [given.headers["Set-Cookie"] ?? []].flat()) {
       const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(set) ?? [];
@@ -73,8 +78,9 @@ export function pageBrowser(
     };
   };
 
-  return {
+  const browser: PageBrowser = {
     cookies,
+    whileSending: undefined,
     get: (path, headers = {}) => ask("GET", path, headers),
     post: (path, fields = {}, headers = {}) =>
       ask(
@@ -92,4 +98,5 @@ export function pageBrowser(
       ),
     formToken: () => token,
   };
+  return browser;
 }

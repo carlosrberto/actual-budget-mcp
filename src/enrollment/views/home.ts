@@ -82,6 +82,9 @@ themselves, so there is nothing to give here; ask them to change it.</p>`
   }
 }
 
+// Both secrets are typed as a new password: a browser ignores `off` for one,
+// and would fill in what it keeps for this site.
+
 function keyForm(
   links: Links,
   token: string,
@@ -106,7 +109,7 @@ ${form(
   links.key,
   token,
   html`<label for="api_key">API key</label>
-<input id="api_key" name="api_key" type="password" required autocomplete="off" spellcheck="false" placeholder="actual_…">
+<input id="api_key" name="api_key" type="password" required autocomplete="new-password" spellcheck="false" placeholder="actual_…">
 <button>Check the key</button>`,
 )}`;
 }
@@ -134,7 +137,7 @@ ${budgets.map(
 ${
   encrypted
     ? html`<label for="encryption_password">Encryption password, for an encrypted budget</label>
-<input id="encryption_password" name="encryption_password" type="password" autocomplete="off">`
+<input id="encryption_password" name="encryption_password" type="password" autocomplete="new-password">`
     : html`<input type="hidden" name="encryption_password" value="">`
 }
 <button>Use this budget</button>`,

@@ -13,7 +13,9 @@
 //   ID token, and checks its `iss`, `aud`, `azp`, `exp`, `iat`, `nbf` and
 //   `nonce`. It does not check the signature: the token came straight from
 //   the provider. It is checked here all the same, with the keys and the
-//   algorithms an access token is checked with.
+//   algorithms an access token is checked with. Its issuer and audience are
+//   given to `jose` too: a second check, which no test can tell from the
+//   first, for the day the library's changes.
 // - It reads `Date.now()`, with a skew the client may have: our clock's.
 // - It follows no redirect, and has no limit of time or size: the fetch it
 //   is given has both.

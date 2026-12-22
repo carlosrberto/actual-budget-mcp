@@ -77,12 +77,15 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     });
 
   const checkKey = async (session: Session, pasted: string): Promise<Reply> => {
-    sessions.forgetKey(session);
     const apiKey = pasted.trim();
     const listed = await checked<readonly ListedBudget[]>(
       session,
       true,
-      (named) => checks.list(apiKey, named),
+      (named) => {
+        // Only now: a limit's refusal leaves them the key they had.
+        sessions.forgetKey(session);
+        return checks.list(apiKey, named);
+      },
     );
     if (!("value" in listed)) return listed;
     const budgets = listed.value;
@@ -96,7 +99,7 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     syncId: string,
     password: string,
   ): Promise<Reply> => {
-    const key = sessions.takeTry(session);
+    const key = sessions.keyOf(session);
     if (key === null) return refused("no-key-checked");
     const budget = key.budgets.find((listed) => listed.syncId === syncId);
     if (budget === undefined) return refused("budget-not-there");
@@ -107,9 +110,10 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
       apiKey: key.apiKey,
       ...(budget.encrypted ? { encryptionPassword: password } : {}),
     };
-    const opened = await checked(session, false, (named) =>
-      checks.open({ ...credential, syncId }, named),
-    );
+    const opened = await checked(session, false, (named) => {
+      sessions.countTry(session);
+      return checks.open({ ...credential, syncId }, named);
+    });
     if (!("value" in opened)) return opened;
     const { visitor, personId } = session;
     const changed = people.enroll(visitor.who, {
@@ -130,7 +134,9 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
   const leave = async (session: Session): Promise<Reply> => {
     sessions.forgetKey(session);
     const { personId } = session;
-    if (people.leave(personId) === "ok") done("left", personId);
+    // By who they are, as enrolling is: an id is a digest of it.
+    const row = people.find(session.visitor.who);
+    if (row !== null && people.leave(row.id) === "ok") done("left", personId);
     await deps.drop(personId);
     return home;
   };

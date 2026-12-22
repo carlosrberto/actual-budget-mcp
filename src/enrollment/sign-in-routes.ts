@@ -13,7 +13,7 @@ import type { Gate } from "./limits.js";
 import type { Links } from "./links.js";
 import { PATHS } from "./links.js";
 import { PENDING_MS, type PendingSeal } from "./pending-sign-in.js";
-import type { People } from "./people.js";
+import { type People, personId } from "./people.js";
 import type { Reply, Route, Visit } from "./router.js";
 import type { Judged, Visitor } from "./rule.js";
 import type { Sessions } from "./sessions.js";
@@ -51,7 +51,7 @@ export function signInRoutes(deps: SignInRoutesDeps): Map<string, Route> {
     request,
   }: Visit): Promise<Visitor | Extract<Reply, { kind: "refused" }>> => {
     const cookie = cookieOf(request.headers, SIGN_IN_COOKIE);
-    const pending = cookie === null ? null : deps.pending.open(cookie);
+    const pending = cookie === null ? null : deps.pending.take(cookie);
     if (pending === null) {
       return { kind: "refused", code: "sign-in-not-started" };
     }
@@ -71,14 +71,15 @@ export function signInRoutes(deps: SignInRoutesDeps): Map<string, Route> {
     const visitor = await visitorOf(visit);
     const over = clearCookie(SIGN_IN_COOKIE);
     if ("kind" in visitor) return { ...visitor, cookies: [over] };
-    // Whoever this browser was before.
-    if (visit.session !== null) sessions.end(visit.session);
-    const cookie = sessions.begin(visitor);
-    const id = sessions.find(cookie)?.personId ?? "";
+    const id = personId(visitor.who);
+    // First, as it may throw: nobody is then signed in, or out.
     const row = deps.people.byId(id);
     if (row !== null && row.label !== visitor.label) {
       deps.people.relabel(id, visitor.label);
     }
+    // Whoever this browser was before.
+    if (visit.session !== null) sessions.end(visit.session);
+    const cookie = sessions.begin(visitor);
     log.write({
       level: "info",
       event: "enroll",

@@ -48,7 +48,10 @@ export interface GetRoute {
 export interface PostRoute {
   /** The form's fields, besides its token; each must be there, once. */
   readonly fields: readonly string[];
-  /** Why this isn't for them, asked before the form is read; null if it is. */
+  /**
+   * Why this isn't for them, asked before the form is read and again after;
+   * null if it is.
+   */
   notFor?(session: Session): RefusalCode | null;
   run(visit: SignedInVisit, form: Form): Promise<Reply> | Reply;
 }
@@ -63,7 +66,7 @@ export interface RouterDeps {
   readonly links: Links;
   /** By the path this server sees. */
   readonly routes: ReadonlyMap<string, Route>;
-  readonly sessions: Pick<Sessions, "find">;
+  readonly sessions: Pick<Sessions, "find" | "isOn">;
   readonly log: Log;
 }
 
@@ -75,8 +78,12 @@ const HEADERS = {
   "Cache-Control": "no-store",
   "Content-Security-Policy":
     "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
   "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
+  // For a browser that doesn't know `frame-ancestors`.
+  "X-Frame-Options": "DENY",
 };
 const HTML_TYPE = "text/html; charset=utf-8";
 const CSS_TYPE = "text/css; charset=utf-8";
@@ -111,9 +118,14 @@ export function createRouter(
     const foreign = checkOwnForm(request.headers, publicUrl);
     if (foreign !== null) return { kind: "refused", code: foreign };
     if (session === null) return { kind: "go", to: links.home };
-    const code = notFor?.(session) ?? null;
-    if (code !== null) return { kind: "refused", code };
+    const before = notFor?.(session) ?? null;
+    if (before !== null) return { kind: "refused", code: before };
     const body = await request.readBody(MAX_FORM_BYTES);
+    // Whoever sends it decides how long that took: they may have signed out
+    // meanwhile, or been stopped.
+    if (!sessions.isOn(session)) return { kind: "go", to: links.home };
+    const after = notFor?.(session) ?? null;
+    if (after !== null) return { kind: "refused", code: after };
     if (body === null) return { kind: "refused", code: "body-too-large" };
     const form = formOf(body, [TOKEN_FIELD, ...fields]);
     if (form === null) return { kind: "refused", code: "unexpected-field" };

@@ -18,7 +18,7 @@ import {
   VAULT,
   VAULT_PASSWORD,
 } from "../testing/page.js";
-import type { PageBrowser } from "../testing/page-browser.js";
+import { type PageBrowser, pageBrowser } from "../testing/page-browser.js";
 import { credentialOf, personId } from "./people.js";
 import { KEY_MS, MAX_TRIES } from "./sessions.js";
 
@@ -264,6 +264,24 @@ describe("who it isn't for", () => {
     expect(stored()).toEqual(before);
   });
 
+  it("is someone stopped, or signed out, while their form was on its way", async () => {
+    for (const stop of ["disable", "sign out"] as const) {
+      const { visitor, people, page, checks } = await enrolled();
+      const listed = checks.listed.length;
+      const token = visitor.formToken();
+      const other = pageBrowser(page.answer, "https://mcp.example.com");
+      for (const [name, value] of visitor.cookies)
+        other.cookies.set(name, value);
+      visitor.whileSending = async () => {
+        if (stop === "disable") people.disable(ID_A);
+        else await other.post("/enroll/sign-out", `form_token=${token}`);
+      };
+      const { status } = await paste(visitor, "key-both");
+      expect(status).toBe(stop === "disable" ? 403 : 303);
+      expect(checks.listed).toHaveLength(listed);
+    }
+  });
+
   it("is someone disabled, or signed out, while the budget was opening", async () => {
     for (const stop of ["disable", "sign out"] as const) {
       const { visitor, people, checks, stored } = await enrolled();
@@ -309,6 +327,22 @@ describe("someone enrolled", () => {
     expect(dropped).toEqual([ID_A]);
     expect(codes()).toEqual(["left"]);
     expect((await visitor.get("/enroll")).body).toContain("api_key");
+  });
+
+  it("leaves by who they are, though their row's id was changed", async () => {
+    const { visitor, people, database } = await enrolled();
+    database.run("UPDATE people SET id = 'u-0000000000000000'");
+    await visitor.post("/enroll/remove");
+    expect(people.all()).toEqual([]);
+  });
+
+  it("leaves no key behind that they pasted and didn't use", async () => {
+    const { visitor, people, codes } = await enrolled();
+    await paste(visitor, "key-both");
+    await visitor.post("/enroll/remove");
+    expect((await pick(visitor, HOME.syncId)).status).toBe(409);
+    expect(codes()).toEqual(["left", "no-key-checked"]);
+    expect(people.find(A)).toBeNull();
   });
 
   it("leaves though disabled, and stays disabled", async () => {
@@ -375,12 +409,43 @@ describe("the connection details", () => {
     expect(body).toContain(
       "<details><summary>Show</summary><code>a &#60;secret&#62;</code></details>",
     );
+    // In both lists they are refused everywhere.
+    file.answers.set("subject-a", found(fakePerson("user-a")));
+    expect(await shown()).toBe(false);
+    file.answers.delete("subject-a");
+    expect(await shown()).toBe(true);
     people.disable(ID_A);
     expect(await shown()).toBe(false);
     people.remove(ID_A);
     expect(await shown()).toBe(false);
     file.answers.set("subject-a", found(fakePerson("user-a")));
     expect(await shown()).toBe(true);
+  });
+});
+
+describe("a limit's refusal", () => {
+  it("leaves them the key they had pasted", async () => {
+    const { visitor, codes } = await visiting();
+    for (let n = 0; n < 5; n++) await paste(visitor, "key-home");
+    expect((await paste(visitor, "key-both")).status).toBe(429);
+    expect((await pick(visitor, HOME.syncId)).status).toBe(303);
+    expect(codes()).toEqual(["too-many-keys", "enrolled"]);
+  });
+
+  it("isn't counted as a try of a budget", async () => {
+    const { visitor, checks } = await visiting();
+    await paste(visitor, "key-both");
+    let release = () => {};
+    checks.gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const first = pick(visitor, VAULT.syncId, "wrong");
+    for (let n = 0; n < MAX_TRIES; n++) {
+      expect((await pick(visitor, HOME.syncId)).status).toBe(429);
+    }
+    release();
+    expect((await first).status).toBe(422);
+    expect((await pick(visitor, HOME.syncId)).status).toBe(303);
   });
 });
 
