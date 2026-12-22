@@ -41,14 +41,23 @@ export interface ChangeSpec<Input extends z.ZodType, Output extends z.ZodType>
 export type ChangeTool = (deps: ChangeDeps) => Tool;
 
 /**
- * An id as the log may have it. One that isn't a UUID, as an importer may
- * give, could be any text: its hash still finds the row, for whoever has
- * the budget.
+ * The id of a row Actual has, as the log may have it. One that isn't a
+ * UUID, as an importer may give, could be any text: its hash still finds
+ * the row, for whoever has the budget.
  */
-function loggable(ids: readonly string[]): string[] {
-  return ids.map((id) =>
-    isUuid(id) ? id : `sha256:${createHash("sha256").update(id).digest("hex")}`,
-  );
+function loggable(id: string): string {
+  return isUuid(id)
+    ? id
+    : `sha256:${createHash("sha256").update(id).digest("hex")}`;
+}
+
+/**
+ * The id a call asked for, when nobody knows whether a row has it: it
+ * may be anything the client sent, so what isn't a UUID leaves only this
+ * mark, not even a hash, which short text can be guessed back from.
+ */
+function loggableUnchecked(id: string): string {
+  return isUuid(id) ? id : "not-a-uuid";
 }
 
 /** The same changes, each leaving its line in the log. */
@@ -60,18 +69,15 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
   ): Promise<Written> => {
     try {
       const written = await change;
-      const { payeeId } = written.transaction;
+      const { id, payeeId } = written.transaction;
       if (written.changed) {
-        const ids =
-          madePayee && payeeId !== null
-            ? [transactionId, payeeId]
-            : [transactionId];
+        const ids = madePayee && payeeId !== null ? [id, payeeId] : [id];
         log.write({
           level: "info",
           event: "write",
           tool,
           outcome: "ok",
-          ids: loggable(ids),
+          ids: ids.map(loggable),
         });
       }
       return written;
@@ -84,7 +90,7 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
           tool,
           outcome: "failed",
           code,
-          ids: loggable([transactionId]),
+          ids: [loggableUnchecked(transactionId)],
         });
       }
       throw thrown;

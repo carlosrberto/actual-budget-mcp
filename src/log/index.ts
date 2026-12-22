@@ -45,7 +45,8 @@ export interface LogEntry {
   /**
    * The ids of what a `write` touched, as Actual made them or as made
    * from the request's key: a UUID each, or the hash of one that isn't,
-   * never text someone chose.
+   * never text someone chose. In a `failed` one the row may not exist:
+   * what isn't a UUID there is only `not-a-uuid`.
    */
   readonly ids?: readonly string[];
   /** How many, for an event about several things (`sweep`). */

@@ -19,7 +19,8 @@ changes.
   transaction, and of the payee if it made one: random-looking codes that
   say nothing by themselves, but find the row for whoever has the budget.
   An id that isn't such a code, as an importer may give, is logged as its
-  hash.
+  hash; when the change wasn't confirmed, only as `not-a-uuid`, as it may
+  be no transaction's id.
 
 ## What a write changes
 

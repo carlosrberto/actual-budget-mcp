@@ -3,6 +3,7 @@
 // says, and the line each change leaves in the log. That a change lands
 // is tested end to end (test/e2e/writes.test.ts).
 
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ActualError } from "../actual/errors.js";
 import { budgetFormatFromPrefs } from "../actual/format.js";
@@ -406,7 +407,7 @@ describe("the log of a change", () => {
     ]);
   });
 
-  it("has no line for one that was refused, and only the hash of an id that is text", async () => {
+  it("has no line for one that was refused, and nothing of an id that is text and may be no row's", async () => {
     const asked = {
       transactionId: "the rent of March",
       category: "food",
@@ -422,10 +423,20 @@ describe("the log of a change", () => {
     });
     await cut.refused(asked);
     expect(cut.logged).toEqual([
-      expect.objectContaining({
-        ids: [expect.stringMatching(/^sha256:[0-9a-f]{64}$/)],
-      }),
+      expect.objectContaining({ outcome: "failed", ids: ["not-a-uuid"] }),
     ]);
-    expect(JSON.stringify(cut.logged)).not.toContain("rent");
+  });
+
+  it("has the hash of a changed row's id that isn't a UUID", async () => {
+    const { call, logged } = setup(updateTransactionCategory);
+    await call({
+      transactionId: "imported-7",
+      category: "food",
+      currentCategory: null,
+    });
+    const hash = createHash("sha256").update("imported-7").digest("hex");
+    expect(logged).toEqual([
+      expect.objectContaining({ outcome: "ok", ids: [`sha256:${hash}`] }),
+    ]);
   });
 });
