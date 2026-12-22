@@ -53,8 +53,7 @@ and 2026-07-28 (Transports; Authorization):
   `error="invalid_token"` only if there was a token (RFC 6750, 3.1), and
   no `resource_metadata`: this mode has no authorization server, and
   the metadata paths are 404. `oidc` (phase 7) is an addition: a mode of
-  `ACTUAL_AUTH_MODE` (`src/auth/index.ts`, `AUTH_MODES` in
-  `src/config.ts`), with its own variables, its own challenges for the
+  `ACTUAL_AUTH_MODE` (`src/auth/modes.ts`), with its own variables, its own challenges for the
   401 and the 403, and the JSON documents it publishes. The transport
   knows none of the modes. `main.ts` names none either, but hands them
   what they need of the outside world (`AuthDeps`): only reading a file

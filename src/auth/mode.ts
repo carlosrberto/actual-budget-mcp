@@ -11,6 +11,8 @@ export interface ModeVariable {
   readonly name: string;
   /** Whether the mode needs it. */
   readonly required: boolean;
+  /** Its value is a secret, as a password for the provider would be. */
+  readonly secret?: true;
   /** What it holds and where to find it, in one sentence. */
   readonly what: string;
   /**

@@ -36,6 +36,7 @@ import {
   connectionProblem,
 } from "./actual/connection.js";
 import type { ActualConnection } from "./actual/types.js";
+import type { ModeVariable } from "./auth/mode.js";
 import { AUTH_MODES, type AuthConfig } from "./auth/modes.js";
 import {
   isPrincipalId,
@@ -103,6 +104,17 @@ const STDIO_VARIABLES = [ENV.principal, ENV.startTimeout] as const;
 /** Where HTTP listens by default: this machine only, as MCP asks of a local server. */
 const DEFAULT_HTTP_ADDRESS = "127.0.0.1";
 
+/** An auth mode's own variable, as one of the whole list. */
+export function variableOf(mode: string, variable: ModeVariable): Variable {
+  const { name, required, secret = false, what } = variable;
+  return {
+    name,
+    required: required ? `HTTP, \`${mode}\`` : "no",
+    secret,
+    what,
+  };
+}
+
 const DEFAULT_AUTH_MODE = AUTH_MODES[0]?.name;
 
 export const VARIABLES: readonly Variable[] = [
@@ -166,15 +178,8 @@ export const VARIABLES: readonly Variable[] = [
     secret: false,
     what: `Over HTTP: how the server knows who is asking: ${AUTH_MODES.map(({ name, how }) => `\`${name}\`, ${name === DEFAULT_AUTH_MODE ? "the default, " : ""}${how}`).join("; ")}.`,
   },
-  ...AUTH_MODES.flatMap(({ name: mode, variables }) =>
-    variables.map(
-      ({ name, required, what }): Variable => ({
-        name,
-        required: required ? `HTTP, \`${mode}\`` : "no",
-        secret: false,
-        what,
-      }),
-    ),
+  ...AUTH_MODES.flatMap(({ name, variables }) =>
+    variables.map((variable) => variableOf(name, variable)),
   ),
   {
     name: ENV.httpAddress,
@@ -524,12 +529,15 @@ function authModeFromEnv(raw: string | undefined): Mode {
 function refuseOtherModes(env: Env, chosen: Mode): void {
   for (const mode of AUTH_MODES) {
     if (mode === chosen) continue;
-    refuseSet(
-      env,
-      mode.variables
-        .filter(({ mayBeLeftSet }) => !mayBeLeftSet)
-        .map(({ name }) => name),
-      `can't be used with the ${chosen.name} mode, only with ${mode.name}: set ${ENV.authMode} to ${mode.name}, or unset it.`,
+    const set = mode.variables
+      .filter(
+        ({ name, mayBeLeftSet }) => !mayBeLeftSet && env[name] !== undefined,
+      )
+      .map(({ name }) => name)
+      .join(", ");
+    if (set === "") continue;
+    throw new ConfigError(
+      `${set} can't be used with the ${chosen.name} mode, only with ${mode.name}. Either set ${ENV.authMode} to ${mode.name}, or unset ${set}.`,
     );
   }
 }

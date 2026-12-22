@@ -13,6 +13,7 @@ import {
   startTimeoutMsFromEnv,
   unreadVariables,
   VARIABLES,
+  variableOf,
 } from "./config.js";
 
 const KEY = `actual_${"B".repeat(43)}`;
@@ -185,6 +186,20 @@ describe("VARIABLES", () => {
         .flatMap((names) => Object.values(names))
         .sort(),
     );
+  });
+
+  it("has an auth mode's own as the mode describes them, a secret included", () => {
+    const own = { name: "ACTUAL_X", what: "A password." };
+    expect(variableOf("x", { ...own, required: true, secret: true })).toEqual({
+      ...own,
+      required: "HTTP, `x`",
+      secret: true,
+    });
+    expect(variableOf("x", { ...own, required: false })).toEqual({
+      ...own,
+      required: "no",
+      secret: false,
+    });
   });
 
   it("is the README's configuration table, row for row: name, required, what, and the secret mark", () => {
@@ -601,7 +616,7 @@ describe("serverConfigFromEnv over HTTP", () => {
         [OIDC_ENV.oidcIssuer]: "https://id.example.test",
       };
       expect(refusalOf(env)).toBe(
-        `${OIDC_ENV.oidcIssuer} can't be used with the tokens mode, only with oidc: set ${ENV.authMode} to oidc, or unset it.`,
+        `${OIDC_ENV.oidcIssuer} can't be used with the tokens mode, only with oidc. Either set ${ENV.authMode} to oidc, or unset ${OIDC_ENV.oidcIssuer}.`,
       );
     });
   });
