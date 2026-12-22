@@ -35,6 +35,7 @@ function schedule(days: string[], fields: Partial<Schedule> = {}): Schedule {
     upcomingLength: "7",
     recurrence: null,
     occurrences,
+    expanded: true,
     ...fields,
   };
 }
@@ -53,10 +54,13 @@ describe("standingOf", () => {
     });
   });
 
-  it("a paid one-off has nothing left to pay", () => {
-    expect(standingOf(schedule(["2026-12-01*"]), TODAY)).toEqual({
-      status: "paid",
-      nextDate: "2026-12-01",
+  it.each([
+    ["2026-12-14*", "completed"],
+    ["2026-12-15*", "paid"],
+    ["2026-12-16*", "paid"],
+  ])("a one-off on %s has nothing left to pay: %s", (day, status) => {
+    expect(standingOf(schedule([day]), TODAY)).toMatchObject({
+      status,
       unpaid: [],
     });
   });

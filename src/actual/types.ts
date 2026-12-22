@@ -254,6 +254,8 @@ export interface Schedule {
   readonly recurrence: Recurrence | null;
   /** `nextDate`, however far, and every later day it falls on up to the day asked. */
   readonly occurrences: readonly ScheduleOccurrence[];
+  /** False when Actual can't expand its recurrence: only `nextDate` is known. */
+  readonly expanded: boolean;
 }
 
 /**

@@ -11,7 +11,8 @@
 //   posts by itself to its next occurrence, any other to its first from
 //   today. Reading here never runs that (decision 0004), so a stored
 //   date can be one the app would have left behind: `standingOf` moves
-//   on the same way, in the answer only.
+//   on the same way, in the answer only. A one-off paid on a day gone by
+//   is completed, as the app marks it then.
 
 import {
   addDays,
@@ -78,6 +79,9 @@ export function standingOf(schedule: Schedule, today: string): Standing {
   if (completed) return { status: "completed", nextDate, unpaid: [] };
   const occurrences = movedOn(schedule, today);
   const [next] = occurrences;
+  if (schedule.recurrence === null && next?.paid && next.date < today) {
+    return { status: "completed", nextDate, unpaid: [] };
+  }
   if (next === undefined) {
     return {
       status: schedule.occurrences.length > 0 ? "paid" : "scheduled",

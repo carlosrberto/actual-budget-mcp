@@ -100,7 +100,7 @@ const output = z.strictObject({
   totals: z
     .strictObject({ toPay: moneySchema, toReceive: moneySchema })
     .describe(
-      "Every unpaid payment from today to `through`, at its expected amount. Missed ones and transfers are in `leftOut`.",
+      "Every unpaid payment from today to `through`, at its expected amount. What is not in them is in `leftOut`.",
     ),
   leftOut: leftOutSchema,
 });
@@ -120,6 +120,8 @@ interface Line extends Standing {
   readonly ahead: readonly string[];
   readonly missed: readonly string[];
   readonly expected: number;
+  /** Why it is in no total; null when it is. */
+  readonly apart: "transfer" | "closed account" | "no amount" | null;
   readonly transferAccountId: string | null;
 }
 
@@ -135,10 +137,23 @@ export function describeSchedules(
   const transfersTo = new Map(
     payees.map((payee) => [payee.id, payee.transferAccountId]),
   );
+  const closed = new Set(
+    accounts.filter((account) => account.closed).map(({ id }) => id),
+  );
+  const apartOf = (
+    { amount, accountId }: Schedule,
+    transferAccountId: string | null,
+  ): Line["apart"] => {
+    if (accountId !== null && closed.has(accountId)) return "closed account";
+    if (transferAccountId !== null) return "transfer";
+    return amount === null ? "no amount" : null;
+  };
   const lines = schedules
     .map((schedule): Line => {
       const standing = standingOf(schedule, today);
       const { amount, payeeId } = schedule;
+      const transferAccountId =
+        payeeId === null ? null : (transfersTo.get(payeeId) ?? null);
       return {
         ...standing,
         schedule,
@@ -146,8 +161,8 @@ export function describeSchedules(
         missed: standing.unpaid.filter((day) => day < today),
         expected:
           amount === null ? 0 : Math.round((amount.from + amount.to) / 2),
-        transferAccountId:
-          payeeId === null ? null : (transfersTo.get(payeeId) ?? null),
+        apart: apartOf(schedule, transferAccountId),
+        transferAccountId,
       };
     })
     .sort(
@@ -165,8 +180,11 @@ export function describeSchedules(
       format,
     ),
   });
-  const payments = lines.filter((line) => line.transferAccountId === null);
-  const transfers = lines.filter((line) => line.transferAccountId !== null);
+  const payments = lines.filter((line) => line.apart === null);
+  const apart = (why: Line["apart"]) =>
+    lines.filter((line) => line.apart === why);
+  const posting = (automatic: boolean) =>
+    payments.filter((line) => line.schedule.postsAutomatically === automatic);
 
   return {
     currency: currencyOf(format),
@@ -220,13 +238,38 @@ export function describeSchedules(
       },
       {
         what: "missed payments",
-        ...add(payments, "missed"),
+        ...add(posting(false), "missed"),
         why: "Due before today with no transaction linked, so not in the totals. They may have been paid without being linked to the schedule in Actual.",
       },
       {
+        what: "missed payments that post by themselves",
+        ...add(posting(true), "missed"),
+        why: "Due before today and not posted yet, so not in the totals. Actual adds them the next time its app syncs.",
+      },
+      {
         what: "scheduled transfers",
-        ...add(transfers, "ahead"),
+        ...add(apart("transfer"), "ahead"),
         why: "Between the person's own accounts, so not in the totals.",
+      },
+      {
+        what: "payments with no amount",
+        count: add(apart("no amount"), "ahead").count,
+        why: "Their schedule doesn't say how much, so the totals can't count them.",
+      },
+      {
+        what: "schedules of closed accounts",
+        count: apart("closed account").filter(
+          ({ status }) => status !== "completed",
+        ).length,
+        why: "Actual doesn't act on a schedule whose account is closed, so not in the totals.",
+      },
+      {
+        what: "schedules whose repetition can't be read",
+        count: lines.filter(
+          ({ schedule, status }) =>
+            !schedule.expanded && status !== "completed",
+        ).length,
+        why: "Actual refuses how they are set to repeat, so only their next date is counted.",
       },
     ]),
   };

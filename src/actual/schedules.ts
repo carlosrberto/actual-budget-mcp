@@ -66,7 +66,7 @@ export async function readSchedules(
         .map((paid) => String(paid.date))
         .sort()
         .at(-1) ?? "";
-    const dates = await datesOf(row, nextDate, through);
+    const { dates, expanded } = await datesOf(row, nextDate, through);
     schedules.push({
       id: String(row.id),
       name: idOrNull(row.name),
@@ -85,6 +85,7 @@ export async function readSchedules(
         date,
         paid: lastPaid >= paidFrom(row, date),
       })),
+      expanded,
     });
   }
   return schedules;
@@ -103,22 +104,29 @@ async function datesOf(
   row: Row,
   nextDate: string | null,
   through: string,
-): Promise<readonly string[]> {
+): Promise<{ readonly dates: readonly string[]; readonly expanded: boolean }> {
   // What is next is worth knowing however far it is.
-  if (nextDate === null) return [];
-  if (nextDate > through) return [nextDate];
+  if (nextDate === null) return { dates: [], expanded: true };
+  const onlyNext = { dates: [nextDate], expanded: true };
   const config = row._date;
-  if (!isRecurring(config)) return [nextDate];
+  if (nextDate > through || !isRecurring(config)) return onlyNext;
   const date = {
     ...config,
     ...(config.skipWeekend === true && config.weekendSolveMode == null
       ? { weekendSolveMode: "after" }
       : {}),
   } as unknown as DateConfig;
-  const dates = await read(() =>
-    api.getScheduleDates(date, { start: nextDate, end: through }),
-  );
-  return [nextDate, ...dates.filter((day) => day > nextDate)];
+  try {
+    const dates = await read(() =>
+      api.getScheduleDates(date, { start: nextDate, end: through }),
+    );
+    const later = dates.filter((day) => day > nextDate);
+    return { dates: [nextDate, ...later], expanded: true };
+  } catch {
+    // One recurrence Actual refuses (an interval of 0, say) must not
+    // hide every other schedule.
+    return { ...onlyNext, expanded: false };
+  }
 }
 
 function isRecurring(date: unknown): date is Row {
