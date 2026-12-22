@@ -1,6 +1,8 @@
 // The messages between the main process and a person's worker, over
 // Node's IPC channel (JSON). Plain data both ways, and checked on
 // arrival: each side parses what it gets and drops what doesn't fit.
+// A new read is one line in `READ_ARGS`: its name, and how its argument
+// is parsed.
 //
 // main → worker: `init` once, with the person's spec, then `call`s, one
 // at a time. worker → main: `ready` or `init-failed`, then one `result`
@@ -15,7 +17,7 @@ import {
   actualCodeOf,
   isActualErrorCode,
 } from "../actual/errors.js";
-import type { TransactionRange } from "../actual/types.js";
+import type { BudgetReader, TransactionRange } from "../actual/types.js";
 import type { SecretRef } from "./map.js";
 
 /** What a worker needs to serve one person. Secrets are refs (decision 0007). */
@@ -28,16 +30,36 @@ export interface WorkerSpec {
   readonly tempRoot: string;
 }
 
-/** The reads a worker answers: BudgetSource's `open`, then BudgetReader's. */
-export const METHODS = [
-  "open",
-  "accounts",
-  "accountTotals",
-  "format",
-  "transactions",
-  "close",
-] as const;
-export type Method = (typeof METHODS)[number];
+/** BudgetReader's reads: everything but `close`. */
+export type ReadMethod = Exclude<keyof BudgetReader, "close">;
+
+/** What a read is asked with: its one argument, if it takes one. */
+export type ReadArg<M extends ReadMethod> = Parameters<BudgetReader[M]>[0];
+
+/** An argument that didn't parse: the call is dropped. */
+const MALFORMED = Symbol("malformed");
+
+const nothing = (value: unknown) =>
+  value === undefined ? undefined : MALFORMED;
+
+/**
+ * Every read a worker answers, with how its argument is checked on
+ * arrival. The type makes it complete: a read added to BudgetReader
+ * doesn't compile until it is here.
+ */
+const READ_ARGS: {
+  readonly [M in ReadMethod]: (value: unknown) => ReadArg<M> | typeof MALFORMED;
+} = {
+  accounts: nothing,
+  accountTotals: nothing,
+  format: nothing,
+  transactions: rangeOf,
+};
+
+export const READ_METHODS = Object.keys(READ_ARGS) as readonly ReadMethod[];
+
+/** What a worker answers: BudgetSource's `open`, the reads, then `close`. */
+export type Method = "open" | "close" | ReadMethod;
 
 export type ToWorker =
   | { readonly type: "init"; readonly spec: WorkerSpec }
@@ -45,7 +67,8 @@ export type ToWorker =
       readonly type: "call";
       readonly id: number;
       readonly method: Method;
-      readonly range?: TransactionRange;
+      /** A read's argument, when it takes one. */
+      readonly arg?: unknown;
     };
 
 export interface WireError {
@@ -167,14 +190,14 @@ function specOf(value: unknown): WorkerSpec | null {
   };
 }
 
-function rangeOf(value: unknown): TransactionRange | null {
+function rangeOf(value: unknown): TransactionRange | typeof MALFORMED {
   if (
     !isRecord(value) ||
     typeof value.start !== "string" ||
     typeof value.end !== "string" ||
     (value.accountId !== undefined && typeof value.accountId !== "string")
   ) {
-    return null;
+    return MALFORMED;
   }
   return {
     start: value.start,
@@ -193,12 +216,18 @@ export function parseToWorker(message: unknown): ToWorker | null {
     return spec === null ? null : { type: "init", spec };
   }
   if (message.type !== "call" || !isId(message.id)) return null;
-  const method = METHODS.find((name) => name === message.method);
-  if (method === undefined) return null;
-  if (method !== "transactions")
-    return { type: "call", id: message.id, method };
-  const range = rangeOf(message.range);
-  return range === null
-    ? null
-    : { type: "call", id: message.id, method, range };
+  const { id, method } = message;
+  if (method === "open" || method === "close") {
+    return { type: "call", id, method };
+  }
+  const read = READ_METHODS.find((name) => name === method);
+  if (read === undefined) return null;
+  const arg = READ_ARGS[read](message.arg);
+  if (arg === MALFORMED) return null;
+  return {
+    type: "call",
+    id,
+    method: read,
+    ...(arg === undefined ? {} : { arg }),
+  };
 }

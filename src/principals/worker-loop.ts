@@ -116,17 +116,9 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
       return null;
     }
     if (reader === undefined) throw new ActualError("closed");
-    switch (message.method) {
-      case "accounts":
-        return reader.accounts();
-      case "accountTotals":
-        return reader.accountTotals();
-      case "format":
-        return reader.format();
-      case "transactions":
-        // parseToWorker guarantees a range for this method.
-        return reader.transactions(message.range ?? { start: "", end: "" });
-    }
+    // parseToWorker checked the argument against this very read.
+    const read = reader[message.method] as (arg: unknown) => Promise<unknown>;
+    return read.call(reader, message.arg);
   };
 
   const handleOne = async (raw: unknown): Promise<void> => {

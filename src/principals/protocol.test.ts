@@ -76,6 +76,10 @@ describe("parseToWorker", () => {
     ],
     ["no temp root", { type: "init", spec: { ...SPEC, tempRoot: undefined } }],
     ["an unknown method", { type: "call", id: 1, method: "write" }],
+    [
+      "an argument to a read that takes none",
+      { type: "call", id: 1, method: "accounts", arg: "a" },
+    ],
     ["no id", { type: "call", method: "open" }],
     [
       "transactions without a range",
@@ -92,13 +96,13 @@ describe("parseToWorker", () => {
         type: "call",
         id: 3,
         method: "transactions",
-        range: { start: "2026-01-01", end: "2026-01-31", accountId: "a" },
+        arg: { start: "2026-01-01", end: "2026-01-31", accountId: "a" },
       }),
     ).toEqual({
       type: "call",
       id: 3,
       method: "transactions",
-      range: { start: "2026-01-01", end: "2026-01-31", accountId: "a" },
+      arg: { start: "2026-01-01", end: "2026-01-31", accountId: "a" },
     });
   });
 });

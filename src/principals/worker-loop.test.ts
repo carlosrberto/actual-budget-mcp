@@ -183,7 +183,7 @@ describe("calls", () => {
       type: "call",
       id: 3,
       method: "transactions",
-      range: { start: "2026-01-01", end: "2026-01-31" },
+      arg: { start: "2026-01-01", end: "2026-01-31" },
     });
     await loop.handle({ type: "call", id: 4, method: "close" });
     expect(sent).toEqual([

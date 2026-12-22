@@ -24,21 +24,15 @@
 // and nothing is being read, as in phase 3.
 
 import { ActualError } from "../actual/errors.js";
-import type {
-  Account,
-  AccountTotals,
-  BudgetFormat,
-  BudgetReader,
-  BudgetSource,
-  Transaction,
-  TransactionRange,
-} from "../actual/types.js";
+import type { BudgetReader, BudgetSource } from "../actual/types.js";
 import type { Log } from "../log/index.js";
 import type { WorkerHandle } from "./fork.js";
 import {
   fromWire,
   type Method,
   parseFromWorker,
+  type ReadArg,
+  type ReadMethod,
   type WorkerSpec,
 } from "./protocol.js";
 import { createTurns } from "./turns.js";
@@ -276,7 +270,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
   const call = (
     running: Running,
     method: Method,
-    range?: TransactionRange,
+    arg?: unknown,
   ): Promise<unknown> => {
     if (running.gone || running.endedFor !== undefined) {
       return Promise.reject(failureOf(running));
@@ -294,7 +288,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
         type: "call",
         id,
         method,
-        ...(range === undefined ? {} : { range }),
+        ...(arg === undefined ? {} : { arg }),
       });
       if (!sent) end(running, "lost");
     });
@@ -308,17 +302,21 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
 
   const readerOver = (running: Running, release: () => void): BudgetReader => {
     let closed = false;
-    const read = <T>(method: Method, range?: TransactionRange): Promise<T> => {
-      if (closed) return Promise.reject(new ActualError("closed"));
+    const read = <M extends ReadMethod>(
+      method: M,
+      arg?: ReadArg<M>,
+    ): ReturnType<BudgetReader[M]> => {
       // Values come from this server's own worker, as the adapter made them.
-      return call(running, method, range) as Promise<T>;
+      const answer = closed
+        ? Promise.reject(new ActualError("closed"))
+        : call(running, method, arg);
+      return answer as ReturnType<BudgetReader[M]>;
     };
     return {
-      accounts: () => read<readonly Account[]>("accounts"),
-      accountTotals: () => read<AccountTotals>("accountTotals"),
-      format: () => read<BudgetFormat>("format"),
-      transactions: (range) =>
-        read<readonly Transaction[]>("transactions", range),
+      accounts: () => read("accounts"),
+      accountTotals: () => read("accountTotals"),
+      format: () => read("format"),
+      transactions: (range) => read("transactions", range),
       async close() {
         if (closed) return;
         closed = true;
