@@ -1,7 +1,7 @@
 // Finding a new transaction's schedule over a fake library: what is run,
 // what is taken from it, and when it isn't run. That Actual then doesn't
 // add the payment again is tested end to end
-// (test/e2e/writes-user-f.test.ts).
+// (test/e2e/writes-user-h.test.ts).
 
 import type * as api from "@actual-app/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,12 +29,14 @@ const ROW: NewRow = {
 };
 
 /** Rules that answer each row with `results`, in order. */
-function setup(...results: Record<string, unknown>[]) {
+function setup(...results: (Record<string, unknown> | Error)[]) {
   const sent: unknown[] = [];
   const library = {
     send: async (name: string, { transaction }: { transaction: object }) => {
       sent.push([name, structuredClone(transaction)]);
-      return Object.assign(transaction, results[sent.length - 1]);
+      const result = results[sent.length - 1];
+      if (result instanceof Error) throw result;
+      return Object.assign(transaction, result);
     },
   } as unknown as Awaited<ReturnType<typeof api.init>>;
   return {
@@ -82,12 +84,33 @@ describe("findSchedule", () => {
     expect(sent).toEqual([]);
   });
 
-  it("fails when a payee was made all the same", async () => {
-    const reads = [PAYEES, [...PAYEES, ...PAYEES]];
-    await expect(
-      setup({ schedule: "s1" }).find([ROW], async () => reads.shift() ?? []),
-    ).rejects.toMatchObject({ code: "actual-error" });
+  it("finds none, and says so, when the rules fail", async () => {
+    const { find } = setup(new Error("broken"));
+    expect(await find([ROW])).toEqual({ scheduleId: null, checked: false });
   });
+
+  it("finds none, and says so, when a rule split it first", async () => {
+    const parts = { payee: null, subtransactions: [{}, {}] };
+    expect(await setup(parts).find([ROW])).toEqual({
+      scheduleId: null,
+      checked: false,
+    });
+    const linked = setup({ ...parts, schedule: "s1" });
+    expect(await linked.find([ROW])).toEqual({
+      scheduleId: "s1",
+      checked: true,
+    });
+  });
+
+  it.each([{ schedule: "s1" }, new Error("broken")])(
+    "fails when a payee was made all the same, whatever came of the rules",
+    async (result) => {
+      const reads = [PAYEES, [...PAYEES, ...PAYEES]];
+      await expect(
+        setup(result).find([ROW], async () => reads.shift() ?? []),
+      ).rejects.toMatchObject({ code: "actual-error" });
+    },
+  );
 });
 
 describe("mayMakePayee", () => {

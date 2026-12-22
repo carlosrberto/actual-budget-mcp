@@ -207,6 +207,21 @@ describe("a split", () => {
     expect(again).toEqual({ ...answer, created: false });
   });
 
+  it("is divided as asked when a rule would split it another way", async () => {
+    const answer = await h.call<Created>("create_transaction", {
+      ...SPLIT,
+      date: "2026-12-03",
+      payee: "Toy Shop",
+      requestKey: "h-split-rule-1",
+    });
+    expect(answer.parts?.map(({ amount }) => amount.cents)).toEqual([
+      -1000, -234,
+    ]);
+    expect(answer.transaction.payee).toBe("Toy Shop");
+    // The rule took the payee before a schedule's rule could see it.
+    expect(answer).toMatchObject({ schedule: null, scheduleNotChecked: true });
+  });
+
   const [bread, rest] = SPLIT.splits;
   it.each<[string, Args, RegExp]>([
     ["parts that don't add up", { amount: "12.35" }, /don't add up/],
@@ -623,19 +638,19 @@ it("runs none of the person's rules when one would make a payee, and says so", a
       actions: [{ field: "payee_name", op: "set", value: "Made by a rule" }],
     } as never),
   );
-  const { schedule, scheduleNotChecked } = await h.call<Created>(
-    "create_transaction",
-    {
-      account: "Checking",
-      date: "2026-12-15",
-      amount: "3",
-      direction: "out",
-      notes: "zzz",
-      requestKey: "h-rule-1",
-    },
-  );
-  expect(schedule).toBeNull();
-  expect(scheduleNotChecked).toBe(true);
+  const args = {
+    account: "Checking",
+    date: "2026-12-15",
+    amount: "3",
+    direction: "out",
+    notes: "zzz",
+    requestKey: "h-rule-1",
+  };
+  const answer = await h.call<Created>("create_transaction", args);
+  expect(answer).toMatchObject({ schedule: null, scheduleNotChecked: true });
+  // So does a repeat, as after an answer that was lost.
+  const again = await h.call<Created>("create_transaction", args);
+  expect(again).toEqual({ ...answer, created: false });
   const { payees } = await h.call<{ payees: unknown[] }>("list_payees", {
     search: "Made by",
   });

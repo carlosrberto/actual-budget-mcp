@@ -31,11 +31,12 @@ import { ActualError } from "./errors.js";
 import {
   linkedTo,
   type NewRow,
+  payingRows,
   rowsOfTransaction,
   rowsOfTransfer,
 } from "./new-rows.js";
 import { read, rowsData } from "./query.js";
-import { findSchedule, readScheduleOf } from "./schedule-link.js";
+import { findSchedule, mayRunRules, readScheduleOf } from "./schedule-link.js";
 import {
   readParts as readSplitParts,
   readTransaction,
@@ -44,6 +45,7 @@ import { checkNewTransfer, checkTransferRepeat } from "./transfer-rules.js";
 import type {
   BudgetChanges,
   CategoryChange,
+  Linked,
   NewTransaction,
   Written,
 } from "./types.js";
@@ -158,11 +160,9 @@ export function createChanges(
    * one was looked for.
    */
   const add = async (rows: readonly NewRow[]): Promise<boolean> => {
-    // A split's parts pay nothing by themselves.
-    const paying = rows.filter((row) => row.is_child !== true);
     const { scheduleId, checked } = await findSchedule(
       library,
-      paying,
+      payingRows(rows),
       readPayees,
     );
     await library.send("transactions-batch-update", {
@@ -170,6 +170,17 @@ export function createChanges(
       runTransfers: false,
     });
     return checked;
+  };
+
+  /**
+   * What a repeat says of the schedule: the one stored. With none, whether
+   * the first call could look for it, as its answer may have been lost.
+   */
+  const linkOf = async (id: string): Promise<Linked> => {
+    const schedule = await readScheduleOf(id);
+    const scheduleChecked =
+      schedule !== null || (await mayRunRules(await readPayees()));
+    return { schedule, scheduleChecked };
   };
 
   const existing = (stored: StoredRow | null): StoredRow => {
@@ -189,8 +200,7 @@ export function createChanges(
           transaction: stored.transaction,
           parts,
           changed: false,
-          schedule: await readScheduleOf(asked.id),
-          scheduleChecked: true,
+          ...(await linkOf(asked.id)),
         };
       }
       if (await wasDeleted(asked.id)) throw deletedKey();
@@ -220,8 +230,7 @@ export function createChanges(
           from: from.transaction,
           to: to.transaction,
           changed: false,
-          schedule: await readScheduleOf(asked.fromId),
-          scheduleChecked: true,
+          ...(await linkOf(asked.fromId)),
         };
       }
       if ((await wasDeleted(asked.fromId)) || (await wasDeleted(asked.toId))) {

@@ -268,6 +268,33 @@ async function fill(budget: SeedBudget, actual: Library): Promise<Ids> {
     });
   }
 
+  for (const { payee, categories } of budget.splitRules ?? []) {
+    // As the app's rule editor makes them: each action says which part it
+    // is for, and the last part takes what is left (`execSplitActions`).
+    const part = (splitIndex: number, key: string, amount: object) => [
+      { op: "set-split-amount", options: { splitIndex, ...amount } },
+      {
+        op: "set",
+        field: "category",
+        value: lookup(categoryIds, key, "category"),
+        options: { splitIndex },
+      },
+    ];
+    await api.createRule({
+      stage: null,
+      conditionsOp: "and",
+      conditions: [
+        { field: "payee", op: "is", value: await payeeNamed(payee) },
+      ],
+      actions: [
+        ...part(1, categories[0], { method: "fixed-percent" }).map((action) =>
+          action.op === "set-split-amount" ? { ...action, value: 50 } : action,
+        ),
+        ...part(2, categories[1], { method: "remainder" }),
+      ],
+    } as never);
+  }
+
   for (const account of budget.accounts) {
     if (account.deleteAtEnd)
       await api.deleteAccount(lookup(accountIds, account.key, "account"));

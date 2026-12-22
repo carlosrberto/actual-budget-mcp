@@ -128,4 +128,6 @@ export const USER_H: SeedBudget = {
       amount: USER_H_DUE.gym,
     },
   ],
+  // A split asked for is divided as asked, whatever the rule says.
+  splitRules: [{ payee: "Toy Shop", categories: ["food", "fun"] }],
 };

@@ -49,6 +49,19 @@ export function linkedTo(
   );
 }
 
+/**
+ * The rows that may pay a schedule, as the rules must see them. A split's
+ * parts pay nothing by themselves. Its whole goes as a plain row, as in
+ * Actual, which runs the rules first and divides it after
+ * (`addTransactions`): given a whole without its parts, a rule that splits
+ * throws (`execSplitActions`).
+ */
+export function payingRows(rows: readonly NewRow[]): NewRow[] {
+  return rows
+    .filter((row) => row.is_child !== true)
+    .map(({ is_parent: _, ...plain }) => plain);
+}
+
 const categoryOf = (category: string | null) =>
   category === null ? {} : { category };
 const notesOf = (notes: string | null) => (notes === null ? {} : { notes });

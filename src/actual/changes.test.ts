@@ -29,11 +29,16 @@ const { readTransaction, readParts, dead } = vi.hoisted(() => ({
   /** What a query for deleted rows finds. */
   dead: { rows: [] as unknown[] },
 }));
-const { findSchedule, readScheduleOf } = vi.hoisted(() => ({
+const { findSchedule, mayRunRules, readScheduleOf } = vi.hoisted(() => ({
   findSchedule: vi.fn(),
+  mayRunRules: vi.fn(),
   readScheduleOf: vi.fn(),
 }));
-vi.mock("./schedule-link.js", () => ({ findSchedule, readScheduleOf }));
+vi.mock("./schedule-link.js", () => ({
+  findSchedule,
+  mayRunRules,
+  readScheduleOf,
+}));
 vi.mock("./transactions.js", () => ({ readTransaction, readParts }));
 vi.mock("./categories.js", () => ({
   readCategoryGroups: async () => GROUPS,
@@ -102,6 +107,7 @@ beforeEach(() => {
   findSchedule
     .mockReset()
     .mockResolvedValue({ scheduleId: null, checked: true });
+  mayRunRules.mockReset().mockResolvedValue(true);
   readScheduleOf.mockReset().mockResolvedValue(null);
   dead.rows = [];
 });
@@ -197,6 +203,10 @@ describe("a split", () => {
     readParts.mockResolvedValue(rows);
     const { changes, sent } = setup();
     expect((await changes.createTransaction(SPLIT)).parts).toEqual(rows);
+    // The rules see the whole alone, as a plain row.
+    const [ruled] = findSchedule.mock.calls.map((call) => call[1]);
+    expect(ruled).toEqual([expect.objectContaining({ id: ID, amount: -1250 })]);
+    expect(ruled[0]).not.toHaveProperty("is_parent");
     expect(sent).toEqual([
       [
         "transactions-batch-update",
@@ -285,8 +295,14 @@ describe("a transfer", () => {
 
   it("answers a repeat with the first one, and sends nothing for one changed, half there or deleted", async () => {
     const { changes, sent } = setup();
-    finding(side(true), side(false));
-    expect((await changes.createTransfer(MOVE)).changed).toBe(false);
+    for (const could of [true, false]) {
+      finding(side(true), side(false));
+      mayRunRules.mockResolvedValue(could);
+      expect(await changes.createTransfer(MOVE)).toMatchObject({
+        changed: false,
+        scheduleChecked: could,
+      });
+    }
     finding(side(true), side(false));
     await expect(
       changes.createTransfer({ ...MOVE, amount: 5001 }),
@@ -377,6 +393,20 @@ describe("the schedule it pays", () => {
     });
     expect(findSchedule).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    "of a repeat without one says whether the rules could be run (%s)",
+    async (could) => {
+      finding(stored({ ...NEW, payeeId: "p1" }));
+      mayRunRules.mockResolvedValue(could);
+      expect(await setup().changes.createTransaction(NEW)).toMatchObject({
+        changed: false,
+        schedule: null,
+        scheduleChecked: could,
+      });
+      expect(findSchedule).not.toHaveBeenCalled();
+    },
+  );
 });
 
 /** A stored row, and a call that says exactly what it is. */

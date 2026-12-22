@@ -130,6 +130,11 @@ export interface SeedBudget {
     readonly payee: string;
     readonly category: string;
   }[];
+  /** Rules that split a payee's rows in two, half to each category. */
+  readonly splitRules?: readonly {
+    readonly payee: string;
+    readonly categories: readonly [string, string];
+  }[];
   /** Overspending stays with the category, from `month` on. */
   readonly rollsOver?: readonly {
     readonly month: string;

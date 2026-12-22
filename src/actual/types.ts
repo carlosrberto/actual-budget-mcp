@@ -409,7 +409,7 @@ export interface ScheduleRef {
 /** The schedule something added pays, by the person's rules (decision 0030). */
 export interface Linked {
   readonly schedule: ScheduleRef | null;
-  /** False when it wasn't looked for: a rule might have made a payee. */
+  /** False when it couldn't be looked for: a rule may make a payee, split it, or failed. */
   readonly scheduleChecked: boolean;
 }
 

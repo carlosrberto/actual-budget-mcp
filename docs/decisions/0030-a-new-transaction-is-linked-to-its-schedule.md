@@ -30,6 +30,13 @@ are Actual's, at the tag `v26.12.0`):
 - **It can make a payee,** when a rule sets the payee by a name that no
   payee has (`resolvePayeeNameForRules`, the same file). The next sync
   would send that payee too.
+- **`addTransactions` runs the rules before it makes a split**
+  (`server/accounts/sync.ts`). A split's whole given to them without its
+  parts makes a rule that splits throw (`execSplitActions`,
+  `server/rules/rule.ts`).
+- **A rule that splits clears the whole's payee** (`splitTransaction`,
+  `shared/transactions.ts`). A schedule's rule that comes after it no
+  longer matches: Actual itself then finds no schedule.
 - **Both sides of a transfer get the schedule** found for either
   (`addTransfer`, `server/transactions/transfer.ts`). The parts of a split
   get none (`makeChild`, `shared/transactions.ts`).
@@ -37,7 +44,8 @@ are Actual's, at the tag `v26.12.0`):
 ## Decision
 
 **Before it adds a transaction, this server runs `rules-run` on it and
-keeps the schedule alone.** On a split, that is the whole; on a transfer,
+keeps the schedule alone.** On a split, that is the whole, as a plain row;
+on a transfer,
 each side until one has a schedule, which both then get. Everything else
 the rules would do (a category, notes, an amount, a split, a delete) is
 dropped: what is saved is what was asked, plus the link.
@@ -50,8 +58,14 @@ transaction is added without looking for a schedule, and the answer says
 so (`scheduleNotChecked`). If a payee was made all the same, the call
 fails and nothing is sent.
 
+**Rules that fail, or split the transaction before a schedule is found,
+cost the link, not the transaction:** it is added as asked, with
+`scheduleNotChecked`.
+
 **A repeat of a request runs no rule.** It answers with the stored link,
-which isn't compared: the person may have changed it since.
+which isn't compared: the person may have changed it since. With no link,
+it reads the rules, and says `scheduleNotChecked` if one may make a payee,
+as the first answer, which may have been lost, did.
 
 ## To confirm
 
@@ -76,3 +90,7 @@ which isn't compared: the person may have changed it since.
   schedule and then runs Actual's schedules would fail.
 - A payment dated before the day of a schedule that posts by itself is
   linked, and still posted on the day: Actual counts only from that day on.
+- Each rule sees what the ones before it did, so a schedule may be found on
+  a payee or an amount that a rule set, and that isn't saved.
+- After a lost answer, a repeat can't tell that the rules had failed or split it: it
+  answers no schedule, without `scheduleNotChecked`.

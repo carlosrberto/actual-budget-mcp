@@ -16,7 +16,7 @@ export const schedulePaidOutput = {
     .literal(true)
     .optional()
     .describe(
-      "Only when no schedule was looked for, as one of the person's rules may make a payee. If a schedule expects this payment, tell the person to link it in Actual, or it may be added again.",
+      "Only when no schedule could be looked for: one of the person's rules may make a payee, splits the transaction, or failed. If a schedule expects this payment, tell the person to link it in Actual, or it may be added again.",
     ),
 };
 

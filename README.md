@@ -219,10 +219,13 @@ refuse (`changed-since`). They also refuse:
 Do those in Actual. A payment whose day, amount or account you change keeps
 the schedule it is linked to, or none.
 
-One case can still add a payment twice: a schedule that posts by itself,
-paid before its day. Actual looks for a payment only from that day on. And
-if one of your rules may make a payee, no schedule is looked for: the
-answer says so (`scheduleNotChecked`), and you can link it in Actual.
+A schedule that posts by itself can still add a payment twice:
+
+- **when it is paid before its day:** Actual looks for a payment only from
+  that day on;
+- **when one of your rules may make a payee, splits the payment, or
+  fails:** the schedule may not be found. The answer says so
+  (`scheduleNotChecked`), and you can link it in Actual.
 
 Try it first on a budget you can afford to get wrong. Why it is built
 this way: decisions
