@@ -710,8 +710,8 @@ was tried through an OAuth proxy, and answered). The pages say so.
 
 ## Open questions
 
-- The license (none yet). ~~When the repo becomes public~~: on
-  2026-12-21, before the first release.
+- ~~The license.~~ MIT, chosen 2026-12-22 (`LICENSE`). The repo became
+  public on 2026-12-21, before the first release.
 - ~~How a person's Actual credential is provided.~~ Decided in
   [0005](../decisions/0005-per-person-api-keys-only.md): an Actual API
   key, made by the person and scoped by the server to their budgets.

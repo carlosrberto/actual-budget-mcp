@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A multi-person MCP server for Actual Budget, read-only by default",
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
   "engines": {

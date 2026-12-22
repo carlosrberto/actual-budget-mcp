@@ -365,3 +365,7 @@ docker exec actual-budget-mcp node dist/index.js token list
   Keep the last line: it is what refuses an image made on another branch.
   A tag can be moved, so to run exactly what you checked, name it by its
   digest (`actual-budget-mcp@sha256:...`).
+
+## License
+
+[MIT](LICENSE).
