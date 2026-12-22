@@ -62,3 +62,5 @@ revisit it.
 | [0020](0020-enrolled-people-in-node-sqlite.md) | People who enroll themselves are rows in SQLite, through `node:sqlite` |
 | [0021](0021-keys-at-rest-are-sealed.md) | A stored key is sealed to its row, with a key kept in another file |
 | [0022](0022-the-pages-sessions-and-requests.md) | The page signs in by itself, keeps sessions in memory, and trusts no form |
+| [0023](0023-who-may-enroll.md) | A rule says who may enroll, and an admin turns writes on |
+| [0024](0024-the-admin-view.md) | Admins see people, not budgets, and can only take access away or allow writes |
