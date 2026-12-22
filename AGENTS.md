@@ -28,8 +28,8 @@ decision record first:
   configuration refuses to start; it never means "everyone".
 - **Never guess who someone is.** A request matching no person, or more
   than one, is refused.
-- **Read-only by default.** Write tools, if they ever exist, are off
-  unless configured on, per person.
+- **Read-only by default.** Write tools are off unless configured on,
+  per person.
 - **No secret in a log, an error or a test fixture.** Tokens, Actual
   credentials and tool arguments are never logged; a log names the
   person, the tool and the outcome.
@@ -66,6 +66,8 @@ decision record first:
 - **No real data.** Fixtures, examples and docs use invented budgets,
   people and amounts. Never paste a real budget, account name or
   transaction into the repo.
+- **Tools are named by [the rule](docs/tool-names.md)**, `<verb>_<noun>`;
+  the verb decides the hints, and a test fails on a tool outside it.
 - **Diagrams where they help.** When a flow or a structure is easier
   seen than read, the doc gets a Mermaid diagram (GitHub renders them):
   a request's path through the layers, a worker's life, an auth flow
@@ -141,7 +143,8 @@ src/
   auth/           a request to a principal or a refusal; one module per mode
   principals/     the principal map, the pool, a worker process per person
   actual/         the Actual adapter: the only code that uses @actual-app/api
-  tools/          the read-only MCP tools; nothing about auth or MCP
+  tools/          the MCP tools: reads, and changes for whoever has writes
+                  on; nothing about auth or MCP
   testing/        fakes for unit tests; not in the build
   cli/            the `token` command: makes, lists and revokes tokens;
                   and `health`, the image's health check
