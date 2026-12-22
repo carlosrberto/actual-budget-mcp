@@ -120,6 +120,17 @@ export function envFor(
   };
 }
 
+/**
+ * How long a start may take to open the budget here. The server's own
+ * default, 12 seconds, is for one person's machine; with other runs beside
+ * this one, a good start takes longer, and one that Actual should refuse
+ * says `timeout` before Actual has answered. A test of the limit itself
+ * sets its own.
+ */
+const START_TIMEOUT_SECONDS = 60;
+/** Longer than that, so the server's log says what went wrong, not the client. */
+const CONNECT_TIMEOUT_MS = 120_000;
+
 /** Starts the server with `env` (plus PATH and NODE_ENV) and connects. */
 export async function startServer(
   env: Record<string, string>,
@@ -142,7 +153,7 @@ export async function startServer(
       : {},
   );
   try {
-    await client.connect(transport);
+    await client.connect(transport, { timeout: CONNECT_TIMEOUT_MS });
   } catch (error) {
     // Say why: the server's log (which never holds a secret, as the
     // tests check) is the only account of a start that failed.
@@ -166,11 +177,23 @@ export async function startServer(
   };
 }
 
-/** Spawns the server with `env` (plus PATH and NODE_ENV), no client. */
+/**
+ * Spawns the server with `env` (plus PATH, NODE_ENV and, over stdio, the
+ * one that reads it, time to start), no client.
+ */
 export function spawnServer(env: Record<string, string>): ChildProcess {
+  const patience =
+    env[ENV.httpPort] === undefined
+      ? { [ENV.startTimeout]: String(START_TIMEOUT_SECONDS) }
+      : {};
   return spawn(process.execPath, [context().serverEntry], {
     // As a deployment runs Actual's library (test/README.md).
-    env: { PATH: process.env.PATH ?? "", NODE_ENV: "production", ...env },
+    env: {
+      PATH: process.env.PATH ?? "",
+      NODE_ENV: "production",
+      ...patience,
+      ...env,
+    },
     stdio: ["pipe", "pipe", "pipe"],
   });
 }

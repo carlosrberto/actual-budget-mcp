@@ -82,7 +82,8 @@ runs the unit tests only, without Docker.
   and its stdout read raw, so every line is checked to be a JSON-RPC
   message (the SDK's own stdio transport skips a line that isn't
   JSON). Each server is its own process, so one file can start
-  several. `mcp-stop.test.ts` stops servers mid-read (signals,
+  several. They get 60 seconds to open the budget, not the default 12, so
+  that a busy machine doesn't turn another outcome into `timeout`. `mcp-stop.test.ts` stops servers mid-read (signals,
   SIGKILL, of the server, its worker, or both; a worker stuck with
   SIGSTOP) with their own `TMPDIR` to watch the budget's copy; it finds
   a server's worker with `pgrep -P`.

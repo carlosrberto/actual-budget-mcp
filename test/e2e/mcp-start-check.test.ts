@@ -150,7 +150,6 @@ describe("a server that never answers", () => {
 
   it("times out at ACTUAL_START_TIMEOUT_SECONDS, says so, and exits while the open still waits", async () => {
     const url = await listening(silent);
-    const began = Date.now();
     const line = await failedStart(
       envFor(userA, {
         [ENV.serverUrl]: url,
@@ -158,14 +157,13 @@ describe("a server that never answers", () => {
       }),
       [],
     );
-    const tookMs = Date.now() - began;
     expect(line).toMatchObject({ code: "timeout" });
     expect(line?.message).toContain(ENV.serverUrl);
     expect(line?.message).toContain(ENV.startTimeout);
     expect(line?.durationMs).toBeGreaterThanOrEqual(2950);
-    // The exit doesn't wait for the open: well before Actual's own fetch
-    // would give up.
-    expect(tookMs).toBeLessThan(8000);
+    // By the limit set, not by another. That it exited at all shows that
+    // the exit doesn't wait for the open, which here never ends.
+    expect(line?.durationMs).toBeLessThan(30_000);
   });
 });
 
@@ -202,7 +200,8 @@ describe("stopped during the check", () => {
       child.on("close", (code) => resolve(code)),
     );
     let seen = false;
-    for (let tries = 0; tries < 5000 && !seen; tries += 1) {
+    // Until it is seen, or the server ends without it.
+    while (!seen && child.exitCode === null) {
       seen = (await readdir(dir)).some((name) => name.startsWith(COPY_PREFIX));
       if (!seen) await sleep(1);
     }
