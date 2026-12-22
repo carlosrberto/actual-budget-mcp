@@ -1,8 +1,8 @@
 # 0028. A transaction is updated or deleted whole, only when plain, and only as the call says it is
 
 Date: 2026-12-22
-Status: accepted; the choices under "To confirm" were taken with the user
-away, and wait for them. Adds two tools to
+Status: accepted; the choices under "To confirm" were confirmed by the
+user on 2026-12-22. Adds two tools to
 [0019](0019-writes-are-off-and-one-at-a-time.md), whose rules hold for
 both
 

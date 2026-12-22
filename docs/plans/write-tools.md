@@ -1,8 +1,9 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: the first two tools built and reviewed (#11); updating, deleting,
-splits, transfers and the link to a schedule built (#17), not reviewed yet;
-the choices "To confirm" wait for the user
+Status: built and reviewed: the first two tools (#11), and updating,
+deleting, splits, transfers and the link to a schedule (#17). The user
+confirmed the choices of #17; those of #11, under "To confirm", wait for
+them
 Updated: 2026-12-22
 
 ## Why a phase of its own

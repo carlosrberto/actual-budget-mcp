@@ -1,8 +1,8 @@
 # 0029. A split is made with `create_transaction`, a transfer with a tool of its own
 
 Date: 2026-12-22
-Status: accepted; the choices under "To confirm" were taken with the user
-away, and wait for them. Adds to
+Status: accepted; the choices under "To confirm" were confirmed by the
+user on 2026-12-22. Adds to
 [0019](0019-writes-are-off-and-one-at-a-time.md) and
 [0028](0028-update-and-delete-one-plain-transaction.md)
 
