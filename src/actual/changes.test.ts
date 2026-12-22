@@ -27,7 +27,7 @@ const { readTransaction, readParts, dead } = vi.hoisted(() => ({
   readTransaction: vi.fn(),
   readParts: vi.fn(),
   /** What a query for deleted rows finds. */
-  dead: { rows: [] as unknown[] },
+  dead: { rows: [] as unknown[], id: "", asked: "" },
 }));
 const { findSchedule, mayRunRules, readScheduleOf } = vi.hoisted(() => ({
   findSchedule: vi.fn(),
@@ -46,14 +46,19 @@ vi.mock("./categories.js", () => ({
 }));
 vi.mock("@actual-app/api", () => {
   const query = {
-    filter: () => query,
+    filter: ({ id }: { id: string }) => {
+      dead.asked = id;
+      return query;
+    },
     withDead: () => query,
     select: () => query,
     options: () => query,
   };
   return {
     q: () => query,
-    aqlQuery: async () => ({ data: dead.rows }),
+    aqlQuery: async () => ({
+      data: dead.id === "" || dead.id === dead.asked ? dead.rows : [],
+    }),
     getAccounts: async () =>
       ACCOUNTS.map(({ id, offBudget, closed }) => ({
         id,
@@ -110,6 +115,7 @@ beforeEach(() => {
   mayRunRules.mockReset().mockResolvedValue(true);
   readScheduleOf.mockReset().mockResolvedValue(null);
   dead.rows = [];
+  dead.id = "";
 });
 
 describe("what is asked of Actual's library", () => {
@@ -312,8 +318,17 @@ describe("a transfer", () => {
       /used for a different/,
     );
     dead.rows = [{ tombstone: true }];
-    finding(null, null);
-    await expect(changes.createTransfer(MOVE)).rejects.toThrow(/deleted since/);
+    // Either side: the one there, or the one deleted, may be any.
+    for (const [gone, ...found] of [
+      [ID, null, side(false)],
+      [OTHER, side(true), null],
+    ] as const) {
+      dead.id = gone;
+      finding(...found);
+      await expect(changes.createTransfer(MOVE)).rejects.toThrow(
+        /deleted since/,
+      );
+    }
     expect(sent).toEqual([]);
   });
 
@@ -482,6 +497,15 @@ describe("an update", () => {
         },
       ],
     ]);
+  });
+
+  it("is checked for what differs alone", async () => {
+    // Reconciled: its notes can change, and its day, asked as it is, doesn't.
+    const locked = stored({ ...THERE.transaction, reconciled: true });
+    finding(locked, locked);
+    const { changes, sent } = setup();
+    await changes.updateTransaction(update({ date: NEW.date, notes: "milk" }));
+    expect(sent).toHaveLength(1);
   });
 
   it("sends nothing when it is so already, whatever `current` says", async () => {

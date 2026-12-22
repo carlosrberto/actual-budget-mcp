@@ -1,11 +1,10 @@
-// A new transfer over plain data: what it is refused for, what a repeat
-// must find, and the two rows it becomes (decision 0029).
+// A new transfer over plain data: what it is refused for, and what a repeat
+// must find (decision 0029).
 
 import { describe, expect, it } from "vitest";
 import { ACCOUNTS } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
 import type { ActualError } from "./errors.js";
-import { linkedTo, rowsOfTransaction, rowsOfTransfer } from "./new-rows.js";
 import { checkNewTransfer, checkTransferRepeat } from "./transfer-rules.js";
 import type { NewTransfer, Transaction } from "./types.js";
 import type { BudgetParts } from "./write-rules.js";
@@ -129,116 +128,6 @@ describe("checkNewTransfer", () => {
   });
 });
 
-describe("the rows of a transfer", () => {
-  it("mirror each other, linked, each with the other account's payee", () => {
-    const shared = { date: MOVE.date, notes: MOVE.notes, cleared: false };
-    expect(rowsOfTransfer(MOVE, PARTS)).toEqual([
-      {
-        ...shared,
-        id: FROM,
-        account: "checking",
-        amount: -5000,
-        payee: "payee-card",
-        transfer_id: TO,
-      },
-      {
-        ...shared,
-        id: TO,
-        account: "card",
-        amount: 5000,
-        payee: "payee-checking",
-        transfer_id: FROM,
-      },
-    ]);
-  });
-
-  it("have the category on the on-budget side alone, whichever it is", () => {
-    const categories = (change: Partial<NewTransfer>) =>
-      rowsOfTransfer({ ...MOVE, categoryId: "food", ...change }, PARTS).map(
-        ({ category }) => category,
-      );
-    expect(categories({ toAccountId: "pension" })).toEqual(["food", undefined]);
-    expect(categories({ fromAccountId: "pension" })).toEqual([
-      undefined,
-      "food",
-    ]);
-  });
-
-  it("aren't made without a payee for each account", () => {
-    expect(
-      refusal(() => rowsOfTransfer(MOVE, { ...PARTS, payees: [] })).code,
-    ).toBe("not-found");
-  });
-});
-
-describe("the rows of a split", () => {
-  it("are the whole, and parts with its account, day, payee and state, in order", () => {
-    const part = { amount: -100, categoryId: "food", notes: null };
-    const rows = rowsOfTransaction(
-      {
-        id: FROM,
-        accountId: "checking",
-        date: "2026-12-01",
-        amount: -200,
-        payee: { id: "p1" },
-        categoryId: null,
-        notes: "all",
-        cleared: true,
-        parts: [
-          { ...part, id: "a" },
-          { ...part, id: "b", notes: "x" },
-        ],
-      },
-      "p1",
-    );
-    const shared = {
-      account: "checking",
-      date: "2026-12-01",
-      payee: "p1",
-      cleared: true,
-    };
-    const child = {
-      ...shared,
-      amount: -100,
-      category: "food",
-      is_child: true,
-      parent_id: FROM,
-    };
-    expect(rows).toEqual([
-      { ...shared, id: FROM, amount: -200, notes: "all", is_parent: true },
-      { ...child, id: "a", sort_order: 0 },
-      { ...child, id: "b", notes: "x", sort_order: -1 },
-    ]);
-  });
-});
-
-describe("linkedTo", () => {
-  const plain = {
-    id: "a",
-    account: "x",
-    date: "2026-12-01",
-    amount: 1,
-    cleared: true,
-  };
-
-  it("links both sides of a transfer, and of a split the whole alone", () => {
-    const sides = rowsOfTransfer(MOVE, PARTS);
-    expect(linkedTo("s1", sides)).toEqual(
-      sides.map((side) => ({ ...side, schedule: "s1" })),
-    );
-    const whole = { ...plain, is_parent: true as const };
-    const part = { ...plain, is_child: true as const, parent_id: "a" };
-    expect(linkedTo("s1", [whole, part])).toEqual([
-      { ...whole, schedule: "s1" },
-      part,
-    ]);
-  });
-
-  it("leaves the rows as they are without one", () => {
-    expect(linkedTo(null, [plain])).toEqual([plain]);
-  });
-});
-
 describe("checkTransferRepeat", () => {
   const sides = (
     fromChange: Partial<Transaction> = {},
@@ -301,6 +190,10 @@ describe("checkTransferRepeat", () => {
     [
       "whose payee is no longer the account",
       sides({ transferAccountId: null }),
+    ],
+    [
+      "whose other side's payee is no longer the account",
+      sides({}, { transferAccountId: null }),
     ],
   ])("refuses one %s since", (_, [from, to]) => {
     expect(

@@ -266,6 +266,7 @@ describe("create_transfer", () => {
     date: "2026-12-05",
     amount: "50",
     notes: "for later",
+    cleared: true,
     requestKey: "h-move-1",
   };
 
@@ -279,9 +280,11 @@ describe("create_transfer", () => {
         amount: { cents: -5000 },
         category: null,
         notes: "for later",
+        cleared: true,
       },
       to: {
         account: "Savings",
+        cleared: true,
         transferTo: "Checking",
         amount: { cents: 5000 },
       },
