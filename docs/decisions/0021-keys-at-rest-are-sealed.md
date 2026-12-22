@@ -84,6 +84,11 @@ for the key to be stored apart from the data.
 - A backup holds people who were removed after it was made. Removing yourself
   here isn't revoking: the page says to delete the key in Actual too, which
   makes every copy of it worthless.
+- A row whose id is changed, or that is deleted, in the file rather than
+  through the page is refused from the next request on, but a read already
+  under way ends by itself: nobody can ask by that id any more, which is what
+  would stop it. What was kept to start its workers stays in memory until the
+  server stops, with the key in it still sealed.
 - Unlike with the principals file, a person's key passes through the main
   process, for a moment. It is never kept there, and never beside another's
   in one worker.
