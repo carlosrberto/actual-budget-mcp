@@ -1,0 +1,207 @@
+# Claude Code
+
+Claude Code can use this server in both ways: [over stdio](#over-stdio-for-yourself),
+as a program on your machine, for yourself; or [over HTTP](#over-http-with-a-token),
+on a server that someone runs for several people, with a token of yours.
+
+Checked with Claude Code 2.1.355 on macOS, on 2026-12-22. Its own docs:
+[Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp).
+
+You need `jq` for the commands below. They ask for each secret without
+showing it, and keep it out of your shell's history and off the command
+line. They work in zsh and bash. **Run them in a terminal, not from
+inside a Claude Code session** (as with `!`): there Claude Code refuses
+to read a configuration from stdin.
+
+## Over stdio, for yourself
+
+First [build the server](../../README.md#building-it-from-the-source) and
+get [your API key and the Sync ID](../actual-key.md). When to choose this
+is in [`stdio`](../auth/stdio.md).
+
+Run this in the `actual-budget-mcp` folder. It asks for the Actual
+server's URL (such as `https://actual.example.com`), the Sync ID, the API
+key and, for an end-to-end encrypted budget, its encryption password;
+press Enter at that last one if the budget isn't encrypted.
+
+```sh
+printf 'Actual server URL: '; IFS= read -r url
+printf 'Sync ID: '; IFS= read -r sync
+printf 'Actual API key: '; IFS= read -rs key; echo
+printf 'Encryption password (Enter if none): '; IFS= read -rs encryption; echo
+key="$key" encryption="$encryption" jq -n \
+  --arg node "$(node -p process.execPath)" \
+  --arg entry "$PWD/dist/index.js" \
+  --arg url "$url" --arg sync "$sync" \
+  '{type: "stdio", command: $node, args: [$entry],
+    env: ({ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
+           ACTUAL_API_KEY: $ENV.key}
+          + if $ENV.encryption == "" then {}
+            else {ACTUAL_ENCRYPTION_PASSWORD: $ENV.encryption} end)}' \
+  | claude mcp add-json --scope user actual-budget-mcp -
+unset key encryption
+```
+
+- The name `actual-budget-mcp` is how Claude Code tells its servers
+  apart; it won't clash with another Actual MCP server you may have.
+- `--scope user` makes it available in every folder, for you only.
+  `--scope local` makes it available in the current folder only. Don't
+  use `--scope project`: it writes the configuration, key included, to
+  `.mcp.json` in the folder, a file meant to be committed.
+- `node -p process.execPath` records the full path of the Node binary
+  you run now, so Claude Code runs that one whatever its own `PATH` is
+  and whatever folder it starts in. (`command -v node` would record a
+  version manager's shim instead, with Volta, asdf or mise, which picks
+  a Node per folder: in a project pinned to an older Node, the server
+  would refuse to start there.) If you remove that Node version later,
+  add the server again.
+- `IFS= read` keeps spaces at either end of what you type: they may be
+  part of an encryption password.
+
+Now [check that it works](#check-that-it-works).
+
+## Over HTTP, with a token
+
+Whoever runs the server gives you two things: its address, such as
+`https://mcp.example.com/mcp`, and a token of your own (`abm_` and 43
+more characters). How they make one is in [`tokens`](../auth/tokens.md).
+
+```sh
+printf 'MCP address (https://…/mcp): '; IFS= read -r url
+printf 'Token: '; IFS= read -rs token; echo
+token="$token" jq -n --arg url "$url" \
+  '{type: "http", url: $url,
+    headers: {Authorization: ("Bearer " + $ENV.token)}}' \
+  | claude mcp add-json --scope user actual-budget-mcp -
+unset token
+```
+
+The same scopes apply: not `--scope project`, which would put your token
+in a file meant to be committed.
+
+If you added the server to claude.ai as a connector, Claude Code signed
+in with that account lists it too, by itself
+([its docs](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claude-ai)).
+You don't need both; the one added here wins when the address is the
+same.
+
+## Check that it works
+
+Go to a folder you already use Claude Code in (one it trusts; in another
+it says `Not checked (folder not trusted)` and doesn't try), and run:
+
+```sh
+claude mcp get actual-budget-mcp
+```
+
+It should say `Status: ✔ Connected`, and show the key or the token as
+`[REDACTED]`.
+
+- **Over stdio, connected means your key, Sync ID and encryption password
+  work:** the server opens your budget once when it starts, and stops if
+  it can't.
+- **Over HTTP, it means only that your token is good.** The server opens
+  no budget until a question comes, so a wrong key shows at the first
+  question.
+
+Then start Claude Code and ask, for example:
+
+> Using actual-budget-mcp, what are my account balances?
+
+Claude Code asks before it runs a tool
+(`mcp__actual-budget-mcp__list_accounts`) the first time. The balances
+should be the ones Actual shows next to each account, and the totals its
+**All accounts**, **On budget** and **Off budget** figures. Closed
+accounts are left out unless you ask for them. Each question downloads
+the budget again, so answers include every change synced to Actual.
+
+[The tools](../../README.md#the-tools) says what else you can ask, and
+[Privacy](../privacy.md) where the answers go.
+
+## Changing or removing it
+
+```sh
+claude mcp remove actual-budget-mcp --scope user
+```
+
+To change anything, remove it and add it again. When you remove it for
+good, also [revoke the key](../actual-key.md#what-to-know-about-the-key),
+or ask whoever runs the server to revoke the token.
+
+## When it doesn't connect over HTTP
+
+`claude mcp get actual-budget-mcp` says why:
+
+| it says | what to do |
+| --- | --- |
+| `HTTP 401` | the token is mistyped or revoked: ask for another |
+| `HTTP 403`, "This Host is not allowed" | whoever runs the server adds the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`, and checks that the reverse proxy passes `Host` on |
+| `HTTP 403`, "This server doesn't serve you" | the token is for someone added to the principals file since the server started: it needs a restart |
+| `HTTP 503`, "can't check tokens now" | the server can't read its tokens file, or the file is malformed: `token list` on the server says which. Your token may be fine |
+| `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |
+
+## When it doesn't connect over stdio
+
+`claude mcp get actual-budget-mcp` then says `✘ Failed to connect` and
+`Connection closed`. The reason is in the server's log, which Claude Code
+keeps per folder you ran it from. When the server stops at start, Claude
+Code starts it a second time (to try an older protocol), so the reason is
+usually there twice. On macOS, for the latest attempt:
+
+```sh
+command ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-actual-budget-mcp/*.jsonl \
+  | head -1 \
+  | xargs jq -r '(.error // .debug // empty) | select(contains("\"event\":"))'
+```
+
+(`command ls` skips an `ls` alias, whose decorations would break the
+pipe.) It prints what the server wrote on stderr in that attempt, both
+runs: Claude Code keeps the first under `debug` ("stderr of the stdio
+server before restarting it") and the second under `error` ("Server
+stderr"). On Linux the same folder is likely under
+`~/.cache/claude-cli-nodejs/` (not checked).
+
+Each line of the server's log is JSON: `message` says what is wrong and
+which variable to check, and `code` is one of these:
+
+| `code` | what it means | what to do |
+| --- | --- | --- |
+| none, "… is not set" | a required variable is missing or empty | add it again, with every value filled in |
+| none, "… is wrong" | a value has the wrong shape: a URL without `https://`, something that isn't an API key (a password, a key with a character missing), a Sync ID with spaces, a start timeout that isn't a whole number of seconds | the message names the variable; copy the value again |
+| none, "… is set but empty or blank" | `ACTUAL_ENCRYPTION_PASSWORD` is there with nothing in it | add it again, pressing Enter at the encryption password if the budget isn't encrypted |
+| `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted by a server password change, or a server older than 26.12 | [make a new key](../actual-key.md), then add it again |
+| `budget-not-found` | the key can't reach a budget with that Sync ID: the Budget ID was copied instead, or the key was made for another budget | copy the Sync ID; make the key with this budget open |
+| `encryption-failed` | the budget is encrypted, and `ACTUAL_ENCRYPTION_PASSWORD` is missing or wrong | add it again, with the right encryption password |
+| `network-failure` | the server couldn't be reached at that URL | open the URL in a browser on this machine; check for a typo, a VPN, or a certificate Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` in `env` to its certificate file) |
+| `timeout` | the budget didn't open within the start timeout (12 seconds unless `ACTUAL_START_TIMEOUT_SECONDS` says otherwise) | as `network-failure`; for a large budget on a slow link, raise `ACTUAL_START_TIMEOUT_SECONDS`, and Claude Code's `MCP_TIMEOUT` with it (below) |
+| `rate-limited` | the Actual server is refusing requests from this address for now: it allows 500 a minute, and each start or question takes a few | wait (the message says how long, when the server does), then try again; the URL and the key are fine |
+| `actual-error` | Actual's library failed without saying why | check that the Actual server is 26.12 (Settings, General, About) |
+| `credential-unreadable` | with a principals file: a key or password file is missing, unreadable or empty | the message names the field; check the file and its permissions |
+| `worker-failed` | the process reading the budget stopped unexpectedly | start again; if it keeps happening, it is a bug in this server |
+| `busy` | too many questions for this budget were already waiting their turn (one is read at a time) | ask again once the answers before it have come |
+
+Lines with `"event":"worker"` say when the process reading the budget
+started and stopped, and, as `worker-output`, that it wrote something on
+stderr (Actual's library's warnings): only how many lines, never what
+they said, as it may name a path.
+
+A line with `"event":"crash"` ("An unexpected error stopped the server")
+means the server failed in a way it doesn't explain, so that no detail of
+your budget or server reaches the log. Start it again (in Claude Code,
+`/mcp`, then reconnect); if it keeps happening, it is a bug in this
+server.
+
+Claude Code's own messages:
+
+- `connection timed out after 30000ms`: Claude Code waits 30 seconds in
+  all for a server to connect, both runs included. With the default start
+  timeout (12 seconds, twice) the server stops first and says why, so you
+  see `Connection closed` and the log above instead. You see this message
+  if `ACTUAL_START_TIMEOUT_SECONDS` is above 12 and the budget is slow to
+  open: start Claude Code with an `MCP_TIMEOUT` (milliseconds) above twice
+  it, plus a few seconds, such as `MCP_TIMEOUT=70000 claude` for 30.
+- `Connection closed` with nothing from the server in the log: the server
+  didn't start at all. Check that the Node path in `claude mcp get` still
+  exists, and that `dist/index.js` was built. On an unsupported Node, the
+  server says so on stderr, in plain text, and exits: the command above
+  then prints nothing; without its `select(…)` it shows the line.

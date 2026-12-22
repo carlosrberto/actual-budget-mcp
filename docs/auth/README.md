@@ -1,0 +1,58 @@
+# How the server knows who is asking
+
+Each person reaches only their own budget, so before anything else the
+server has to know whose question it is. How it does that is the **auth
+mode**.
+
+| mode | who it is for | how it knows you | set it up |
+| --- | --- | --- | --- |
+| `stdio` | one person, on their own machine | your client starts the server for you alone | [stdio.md](stdio.md) |
+| `tokens` | several people, or one person on several devices | your client sends a token made for you | [tokens.md](tokens.md) |
+| `oidc` | several people who sign in | not built yet (below) | |
+
+Which one your client can use:
+
+| client | `stdio` | `tokens` |
+| --- | --- | --- |
+| [Claude Code](../clients/claude-code.md) | yes | yes |
+| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan only |
+| [ChatGPT](../clients/chatgpt.md) | no | only behind an OAuth proxy |
+
+`stdio` needs no `ACTUAL_AUTH_MODE`: it is what the server does without
+`ACTUAL_HTTP_PORT`. With that port set, `ACTUAL_AUTH_MODE` chooses the
+mode, and `tokens` is the default and the only one so far.
+
+## Signing in with OAuth
+
+**OAuth login (`oidc`) isn't built yet.** It is planned:
+[#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8). Until
+then, a client that can only sign in with OAuth needs an OAuth proxy in
+front of this server.
+
+That proxy is yours to choose and run; none is part of this project, and
+none was tested with it. This server stays in the `tokens` mode behind
+it, so the proxy has to:
+
+- sign each person in, and speak the OAuth that the client expects (its
+  page here says which);
+- **send each person's own token** to this server, as the request's one
+  `Authorization: Bearer abm_…` header, in place of the one the client
+  sent. One token for everyone would make everyone the same person, and
+  this server couldn't tell;
+- refuse whoever it has no token for;
+- pass on a `Host` that this server allows
+  (`ACTUAL_HTTP_ALLOWED_HOSTS`), and drop the client's `Origin` or have
+  its name allowed the same way;
+- pass the answer on as it comes, without holding it back.
+
+It then holds everyone's token, so it needs the same care as the server.
+
+## Whatever the mode
+
+- **Someone who isn't listed is refused.** An empty or wrong
+  configuration refuses to start; it never means "everyone".
+- **Each person has their own Actual API key**
+  ([how to make one](../actual-key.md)). It isn't what your client
+  sends to get in: it never leaves the server but to reach Actual.
+- [How it works](../how-it-works.md) has what happens after you are
+  recognised.

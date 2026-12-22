@@ -3,7 +3,7 @@
 // stops the server with a message that says which variable to look at,
 // instead of failing every tool call later. An MCP client shows a
 // server that exits at start as failed to connect, and keeps its
-// stderr in its logs (README, "When it doesn't connect").
+// stderr in its logs (docs/clients/claude-code.md).
 //
 // The adapter's errors know nothing of environment variables; the
 // hints here are where an error code meets the configuration.

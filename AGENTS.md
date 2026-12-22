@@ -158,6 +158,12 @@ test/             end-to-end tests against a real Actual (from phase 1)
 test/image/       the smoke test of the built container image
 scripts/          what a workflow runs that is worth testing
 Dockerfile        the image: HTTP, not root (decision 0013)
+docs/README.md    the index of the pages below, for whoever uses the server
+docs/auth/        a page per auth mode, and how to choose one
+docs/clients/     a page per AI client, from its official docs, linked
+docs/actual-key.md, docs/how-it-works.md, docs/privacy.md
+                  the key every mode needs; the layers, a worker's life
+                  and the secrets, drawn; where the answers go
 docs/releasing.md how a release is made, and the settings it needs
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records

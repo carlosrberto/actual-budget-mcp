@@ -1,0 +1,61 @@
+# ChatGPT
+
+**ChatGPT can't connect to this server by itself yet.** It signs in with
+OAuth or not at all, and
+[can't present a key of yours](https://developers.openai.com/plugins/build/auth.md#client-identification),
+so it can't send a [token](../auth/tokens.md).
+
+**OAuth login (`oidc`) isn't built yet;** it is planned:
+[#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8). Until
+then, ChatGPT needs an OAuth proxy in front of this server:
+[what it has to do](../auth/README.md#signing-in-with-oauth).
+
+> **Not tried here.** What follows comes from OpenAI's docs, read on
+> 2026-12-22, for whoever runs such a proxy.
+
+## What ChatGPT supports
+
+| | |
+| --- | --- |
+| where | [ChatGPT on the web only](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt), not the phone apps |
+| who | Business: admins and owners. Enterprise and Edu: them, and members they allow. For a personal account OpenAI's pages don't say clearly: see whether **Add custom MCP server** is there |
+| from where | OpenAI's servers, so a public HTTPS address (or OpenAI's own [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels.md)) |
+| sign-in | [OAuth, none, or a mix](https://developers.openai.com/api/docs/guides/custom-mcp-server.md): with a client ID and secret made beforehand, a Client ID Metadata Document, or dynamic registration, with PKCE |
+
+**Don't choose "No authentication".** This server refuses a request with
+no token (`401`). If a proxy adds one person's token to requests nobody
+signed in for, anyone who finds the address reads that person's budget.
+
+## Connect it, through a proxy
+
+From OpenAI's
+[Add custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
+
+1. Open [ChatGPT Plugins](https://chatgpt.com/plugins), choose the plus
+   button, then **Add custom MCP server**.
+2. Give it a name, and under **Connection** enter the proxy's address,
+   the `/mcp` path included.
+3. Choose **OAuth**, with the client the proxy expects.
+4. Read the risk warning, select **I understand and want to continue**,
+   then **Create as a plugin**, and sign in.
+
+ChatGPT shows the address it wants people sent back to after signing in;
+the proxy has to allow exactly that one. If the sign-in ends after a
+while, the proxy isn't issuing refresh tokens.
+
+## What you see
+
+- Install the plugin, start a new chat, type `@` and choose it.
+- Each tool call can be opened, and shows all that was sent and answered.
+- ChatGPT asks before a tool that writes. This server's tools all say
+  that they only read, which
+  [ChatGPT respects](https://developers.openai.com/api/docs/guides/custom-mcp-server.md).
+- After an update of this server that changes its tools, open the plugin
+  and choose **Refresh**.
+
+If it doesn't connect, the server's log says why a request was refused,
+as in [claude.ai's table](claude.md#when-it-doesnt-connect). For
+`origin-not-allowed`, the name to add is `chatgpt.com`, or have the proxy
+drop the `Origin` header.
+
+Next: [where your answers go](../privacy.md#chatgpt).

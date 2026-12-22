@@ -1,0 +1,23 @@
+# Documentation
+
+New here? [Choose how people are recognised](auth/README.md), follow
+that page, then your client's.
+
+| page | what it answers |
+| --- | --- |
+| [auth/](auth/README.md) | How does the server know who is asking, and which mode is for me? |
+| [auth/stdio.md](auth/stdio.md) | One person, on their own machine. |
+| [auth/tokens.md](auth/tokens.md) | Several people on one server, each with a token. |
+| [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
+| [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and what to do when it doesn't connect. |
+| [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
+| [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, and why it can't yet by itself. |
+| [privacy.md](privacy.md) | Where your answers go, and who can read your budget. |
+| [how-it-works.md](how-it-works.md) | What a question goes through, and who holds which secret. |
+
+The tools, the settings, the principals file and the container are in
+the [README](../README.md).
+
+For whoever works on the server: [decisions/](decisions/README.md) (what
+was chosen, and why), [plans/](plans/README.md) (what isn't built yet)
+and [releasing.md](releasing.md).
