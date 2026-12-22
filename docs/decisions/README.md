@@ -64,3 +64,5 @@ revisit it.
 | [0022](0022-the-pages-sessions-and-requests.md) | The page signs in by itself, keeps sessions in memory, and trusts no form |
 | [0023](0023-who-may-enroll.md) | A rule says who may enroll, and an admin turns writes on |
 | [0024](0024-the-admin-view.md) | Admins see people, not budgets, and can only take access away or allow writes |
+| [0025](0025-the-file-and-the-database-together.md) | The file and the database serve side by side, and neither wins |
+| [0026](0026-the-page-needs-oidc.md) | The page needs the `oidc` mode; `tokens` stays with the command |
