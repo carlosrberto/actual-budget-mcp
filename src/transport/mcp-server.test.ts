@@ -98,6 +98,19 @@ describe("the instructions", () => {
     expect(told).not.toContain("read-only");
     expect(told).toContain("Make a change only when the person asks");
   });
+
+  it("say which tool is for what, of the tools given", async () => {
+    const guided = [
+      "get_spending_summary",
+      "search_transactions",
+      "create_transaction",
+    ].map((name) => fake(name, async () => ({ value: 0 })));
+    const { client } = await connect(guided);
+    const told = client.getInstructions();
+    expect(told).toContain("What was spent in a period");
+    // Its line names a tool that isn't there.
+    expect(told).not.toContain("update_transaction");
+  });
 });
 
 describe("tools/list", () => {

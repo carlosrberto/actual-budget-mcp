@@ -26,7 +26,12 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Log } from "../log/index.js";
-import { type Tool, type ToolContext, ToolFailure } from "../tools/index.js";
+import {
+  guideFor,
+  type Tool,
+  type ToolContext,
+  ToolFailure,
+} from "../tools/index.js";
 import { sdkLogger } from "./sdk-logger.js";
 
 export interface McpServerDeps {
@@ -49,7 +54,9 @@ const READ_AND_WRITE =
 /** What the client is told of the server, true of the tools it is given. */
 function instructionsFor(tools: readonly Tool[]): string {
   const writes = tools.some((tool) => !tool.hints.readOnlyHint);
-  return `${writes ? READ_AND_WRITE : READ_ONLY} ${READING}`;
+  return [writes ? READ_AND_WRITE : READ_ONLY, READING, guideFor(tools)]
+    .filter((part) => part !== "")
+    .join("\n\n");
 }
 
 export function createMcpServer(deps: McpServerDeps): McpServer {

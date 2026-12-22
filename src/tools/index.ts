@@ -5,6 +5,7 @@
 
 import { createTransaction } from "./create-transaction.js";
 import type { ChangeDeps, ChangeTool } from "./define-change.js";
+import { deleteTransaction } from "./delete-transaction.js";
 import { getBudgetMonth } from "./get-budget-month.js";
 import { getCategoryTrend } from "./get-category-trend.js";
 import { getNetWorth } from "./get-net-worth.js";
@@ -16,6 +17,7 @@ import { listPayees } from "./list-payees.js";
 import { listSchedules } from "./list-schedules.js";
 import { searchTransactions } from "./search-transactions.js";
 import type { Tool } from "./types.js";
+import { updateTransaction } from "./update-transaction.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
 
 export const TOOLS: readonly Tool[] = [
@@ -35,6 +37,8 @@ export const TOOLS: readonly Tool[] = [
 export const CHANGE_TOOLS: readonly ChangeTool[] = [
   createTransaction,
   updateTransactionCategory,
+  updateTransaction,
+  deleteTransaction,
 ];
 
 /**
@@ -47,6 +51,7 @@ export function toolsFor(changes: ChangeDeps | null): readonly Tool[] {
 }
 
 export { budgetAccess, editAccess } from "./budget-access.js";
+export { guideFor } from "./guide.js";
 export type {
   BudgetAccess,
   BudgetView,

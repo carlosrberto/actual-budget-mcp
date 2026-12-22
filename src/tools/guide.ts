@@ -1,0 +1,35 @@
+// Which tool is for what: the part of the server's instructions that is
+// about the tools (the rest is src/transport/mcp-server.ts). Every client
+// reads it on every connection, so it says only what choosing between
+// tools needs, and leaves each tool's own rules to its description.
+//
+// A line is given only to someone who has every tool it names in
+// backticks, so nobody is told of a tool they don't have. guide.test.ts
+// holds the names to the registry: a renamed tool, or a new one nobody
+// mentions, fails there.
+
+import type { Tool } from "./types.js";
+
+export const GUIDE: readonly string[] = [
+  "What was spent in a period is `get_spending_summary`; don't add up `search_transactions`, which finds single transactions.",
+  "One category over several months is `get_category_trend`; what is left to spend in a month, `get_budget_month`; the months side by side, `list_budget_months`.",
+  "Balances now are `list_accounts`; what the person has and owes over time, `get_net_worth`; what is due, `list_schedules`.",
+  "`list_accounts`, `list_categories` and `list_payees` give the names and ids that other tools take.",
+  "Before `create_transaction`, or any other change, look up what it names with those, and a transaction that is there with `search_transactions`; then show the person what will change, and wait for their yes.",
+  "Use the narrowest tool: `update_transaction_category` for a category alone, `update_transaction` for the account, day, amount, payee or notes. Correct a transaction rather than using `delete_transaction` and `create_transaction` again: a deleted one can't be brought back.",
+];
+
+const NAME = /`([a-z]+(?:_[a-z]+)+)`/g;
+
+/** The tools a text names in backticks. */
+export function toolsNamedIn(text: string): readonly string[] {
+  return [...text.matchAll(NAME)].map((match) => match[1] ?? "");
+}
+
+/** The lines true of these tools, as one text; empty when there is none. */
+export function guideFor(tools: readonly Pick<Tool, "name">[]): string {
+  const given = new Set(tools.map(({ name }) => name));
+  return GUIDE.filter((line) =>
+    toolsNamedIn(line).every((name) => given.has(name)),
+  ).join(" ");
+}
