@@ -10,7 +10,7 @@ arguments.
   ([decision 0020](../../docs/decisions/0020-enrolled-people-in-node-sqlite.md)).
   The only module that imports `node:sqlite`, which a lint rule keeps so,
   and itself loaded only when the page is on. `backupDatabase` copies the
-  file while a server uses it. `problems.ts` has what can be wrong with it,
+  file while a server uses it, in memory before to disk. `problems.ts` has what can be wrong with it,
   for whoever mustn't load it.
 - `people.ts`: the rows: find, enroll, change, remove. Gives plain data,
   the credential still sealed. Every change is a transaction and one
@@ -19,10 +19,13 @@ arguments.
 - `seal.ts`: a credential sealed to its row, and opened
   ([decision 0021](../../docs/decisions/0021-keys-at-rest-are-sealed.md)).
 - `key-file.ts`: the sealing keys, one a line, each known by its id.
+  `place.ts`: whether a file is in the same folder as they are.
 - `list.ts`: the enrolled people as one of the directory's lists
   ([decision 0025](../../docs/decisions/0025-the-file-and-the-database-together.md)),
   read at each request. A stored key is opened only as that person's worker
-  starts.
+  starts; the person's stamp digests all that its seal covers, so that a row
+  changed in the file is never served by a worker of the row before. A row
+  whose id isn't made from who it is of is nobody's.
 - `open.ts`: all of it as the server starts: what refuses to start, what is
   sealed again, and what is only warned of.
 - The page, from the outside in

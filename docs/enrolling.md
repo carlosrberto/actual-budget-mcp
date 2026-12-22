@@ -270,7 +270,8 @@ In the container:
 docker exec actual-budget-mcp node dist/index.js enrollment backup /data/people-backup.sqlite
 ```
 
-It writes a new file, and refuses a path that has one. Don't copy the database
+It writes a new file, and refuses a path that has one, or that is in the
+sealing key's folder. Don't copy the database
 yourself while the server runs: it may be in the middle of a change.
 
 **The keys in it are encrypted,** but it says who is enrolled, with their Sync
@@ -279,7 +280,9 @@ apart.**
 
 **To restore,** stop the server, put the backup in the database's place, as
 the same user, with the sealing key it was made under among the lines of the
-key file, and start it. Whoever was disabled or removed after the backup is
+key file, and start it. Give the file mode `600`, and if there is a
+`people.sqlite-journal` beside it, delete that first: it belongs to the
+database you replaced, and would be written into this one. Whoever was disabled or removed after the backup is
 back as they were: look at the People list.
 
 ## Changing the sealing key
@@ -314,15 +317,16 @@ with a `code`, and the person's id once they are known:
 | `sign-in-not-started` | the sign-in took over 10 minutes, was finished in another browser, or began before a restart |
 | `claim-missing`, `email-not-verified` | the ID token doesn't say who they are: check `ACTUAL_OIDC_CLAIM`, and `ACTUAL_ENROLL_SCOPES` |
 | `identity-is-a-list` | `ACTUAL_OIDC_CLAIM` is a list, such as `groups`: with the page it must be one person's |
+| `identity-not-plain-text` | the claim that says who they are has over 512 characters, or some that can't be printed: use another in `ACTUAL_OIDC_CLAIM` |
 | `not-allowed` | they aren't in `ACTUAL_ENROLL_ALLOWED`: check the claim, and that the provider puts it **in the ID token** |
 | `in-the-file` | they are in the principals file |
 | `person-disabled` | an admin stopped them |
 | `key-refused`, `budget-not-there`, `wrong-encryption-password` | what they gave doesn't open the budget |
 | `actual-unreachable`, `actual-too-slow` | check `ACTUAL_ENROLL_SERVER_URL`, from this server |
-| `row-broken`, `person-damaged` | the person's row was changed outside the server, or damaged: remove them, and they enroll again |
+| `row-broken`, `seal-broken`, `person-damaged` | the person's row was changed outside the server, or damaged: remove them, and they enroll again |
 | `enrollment-unreadable` | the database can't be read or written: check its folder, and the disk |
 
 For their AI client's requests, the codes are those
 [of `oidc`](auth/oidc.md#when-it-refuses), and for people of the page also
-`person-disabled`, `server-changed` (they must paste a key again) and, as a
-`503`, `enrollment-unreadable`.
+`person-disabled`, `server-changed` (they must paste a key again), `seal-broken`
+and, as a `503`, `enrollment-unreadable`.

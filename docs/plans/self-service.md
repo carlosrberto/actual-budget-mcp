@@ -83,7 +83,7 @@ flowchart TD
     DB[(database,<br/>read now)] --> D
     D -- "no one, two, or disabled" --> X403b[403]
     D -- "the database can't be read" --> X503[503]
-    D -- one --> PL["the pool: the source of this person,<br/>at this revision"]
+    D -- one --> PL["the pool: the source of this person,<br/>at this stamp"]
     PL -- "to start a worker" --> U["opens the row's seal"]
     U --> W["the person's worker"]
     PG -- "a change: stop the old source" --> PL
@@ -104,7 +104,7 @@ One table, `people`, `STRICT`; `user_version` 1. Times are ISO 8601 text, UTC.
 | `sealed` blob, null | nonce (12 bytes), ciphertext, tag (16 bytes) of `{"apiKey", "encryptionPassword"?}` |
 | `writes` integer, 0 or 1 | off by default |
 | `disabled` integer, 0 or 1 | set by an admin |
-| `revision` integer | one more at each change of the row, but for `label` |
+| `revision` integer | one more at each change of the row by the server, but for `label` |
 | `created_at`, `changed_at` text | |
 
 `sync_id`, `key_id` and `sealed` are all null or none is (a `CHECK`): null is a
@@ -158,8 +158,8 @@ The redirect URI to register at the provider is the public address with
 `/enroll/callback` in place of `/mcp`.
 
 `enrollment new-key` prints a sealing key. `enrollment backup <path>` copies the
-database while the server runs (`backup` of `node:sqlite`), and refuses a path
-that exists.
+database while the server runs (`serialize` of `node:sqlite`), and refuses a
+path that exists, or that is in the sealing key's folder.
 
 ## The modules
 
@@ -170,7 +170,7 @@ Each takes its clock, random bytes, fetch and log as arguments.
 | --- | --- |
 | `database.ts` | opens, migrates and locks the file; the only import of `node:sqlite` |
 | `people.ts` | the rows: find, enroll, change, remove; plain data out, still sealed |
-| `seal.ts`, `key-file.ts` | seals and opens; reads the keys and finds each by its id |
+| `seal.ts`, `key-file.ts`, `place.ts` | seals and opens; reads the keys and finds each by its id; whether a file is beside them |
 | `rule.ts` | an ID token's claims to: identity, label, may enroll, is admin; or a refusal |
 | `sessions.ts` | sessions, their ends, their CSRF tokens, the key waiting for a budget |
 | `limits.ts` | how many checks, by whom, how many at once |
@@ -189,8 +189,8 @@ Changed:
   several lists of people; the file is one, the database another. `oidc.ts`
   asks it instead of a map. An answer is one person, none, more than one,
   disabled, or "can't tell now".
-- `src/principals/pool.ts`: a source belongs to an id **and a revision**; a newer
-  revision, or `drop(id)`, stops the older source. `http-access.ts` keeps its
+- `src/principals/pool.ts`: a source belongs to an id **and a stamp** (0025); another
+  stamp, or `drop(id)`, stops the older source. `http-access.ts` keeps its
   handlers by the same two.
 - `src/principals/worker-source.ts`: the spec becomes a function called as each
   worker starts, so that a stored key is opened then, and not kept.
