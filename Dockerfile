@@ -1,12 +1,15 @@
 # The server as a container, over HTTP (docs/decisions/0013). How to run
 # it: README.md, "Running it as a container".
 #
-# The base image is pinned by digest, twice: Renovate moves both in one
-# pull request. Everything that runs a command runs on the builder's own
-# platform, so an image for another one needs no emulation: nothing
-# installed is built or chosen per platform. better-sqlite3 13.2.0, the
-# only native module, ships a binary for each in its package
-# (prebuilds/) and picks one when it loads.
+# The base image is pinned by version and digest, twice: Renovate moves
+# both in one pull request, and src/node-version.test.ts checks that they
+# are the Node that package.json pins. Everything that runs a command
+# runs on the builder's own platform, so an image for another one needs
+# no emulation: nothing installed is built or chosen per platform.
+# better-sqlite3 13.2.0, the only native module, ships a binary for each
+# in its package (prebuilds/) and picks one when it loads.
+
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS base
 
 FROM --platform=$BUILDPLATFORM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS manifests
 WORKDIR /app
@@ -24,7 +27,21 @@ FROM manifests AS production
 RUN pnpm install --frozen-lockfile --prod
 RUN mkdir /empty
 
-FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
+# The base image's files, for the platform the image is for, without what
+# the server never uses: npm, and the right of any program to run as its
+# owner (setuid, setgid), which a user without privileges could use to
+# get some. Changed here and copied whole, as a command can't run in the
+# final stage without emulation.
+FROM manifests AS system
+COPY --from=base / /system/
+RUN rm -r /system/usr/local/lib/node_modules /system/usr/local/include \
+      /system/usr/local/bin/npm /system/usr/local/bin/npx \
+      /system/usr/local/bin/docker-entrypoint.sh \
+  && find /system -type f -perm /6000 -exec chmod ug-s {} +
+
+FROM scratch
+COPY --from=system /system/ /
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LABEL org.opencontainers.image.title="actual-budget-mcp" \
       org.opencontainers.image.description="A multi-person, read-only MCP server for Actual Budget" \
       org.opencontainers.image.source="https://github.com/carlosrberto/actual-budget-mcp"

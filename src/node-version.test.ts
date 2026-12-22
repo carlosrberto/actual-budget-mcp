@@ -6,6 +6,25 @@ import {
   nodeVersionProblem,
 } from "./node-version.js";
 
+const read = (path: string) =>
+  readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+describe("the image's Node", () => {
+  // Otherwise the suite would run on one Node and the image on another.
+  it("is the one package.json pins for the tests, in every stage", () => {
+    const { volta } = JSON.parse(read("package.json")) as {
+      volta: { node: string };
+    };
+    const bases = [...read("Dockerfile").matchAll(/^FROM .*?(node:\S+)/gm)];
+    const images = new Set(bases.map((match) => match[1]));
+    expect(bases.length).toBeGreaterThan(0);
+    expect(images.size).toBe(1);
+    expect([...images][0]).toMatch(
+      new RegExp(`^node:${volta.node}-slim@sha256:[0-9a-f]{64}$`),
+    );
+  });
+});
+
 describe("the Node version check", () => {
   it("lists exactly what package.json's engines says", () => {
     const manifest = JSON.parse(

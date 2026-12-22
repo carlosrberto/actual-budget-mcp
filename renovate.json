@@ -51,11 +51,12 @@
       "semanticCommitType": "fix"
     },
     {
-      "description": "Node within the supported line (decision 0008): the Volta pin and the image's base, which is pinned by digest. A fix, as it ships in the image.",
+      "description": "Node within the supported line (decision 0008): the Volta pin and the image's base, which is pinned by digest. A fix, as it ships in the image. No waiting: Docker Hub pushes the same tag again at each rebuild, which starts the wait over for the image alone, and the two would part (src/node-version.test.ts fails when they do).",
       "matchDepNames": ["node"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "Node",
       "semanticCommitType": "fix",
+      "minimumReleaseAge": null,
       "schedule": ["* 0-5 * * 1"]
     },
     {

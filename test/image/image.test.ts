@@ -3,6 +3,7 @@
 // and cleans up is tested in test/e2e/ without a container.
 
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
 import { connect, rawCall } from "../e2e/http.js";
@@ -92,14 +93,31 @@ describe("the image", () => {
   it("holds production dependencies and compiled code only", async () => {
     const { stdout } = await docker(
       ...["run", "--rm", "--entrypoint", "sh", image(), "-c"],
-      "ls -A /app; ls -A /app/node_modules /app/node_modules/.pnpm",
+      // The direct dependencies are links; pnpm keeps the rest apart.
+      "ls -A /app; echo --; find /app/dist -type f; echo --; cd /app/node_modules; find . -maxdepth 2 -type l | cut -c3- | LC_ALL=C sort",
     );
-    const found = stdout.split("\n");
-    expect(found.slice(0, 3)).toEqual(["dist", "node_modules", "package.json"]);
-    expect(found).toContain("@actual-app");
+    const [app, dist, modules] = stdout
+      .split("--\n")
+      .map((part) => part.split("\n").filter((line) => line !== ""));
+    expect(app).toEqual(["dist", "node_modules", "package.json"]);
+    expect(dist).toContain("/app/dist/index.js");
     expect(
-      found.filter((name) => /^(typescript|vitest|testcontainers)/.test(name)),
+      dist?.filter((path) => !path.endsWith(".js") || path.includes(".test.")),
     ).toEqual([]);
+    const { dependencies } = JSON.parse(
+      await readFile(new URL("../../package.json", import.meta.url), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    expect(modules).toEqual(Object.keys(dependencies).sort());
+  });
+});
+
+describe("the system under it", () => {
+  it("has no npm, and nothing that runs as its owner", async () => {
+    const { stdout } = await docker(
+      ...["run", "--rm", "--user", "0", "--entrypoint", "sh", image(), "-c"],
+      "command -v npm npx; find / -xdev -type f -perm /6000",
+    );
+    expect(stdout).toBe("");
   });
 });
 
