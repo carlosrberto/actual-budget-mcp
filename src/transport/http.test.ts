@@ -16,11 +16,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import type { RequestHeaders } from "../auth/types.js";
 import { type LogEntry, silentLog } from "../log/index.js";
+import { DISCARD_BYTES, DISCARD_MS } from "./answer.js";
 import {
   type Access,
   createHttpHandler,
-  DISCARD_BYTES,
-  DISCARD_MS,
   type HttpDeps,
   type HttpServerHandle,
   MAX_BODY_BYTES,

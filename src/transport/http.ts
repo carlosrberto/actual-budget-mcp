@@ -11,8 +11,8 @@
 // 2. Origin, when sent: the same names, or an origin allowed by itself
 //    (decision 0017), else 403. The MCP specification (2025-11-25 and
 //    2026-07-28, Transports, Security) requires this check and the 403.
-// 3. Path: `/mcp`, a document the auth mode publishes, or `/health`,
-//    else 404. So a client looking for OAuth metadata finds it only if
+// 3. Path: `/mcp`, a document the auth mode publishes, `/health`, or one
+//    under the pages' own, which answer for themselves; else 404. So a client looking for OAuth metadata finds it only if
 //    there is any.
 // 4. Access: 401 with a `WWW-Authenticate` challenge for a missing or
 //    bad token (Authorization, Error Handling), 403 for someone this
@@ -58,6 +58,8 @@ import {
 } from "@modelcontextprotocol/server";
 import type { RequestHeaders } from "../auth/types.js";
 import type { Log } from "../log/index.js";
+import { answerText } from "./answer.js";
+import { isUnder, type Pages, servePage } from "./pages.js";
 import { HEALTH_PATH, MCP_PATH } from "./paths.js";
 import { sdkLogger } from "./sdk-logger.js";
 
@@ -90,10 +92,6 @@ const KEEP_ALIVE_MS = 65_000;
  * nothing to announce. One would outlive the token that opened it.
  */
 const MAX_SUBSCRIPTIONS = 0;
-
-/** How much of a refused request's body is read, and for how long, so the answer arrives. */
-export const DISCARD_BYTES = 1024 * 1024;
-export const DISCARD_MS = 2000;
 
 /** What the SDK's handler refuses a request for, by status, in the log. */
 const HANDLER_CODES: Readonly<Record<number, string>> = {
@@ -174,6 +172,8 @@ export interface HttpDeps {
   readonly access: (headers: RequestHeaders) => Promise<Access>;
   /** JSON documents anyone may read, by path: the auth mode's own. */
   readonly publicDocuments: ReadonlyMap<string, unknown>;
+  /** Pages for a browser, when there are any (pages.ts). */
+  readonly pages?: Pages;
   readonly log: Log;
   readonly limits?: ReceiveLimits;
 }
@@ -254,6 +254,9 @@ function createListener(deps: HttpDeps) {
       return refused(403, "origin-not-allowed", "This Origin is not allowed.");
     }
     const path = (request.url ?? "").split("?", 1)[0] ?? "";
+    if (deps.pages !== undefined && isUnder(deps.pages.prefix, path)) {
+      return servePage(deps.pages, request, response);
+    }
     if (path !== MCP_PATH) {
       const document =
         path === HEALTH_PATH ? HEALTHY : deps.publicDocuments.get(path);
@@ -325,13 +328,6 @@ function refuse(
   );
 }
 
-/**
- * Answers without using the body, and closes the connection: Node would
- * read the body to its end to reuse it. But closing it while the client
- * is still sending resets it, and the client may never see the answer.
- * So the whole answer is sent first, and what is left of the body is
- * read and thrown away, up to a limit, before the end.
- */
 function answerJson(
   request: IncomingMessage,
   response: ServerResponse,
@@ -339,37 +335,8 @@ function answerJson(
   value: unknown,
   headers: Record<string, string> = {},
 ): void {
-  const text = JSON.stringify(value);
-  response.writeHead(status, {
+  answerText(request, response, status, JSON.stringify(value), {
     "Content-Type": "application/json",
-    "Content-Length": Buffer.byteLength(text),
-    Connection: "close",
     ...headers,
   });
-  response.write(text);
-  discardBody(request, () => response.end());
-}
-
-/** Reads what is left of a body, within the limits, then calls `done` once. */
-function discardBody(request: IncomingMessage, done: () => void): void {
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    clearTimeout(timer);
-    done();
-  };
-  const timer = setTimeout(finish, DISCARD_MS);
-  if (request.readableEnded || request.destroyed) {
-    finish();
-    return;
-  }
-  let discarded = 0;
-  request.on("data", (chunk: Buffer) => {
-    discarded += chunk.length;
-    if (discarded > DISCARD_BYTES) finish();
-  });
-  // Comes after the body's end as well as after a client gone.
-  request.once("close", finish);
-  request.once("error", finish);
 }

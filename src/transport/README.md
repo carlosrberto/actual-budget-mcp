@@ -23,6 +23,12 @@ Knows MCP, nothing about people or Actual.
   checks `Host`, `Origin` and the path, asks the `access` it is given
   who may go on, and only then lets the SDK's handler read the body.
 
+- `pages.ts`: pages for a browser under one path, when the server is given
+  any (`src/enrollment/`): a request as plain data in, an answer out. They
+  are asked after the `Host` and `Origin` checks, and everything else about
+  who may ask is theirs.
+- `answer.ts`: how a request whose body nobody used is answered.
+
 The checks of `http.ts`, in order; the first that fails is the answer:
 
 ```mermaid
@@ -31,7 +37,9 @@ flowchart TD
     H -- no --> E1[403]
     H -- yes --> O{Origin absent or allowed?}
     O -- no --> E2[403]
-    O -- yes --> P{path is /mcp?}
+    O -- yes --> G{path is the pages'?}
+    G -- yes --> E9[the pages answer]
+    G -- no --> P{path is /mcp?}
     P -- no --> D{GET of /health, or of a document the auth mode publishes?}
     D -- yes --> E3[200, the document]
     D -- no --> E4[404, not logged]
