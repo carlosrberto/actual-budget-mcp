@@ -8,6 +8,7 @@
 // pool knows (src/principals/pool.ts).
 
 import { createHash } from "node:crypto";
+import { isIdentity } from "../principals/map.js";
 import type { Database, Values } from "./database.js";
 import type { Credential, Sealed, SealedTo, Sealer } from "./seal.js";
 
@@ -183,6 +184,8 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
     enroll: ({ issuer, claim, identity }, enrollment) =>
       database.transaction(() => {
         const who = { issuer, claim, identity };
+        // Refused where they sign in; kept, it would be another's as well.
+        if (!isIdentity(identity)) throw new Error("Not an identity");
         const before = find(who);
         if (before?.disabled) return "disabled";
         const id = personId(who);

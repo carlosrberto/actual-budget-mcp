@@ -98,6 +98,15 @@ const ENTRY_FIELDS = new Set([
 const IDENTITY = /^[^\p{C}\p{Zl}\p{Zp}]{1,512}$/u;
 
 /**
+ * Whether text can say who someone is, in the file or by enrolling. Not
+ * half of a surrogate pair, among others: a database keeps every one of
+ * those as the same mark, so two people could be one there.
+ */
+export function isIdentity(value: string): boolean {
+  return IDENTITY.test(value);
+}
+
+/**
  * Reads the principals file's text:
  * `{ "principals": [ { "id", "serverUrl", "syncId", "apiKeyFile",
  * "encryptionPasswordFile"?, "oidcIdentity"?, "writes"? }, ... ] }`.

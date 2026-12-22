@@ -121,6 +121,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "token-not-valid-yet": NOT_SET_UP,
   "claim-missing": NOT_SET_UP,
   "identity-is-a-list": NOT_SET_UP,
+  "identity-not-plain-text": NOT_SET_UP,
   "email-not-verified": {
     status: 403,
     title: "Your email address isn't verified",

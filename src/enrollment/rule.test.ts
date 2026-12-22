@@ -36,6 +36,9 @@ describe("who they are", () => {
   });
 
   it.each([
+    [["sub"], { sub: "half\ud800" }, "identity-not-plain-text"],
+    [["sub"], { sub: "two\nlines" }, "identity-not-plain-text"],
+    [["sub"], { sub: "x".repeat(513) }, "identity-not-plain-text"],
     [["groups"], { groups: ["one"] }, "identity-is-a-list"],
     [["groups"], { groups: [] }, "identity-is-a-list"],
     [["sub"], {}, "claim-missing"],

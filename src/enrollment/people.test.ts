@@ -321,6 +321,12 @@ describe("someone who can write to the file, without the sealing key", () => {
   });
 });
 
+it("keeps nobody whose id the database would change", () => {
+  const { people } = setup();
+  expect(() => people.enroll(who("half\ud800"), enrollment())).toThrow();
+  expect(people.all()).toEqual([]);
+});
+
 describe("a new sealing key", () => {
   it("seals everyone's again, and then the old one can go", () => {
     const { path, database, people } = enrolled();

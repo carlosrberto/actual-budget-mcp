@@ -3,6 +3,7 @@
 // may enroll, and whether they are an admin.
 
 import { type ClaimPath, claimName, claimValueOf } from "../auth/claim.js";
+import { isIdentity } from "../principals/map.js";
 import type { RuleConfig } from "./config.js";
 import type { Who } from "./people.js";
 
@@ -23,7 +24,9 @@ export type JudgedRefusal =
   | "claim-missing"
   | "email-not-verified"
   /** The claim that says who they are is a list: a group's, not a person's. */
-  | "identity-is-a-list";
+  | "identity-is-a-list"
+  /** Not one line of printable text, or too long, to keep as it is. */
+  | "identity-not-plain-text";
 
 type Claims = Readonly<Record<string, unknown>>;
 
@@ -39,6 +42,9 @@ export function judge(
     return { kind: "refused", code: "identity-is-a-list" };
   }
   if (said.value === "") return { kind: "refused", code: "claim-missing" };
+  if (!isIdentity(said.value)) {
+    return { kind: "refused", code: "identity-not-plain-text" };
+  }
   const values = valuesOf(claims, rule.claim);
   return {
     kind: "visitor",
