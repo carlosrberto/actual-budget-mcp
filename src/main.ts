@@ -1,9 +1,10 @@
-// Wires the server: configuration from the environment, the principal
-// map and a worker process per read (decisions 0007 and 0010), the
-// tools, the log on stderr, and one of two transports: stdio, for one
-// person, whose budget is first checked to open; or HTTP, for everyone
-// an auth mode recognises (decisions 0011, 0012 and 0016), where one person's broken
-// entry must not stop the others, so nothing is opened at start.
+// Wires the server: configuration from the environment, the principal map
+// (and, when people may enroll themselves, their database), a worker
+// process per read (decisions 0007 and 0010), the tools, the log on
+// stderr, and one of two transports: stdio, for one person, whose budget
+// is first checked to open; or HTTP, for everyone an auth mode recognises
+// (decisions 0011, 0012 and 0016), where one person's broken entry must not
+// stop the others, so no budget is opened at start.
 // `configure`, `launch` and `launchHttp` do the wiring from what they
 // are given, so a test hands in fakes; `main` gives them the real
 // things and owns the process: the startup sweep of stale budget
@@ -13,6 +14,7 @@
 // (src/worker.ts), and process-boundary.test.ts walks the imports here
 // to keep it so.
 
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,6 +24,7 @@ import { dayOf } from "./actual/days.js";
 import { ActualError } from "./actual/errors.js";
 import type { BudgetSource, EditableSource } from "./actual/types.js";
 import { createAuth } from "./auth/modes.js";
+import type { OidcAuthConfig } from "./auth/oidc-config.js";
 import type { HttpAuth } from "./auth/types.js";
 import {
   ConfigError,
@@ -34,6 +37,8 @@ import {
   unreadVariables,
 } from "./config.js";
 import { CONFIG_FILES } from "./config-files.js";
+import type { EnrollConfig } from "./enrollment/config.js";
+import type { Enrolled } from "./enrollment/open.js";
 import { createAccess } from "./http-access.js";
 import { createDeferredSink } from "./log/deferred.js";
 import {
@@ -50,6 +55,7 @@ import {
   type PeopleList,
 } from "./principals/directory.js";
 import { forkWorker } from "./principals/fork.js";
+import type { PrincipalMap } from "./principals/map.js";
 import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
 import { createWorkerSource } from "./principals/worker-source.js";
 import { checkBudget, type Hints, hintsFor } from "./startup-check.js";
@@ -76,12 +82,24 @@ export interface ConfigureDeps {
     config: ServerConfig,
     people: PeopleList,
   ) => PrincipalPool;
+  /**
+   * Opens the people who enrolled themselves, when the page is on; rejects
+   * with a ConfigError when they can't be served.
+   */
+  readonly openEnrolled: (
+    config: EnrollConfig,
+    auth: OidcAuthConfig,
+    file: PrincipalMap,
+  ) => Promise<Enrolled>;
 }
 
 /** Over HTTP: the pool, and what to serve it with. */
 export interface HttpConfigured {
   readonly transport: "http";
+  /** Everyone who may be served, whichever list they are in. */
   readonly people: PeopleList;
+  /** Those who enrolled themselves; null with the page off. */
+  readonly enrolled: Enrolled | null;
   readonly pool: PrincipalPool;
   readonly config: HttpConfig;
 }
@@ -113,9 +131,9 @@ const REFUSED: Readonly<Record<string, string>> = {
  * served principal's source; or logs why not and returns null. Touches
  * no network and starts no worker.
  */
-export function configure(
+export async function configure(
   deps: ConfigureDeps,
-): StdioConfigured | HttpConfigured | null {
+): Promise<StdioConfigured | HttpConfigured | null> {
   const { log } = deps;
   for (const message of unreadVariables(deps.env)) {
     log.write({ level: "warn", event: "start", message });
@@ -125,8 +143,10 @@ export function configure(
     return null;
   };
   let config: ServerConfig;
+  let enrolled: Enrolled | null;
   try {
-    config = serverConfigFromEnv(deps.env, deps.files);
+    config = readConfig(deps);
+    enrolled = await openPage(config, deps);
   } catch (thrown) {
     // Both carry fixed messages that name no value.
     return failed(
@@ -134,13 +154,14 @@ export function configure(
         ? thrown.message
         : "The configuration could not be read.",
     );
-  } finally {
-    forgetEnv(deps.env);
   }
-  const people = createDirectory([fileList(config.map)]);
+  const people = createDirectory([
+    fileList(config.map),
+    ...(enrolled === null ? [] : [enrolled.list]),
+  ]);
   const pool = deps.createPool(config, people);
   if (config.transport === "http") {
-    return { transport: "http", people, pool, config };
+    return { transport: "http", people, enrolled, pool, config };
   }
   const answer = pool.sourceFor(config.principalId);
   if (!answer.ok) {
@@ -154,6 +175,26 @@ export function configure(
     checkTimeoutMs: config.checkTimeoutMs,
     hints: hintsFor(config.form),
   };
+}
+
+/** Read once: then the variables are gone, whatever they said. */
+function readConfig({ env, files }: ConfigureDeps): ServerConfig {
+  try {
+    return serverConfigFromEnv(env, files);
+  } finally {
+    forgetEnv(env);
+  }
+}
+
+async function openPage(
+  config: ServerConfig,
+  { openEnrolled }: ConfigureDeps,
+): Promise<Enrolled | null> {
+  if (config.transport !== "http" || config.enrollment === null) return null;
+  const { auth, enrollment, map } = config;
+  // The configuration refuses the page with any other mode.
+  if (auth.mode !== "oidc") throw new Error("the page needs the oidc mode");
+  return openEnrolled(enrollment, auth, map);
 }
 
 export interface LaunchDeps {
@@ -330,10 +371,20 @@ export async function main(): Promise<void> {
     });
   }
   let { log, flush } = servingLog("stdio", startLog);
-  const configured = configure({
+  const configured = await configure({
     env: process.env,
     log,
     files: CONFIG_FILES,
+    openEnrolled: async (config, auth, map) => {
+      // Only with the page on: it loads node:sqlite.
+      const { openEnrolled } = await import("./enrollment/open.js");
+      return openEnrolled(config, auth, map, {
+        // Not `log` as it is now: it is another once serving.
+        log: { write: (entry) => log.write(entry) },
+        now: () => new Date(),
+        random: randomBytes,
+      });
+    },
     createPool: (config, people) => {
       ({ log, flush } = servingLog(config.transport, startLog));
       return createPrincipalPool(people, (person, after) =>

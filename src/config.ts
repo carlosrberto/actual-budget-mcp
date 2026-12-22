@@ -16,6 +16,10 @@
 // A variable of the transport or the auth mode not chosen is refused, not
 // ignored, but for one the container image sets (`mayBeLeftSet`).
 //
+// With the oidc mode, people may also enroll themselves on a page, which
+// ACTUAL_ENROLL_DATABASE turns on (enrollment/config.ts). The principals
+// file is then optional.
+//
 // `VARIABLES` is the one list of what is read, each auth mode's own
 // included; the README's table follows it, and a test checks that it does.
 //
@@ -39,6 +43,13 @@ import type { ActualConnection } from "./actual/types.js";
 import type { ModeVariable } from "./auth/mode.js";
 import { AUTH_MODES, type AuthConfig } from "./auth/modes.js";
 import {
+  type EnrollConfig,
+  enrollConfigFrom,
+  enrollmentAsked,
+  strayVariables,
+} from "./enrollment/config.js";
+import { ENROLL_ENV, ENROLL_VARIABLES } from "./enrollment/variables.js";
+import {
   isPrincipalId,
   type PrincipalMap,
   PrincipalMapError,
@@ -58,6 +69,7 @@ export interface Variable {
     | "one person"
     | "principals file"
     | "HTTP"
+    | "the page"
     | `HTTP, \`${string}\``;
   /** Its value is a secret: never logged, echoed or printed. */
   readonly secret: boolean;
@@ -97,6 +109,7 @@ const HTTP_VARIABLES = [
   ENV.httpAddress,
   ENV.httpAllowedHosts,
   ENV.httpAllowedOrigins,
+  ...ENROLL_VARIABLES.map(({ name }) => name),
 ];
 
 /** Read only when serving over stdio. */
@@ -206,6 +219,14 @@ export const VARIABLES: readonly Variable[] = [
     secret: false,
     what: "Over HTTP: websites a request may say it comes from (its `Origin` header), besides the names above, separated by commas, each with its scheme, such as https://client.example.com. Only for a client whose requests are refused with `origin-not-allowed`.",
   },
+  ...ENROLL_VARIABLES.map(
+    ({ name, required, what }): Variable => ({
+      name,
+      required: required ? "the page" : "no",
+      secret: false,
+      what,
+    }),
+  ),
 ];
 
 /** Which variable holds each part of a connection. */
@@ -339,6 +360,8 @@ export interface HttpConfig extends CommonConfig, HttpListen {
   /** The websites a request may come from, besides those names (decision 0017). */
   readonly allowedOrigins: readonly string[];
   readonly auth: AuthConfig;
+  /** The page where people enroll themselves; null when it is off. */
+  readonly enrollment: EnrollConfig | null;
 }
 
 export type ServerConfig = StdioConfig | HttpConfig;
@@ -348,6 +371,8 @@ export interface ConfigFiles {
   readText(path: string): string;
   /** Whether a path is a regular file; never reads it. */
   isFile(path: string): boolean;
+  /** A path with every link followed; throws when nothing is there. */
+  realPath(path: string): string;
 }
 
 function isSet(value: string | undefined): value is string {
@@ -560,6 +585,47 @@ function refuseOtherModes(env: Env, chosen: Mode): void {
   }
 }
 
+/** The people of the file; none when they may enroll, and none is named. */
+function httpPrincipals(env: Env, files: ConfigFiles): PrincipalMap {
+  if (!enrollmentAsked(env) || isSet(env[ENV.principalsFile])) {
+    return principalsFromEnv(env, files);
+  }
+  refuseSet(
+    env,
+    ONE_PERSON_VARIABLES,
+    `can't be used with ${ENROLL_ENV.database}: people enroll themselves, or are in a principals file.`,
+  );
+  return { principals: [] };
+}
+
+const pageNeedsOidc = (mode: string) =>
+  new ConfigError(
+    `${ENROLL_ENV.database} can't be used with the ${mode} mode: people sign in to the page, so ${ENV.authMode} must be oidc.`,
+  );
+
+/** The page's settings; null when it is off, and then none may be set. */
+function enrollmentFromEnv(
+  env: Env,
+  files: ConfigFiles,
+  auth: AuthConfig,
+): EnrollConfig | null {
+  if (!enrollmentAsked(env)) {
+    refuseSet(
+      env,
+      strayVariables(env),
+      `can't be used without ${ENROLL_ENV.database}, which turns on the page they are for.`,
+    );
+    return null;
+  }
+  if (auth.mode !== "oidc") throw pageNeedsOidc(auth.mode);
+  return enrollConfigFrom({
+    env,
+    auth,
+    readFileOf: (name) => readFileOf(env, name, files),
+    realPath: files.realPath,
+  });
+}
+
 function httpConfig(
   env: Env,
   files: ConfigFiles,
@@ -575,7 +641,21 @@ function httpConfig(
   const allowedOrigins = allowedOriginsFromEnv(env[ENV.httpAllowedOrigins]);
   const mode = authModeFromEnv(env[ENV.authMode]);
   refuseOtherModes(env, mode);
-  const map = principalsFromEnv(env, files);
+  // Before the mode's own settings, which would be asked for in vain.
+  if (mode.name !== "oidc" && enrollmentAsked(env)) {
+    throw pageNeedsOidc(mode.name);
+  }
+  const map = httpPrincipals(env, files);
+  const auth = mode.configure({
+    env,
+    map,
+    peopleMayEnroll: enrollmentAsked(env),
+    mcpPath: MCP_PATH,
+    hostAllowed: (name) =>
+      LOCAL_NAMES.includes(name) || allowedHosts.includes(name),
+    readFileOf: (name) => readFileOf(env, name, files),
+    whatOf,
+  });
   return {
     transport: "http",
     form: "principals file",
@@ -585,15 +665,8 @@ function httpConfig(
     address,
     allowedHosts,
     allowedOrigins,
-    auth: mode.configure({
-      env,
-      map,
-      mcpPath: MCP_PATH,
-      hostAllowed: (name) =>
-        LOCAL_NAMES.includes(name) || allowedHosts.includes(name),
-      readFileOf: (name) => readFileOf(env, name, files),
-      whatOf,
-    }),
+    auth,
+    enrollment: enrollmentFromEnv(env, files, auth),
   };
 }
 
@@ -617,7 +690,7 @@ export function serverConfigFromEnv(
       ONE_PERSON_VARIABLES,
       `and ${ENV.principalsFile} are both set; use the principals file or the one-person variables, not both.`,
     );
-  } else if (env[ENV.principalsFile] !== undefined) {
+  } else if (env[ENV.principalsFile] !== undefined && !enrollmentAsked(env)) {
     throw new ConfigError(
       `${ENV.principalsFile} is set but empty; unset it for one person.`,
     );

@@ -15,6 +15,7 @@ import {
   VARIABLES,
   variableOf,
 } from "./config.js";
+import { ENROLL_ENV } from "./enrollment/variables.js";
 
 const KEY = `actual_${"B".repeat(43)}`;
 const FULL = {
@@ -182,7 +183,7 @@ describe("forgetEnv", () => {
 describe("VARIABLES", () => {
   it("lists exactly the variables read", () => {
     expect(VARIABLES.map((v) => v.name).sort()).toEqual(
-      [ENV, TOKENS_ENV, OIDC_ENV]
+      [ENV, TOKENS_ENV, OIDC_ENV, ENROLL_ENV]
         .flatMap((names) => Object.values(names))
         .sort(),
     );
@@ -225,6 +226,7 @@ describe("ACTUAL_WRITES", () => {
       throw new Error("no file in this test");
     },
     isFile: () => false,
+    realPath: (path) => path,
   };
   const writesWith = (value: string | undefined) =>
     serverConfigFromEnv({ ...FULL, [ENV.writes]: value }, files).map
@@ -265,12 +267,14 @@ describe("serverConfigFromEnv", () => {
       return PRINCIPALS;
     },
     isFile: () => true,
+    realPath: (path) => path,
   };
   const NO_FILES: ConfigFiles = {
     readText: () => {
       throw new Error("ENOENT");
     },
     isFile: () => false,
+    realPath: (path) => path,
   };
   const FILE_ENV = {
     [ENV.principalsFile]: "/etc/mcp/principals.json",
@@ -363,7 +367,11 @@ describe("serverConfigFromEnv", () => {
         `^${ENV.principalsFile} is wrong\\. The file could not be read`,
       ),
     );
-    const malformed: ConfigFiles = { readText: () => KEY, isFile: () => true };
+    const malformed: ConfigFiles = {
+      readText: () => KEY,
+      isFile: () => true,
+      realPath: (path) => path,
+    };
     const error = refusalOf(FILE_ENV, malformed);
     expect(error.message).toBe(
       `${ENV.principalsFile} is wrong. It is not valid JSON.`,
@@ -402,6 +410,7 @@ describe("serverConfigFromEnv over HTTP", () => {
   const filesWith = (tokens: string): ConfigFiles => ({
     readText: (path) => (path === "/etc/mcp/tokens.json" ? tokens : PRINCIPALS),
     isFile: () => true,
+    realPath: (path) => path,
   });
   const TOKENS = JSON.stringify({ tokens: [token("user-a", "a")] });
   const HTTP_ENV = {
@@ -588,6 +597,7 @@ describe("serverConfigFromEnv over HTTP", () => {
           return principals;
         },
         isFile: () => true,
+        realPath: (path) => path,
       });
 
     it("reads its settings, and no tokens file though the image names one", () => {

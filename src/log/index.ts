@@ -15,6 +15,8 @@
  * - `tool`: one tool call; `sdk`: an MCP SDK warning;
  * - `transport`: the transport failed, or the SDK's HTTP handler
  *   refused or failed a request;
+ * - `enroll`: someone signed in to the page or changed something there, or
+ *   an enrolled person's row didn't open;
  * - `request`: an HTTP request refused before any tool: `code` says why;
  * - `log`: lines this log had to drop, and how many;
  * - `worker`: a person's worker process started or ended.
@@ -27,6 +29,7 @@ export type LogEvent =
   | "tool"
   | "write"
   | "sdk"
+  | "enroll"
   | "transport"
   | "request"
   | "log"
@@ -37,6 +40,8 @@ export interface LogEntry {
   readonly event: LogEvent;
   /** The principal's id, from the principal map: a name, never a credential. */
   readonly principal?: string;
+  /** The id of the admin who changed something for that person. */
+  readonly by?: string;
   readonly tool?: string;
   readonly outcome?: "ok" | "failed";
   /** A failure's short code: as the client sees it, or the startup check's. */
@@ -46,7 +51,8 @@ export interface LogEntry {
    * The ids of what a `write` touched, as Actual made them or as made
    * from the request's key: a UUID each, or the hash of one that isn't,
    * never text someone chose. In a `failed` one the row may not exist:
-   * what isn't a UUID there is only `not-a-uuid`.
+   * what isn't a UUID there is only `not-a-uuid`. At a `start`, the ids
+   * of enrolled people.
    */
   readonly ids?: readonly string[];
   /** How many, for an event about several things (`sweep`). */

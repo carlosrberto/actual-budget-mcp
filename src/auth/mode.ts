@@ -27,6 +27,8 @@ export interface ModeVariable {
 export interface ModeContext {
   readonly env: Env;
   readonly map: PrincipalMap;
+  /** Whether people may enroll themselves too: the map may then be empty. */
+  readonly peopleMayEnroll: boolean;
   /** The path this server answers MCP at. */
   readonly mcpPath: string;
   /** Whether a request for this name is let in at all. */

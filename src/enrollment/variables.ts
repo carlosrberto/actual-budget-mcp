@@ -1,5 +1,72 @@
-// The names of the page's own environment variables.
+// The page's own environment variables: their names, and what each is, as
+// the README's table says it.
+
+import type { ModeVariable } from "../auth/mode.js";
+import { ENV } from "../variables.js";
 
 export const ENROLL_ENV = {
   database: "ACTUAL_ENROLL_DATABASE",
+  keyFile: "ACTUAL_ENROLL_KEY_FILE",
+  serverUrl: "ACTUAL_ENROLL_SERVER_URL",
+  clientId: "ACTUAL_ENROLL_CLIENT_ID",
+  clientSecretFile: "ACTUAL_ENROLL_CLIENT_SECRET_FILE",
+  scopes: "ACTUAL_ENROLL_SCOPES",
+  claim: "ACTUAL_ENROLL_CLAIM",
+  allowed: "ACTUAL_ENROLL_ALLOWED",
+  admins: "ACTUAL_ENROLL_ADMINS",
+  detailsFile: "ACTUAL_ENROLL_DETAILS_FILE",
 } as const;
+
+/** `required`: with the page, which the first one turns on. */
+export const ENROLL_VARIABLES: readonly ModeVariable[] = [
+  {
+    name: ENROLL_ENV.database,
+    required: false,
+    what: `Turns on the page where people enroll themselves, with the \`oidc\` mode: the path of the database it keeps them in, made if it isn't there, in a folder that is. ${ENV.principalsFile} may then be left out.`,
+  },
+  {
+    name: ENROLL_ENV.keyFile,
+    required: true,
+    what: "The path of the file with the key that seals people's Actual keys in the database, as `enrollment new-key` prints one. Not in the database's folder.",
+  },
+  {
+    name: ENROLL_ENV.serverUrl,
+    required: true,
+    what: "The Actual server of everyone who enrolls, as this server reaches it, with http:// or https://. Changing it asks everyone for a key again.",
+  },
+  {
+    name: ENROLL_ENV.clientId,
+    required: true,
+    what: "The page's own client at the OAuth provider, not the one people's AI clients use, nor one of ACTUAL_OIDC_AUDIENCE.",
+  },
+  {
+    name: ENROLL_ENV.clientSecretFile,
+    required: false,
+    what: "The path of a file with that client's secret; left out for a public client.",
+  },
+  {
+    name: ENROLL_ENV.scopes,
+    required: false,
+    what: "The scopes the page asks the provider for, separated by spaces: `openid profile email` by default. `openid` must be one; add what the claims below need.",
+  },
+  {
+    name: ENROLL_ENV.claim,
+    required: false,
+    what: "The claim of a sign-in that the two lists below are about: `groups` by default, or a JSON Pointer to one inside another. `email` counts only when the provider says it is verified.",
+  },
+  {
+    name: ENROLL_ENV.allowed,
+    required: true,
+    what: "Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone.",
+  },
+  {
+    name: ENROLL_ENV.admins,
+    required: true,
+    what: "Who may see the people enrolled, stop them, and turn their writes on: values of the same claim, separated by commas.",
+  },
+  {
+    name: ENROLL_ENV.detailsFile,
+    required: false,
+    what: "The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled.",
+  },
+];

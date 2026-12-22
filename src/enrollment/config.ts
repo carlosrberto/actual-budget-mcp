@@ -1,0 +1,237 @@
+// The page's settings, and everything that refuses to start with it. Plain
+// functions over what they are given; a refusal names the variable and
+// never its value. The page asks the `oidc` mode for the rest: the issuer,
+// the claim that says who someone is, and this server's address (decision
+// 0026).
+
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
+import { serverUrlProblem } from "../actual/connection.js";
+import { type ClaimPath, claimPath } from "../auth/claim.js";
+import { isScope, type OidcAuthConfig } from "../auth/oidc-config.js";
+import { ConfigError, type Env } from "../variables.js";
+import { type Detail, DetailsError, detailsFrom } from "./details.js";
+import { KeyFileError, type SealingKey, sealingKeysFrom } from "./key-file.js";
+import { ENROLL_ENV, ENROLL_VARIABLES } from "./variables.js";
+
+/** Who may do what, by the values of one claim (decision 0023). */
+export interface RuleConfig {
+  readonly claim: ClaimPath;
+  readonly allowed: readonly string[];
+  readonly admins: readonly string[];
+}
+
+export interface EnrollConfig {
+  readonly databasePath: string;
+  /** The first seals; all open. */
+  readonly sealingKeys: readonly [SealingKey, ...SealingKey[]];
+  /** The Actual server of everyone who enrolls. */
+  readonly serverUrl: string;
+  readonly client: {
+    readonly id: string;
+    /** None for a public client. */
+    readonly secret?: string;
+  };
+  readonly scopes: readonly string[];
+  readonly rule: RuleConfig;
+  readonly details: readonly Detail[];
+}
+
+export interface EnrollContext {
+  readonly env: Env;
+  /** The mode the page signs people in with. */
+  readonly auth: OidcAuthConfig;
+  /** The file a variable names, or a ConfigError that names the variable. */
+  readonly readFileOf: (name: string) => {
+    readonly path: string;
+    readonly text: string;
+  };
+  /** A path with every link followed; throws when nothing is there. */
+  readonly realPath: (path: string) => string;
+}
+
+const DEFAULT_SCOPES = "openid profile email";
+const DEFAULT_CLAIM = "groups";
+
+const whatOf = (name: string) =>
+  ENROLL_VARIABLES.find((variable) => variable.name === name)?.what ?? "";
+
+const wrong = (name: string, why: string) =>
+  new ConfigError(`${name} is wrong. ${why}`);
+
+/** Whether the page is meant to be on; a malformed setting refuses later. */
+export function enrollmentAsked(env: Env): boolean {
+  return env[ENROLL_ENV.database] !== undefined;
+}
+
+/** The variables that are set although the page's own isn't. */
+export function strayVariables(env: Env): readonly string[] {
+  return Object.values(ENROLL_ENV).filter(
+    (name) => name !== ENROLL_ENV.database && env[name] !== undefined,
+  );
+}
+
+export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
+  const { env, auth } = context;
+  const databasePath = databasePathFrom(context);
+  const secret = clientSecretFrom(context);
+  return {
+    databasePath,
+    sealingKeys: sealingKeysOf(context, databasePath),
+    serverUrl: serverUrlFrom(env),
+    client: {
+      id: clientIdFrom(env, auth),
+      ...(secret === undefined ? {} : { secret }),
+    },
+    scopes: scopesFrom(env[ENROLL_ENV.scopes]),
+    rule: {
+      claim: claimFrom(env[ENROLL_ENV.claim]),
+      allowed: valuesFrom(env, ENROLL_ENV.allowed),
+      admins: valuesFrom(env, ENROLL_ENV.admins),
+    },
+    details: detailsOf(context),
+  };
+}
+
+function required(env: Env, name: string): string {
+  const value = env[name]?.trim() ?? "";
+  if (value === "")
+    throw new ConfigError(`${name} is not set. ${whatOf(name)}`);
+  return value;
+}
+
+/** The database's path, by the real name of its folder, which must be there. */
+function databasePathFrom({ env, realPath }: EnrollContext): string {
+  const path = resolve(required(env, ENROLL_ENV.database));
+  try {
+    return join(realPath(dirname(path)), basename(path));
+  } catch {
+    throw wrong(
+      ENROLL_ENV.database,
+      "Its folder isn't there: only the file itself is made.",
+    );
+  }
+}
+
+const isInside = (path: string, folder: string) => {
+  const way = relative(folder, path);
+  return way !== "" && !way.startsWith("..") && !isAbsolute(way);
+};
+
+function sealingKeysOf(
+  { env, readFileOf, realPath }: EnrollContext,
+  databasePath: string,
+): EnrollConfig["sealingKeys"] {
+  const name = ENROLL_ENV.keyFile;
+  required(env, name);
+  const { path, text } = readFileOf(name);
+  // By its real place and by its name: a link in the database's folder
+  // would do no harm, but isn't what anyone wants there.
+  const folder = dirname(databasePath);
+  const named = join(realPath(dirname(path)), basename(path));
+  if (isInside(realPath(path), folder) || isInside(named, folder)) {
+    throw wrong(
+      name,
+      "It is in the database's folder, where one backup or one mount would take both; put it somewhere else.",
+    );
+  }
+  try {
+    return sealingKeysFrom(text);
+  } catch (thrown) {
+    if (thrown instanceof KeyFileError) throw wrong(name, thrown.message);
+    throw thrown;
+  }
+}
+
+function serverUrlFrom(env: Env): string {
+  const url = required(env, ENROLL_ENV.serverUrl);
+  const problem = serverUrlProblem(url);
+  if (problem !== null) throw wrong(ENROLL_ENV.serverUrl, problem);
+  return url;
+}
+
+/** One line of printable text, with no spaces around it. */
+const isLine = (text: string) =>
+  text !== "" && text.trim() === text && !/[\p{C}\p{Zl}\p{Zp}]/u.test(text);
+
+function clientIdFrom(env: Env, { audiences }: OidcAuthConfig): string {
+  const id = required(env, ENROLL_ENV.clientId);
+  if (!isLine(id)) {
+    throw wrong(ENROLL_ENV.clientId, "It must be one line of text.");
+  }
+  if (audiences.includes(id)) {
+    // The provider makes the page's ID tokens out to this client: they
+    // would open budgets (decisions 0016 and 0022).
+    throw wrong(
+      ENROLL_ENV.clientId,
+      "It is one of the audiences that requests are accepted for; the page needs a client of its own at the provider.",
+    );
+  }
+  return id;
+}
+
+function clientSecretFrom(context: EnrollContext): string | undefined {
+  const name = ENROLL_ENV.clientSecretFile;
+  if (context.env[name] === undefined) return undefined;
+  const secret = context.readFileOf(name).text.replace(/\r?\n$/, "");
+  if (!isLine(secret)) {
+    throw wrong(name, "The file must have the secret, alone on one line.");
+  }
+  return secret;
+}
+
+function scopesFrom(value = DEFAULT_SCOPES): readonly string[] {
+  const scopes = value.trim().split(/\s+/);
+  if (!scopes.every(isScope) || !scopes.includes("openid")) {
+    throw wrong(
+      ENROLL_ENV.scopes,
+      "It must be scopes separated by spaces, with openid among them.",
+    );
+  }
+  return scopes;
+}
+
+function claimFrom(value = DEFAULT_CLAIM): ClaimPath {
+  const path = claimPath(value);
+  if (path === null) {
+    throw wrong(
+      ENROLL_ENV.claim,
+      "It must be a claim's name, such as groups, or a JSON Pointer to one inside another, such as /realm_access/roles.",
+    );
+  }
+  return path;
+}
+
+/** The values who may is told by: at least one, and none that would be all. */
+function valuesFrom(env: Env, name: string): readonly string[] {
+  const values = required(env, name)
+    .split(",")
+    .map((value) => value.trim());
+  if (!values.every(isLine)) {
+    throw wrong(name, "It must be values separated by commas.");
+  }
+  if (values.includes("*")) {
+    throw wrong(
+      name,
+      'There is no "*", nor any way to say everyone: name a group, or each person.',
+    );
+  }
+  return values;
+}
+
+function detailsOf(context: EnrollContext): readonly Detail[] {
+  const name = ENROLL_ENV.detailsFile;
+  if (context.env[name] === undefined) return [];
+  try {
+    return detailsFrom(context.readFileOf(name).text);
+  } catch (thrown) {
+    if (thrown instanceof DetailsError) throw wrong(name, thrown.message);
+    throw thrown;
+  }
+}

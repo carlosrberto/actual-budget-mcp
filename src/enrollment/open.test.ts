@@ -1,0 +1,289 @@
+// The enrolled people as the server starts with them, and as the directory
+// finds them: who is served, who is refused and why, and what refuses to
+// start or is only warned of.
+
+import { randomBytes } from "node:crypto";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { OidcAuthConfig } from "../auth/oidc-config.js";
+import type { LogEntry } from "../log/index.js";
+import type { Found } from "../principals/directory.js";
+import type { PrincipalMap } from "../principals/map.js";
+import { tempDirs } from "../testing/temp-dir.js";
+import { ConfigError } from "../variables.js";
+import type { EnrollConfig } from "./config.js";
+import { openDatabase } from "./database.js";
+import { sealingKeysFrom } from "./key-file.js";
+import { type Enrolled, openEnrolled } from "./open.js";
+import { personId, type Who } from "./people.js";
+import { ENROLL_ENV } from "./variables.js";
+
+const SERVER = "https://actual.example.test";
+const AUTH: OidcAuthConfig = {
+  mode: "oidc",
+  issuer: "https://id.example.test",
+  publicUrl: "https://mcp.example.com/mcp",
+  audiences: ["mcp-client"],
+  claim: ["up", "id"],
+  scopes: ["openid"],
+};
+const who = (identity: string): Who => ({
+  issuer: AUTH.issuer,
+  claim: "/up/id",
+  identity,
+});
+const A = who("subject-a");
+const B = who("subject-b");
+const ID_A = personId(A);
+const PLAIN = "actual_plain-key-a";
+
+const keysOf = (...bytes: number[]) =>
+  sealingKeysFrom(
+    bytes
+      .map((byte) => Buffer.alloc(32, byte).toString("base64url"))
+      .join("\n"),
+  );
+
+const newDir = tempDirs("abm-open-");
+const open: Enrolled[] = [];
+afterEach(() => {
+  for (const enrolled of open.splice(0)) enrolled.close();
+});
+
+function setup(
+  path = join(newDir(), "people.sqlite"),
+  change: Partial<EnrollConfig> = {},
+  file: PrincipalMap = { principals: [] },
+) {
+  const logged: LogEntry[] = [];
+  const enrolled = openEnrolled(
+    {
+      databasePath: path,
+      sealingKeys: keysOf(1),
+      serverUrl: SERVER,
+      client: { id: "the-page" },
+      scopes: ["openid"],
+      rule: { claim: ["groups"], allowed: ["a"], admins: ["b"] },
+      details: [],
+      ...change,
+    },
+    AUTH,
+    file,
+    {
+      log: { write: (entry) => logged.push(entry) },
+      now: () => new Date("2026-12-22T10:00:00Z"),
+      random: randomBytes,
+    },
+  );
+  open.push(enrolled);
+  return { path, logged, ...enrolled };
+}
+
+const ENROLLMENT = {
+  label: "User A",
+  serverUrl: SERVER,
+  syncId: "sync-a",
+  credential: { apiKey: PLAIN, encryptionPassword: "plain password" },
+};
+
+/** User A enrolled, and the database closed. */
+function withUserA(): string {
+  const { path, people, close } = setup();
+  people.enroll(A, ENROLLMENT);
+  close();
+  return path;
+}
+
+function tamper(path: string, sql: string): void {
+  const database = openDatabase(path);
+  database.run(sql);
+  database.close();
+}
+
+const asking = ({ issuer, claim, identity }: Who) => ({
+  issuer,
+  claim,
+  value: identity,
+});
+
+const personIn = (found: Found) => {
+  if (found.kind !== "person") throw new Error(`it was ${found.kind}`);
+  return found.person;
+};
+
+describe("an enrolled person", () => {
+  it("is found by who they are and by id, with their worker's spec", () => {
+    const { list, people, logged } = setup();
+    people.enroll(A, ENROLLMENT);
+    const person = personIn(list.find(asking(A)));
+    expect(person).toMatchObject({ id: ID_A, writes: false });
+    expect(personIn(list.byId(ID_A)).revision).toBe(person.revision);
+    expect(person.workerSpec()).toEqual({
+      serverUrl: SERVER,
+      syncId: "sync-a",
+      apiKey: { value: PLAIN },
+      encryptionPassword: { value: "plain password" },
+    });
+    expect(list.find(asking(B))).toEqual({ kind: "none" });
+    expect(list.byId("user-a")).toEqual({ kind: "none" });
+    expect(logged).toEqual([]);
+  });
+
+  it("is never matched by a list of values, even of theirs alone", () => {
+    const { list, people } = setup();
+    people.enroll(A, ENROLLMENT);
+    expect(list.find({ ...asking(A), value: ["subject-a"] })).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("is as they are at each question", () => {
+    const { list, people } = setup();
+    people.enroll(A, ENROLLMENT);
+    const before = personIn(list.byId(ID_A)).revision;
+    people.setWrites(ID_A, true);
+    const after = personIn(list.byId(ID_A));
+    expect(after.writes).toBe(true);
+    expect(after.revision).not.toBe(before);
+    people.disable(ID_A);
+    const disabled = { kind: "refused", code: "person-disabled" };
+    expect(list.find(asking(A))).toEqual(disabled);
+    people.leave(ID_A);
+    expect(list.byId(ID_A)).toEqual(disabled);
+    people.remove(ID_A);
+    expect(list.byId(ID_A)).toEqual({ kind: "none" });
+  });
+
+  it("whose row was changed gets no worker, and is named in the log", () => {
+    const path = withUserA();
+    tamper(path, "UPDATE people SET writes = 1");
+    const { list, logged } = setup(path);
+    const person = personIn(list.byId(ID_A));
+    expect(() => person.workerSpec()).toThrow(
+      expect.objectContaining({ code: "credential-unreadable" }),
+    );
+    expect(logged).toEqual([
+      expect.objectContaining({
+        event: "enroll",
+        outcome: "failed",
+        code: "seal-broken",
+        principal: ID_A,
+      }),
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/subject-a|sync-a|plain/);
+  });
+
+  it("can't be told while the database can't be read", () => {
+    const { list, close } = setup();
+    close();
+    const unavailable = { kind: "unavailable", code: "enrollment-unreadable" };
+    expect(list.find(asking(A))).toEqual(unavailable);
+    expect(list.byId(ID_A)).toEqual(unavailable);
+  });
+});
+
+describe("the start", () => {
+  const refusal = (...args: Parameters<typeof setup>): string => {
+    try {
+      setup(...args);
+    } catch (thrown) {
+      if (thrown instanceof ConfigError) return thrown.message;
+      throw thrown;
+    }
+    throw new Error("expected a refusal");
+  };
+
+  it("is fine with nobody enrolled", () => {
+    expect(setup().logged).toEqual([]);
+  });
+
+  it("refuses a database another server has, naming the variable", () => {
+    const { path } = setup();
+    expect(refusal(path)).toMatch(
+      new RegExp(`^${ENROLL_ENV.database} is wrong. Another server has`),
+    );
+  });
+
+  it("refuses a key file without a key that sealed someone's, and frees the database", () => {
+    const path = withUserA();
+    expect(refusal(path, { sealingKeys: keysOf(2) })).toMatch(
+      new RegExp(`^${ENROLL_ENV.keyFile} is wrong. .*1 of the people`),
+    );
+    expect(personIn(setup(path).list.byId(ID_A)).id).toBe(ID_A);
+  });
+
+  it("seals everyone's again with a new first key, so the old can go", () => {
+    const path = withUserA();
+    setup(path, { sealingKeys: keysOf(2, 1) }).close();
+    const { list, logged } = setup(path, { sealingKeys: keysOf(2) });
+    expect(personIn(list.byId(ID_A)).workerSpec().apiKey).toEqual({
+      value: PLAIN,
+    });
+    expect(logged).toEqual([]);
+  });
+
+  it("warns of a row the old key doesn't open, and serves the others", () => {
+    const path = withUserA();
+    const first = setup(path);
+    first.people.enroll(B, ENROLLMENT);
+    first.close();
+    tamper(
+      path,
+      "UPDATE people SET sync_id = 'x' WHERE identity = 'subject-a'",
+    );
+    const { list, logged } = setup(path, { sealingKeys: keysOf(2, 1) });
+    expect(logged).toEqual([
+      expect.objectContaining({ code: "seal-broken", principal: ID_A }),
+    ]);
+    expect(personIn(list.find(asking(B))).workerSpec().syncId).toBe("sync-a");
+  });
+
+  it("refuses, and says how many, whose key was for another Actual server", () => {
+    const path = withUserA();
+    const { list, logged } = setup(path, {
+      serverUrl: "https://new.example.test",
+    });
+    expect(list.find(asking(A))).toEqual({
+      kind: "refused",
+      code: "server-changed",
+    });
+    expect(logged).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        code: "server-changed",
+        count: 1,
+      }),
+    ]);
+  });
+
+  it("warns of someone who is in the principals file too, with both ids", () => {
+    const path = withUserA();
+    const inFile = (id: string, oidcIdentity?: string) => ({
+      id,
+      serverUrl: SERVER,
+      syncId: "sync",
+      apiKey: { file: "/x" },
+      writes: false,
+      ...(oidcIdentity === undefined ? {} : { oidcIdentity }),
+    });
+    const { logged } = setup(
+      path,
+      {},
+      {
+        principals: [
+          inFile("user-a", "subject-a"),
+          inFile("user-c", "subject-c"),
+          inFile("user-d"),
+        ],
+      },
+    );
+    expect(logged).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        code: "in-file-and-database",
+        principal: "user-a",
+        ids: [ID_A],
+      }),
+    ]);
+  });
+});

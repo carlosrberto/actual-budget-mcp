@@ -29,11 +29,13 @@ const principal = (id: string, oidcIdentity?: string): Principal => ({
 function configOf(
   change: Partial<OidcSettings> = {},
   principals = [principal("user-a", "subject-a")],
+  peopleMayEnroll = false,
 ) {
   return oidcConfigFrom(
     { ...SETTINGS, ...change },
     {
       principals,
+      peopleMayEnroll,
       mcpPath: "/mcp",
       hostAllowed: (name) => ["mcp.example.com", "localhost"].includes(name),
     },
@@ -140,5 +142,12 @@ describe("oidcConfigFrom", () => {
     const nobody = refusalOf({}, [principal("user-a")]);
     expect(nobody.setting).toBe("people");
     expect(nobody.message).toMatch(/no one could be served/);
+  });
+
+  it("lets the file have nobody when people may enroll, but not one twice", () => {
+    expect(() => configOf({}, [principal("user-a")], true)).not.toThrow();
+    expect(() => configOf({}, [], true)).not.toThrow();
+    const same = [principal("user-a", "same"), principal("user-b", "same")];
+    expect(refusalOf({}, same, true).setting).toBe("people");
   });
 });

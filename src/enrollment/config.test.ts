@@ -1,0 +1,266 @@
+// The page's settings through the server's own configuration: each one
+// missing, empty or malformed refuses to start, as does the page with a
+// mode or a transport that can't have it.
+
+import { describe, expect, it } from "vitest";
+import { OIDC_ENV } from "../auth/oidc-mode.js";
+import { TOKENS_ENV } from "../auth/tokens-mode.js";
+import { ConfigError, ENV, serverConfigFromEnv } from "../config.js";
+import { ENROLL_ENV } from "./variables.js";
+
+const KEY_LINE = Buffer.alloc(32, 7).toString("base64url");
+const FILES: Record<string, string> = {
+  "/keys/sealing": `${KEY_LINE}\n`,
+  "/keys/bad": "a-short-key\n",
+  "/keys/client-secret": "client secret\n",
+  "/keys/empty": "\n",
+  "/keys/two-lines": "one\ntwo\n",
+  "/keys/details.json": '[{"label":"Client ID","value":"an-id"}]',
+  "/keys/bad-details.json": '[{"label":"Client ID"}]',
+  "/data/sealing": `${KEY_LINE}\n`,
+  "/data/deep/sealing": `${KEY_LINE}\n`,
+  "/elsewhere/link": `${KEY_LINE}\n`,
+  "/data/link": `${KEY_LINE}\n`,
+  "/database/sealing": `${KEY_LINE}\n`,
+  "/etc/principals.json": JSON.stringify({
+    principals: [
+      {
+        id: "user-a",
+        serverUrl: "https://actual.example.test",
+        syncId: "sync-a",
+        apiKeyFile: "/keys/a",
+      },
+    ],
+  }),
+};
+/** Links, and where they lead. */
+const LINKS: Record<string, string> = {
+  "/elsewhere/link": "/data/sealing",
+  "/data/link": "/keys/sealing",
+  "/linked": "/data",
+};
+const FOLDERS = ["/data", "/data/deep", "/keys", "/elsewhere", "/database"];
+
+const PAGE: Record<string, string | undefined> = {
+  [ENV.httpPort]: "8080",
+  [ENV.httpAllowedHosts]: "mcp.example.com",
+  [ENV.authMode]: "oidc",
+  [OIDC_ENV.oidcIssuer]: "https://id.example.test",
+  [OIDC_ENV.oidcPublicUrl]: "https://mcp.example.com/mcp",
+  [OIDC_ENV.oidcAudience]: "mcp-client",
+  [ENROLL_ENV.database]: "/data/people.sqlite",
+  [ENROLL_ENV.keyFile]: "/keys/sealing",
+  [ENROLL_ENV.serverUrl]: "https://actual.example.test",
+  [ENROLL_ENV.clientId]: "the-page",
+  [ENROLL_ENV.allowed]: "budgets, family",
+  [ENROLL_ENV.admins]: "admins",
+};
+
+function configOf(change: Record<string, string | undefined> = {}) {
+  return serverConfigFromEnv(
+    { ...PAGE, ...change },
+    {
+      readText: (path) => {
+        const text = FILES[path];
+        if (text === undefined) throw new Error(`ENOENT ${path}`);
+        return text;
+      },
+      isFile: () => true,
+      realPath: (path) => {
+        const real = LINKS[path] ?? path;
+        if (!FOLDERS.includes(real) && FILES[real] === undefined) {
+          throw new Error(`ENOENT ${path}`);
+        }
+        return real;
+      },
+    },
+  );
+}
+
+const enrollmentOf = (change: Record<string, string | undefined> = {}) => {
+  const config = configOf(change);
+  return config.transport === "http" ? config.enrollment : null;
+};
+
+function refusalOf(change: Record<string, string | undefined>): string {
+  try {
+    configOf(change);
+  } catch (thrown) {
+    if (thrown instanceof ConfigError) return thrown.message;
+    throw thrown;
+  }
+  throw new Error("expected a refusal");
+}
+
+describe("the page's settings", () => {
+  it("are read, with what can be left out by default", () => {
+    expect(enrollmentOf()).toEqual({
+      databasePath: "/data/people.sqlite",
+      sealingKeys: [{ id: expect.any(String), bytes: Buffer.alloc(32, 7) }],
+      serverUrl: "https://actual.example.test",
+      client: { id: "the-page" },
+      scopes: ["openid", "profile", "email"],
+      rule: {
+        claim: ["groups"],
+        allowed: ["budgets", "family"],
+        admins: ["admins"],
+      },
+      details: [],
+    });
+  });
+
+  it("are read as given", () => {
+    expect(
+      enrollmentOf({
+        [ENROLL_ENV.database]: "/linked/people.sqlite",
+        [ENROLL_ENV.clientSecretFile]: "/keys/client-secret",
+        [ENROLL_ENV.scopes]: "groups openid",
+        [ENROLL_ENV.claim]: "/realm_access/roles",
+        [ENROLL_ENV.detailsFile]: "/keys/details.json",
+      }),
+    ).toMatchObject({
+      databasePath: "/data/people.sqlite",
+      client: { id: "the-page", secret: "client secret" },
+      scopes: ["groups", "openid"],
+      rule: { claim: ["realm_access", "roles"] },
+      details: [{ label: "Client ID", value: "an-id", secret: false }],
+    });
+  });
+
+  it.each([
+    [ENROLL_ENV.database, "", /is not set/],
+    [ENROLL_ENV.database, "/nowhere/people.sqlite", /folder isn't there/],
+    [ENROLL_ENV.keyFile, undefined, /is not set/],
+    [ENROLL_ENV.keyFile, " ", /is not set/],
+    [ENROLL_ENV.keyFile, "/keys/none", /could not be read/],
+    [ENROLL_ENV.keyFile, "/keys/bad", /Line 1 isn't a sealing key/],
+    [ENROLL_ENV.keyFile, "/keys/empty", /has no sealing key/],
+    [ENROLL_ENV.keyFile, "/data/sealing", /in the database's folder/],
+    [ENROLL_ENV.keyFile, "/data/deep/sealing", /in the database's folder/],
+    [ENROLL_ENV.keyFile, "/linked/../data/sealing", /in the database's folder/],
+    [ENROLL_ENV.keyFile, "/elsewhere/link", /in the database's folder/],
+    [ENROLL_ENV.keyFile, "/data/link", /in the database's folder/],
+    [ENROLL_ENV.serverUrl, undefined, /is not set/],
+    [ENROLL_ENV.serverUrl, "actual.example.test", /is wrong/],
+    [ENROLL_ENV.clientId, undefined, /is not set/],
+    [ENROLL_ENV.clientId, "mcp-client", /one of the audiences/],
+    [ENROLL_ENV.clientSecretFile, "", /is not set/],
+    [ENROLL_ENV.clientSecretFile, "/keys/none", /could not be read/],
+    [ENROLL_ENV.clientSecretFile, "/keys/empty", /alone on one line/],
+    [ENROLL_ENV.clientSecretFile, "/keys/two-lines", /alone on one line/],
+    [ENROLL_ENV.scopes, "", /openid among them/],
+    [ENROLL_ENV.scopes, "profile email", /openid among them/],
+    [ENROLL_ENV.scopes, 'openid "x"', /openid among them/],
+    [ENROLL_ENV.claim, "", /is wrong/],
+    [ENROLL_ENV.claim, "/a//b", /is wrong/],
+    [ENROLL_ENV.allowed, undefined, /is not set/],
+    [ENROLL_ENV.allowed, "", /is not set/],
+    [ENROLL_ENV.allowed, "a,,b", /separated by commas/],
+    [ENROLL_ENV.allowed, "a,", /separated by commas/],
+    [ENROLL_ENV.allowed, "*", /no "\*"/],
+    [ENROLL_ENV.admins, undefined, /is not set/],
+    [ENROLL_ENV.admins, " , ", /separated by commas/],
+    [ENROLL_ENV.admins, "admins,*", /no "\*"/],
+    [ENROLL_ENV.detailsFile, "/keys/none", /could not be read/],
+    [ENROLL_ENV.detailsFile, "/keys/bad-details.json", /entry 1 must/],
+  ])("refuse %s as %j, by its name", (name, value, why) => {
+    const message = refusalOf({ [name]: value });
+    expect(message).toMatch(new RegExp(`^${name} `));
+    expect(message).toMatch(why);
+    expect(message).not.toContain(KEY_LINE);
+  });
+
+  it("let the database be in a folder whose name only begins the same", () => {
+    const change = { [ENROLL_ENV.keyFile]: "/database/sealing" };
+    expect(enrollmentOf(change)).not.toBeNull();
+  });
+});
+
+describe("the page and the principals file", () => {
+  it.each([undefined, "", " "])("needs none, left as %j", (value) => {
+    const config = configOf({ [ENV.principalsFile]: value });
+    expect(config.map.principals).toEqual([]);
+  });
+
+  it("may have one, though nobody in it can sign in", () => {
+    const config = configOf({ [ENV.principalsFile]: "/etc/principals.json" });
+    expect(config.map.principals.map(({ id }) => id)).toEqual(["user-a"]);
+  });
+
+  it("refuses one that isn't there", () => {
+    expect(refusalOf({ [ENV.principalsFile]: "/etc/none.json" })).toMatch(
+      new RegExp(`^${ENV.principalsFile} is wrong`),
+    );
+  });
+
+  it("refuses the one person's variables without it", () => {
+    expect(refusalOf({ [ENV.apiKey]: "x" })).toMatch(
+      new RegExp(`^${ENV.apiKey} can't be used with ${ENROLL_ENV.database}`),
+    );
+  });
+});
+
+describe("where there is no page", () => {
+  it("is off, and needs nothing, without its database", () => {
+    const off = Object.fromEntries(
+      Object.values(ENROLL_ENV).map((name) => [name, undefined]),
+    );
+    // As before it: a principals file, with someone who can sign in.
+    expect(refusalOf(off)).toMatch(`${ENV.principalsFile} is not set`);
+    expect(
+      refusalOf({ ...off, [ENV.principalsFile]: "/etc/principals.json" }),
+    ).toMatch(/has no oidcIdentity/);
+    expect(refusalOf({ ...off, [ENV.principalsFile]: "" })).toMatch(
+      /is set but empty/,
+    );
+  });
+
+  const others = Object.values(ENROLL_ENV).filter(
+    (name) => name !== ENROLL_ENV.database,
+  );
+  it.each(others)("refuses %s without the database", (name) => {
+    const identified = JSON.parse(FILES["/etc/principals.json"] ?? "");
+    identified.principals[0].oidcIdentity = "subject-a";
+    FILES["/etc/identified.json"] = JSON.stringify(identified);
+    const only = Object.fromEntries(
+      Object.values(ENROLL_ENV).map((other) => [
+        other,
+        other === name ? "x" : undefined,
+      ]),
+    );
+    expect(
+      refusalOf({ ...only, [ENV.principalsFile]: "/etc/identified.json" }),
+    ).toMatch(`${name} can't be used without ${ENROLL_ENV.database}`);
+  });
+
+  it("refuses the tokens mode, naming the one the page needs", () => {
+    for (const mode of [undefined, "tokens"]) {
+      const message = refusalOf({
+        [ENV.authMode]: mode,
+        [OIDC_ENV.oidcIssuer]: undefined,
+        [OIDC_ENV.oidcPublicUrl]: undefined,
+        [OIDC_ENV.oidcAudience]: undefined,
+        [TOKENS_ENV.tokensFile]: "/data/tokens.json",
+      });
+      expect(message).toMatch(
+        `${ENROLL_ENV.database} can't be used with the tokens mode`,
+      );
+      expect(message).toContain(`${ENV.authMode} must be oidc`);
+    }
+  });
+
+  it.each(Object.values(ENROLL_ENV))("refuses %s over stdio", (name) => {
+    const stdio = {
+      [ENV.serverUrl]: "https://actual.example.test",
+      [ENV.apiKey]: `actual_${"A".repeat(43)}`,
+      [ENV.syncId]: "sync-a",
+      [name]: "x",
+    };
+    const only = Object.fromEntries(
+      Object.keys(PAGE).map((key) => [key, undefined]),
+    );
+    expect(refusalOf({ ...only, ...stdio })).toBe(
+      `${name} can't be used without ${ENV.httpPort}: only HTTP reads it.`,
+    );
+  });
+});

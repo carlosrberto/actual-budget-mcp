@@ -34,6 +34,8 @@ export interface OidcConfigDeps {
   readonly mcpPath: string;
   /** Whether a request for this name is let in at all. */
   readonly hostAllowed: (hostname: string) => boolean;
+  /** Whether people can come from elsewhere: the file may then have no one. */
+  readonly peopleMayEnroll: boolean;
 }
 
 /** One wrong setting. The message follows its name, and never has a value. */
@@ -61,7 +63,7 @@ export function oidcConfigFrom(
     claim: claimFrom(settings.claim),
     scopes: scopesFrom(settings.scopes),
   };
-  checkIdentities(deps.principals);
+  checkIdentities(deps.principals, deps.peopleMayEnroll);
   return config;
 }
 
@@ -138,11 +140,15 @@ function claimFrom(value: string | undefined): ClaimPath {
 /** RFC 6749, section 3.3: what a scope may be made of. */
 const SCOPE = /^[\x21\x23-\x5b\x5d-\x7e]+$/;
 
+export function isScope(text: string): boolean {
+  return SCOPE.test(text);
+}
+
 function scopesFrom(value: string | undefined): readonly string[] {
   // `openid` makes it an OpenID Connect request; some providers refuse
   // one without it.
   const scopes = (value ?? "openid").trim().split(/\s+/);
-  if (!scopes.every((scope) => SCOPE.test(scope))) {
+  if (!scopes.every(isScope)) {
     throw new OidcConfigError(
       "scopes",
       "is wrong. It must be scopes separated by spaces, such as openid email.",
@@ -156,7 +162,10 @@ function scopesFrom(value: string | undefined): readonly string[] {
  * Whoever has none can't be recognised, and is refused as anyone else
  * would be; the principals file may have them for another server.
  */
-function checkIdentities(principals: readonly Principal[]): void {
+function checkIdentities(
+  principals: readonly Principal[],
+  mayBeNobody: boolean,
+): void {
   const people = new Map<string, string>();
   for (const { id, oidcIdentity } of principals) {
     if (oidcIdentity === undefined) continue;
@@ -169,7 +178,7 @@ function checkIdentities(principals: readonly Principal[]): void {
     }
     people.set(oidcIdentity, id);
   }
-  if (people.size === 0) {
+  if (people.size === 0 && !mayBeNobody) {
     throw new OidcConfigError(
       "people",
       "has no oidcIdentity, so no one could be served; add each person's.",

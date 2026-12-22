@@ -66,7 +66,7 @@ export const OIDC_MODE: AuthMode<OidcAuthConfig> = {
       what: "With the `oidc` mode: the scopes clients are told to ask the provider for, separated by spaces. `openid` by default; add those your claim or audience needs.",
     },
   ],
-  configure({ env, map, mcpPath, hostAllowed, whatOf }) {
+  configure({ env, map, peopleMayEnroll, mcpPath, hostAllowed, whatOf }) {
     try {
       return oidcConfigFrom(
         {
@@ -76,7 +76,12 @@ export const OIDC_MODE: AuthMode<OidcAuthConfig> = {
           claim: env[OIDC_ENV.oidcClaim],
           scopes: env[OIDC_ENV.oidcScopes],
         },
-        { principals: map.principals, mcpPath, hostAllowed },
+        {
+          principals: map.principals,
+          peopleMayEnroll,
+          mcpPath,
+          hostAllowed,
+        },
       );
     } catch (thrown) {
       if (!(thrown instanceof OidcConfigError)) throw thrown;

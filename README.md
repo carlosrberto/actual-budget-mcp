@@ -136,6 +136,16 @@ own.
 | `ACTUAL_HTTP_ADDRESS` | no | Over HTTP: the IP address to listen on, 127.0.0.1 (this machine only) by default; 0.0.0.0 for every network, as in a container. |
 | `ACTUAL_HTTP_ALLOWED_HOSTS` | no | Over HTTP: the names clients reach this server by, separated by commas, without a scheme or port, such as mcp.example.com. A request for any other name is refused; localhost, 127.0.0.1 and [::1] are always allowed. |
 | `ACTUAL_HTTP_ALLOWED_ORIGINS` | no | Over HTTP: websites a request may say it comes from (its `Origin` header), besides the names above, separated by commas, each with its scheme, such as https://client.example.com. Only for a client whose requests are refused with `origin-not-allowed`. |
+| `ACTUAL_ENROLL_DATABASE` | no | Turns on the page where people enroll themselves, with the `oidc` mode: the path of the database it keeps them in, made if it isn't there, in a folder that is. ACTUAL_PRINCIPALS_FILE may then be left out. |
+| `ACTUAL_ENROLL_KEY_FILE` | the page | The path of the file with the key that seals people's Actual keys in the database, as `enrollment new-key` prints one. Not in the database's folder. |
+| `ACTUAL_ENROLL_SERVER_URL` | the page | The Actual server of everyone who enrolls, as this server reaches it, with http:// or https://. Changing it asks everyone for a key again. |
+| `ACTUAL_ENROLL_CLIENT_ID` | the page | The page's own client at the OAuth provider, not the one people's AI clients use, nor one of ACTUAL_OIDC_AUDIENCE. |
+| `ACTUAL_ENROLL_CLIENT_SECRET_FILE` | no | The path of a file with that client's secret; left out for a public client. |
+| `ACTUAL_ENROLL_SCOPES` | no | The scopes the page asks the provider for, separated by spaces: `openid profile email` by default. `openid` must be one; add what the claims below need. |
+| `ACTUAL_ENROLL_CLAIM` | no | The claim of a sign-in that the two lists below are about: `groups` by default, or a JSON Pointer to one inside another. `email` counts only when the provider says it is verified. |
+| `ACTUAL_ENROLL_ALLOWED` | the page | Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone. |
+| `ACTUAL_ENROLL_ADMINS` | the page | Who may see the people enrolled, stop them, and turn their writes on: values of the same claim, separated by commas. |
+| `ACTUAL_ENROLL_DETAILS_FILE` | no | The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled. |
 | `TZ` | no | The time zone whose day is "today" in the answers, such as Europe/Lisbon. The machine's by default, which in a container is UTC; a name it doesn't know is read as UTC. |
 
 The server never takes Actual's server password: in Actual, that

@@ -56,6 +56,7 @@ const NO_FILES: ConfigFiles = {
     throw new Error("no file in this test");
   },
   isFile: () => false,
+  realPath: (path) => path,
 };
 
 function configureDeps(
@@ -69,6 +70,9 @@ function configureDeps(
     env,
     log: { write: (entry) => logged.push(entry) },
     files,
+    openEnrolled: async () => {
+      throw new Error("the page is off in this test");
+    },
     createPool: (read, people) => {
       config = read;
       const fake = countingPool(people);
@@ -112,17 +116,17 @@ const FULL = {
 };
 
 /** `configure`, when it must answer for stdio. */
-function configureStdio(given: ConfigureDeps) {
-  const configured = configure(given);
+async function configureStdio(given: ConfigureDeps) {
+  const configured = await configure(given);
   if (configured?.transport !== "stdio") throw new Error("not over stdio");
   return configured;
 }
 
 describe("configure", () => {
-  it("makes the one person's source and removes the variables it read", () => {
+  it("makes the one person's source and removes the variables it read", async () => {
     const env: Record<string, string | undefined> = { ...FULL };
     const { given, logged, made, config } = configureDeps(env);
-    expect(configure(given)).toMatchObject({
+    expect(await configure(given)).toMatchObject({
       served: { source, writes: false },
       principalId: ONE_PERSON_ID,
       checkTimeoutMs: 12_000,
@@ -134,11 +138,11 @@ describe("configure", () => {
     expect(logged).toEqual([]);
   });
 
-  it("refuses, names the variable, and still removes the rest", () => {
+  it("refuses, names the variable, and still removes the rest", async () => {
     const env: Record<string, string | undefined> = { ...FULL };
     delete env[ENV.syncId];
     const { given, logged } = configureDeps(env);
-    expect(configure(given)).toBeNull();
+    expect(await configure(given)).toBeNull();
     expect(env).toEqual({ HOME: "/home/test" });
     expect(logged).toEqual([
       expect.objectContaining({
@@ -153,13 +157,13 @@ describe("configure", () => {
     expect(JSON.stringify(logged)).not.toContain(KEY);
   });
 
-  it("warns about a variable it doesn't read, by name only, and still starts", () => {
+  it("warns about a variable it doesn't read, by name only, and still starts", async () => {
     const env: Record<string, string | undefined> = {
       ...FULL,
       ACTUAL_PASSWORD: "invented-server-password",
     };
     const { given, logged } = configureDeps(env);
-    expect(configureStdio(given).served.source).toBe(source);
+    expect((await configureStdio(given)).served.source).toBe(source);
     expect(logged).toEqual([
       expect.objectContaining({
         level: "warn",
@@ -189,28 +193,32 @@ describe("configure with a principals file", () => {
       },
     ],
   });
-  const files: ConfigFiles = { readText: () => FILE, isFile: () => true };
+  const files: ConfigFiles = {
+    readText: () => FILE,
+    isFile: () => true,
+    realPath: (path) => path,
+  };
 
-  it("serves the principal named, with the file's hints", () => {
+  it("serves the principal named, with the file's hints", async () => {
     const env = {
       [ENV.principalsFile]: "/etc/principals.json",
       [ENV.principal]: "user-b",
     };
     const { given, made } = configureDeps(env, files);
-    const configured = configureStdio(given);
+    const configured = await configureStdio(given);
     expect(configured.principalId).toBe("user-b");
     expect(configured.hints).toBe(FILE_HINTS);
     expect(made()).toBe(1);
     expect(env).toEqual({});
   });
 
-  it("refuses a principal the file doesn't have, making no source", () => {
+  it("refuses a principal the file doesn't have, making no source", async () => {
     const env = {
       [ENV.principalsFile]: "/etc/principals.json",
       [ENV.principal]: "user-c",
     };
     const { given, logged, made } = configureDeps(env, files);
-    expect(configure(given)).toBeNull();
+    expect(await configure(given)).toBeNull();
     expect(made()).toBe(0);
     expect(logged).toEqual([
       expect.objectContaining({
@@ -220,14 +228,14 @@ describe("configure with a principals file", () => {
     ]);
   });
 
-  it("refuses the file and the one-person variables together", () => {
+  it("refuses the file and the one-person variables together", async () => {
     const env = {
       ...FULL,
       [ENV.principalsFile]: "/etc/principals.json",
       [ENV.principal]: "user-a",
     };
     const { given, logged, made } = configureDeps(env, files);
-    expect(configure(given)).toBeNull();
+    expect(await configure(given)).toBeNull();
     expect(made()).toBe(0);
     expect(logged[0]?.message).toMatch(/are both set/);
     expect(JSON.stringify(logged)).not.toContain(KEY);
@@ -235,17 +243,16 @@ describe("configure with a principals file", () => {
 });
 
 describe("configure's startup check limit", () => {
-  it("is read from the environment", () => {
+  it("is read from the environment", async () => {
     const env = { ...FULL, [ENV.startTimeout]: "45" };
-    expect(configureStdio(configureDeps(env).given).checkTimeoutMs).toBe(
-      45_000,
-    );
+    const configured = await configureStdio(configureDeps(env).given);
+    expect(configured.checkTimeoutMs).toBe(45_000);
   });
 
-  it("refuses a malformed one, naming it", () => {
+  it("refuses a malformed one, naming it", async () => {
     const env = { ...FULL, [ENV.startTimeout]: "soon" };
     const { given, logged } = configureDeps(env);
-    expect(configure(given)).toBeNull();
+    expect(await configure(given)).toBeNull();
     expect(logged[0]?.message).toMatch(
       new RegExp(`^${ENV.startTimeout} is wrong\\.`),
     );
@@ -332,6 +339,7 @@ describe("launchHttp", () => {
     allowedHosts: ["mcp.example.com"],
     allowedOrigins: ["https://client.example"],
     auth: { mode: "tokens", tokensFile: "/tokens.json" },
+    enrollment: null,
   };
   const pool: PrincipalPool = {
     sourceFor: () => ({ ok: false, reason: "unknown" }),
