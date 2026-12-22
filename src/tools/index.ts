@@ -3,9 +3,13 @@
 // neighbours, MCP or auth.
 
 import { listAccounts } from "./list-accounts.js";
+import { listCategories } from "./list-categories.js";
 import type { Tool } from "./types.js";
 
-export const TOOLS: readonly Tool[] = [listAccounts];
+export const TOOLS: readonly Tool[] = [
+  listAccounts,
+  listCategories,
+];
 
 export { budgetAccess } from "./budget-access.js";
 export type {
