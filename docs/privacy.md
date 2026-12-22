@@ -13,14 +13,39 @@ changes.
   read-only ones. Whether this server writes or not, they could use a
   key without it. Use one run by someone you trust with that.
 - **What is asked and answered is never in the server's log.** It names
-  the event, the person (their id in the principals file, or `default`),
-  the tool, the outcome and how long it took; never a key, a token or a
+  the event, the person (their id in the principals file, the one made for
+  them when they [enrolled](#if-you-enrolled-on-the-servers-page), or
+  `default`), the tool, the outcome and how long it took; never a key, a token or a
   password. A change has a line of its own (`write`), with the ids of the
   transaction, and of the payee if it made one: random-looking codes that
   say nothing by themselves, but find the row for whoever has the budget.
   An id that isn't such a code, as an importer may give, is logged as its
   hash; when the change wasn't confirmed, only as `not-a-uuid`, as it may
   be no transaction's id.
+
+## If you enrolled on the server's page
+
+[Enrolling](enrolling.md) stores these in a database on the server:
+
+- **your Actual key,** and your budget's encryption password if it has one,
+  encrypted with a key kept in another file;
+- **who you are at the provider** you sign in at: its address, your id there,
+  and the name it gives (your name, username or email address);
+- your budget's Sync ID, whether changes are allowed, and when you enrolled
+  and last changed something.
+
+| who has | gets |
+| --- | --- |
+| the database, or a backup of it | who enrolled, and their Sync IDs; no Actual key |
+| the encryption key alone | nothing |
+| both, as whoever runs the server does | everyone's Actual key, and so their budgets |
+| an admin, on the page | your name and id, whether you are disabled, whether changes are allowed, and since when. Not your key, your budget's name or its Sync ID; but they can allow changes, and stop you |
+
+**Removing your key on the page deletes all of it,** at once, unless an admin
+disabled you: then only the key and the Sync ID go. A backup made before still
+has it, encrypted, so revoke the key in Actual as well. The log has the id
+that the server made for you, and never your name or who you are at the
+provider.
 
 ## What a write changes
 
@@ -127,8 +152,9 @@ below were read on 2026-12-22, and link to where.
 
 1. [Revoke your key in Actual](actual-key.md#what-to-know-about-the-key).
    It stops at once, whoever holds it. Nobody else has to do anything.
-2. Have your token revoked, if you were given one: whoever runs the server
-   does it. If you sign in, have them take you off the server's list.
+2. [Remove your key](enrolling.md#enrolling) on the server's page, if you
+   enrolled there. Otherwise whoever runs the server does it: they revoke the
+   token you were given, or take you off the server's list if you sign in.
 3. Remove the server from your client:
    [Claude Code](clients/claude-code.md#changing-or-removing-it), or your
    connectors in claude.ai or ChatGPT.

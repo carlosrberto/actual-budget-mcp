@@ -25,6 +25,10 @@ Which one your client can use:
 mode, and `tokens` is the default. A server has one mode: to have both,
 run two, on two names.
 
+**With `oidc`, people can [enroll themselves](../enrolling.md)** on a page of
+the server's, instead of you writing each one's entry and collecting their
+keys. The other modes have no such page.
+
 ## An OAuth proxy in front
 
 The other way to sign in with OAuth is a proxy that does it in front of a

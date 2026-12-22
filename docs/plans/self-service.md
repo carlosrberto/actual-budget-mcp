@@ -1,7 +1,7 @@
 # Phase 11: a page where people enroll themselves
 
-Status: draft; designed (#21), nothing built, the defaults taken wait for the
-user
+Status: in progress; steps 1 to 8 are built, waiting for the review (step 9,
+#21)
 Updated: 2026-12-22
 
 ## Why
@@ -176,7 +176,9 @@ Each takes its clock, random bytes, fetch and log as arguments.
 | `limits.ts` | how many checks, by whom, how many at once |
 | `request-checks.ts` | a request's headers and form to "go on" or a refusal |
 | `html.ts`, `views/` | escaping, and each page as a function from data to text |
-| `routes.ts` | the table above: who may, then what is done, then which page |
+| `standing.ts` | how someone signed in stands here, and so whether a key is for them |
+| `router.ts` | a request through its checks to its route, and every answer's headers |
+| `sign-in-routes.ts`, `enroll-routes.ts`, `admin-routes.ts` | the table above: who may, then what is done, then which page |
 | `config.ts`, `variables.ts` | the settings, and what refuses to start |
 
 Changed:
@@ -249,9 +251,9 @@ and leaves the server as it was for whoever doesn't turn the page on.
 ## Tested end to end
 
 In containers: the real Actual, Dex 2.46.1 and Keycloak 26.8.4, as pinned in
-`test/harness/`. The browser is the one the sign-in tests play (`browse` in
-`test/e2e/sign-in.ts`), given a cookie jar that follows `Secure`, `Path` and
-`SameSite`, and the headers a browser sends (`Origin`, `Sec-Fetch-Site`).
+`test/harness/`. The browser is a played one (`test/e2e/browser.ts`), whose
+cookie jar follows `Secure`, `Path` and `SameSite`, and which sends the headers
+a browser does (`Origin`, `Sec-Fetch-Site`).
 
 Both providers get a client for the page, apart from the AI client's, with a
 secret at Keycloak and public at Dex. The rule is `groups` at Keycloak, through

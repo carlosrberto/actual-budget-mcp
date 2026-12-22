@@ -155,12 +155,15 @@ issue closes: one that did not write the code.
 src/
   transport/      MCP over stdio or Streamable HTTP; nothing about people
   auth/           a request to a principal or a refusal; one module per mode
+  enrollment/     the page where people enroll themselves, and the database
+                  that keeps them; optional, and nothing about MCP
   principals/     the principal map, the pool, a worker process per person
   actual/         the Actual adapter: the only code that uses @actual-app/api
   tools/          the MCP tools: reads, and changes for whoever has writes
                   on; nothing about auth or MCP
   testing/        fakes for unit tests; not in the build
   cli/            the `token` command: makes, lists and revokes tokens;
+                  `enrollment`: a new sealing key, and a backup;
                   and `health`, the image's health check
   log/            the log: JSON lines on stderr, typed fields only
   config.ts       configuration from the environment, read once; the
@@ -177,6 +180,8 @@ scripts/          what a workflow runs that is worth testing
 Dockerfile        the image: HTTP, not root (decision 0013)
 docs/README.md    the index of the pages below, for whoever uses the server
 docs/auth/        a page per auth mode, and how to choose one
+docs/enrolling.md the page where people enroll: using it, setting it up,
+                  stopping someone, backups, changing the sealing key
 docs/clients/     a page per AI client, from its official docs, linked
 docs/actual-key.md, docs/how-it-works.md, docs/privacy.md
                   the key every mode needs; the layers, a worker's life

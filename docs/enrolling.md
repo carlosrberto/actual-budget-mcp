@@ -1,0 +1,328 @@
+# A page where people enroll themselves
+
+An optional part of the server in the [`oidc`](auth/oidc.md) mode. Someone
+opens a page of yours in a browser, signs in, pastes their Actual API key and
+picks a budget; from then on their AI client reads it, with no restart. You
+say who may, and never see their key on its way.
+
+Without it, whoever runs the server collects each person's key and writes
+their entry in the
+[principals file](../README.md#several-people-a-principals-file). The two work
+side by side.
+
+- [If you were told to enroll](#enrolling)
+- [Set it up](#set-it-up), for whoever runs the server
+- [Stopping someone, and allowing changes](#what-an-admin-does)
+- [Backups](#backing-up) and [changing the sealing key](#changing-the-sealing-key)
+
+## Enrolling
+
+You need the address you were given, ending in `/enroll`, and an account at
+the provider it signs you in at.
+
+1. **Open it and sign in.** If it says you can't enroll with that account,
+   ask whoever runs the server, or sign out and use another.
+2. **Make an API key** in Actual, signed in as yourself, for the one budget
+   you want your AI client to read
+   ([how](actual-key.md#make-an-api-key-as-yourself)). Paste it.
+3. **Pick the budget.** If it has end-to-end encryption, type its encryption
+   password too. The server opens it once, to see that it works.
+4. **Connect your AI client** with what the page then shows: the server's
+   address, and whatever else you have to type. Your client's page says where:
+   [Claude Code](clients/claude-code.md#over-http-signing-in),
+   [claude.ai and the Claude apps](clients/claude.md#signing-in-with-oauth),
+   [ChatGPT](clients/chatgpt.md).
+
+Come back to the same page to use another key or budget, or to remove your
+key. Each takes effect at your client's next question. Then delete the old key
+[in Actual](actual-key.md#what-to-know-about-the-key).
+
+**Your client can only read,** until an admin of the server lets it change
+your budget; the page says which it is. Picking another budget turns that off
+again. You are signed out of the page after 15 minutes without using it, and
+after an hour in any case; your AI client isn't.
+
+## Set it up
+
+First set up [`oidc`](auth/oidc.md#set-it-up), its address and its client for
+people's AI clients included. Then:
+
+**1. Make another client at the provider, for the page alone.** It uses the
+authorization code flow with PKCE (`S256`). Its redirect address is the
+server's, with `/enroll/callback` in place of `/mcp`:
+
+```
+https://mcp.example.com/enroll/callback
+```
+
+Don't use the clients' own: the server refuses to start if the page's is one
+of its audiences, since what the page gets when someone signs in would then
+open their budget.
+
+| provider | the client | who may, below |
+| --- | --- | --- |
+| Keycloak | **Client authentication** on, which gives it a secret; only **Standard flow**; the address above as the one **Valid redirect URI**. In its dedicated scope, a mapper of type **Group Membership**: claim name `groups`, **Full group path** off, **Add to ID token** on | `groups`, the default |
+| Dex | an entry of `staticClients` with the address in `redirectURIs`, and a `secret`, or `public: true` without one | `groups` if your connector gives them, with `groups` added to the scopes; else `email` |
+| another | the same: one redirect address, and a secret if it can keep one | any claim of its ID token |
+
+> **What was tried,** in this project's tests: Keycloak 26.8.4 with a secret
+> and `groups`, and Dex 2.46.1 with a public client and `email`.
+
+**The page and people's AI clients must see the same person.** The server
+knows someone by the claim of `ACTUAL_OIDC_CLAIM` (`sub` by default), here from
+the ID token. Some providers give each client another `sub` for the same person
+(*pairwise* subject identifiers): then someone enrolls, and their AI client is
+refused with `unknown-identity`. Have the provider give both clients the same,
+or choose a claim that is. If the claim needs a scope, as Dex's
+`/federated_claims/user_id` does, add it to `ACTUAL_ENROLL_SCOPES` too.
+A claim that is a list, such as `groups`, can't say who a person is here.
+
+**2. Choose who may enroll,** and who is an admin: values of one claim of the
+ID token.
+
+- `ACTUAL_ENROLL_CLAIM` is the claim, `groups` by default.
+- `ACTUAL_ENROLL_ALLOWED` and `ACTUAL_ENROLL_ADMINS` are lists of its values,
+  separated by commas. Both are required, and neither has a way to say
+  "everyone".
+- With `email`, list addresses. One counts only when the provider says it is
+  verified.
+
+An admin may enroll only if the first list has them too. **Whoever manages
+that claim at the provider** can add people, and make themselves an admin.
+
+**3. Make the sealing key.** People's Actual keys are encrypted in the
+database with it. Keep it out of the database's folder: the server refuses to
+start otherwise.
+
+```sh
+files="$HOME/actual-budget-mcp-files"
+mkdir -p -m 700 "$files/enrolled"
+(umask 077; "$(node -p process.execPath)" dist/index.js enrollment new-key > "$files/secrets/sealing-key")
+```
+
+**Keep a copy of it somewhere safe, apart from the database's backups.** If it
+is lost, nobody's key can be opened, and everyone has to enroll again.
+
+**4. Set the variables,** besides those of `oidc`:
+
+```sh
+export ACTUAL_ENROLL_DATABASE="$files/enrolled/people.sqlite"
+export ACTUAL_ENROLL_KEY_FILE="$files/secrets/sealing-key"
+export ACTUAL_ENROLL_SERVER_URL=https://actual.example.com
+export ACTUAL_ENROLL_CLIENT_ID=enrollment-page
+export ACTUAL_ENROLL_CLIENT_SECRET_FILE="$files/secrets/page-client-secret"
+export ACTUAL_ENROLL_ALLOWED=budgets
+export ACTUAL_ENROLL_ADMINS=admins
+```
+
+The database is made at the first start. Its folder must exist, on a disk of
+this machine rather than a network share, and writable by the server alone.
+All the variables are in the [README](../README.md#settings).
+
+- **Everyone who enrolls uses one Actual server,** the one you name. If its
+  address changes, they are refused until they paste a key again: a key is
+  sent only to the server it was given for.
+- **You may leave out the principals file,** or keep it. In the container, set
+  `ACTUAL_PRINCIPALS_FILE` to nothing to leave it out.
+- **One server per database.** A second one refuses to start.
+
+**5. Say what people must type in their AI client,** if they must: a client ID
+and secret, when the provider doesn't register clients by itself. Put them in
+a file, and name it in `ACTUAL_ENROLL_DETAILS_FILE`. The page shows them, in
+this order, to whoever is enrolled or in the principals file; one marked
+`secret` only when asked for.
+
+```json
+[
+  { "label": "Client ID", "value": "ai-clients" },
+  { "label": "Client secret", "value": "the secret", "secret": true }
+]
+```
+
+These are the AI clients', never the page's own. The file is as secret as what
+is in it. It is read at start.
+
+**6. Have the reverse proxy pass `/enroll`,** and all under it, to the server,
+with the original `Host`. If your address has more before `/mcp`, the proxy
+takes the same away from both: `/budget/enroll` goes to the server as
+`/enroll`. The page answers only by the public address's name, and only over
+HTTPS, unless that address is on this machine.
+
+**7. Start the server, and enroll yourself** at
+`https://mcp.example.com/enroll`.
+
+### In the container
+
+With the [compose file](../README.md#running-it-as-a-container), and
+`config/` and `data/` as there:
+
+```sh
+image=ghcr.io/carlosrberto/actual-budget-mcp:0.1
+(umask 077; docker run --rm "$image" enrollment new-key > config/secrets/sealing-key)
+```
+
+```yaml
+    environment:
+      ACTUAL_ENROLL_DATABASE: /data/people.sqlite
+      ACTUAL_ENROLL_KEY_FILE: /config/secrets/sealing-key
+      ACTUAL_ENROLL_CLIENT_SECRET_FILE: /config/secrets/page-client-secret
+      # No principals file; leave this out to keep yours.
+      ACTUAL_PRINCIPALS_FILE: ""
+```
+
+and the others as above. `/data` must be kept between containers: the people
+are there.
+
+## What happens when someone enrolls
+
+```mermaid
+sequenceDiagram
+    actor P as a person's browser
+    participant S as the main process
+    participant O as the OAuth provider
+    participant W as a worker
+    participant A as Actual server
+    P->>S: sign in
+    S-->>P: to the provider, with what to check<br/>later sealed in a cookie
+    P->>O: signs in
+    O-->>P: back to the page, with a code
+    P->>S: the code
+    S->>O: the code, and the PKCE proof
+    O-->>S: an ID token
+    Note over S: Is it signed, for the page, and for this sign-in?<br/>Is it one person? May they enroll?
+    S-->>P: a session
+    P->>S: their Actual key
+    S->>W: the key
+    W->>A: which budgets does it open?
+    A-->>W: their names and Sync IDs
+    W-->>S: the same
+    S-->>P: pick one
+    P->>S: the budget, and its encryption password
+    S->>W: open it, as a read does
+    W->>A: downloads it
+    W-->>S: it opens
+    Note over S: Encrypts the key for this person's row,<br/>and only now writes it
+    S-->>P: connected, and what to type in the AI client
+```
+
+- **Nothing is stored until the budget has opened.** Until then the pasted key
+  is in memory, for 10 minutes at most, and it is never sent back to the
+  browser.
+- **A person can have 5 keys checked in 10 minutes,** one at a time.
+- **The page runs no script,** and every change is a form that only the page
+  itself can send.
+
+Why it is built this way: decisions
+[0020](decisions/0020-enrolled-people-in-node-sqlite.md) to
+[0027](decisions/0027-connection-details-are-a-list.md).
+
+## What an admin does
+
+Admins have a **People** link on the page. It lists who enrolled: the name the
+provider gives, their id (the one in the server's log), whether they are
+disabled, whether they may change their budget, and since when. It never shows
+a key, a budget's name or a Sync ID. People of the principals file are listed
+by id, and changed there.
+
+| button | what it does |
+| --- | --- |
+| Disable | stops the person at once, their AI client included. They can't enroll again until enabled, though they can remove their key |
+| Enable | lets them back in, with the key they had. If they removed it, they enroll again |
+| Allow changes, Stop changes | turns [writes](../README.md#letting-it-change-a-budget) on or off for them |
+| Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
+
+A question being answered is cut short. A change being made may be saved or
+not (`write-unconfirmed`).
+
+**Taking someone out of the group at the provider doesn't stop them.** Who may
+enroll is asked when they sign in to the page, not at each question from their
+AI client. **To stop someone, disable them.** If they are leaving:
+
+1. Disable or remove them on the page.
+2. Take them out of the group, or remove them at the provider.
+3. They [revoke the key in Actual](actual-key.md#what-to-know-about-the-key).
+
+An admin who signed in stays one until that session ends, an hour at most,
+whatever changes at the provider.
+
+## Moving someone from the principals file
+
+Someone found in both is refused (`ambiguous-identity`), and so is only them;
+the log warns at start. So, one after the other:
+
+1. Take their entry off the file, and restart the server. They are refused
+   from here until step 2.
+2. They enroll, with a new key.
+3. They delete the old key in Actual, and you delete its file. If their writes
+   were on, an admin allows changes again.
+
+## Backing up
+
+While the server runs, with `ACTUAL_ENROLL_DATABASE` set as the server has it:
+
+```sh
+"$(node -p process.execPath)" dist/index.js enrollment backup "$files/people-backup.sqlite"
+```
+
+In the container:
+
+```sh
+docker exec actual-budget-mcp node dist/index.js enrollment backup /data/people-backup.sqlite
+```
+
+It writes a new file, and refuses a path that has one. Don't copy the database
+yourself while the server runs: it may be in the middle of a change.
+
+**The keys in it are encrypted,** but it says who is enrolled, with their Sync
+IDs. With the sealing key beside it, it is everyone's budget, so **keep the two
+apart.**
+
+**To restore,** stop the server, put the backup in the database's place, as
+the same user, with the sealing key it was made under among the lines of the
+key file, and start it. Whoever was disabled or removed after the backup is
+back as they were: look at the People list.
+
+## Changing the sealing key
+
+If it may have been seen, or once in a while. The file has one key a line: the
+first encrypts, all of them decrypt.
+
+1. Make a new one with `enrollment new-key`, and put it as the **first line**,
+   above the old.
+2. Restart. Before it serves anyone, the server encrypts every key again with
+   the new one.
+3. Take the old line out, and restart again. Backups made before need the old
+   key: keep it with nothing else, or make a new backup and delete them.
+
+If the old line goes too early, the server refuses to start and says so; put
+it back. If someone may have had the database **and** the sealing key, changing
+it isn't enough: everyone has to revoke their key in Actual.
+
+## When it refuses
+
+The page says what to do. The log has a line per refusal, `"event":"enroll"`
+with a `code`, and the person's id once they are known:
+
+| `code` | what it means |
+| --- | --- |
+| `host-not-public` | the page was opened by another name than the public address's, or the proxy doesn't pass the original `Host` |
+| `cross-site`, `origin-not-ours` | a form that another site sent, or a proxy that changes the `Origin` header |
+| `provider-unreachable`, `provider-misconfigured` | as [in `oidc`](auth/oidc.md#when-it-refuses) |
+| `client-refused` | the provider doesn't take the page's client ID or its secret |
+| `code-refused` | the provider doesn't take the code: it was used already, or the sign-in took too long |
+| `bad-id-token` | the ID token isn't for the page's client, or a clock is wrong |
+| `sign-in-not-started` | the sign-in took over 10 minutes, was finished in another browser, or began before a restart |
+| `claim-missing`, `email-not-verified` | the ID token doesn't say who they are: check `ACTUAL_OIDC_CLAIM`, and `ACTUAL_ENROLL_SCOPES` |
+| `identity-is-a-list` | `ACTUAL_OIDC_CLAIM` is a list, such as `groups`: with the page it must be one person's |
+| `not-allowed` | they aren't in `ACTUAL_ENROLL_ALLOWED`: check the claim, and that the provider puts it **in the ID token** |
+| `in-the-file` | they are in the principals file |
+| `person-disabled` | an admin stopped them |
+| `key-refused`, `budget-not-there`, `wrong-encryption-password` | what they gave doesn't open the budget |
+| `actual-unreachable`, `actual-too-slow` | check `ACTUAL_ENROLL_SERVER_URL`, from this server |
+| `row-broken`, `person-damaged` | the person's row was changed outside the server, or damaged: remove them, and they enroll again |
+| `enrollment-unreadable` | the database can't be read or written: check its folder, and the disk |
+
+For their AI client's requests, the codes are those
+[of `oidc`](auth/oidc.md#when-it-refuses), and for people of the page also
+`person-disabled`, `server-changed` (they must paste a key again) and, as a
+`503`, `enrollment-unreadable`.

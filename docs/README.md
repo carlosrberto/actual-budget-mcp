@@ -9,6 +9,7 @@ that page, then your client's.
 | [auth/stdio.md](auth/stdio.md) | One person, on their own machine. |
 | [auth/tokens.md](auth/tokens.md) | Several people on one server, each with a token. |
 | [auth/oidc.md](auth/oidc.md) | Several people on one server, each signing in at an OAuth provider. |
+| [enrolling.md](enrolling.md) | With `oidc`: a page where people give their own key, how to set it up, back it up and stop someone. |
 | [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and what to do when it doesn't connect. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |

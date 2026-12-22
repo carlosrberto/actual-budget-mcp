@@ -26,6 +26,8 @@ their key.
 | --- | --- |
 | one person, with Claude Code on your machine | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
 | setting it up for several people | [`tokens`](docs/auth/tokens.md), or [`oidc`](docs/auth/oidc.md) for them to sign in; then [the container](#running-it-as-a-container) if you like |
+| tired of adding people by hand | with `oidc`, [a page where they enroll themselves](docs/enrolling.md#set-it-up) |
+| someone who was told to enroll on a page | [Enrolling](docs/enrolling.md#enrolling) |
 | someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md) (not tried with a token yet) |
 | someone who was told to sign in | your client's page: [Claude Code](docs/clients/claude-code.md#over-http-signing-in), [claude.ai and the Claude apps](docs/clients/claude.md#signing-in-with-oauth), [ChatGPT](docs/clients/chatgpt.md) |
 | not sure which | [How the server knows who is asking](docs/auth/README.md) |
@@ -158,7 +160,9 @@ removes them from its environment.
 
 Off by default, and per person. Turn it on for yourself with
 `ACTUAL_WRITES=true`, or for a person of a principals file with
-`"writes": true` in their entry, then restart the server. Your client may
+`"writes": true` in their entry, then restart the server. For someone who
+[enrolled themselves](docs/enrolling.md), an admin does it on the page, with
+no restart. Your client may
 need to read the tools again. To turn it off, take the setting out and
 restart.
 
@@ -263,6 +267,10 @@ server right after. Why it is built this way:
 [decision 0007](docs/decisions/0007-a-worker-per-person.md) and
 [decision 0009](docs/decisions/0009-no-free-text-from-the-library.md).
 
+**Instead of a list,** or beside it, people can
+[enroll themselves](docs/enrolling.md) on a page, with the `oidc` mode: each
+pastes their own key, which the server keeps encrypted.
+
 ## Running it as a container
 
 The image is the HTTP form above, on port 8080: several people, a token
@@ -279,7 +287,7 @@ To build one yourself instead, in this repository's folder:
 | in the container | what | mount it |
 | --- | --- | --- |
 | `/config` | `principals.json`, and the secret files it names | read-only |
-| `/data` | `tokens.json`, made by the `token` command | the folder, writable: the command replaces the file |
+| `/data` | `tokens.json`, made by the `token` command; the database, with [the page](docs/enrolling.md#in-the-container) on | the folder, writable: the command replaces the file |
 | `/tmp` | each read's copy of the budget, removed when it ends | in memory (`tmpfs`), so a budget is never on disk |
 
 Everything else can be read-only.

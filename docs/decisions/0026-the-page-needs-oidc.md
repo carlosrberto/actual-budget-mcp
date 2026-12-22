@@ -1,8 +1,7 @@
 # 0026. The page needs the `oidc` mode; `tokens` stays with the command
 
 Date: 2026-12-22
-Status: accepted by default, with the user away; the choices to confirm are
-listed on #21. Not built yet: [the plan](../plans/self-service.md)
+Status: accepted; taken by default, and confirmed by the user on #21
 
 ## Context
 

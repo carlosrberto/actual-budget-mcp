@@ -3,8 +3,8 @@
 One server for everyone, over HTTP. Each person signs in, in their
 browser, at an **OAuth provider that you choose and run or rent**; their
 client gets an access token from it and sends that with every request.
-This server checks the token and looks up whose it is. It has no login
-page and keeps no password.
+This server checks the token and looks up whose it is. It keeps no password
+of theirs, and has no login page of its own.
 
 **Use it when** a client can only sign in with OAuth
 ([ChatGPT](../clients/chatgpt.md), or
@@ -105,9 +105,10 @@ name of a claim, dots and all. Don't choose one that people can change
 themselves, such as a username or a nickname in many providers: whoever
 takes user A's name reads user A's budget.
 
-**4. List the people** in the
+**4. List the people,** or [let them enroll themselves](../enrolling.md) on a
+page of the server's. To list them, put each in the
 [principals file](../../README.md#several-people-a-principals-file), as for
-any mode, each with that claim's value as `oidcIdentity`:
+any mode, with that claim's value as `oidcIdentity`:
 
 ```json
 {
@@ -257,11 +258,14 @@ The server's log has a line for each request it refused:
 | 401 | `wrong-token-type` | a JWT of another kind, by its own header |
 | 401 | `id-token` | the client sent its ID token instead of the access token |
 | 401 | `unknown-key`, `bad-signature` | not signed with a key the provider publishes |
-| 403 | `unknown-identity` | a good token of someone who isn't listed: check `oidcIdentity`, and restart after changing it |
+| 403 | `unknown-identity` | a good token of someone who isn't listed: check `oidcIdentity`, and restart after changing it. With [the page](../enrolling.md), they haven't enrolled, or the provider gives the page another `sub` for them |
+| 403 | `person-disabled` | they enrolled, and an admin stopped them |
+| 403 | `server-changed` | they enrolled when the server used another Actual: they must paste a key again |
 | 403 | `claim-missing` | the token has no such claim, or it isn't text: check `ACTUAL_OIDC_CLAIM`, and whether the provider needs a scope to give it (`ACTUAL_OIDC_SCOPES`) |
 | 403 | `email-not-verified` | the claim is `email`, and the token doesn't say it is verified |
-| 403 | `ambiguous-identity` | the claim's list matches two people |
+| 403 | `ambiguous-identity` | the claim's list matches two people, or one person is in the principals file and has enrolled too |
 | 503 | `provider-unreachable` | the provider didn't answer this server, or not with a `200` within a few seconds |
+| 503 | `enrollment-unreadable` | the database of those who enrolled can't be read, and the file doesn't have this person: check its folder, and the disk |
 | 503 | `key-not-known-yet` | the token names a key this server doesn't have and hasn't looked for yet: normal for up to 30 seconds after the provider changes its keys. If the provider has no such key, it becomes a 401 `unknown-key` at the next look |
 | 503 | `provider-misconfigured` | its discovery document names another issuer, has no key set over HTTPS, or is over 1 MiB: compare `ACTUAL_OIDC_ISSUER` with the document's `issuer` |
 
@@ -286,8 +290,9 @@ The server's log has a line for each request it refused:
 ## When someone leaves
 
 1. **Take them off the principals file,** delete their key's file, and
-   **restart the server.** From then on they are refused, whatever token
-   they have.
+   **restart the server;** or, if they enrolled themselves,
+   [disable or remove them](../enrolling.md#what-an-admin-does) on the page,
+   with no restart. From then on they are refused, whatever token they have.
 2. **Remove them at the provider,** or from what it lets them use. Alone it
    isn't enough: a token they already have works until it expires.
 3. **They [revoke the key in Actual](../actual-key.md#what-to-know-about-the-key),**

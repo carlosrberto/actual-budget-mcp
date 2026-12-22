@@ -14,6 +14,7 @@ flowchart TD
         T2["transport: HTTP<br/>is it for this server, and for /mcp?"]
         A["auth<br/>whose token is it?"]
         P["principals<br/>is this person served?"]
+        E["enrollment, if turned on<br/>the page where people enroll"]
         M["tools, over this person's budget only"]
         Q["this person's queue<br/>one read or change at a time"]
     end
@@ -24,6 +25,9 @@ flowchart TD
     C -- "over HTTP" --> T2
     C -- "over stdio" --> T1
     T2 --> A
+    BR([a person's browser]) -- "/enroll" --> T2
+    T2 -- "/enroll" --> E
+    E -- "who enrolled, asked at each request" --> P
     A -- "a person's name" --> P
     P --> M
     T1 -- "the person was chosen at start" --> M
@@ -42,6 +46,13 @@ flowchart TD
   ([drawn here](auth/oidc.md#what-happens-when-someone-connects)).
 - **Principals** turns the name into that person's own source of budget
   reads, or refuses it.
+- **Enrollment** is there only when [the page](enrolling.md) is turned on. It
+  keeps the people who enroll in a database, beside those of the principals
+  file, and knows nothing about MCP. Someone found in both is refused. When a
+  person changes something, or an admin stops them, what they have running is
+  stopped, and their next request finds them as they are now. To check a key
+  or a budget it starts a worker too, as below
+  ([drawn here](enrolling.md#what-happens-when-someone-enrolls)).
 - **Tools** get that one source. Those that change a budget exist only
   for a person whose writes are on. They can't name another person, or ask
   who is calling.
@@ -180,7 +191,37 @@ flowchart LR
 With the `oidc` mode the picture is the same but for the tokens: they come
 from the provider, expire by themselves, and there is no tokens file. The
 main process has the provider's public keys instead, which are no secret.
-This server has no secret of the provider's.
+This server has no secret of the provider's, unless it has the page below.
+
+With [the page](enrolling.md), the keys of those who enrolled are in a database,
+encrypted:
+
+```mermaid
+flowchart LR
+    BA["user A's browser<br/>the key, as it is pasted"]
+    subgraph host [the server's machine]
+        SK[("sealing key's file")]
+        PS[("page's client secret")]
+        M["main process<br/>the sealing key; user A's key only<br/>while enrolling, and as a worker starts"]
+        DB[("database<br/>each key, encrypted<br/>for that person's row")]
+        WA["user A's worker<br/>key, and a copy of the budget"]
+    end
+    A[(Actual server)]
+    O[OAuth provider]
+    BA -- "over HTTPS" --> M
+    SK --> M
+    PS --> M
+    M -- "signing in" --> O
+    M <--> DB
+    M -- "a private channel" --> WA
+    WA -- "user A's key" --> A
+```
+
+A key is encrypted together with whose it is, the Actual server, the budget
+and whether writes are on. Someone who can change the database, without the
+sealing key, can't move it to another person or point it elsewhere: it no
+longer opens. No worker gets the sealing key
+([decision 0021](decisions/0021-keys-at-rest-are-sealed.md)).
 
 One person over stdio, with the settings in the environment:
 
@@ -198,6 +239,10 @@ flowchart LR
 | secret | kept in | who has it while running |
 | --- | --- | --- |
 | a person's Actual API key, and encryption password | a file of its own (principals file), or the client's configuration (one person) | that person's worker; the main process only in the one-person form, where it arrives with the environment |
+| the same, of someone who [enrolled](enrolling.md) | the database, encrypted | that person's worker; the main process while they enroll, 10 minutes at most, and for a moment as each worker starts |
+| the sealing key | a file of its own, not in the database's folder | the main process |
+| the page's client secret | a file of its own | the main process |
+| a session of the page | the person's browser, in a cookie; the server keeps a hash, in memory | the main process, while it checks a request |
 | a person's token | their client; the server keeps a hash (`tokens`), or nothing (`oidc`) | the main process, while it checks a request; no tool or worker sees it |
 | the decrypted budget | nowhere for good: a temporary folder for the length of a read, which also holds the key, as Actual's library saves it there | that person's worker |
 
@@ -206,4 +251,4 @@ flowchart LR
 - **The limit of this:** the main process and the workers run as one user
   of the machine. Keeping people apart protects them from this server's
   mistakes, not from whoever controls that user, who can read every key
-  file ([Privacy](privacy.md)).
+  file, the sealing key's included ([Privacy](privacy.md)).

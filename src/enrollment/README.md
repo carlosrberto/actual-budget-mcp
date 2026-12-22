@@ -1,7 +1,7 @@
 # enrollment
 
 The people who enroll themselves, and the page they do it on
-([the plan](../../docs/plans/self-service.md)). Knows people and pages,
+([what it does](../../docs/enrolling.md)). Knows people and pages,
 nothing of MCP. Each module takes its clock, random bytes and log as
 arguments.
 
