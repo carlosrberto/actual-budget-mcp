@@ -5,6 +5,7 @@
 import { listAccounts } from "./list-accounts.js";
 import { listCategories } from "./list-categories.js";
 import { listPayees } from "./list-payees.js";
+import { netWorth } from "./net-worth.js";
 import { searchTransactions } from "./search-transactions.js";
 import { spendingSummary } from "./spending-summary.js";
 import type { Tool } from "./types.js";
@@ -13,6 +14,7 @@ export const TOOLS: readonly Tool[] = [
   listAccounts,
   spendingSummary,
   searchTransactions,
+  netWorth,
   listCategories,
   listPayees,
 ];
