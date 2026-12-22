@@ -11,10 +11,12 @@ flowchart TD
     R -- no --> U[opens or updates the release PR:<br/>version, CHANGELOG.md, package.json]
     U -. a person merges it .-> P
     R -- yes --> T[tag and GitHub Release]
-    T --> B[build for amd64 and arm64,<br/>pushed by digest, without a tag]
+    T --> K{does the tag have<br/>an image already?}
+    K -- yes --> X([stop])
+    K -- no --> B[build for amd64 and arm64,<br/>pushed by digest, without a tag]
     B --> S1[smoke test on amd64]
     B --> S2[smoke test on arm64]
-    H([started by hand for a tag]) --> B
+    H([started by hand for a tag]) --> K
     S1 --> V[attest, then verify]
     S2 --> V
     V --> G[tag the image: its exact version, and its minor one<br/>if it is the newest of that minor and no pre-release]
@@ -45,7 +47,8 @@ flowchart TD
    release-please finds nothing left to release, and the image is
    skipped. If that happened, start the `image` workflow by hand (Actions,
    image, Run workflow, on `main`) with the release's tag, such as
-   `v0.1.0`. If the code is at fault, fix it and release the next
+   `v0.1.0`. Anyone who can write to the repository can. It refuses a
+   tag that already has its image. If the code is at fault, fix it and release the next
    version; no tag names the failed image.
 
 After the first one:
@@ -60,5 +63,7 @@ After the first one:
 
 ```sh
 gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.1.0 \
-  --repo carlosrberto/actual-budget-mcp
+  --repo carlosrberto/actual-budget-mcp \
+  --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
+  --source-ref refs/heads/main
 ```

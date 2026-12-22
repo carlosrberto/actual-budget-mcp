@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { imageTags, tagsIn } from "./image-tags.js";
+import { checkUnpublished, imageTags, run, tagsIn } from "./image-tags.js";
 
 describe("imageTags", () => {
   it("gives a release its exact and its minor version", () => {
@@ -33,6 +33,36 @@ describe("imageTags", () => {
       expect(() => imageTags(tag, [])).toThrow("Not a release's tag");
     },
   );
+});
+
+describe("checkUnpublished", () => {
+  it("refuses a release whose exact tag names an image", () => {
+    const published = ["0.1", "0.1.0", "0.1.1"];
+    expect(() => checkUnpublished("v0.1.0", published)).toThrow(
+      "0.1.0 already names an image",
+    );
+  });
+
+  it("lets one through that has none, whatever else is published", () => {
+    checkUnpublished("v0.1.0", []);
+    checkUnpublished("v0.1.0", ["0.1", "0.1.0-rc.1", "0.1.01", "10.1.0"]);
+  });
+
+  it("refuses what isn't a release's tag", () => {
+    expect(() => checkUnpublished("main", [])).toThrow("Not a release's tag");
+  });
+});
+
+describe("run", () => {
+  it("checks against published tags, one a line", () => {
+    expect(run(["check", "v0.1.1"], "0.1.0\n0.1\n")).toBe("");
+    expect(() => run(["check", "v0.1.0"], "0.1.0\n0.1\n")).toThrow("already");
+  });
+
+  it("chooses from git's list, and knows no other command", () => {
+    expect(run(["choose", "v0.1.0"], "a\trefs/tags/v0.1.1\n")).toBe("0.1.0\n");
+    expect(() => run(["v0.1.0"], "")).toThrow("Unknown command");
+  });
 });
 
 describe("tagsIn", () => {

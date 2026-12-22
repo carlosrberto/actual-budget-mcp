@@ -47,6 +47,13 @@ describe("the Node version check", () => {
     expect(nodeVersionProblem(version) === null).toBe(supported);
   });
 
+  it.runIf(process.env.CI)("runs in CI on the exact Node pinned", () => {
+    const { volta } = JSON.parse(read("package.json")) as {
+      volta: { node: string };
+    };
+    expect(process.versions.node).toBe(volta.node);
+  });
+
   it("accepts the Node running the tests", () => {
     expect(nodeVersionProblem(process.versions.node)).toBeNull();
   });

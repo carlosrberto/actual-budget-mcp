@@ -112,10 +112,19 @@ describe("the image", () => {
 });
 
 describe("the system under it", () => {
+  it("holds nothing of the repository outside /app", async () => {
+    const { stdout } = await docker(
+      ...["run", "--rm", "--user", "0", "--entrypoint", "sh", image(), "-c"],
+      "find / -xdev -path /app -prune -o -type f \\( -name '*.ts' -o -name 'tsconfig*.json' -o -name 'pnpm-*.yaml' \\) -print",
+    );
+    expect(stdout).toBe("");
+  });
+
   it("has no npm, and nothing that runs as its owner", async () => {
     const { stdout } = await docker(
       ...["run", "--rm", "--user", "0", "--entrypoint", "sh", image(), "-c"],
-      "command -v npm npx; find / -xdev -type f -perm /6000",
+      // One name each: this shell prints only the first of several.
+      "command -v npm; command -v npx; find / -xdev -type f -perm /6000",
     );
     expect(stdout).toBe("");
   });

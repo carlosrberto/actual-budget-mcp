@@ -53,7 +53,11 @@ moved to one by a restart. The minor tag names the newest release of its
 minor: a pre-release (`0.2.0-rc.1`) gets its exact tag only, and so does
 an older release whose job ends late or is run again. Which tags an image
 gets is a tested function (`scripts/image-tags.ts`), and one job at a
-time gives them. A tag can be moved; a digest can't.
+time gives them. An exact tag is never given twice: the image's workflow
+stops before building when it already names one, as a second build would
+have another digest, and the first, which people pinned, would lose its
+tag and be pruned. GitHub itself would let a tag be moved; a digest can't
+be.
 
 **No image is tagged unsigned.** The attestation needs the repository to
 be public, which it is; were it private again, a release would stop
@@ -68,9 +72,9 @@ are themselves untagged: the action used
 
 - `node:26.15.1-slim`, pinned by digest. The exact version and not
   `26-slim`, so a Renovate pull request says which Node it brings. It
-  must be the Node that `package.json` pins for Volta, or the suite would
-  run on one and the image on another: a unit test fails when they
-  differ. Renovate moves both in one pull request, without the wait it
+  must be the Node that `package.json` pins for Volta, which CI installs
+  too, or the suite would run on one and the image on another: a unit
+  test fails when they differ. Renovate moves both in one pull request, without the wait it
   gives other updates: Docker Hub pushes a tag again at each rebuild,
   which starts that wait over for the image alone.
 - **Without npm, and with no setuid or setgid program.** The server uses
@@ -133,6 +137,11 @@ are themselves untagged: the action used
 - The image is built from the released tag, but the attestation names the
   commit its workflow ran on: a later one when the image is made by hand,
   or when another push to `main` came right after the merge.
+- Whoever can write to the repository can run a changed copy of the
+  image's workflow from a branch, and sign with it. The check we document
+  therefore asks for that workflow, on `main`, and not only for the
+  repository. With more maintainers, an environment limited to `main`
+  would stop it at the source.
 - The base's layers are copied, not shared: the image doesn't share them
   with others on `node`, and the variables the base sets are gone (`PATH`
   is set again).

@@ -1,5 +1,8 @@
 # Makes a release's image from its git tag: called by release.yml, or
-# started by hand for a tag whose image is missing.
+# started by hand for a tag whose image is missing. Anyone who can write
+# to the repository can start it, from main only. A branch's own copy
+# could drop that rule, so who verifies an image also asks for main
+# (docs/releasing.md).
 #
 # The image gets its tags last: pushed by digest only, tested on both
 # architectures, attested, then tagged. So a tag never names an image
@@ -38,10 +41,39 @@ defaults:
     shell: bash
 
 jobs:
+  check:
+    name: check that the tag has no image yet
+    # Not in a fork, nor from a branch; no other job then runs either.
+    if: github.repository == 'carlosrberto/actual-budget-mcp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # the script
+      packages: read # the tags published
+    steps:
+      # Pinned by commit; the comment names the release it was taken from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      # A 404 is a package that isn't there, before the first release. Any
+      # other failure stops here: it can't tell, so it doesn't go on.
+      - run: |
+          if ! published=$(gh api --paginate "$VERSIONS" --jq '.[].metadata.container.tags[]' 2>"$RUNNER_TEMP/error"); then
+            cat "$RUNNER_TEMP/error" >&2
+            grep -q 'HTTP 404' "$RUNNER_TEMP/error"
+            published=
+          fi
+          node scripts/image-tags.ts check "$TAG" <<< "$published"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: users/${{ github.repository_owner }}/packages/container/${{ github.event.repository.name }}/versions
+
   build:
     name: build
-    # Not in a fork; the jobs after this one then don't run either.
-    if: github.repository == 'carlosrberto/actual-budget-mcp'
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -107,6 +139,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Whatever the release: two never choose the minor tag at once.
+    # GitHub keeps one waiting and cancels it for a third. Only several
+    # started by hand at once get there, as release.yml runs one at a
+    # time; "Re-run failed jobs" on the cancelled one finishes it.
     concurrency:
       group: image-publish
       cancel-in-progress: false
@@ -123,7 +158,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: .node-version
+          node-version-file: package.json
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -133,13 +168,15 @@ jobs:
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ env.DIGEST }}
-      - run: gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY"
+      - run: |
+          gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/image.yml" --source-ref refs/heads/main
         env:
           GH_TOKEN: ${{ github.token }}
       # Names the image already pushed; it copies nothing, so the digest
       # stays the one tested and attested, which the last lines check.
       - run: |
-          tags=$(git ls-remote --tags origin | node scripts/image-tags.ts "$TAG")
+          tags=$(git ls-remote --tags origin | node scripts/image-tags.ts choose "$TAG")
           for tag in $tags; do
             docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE@$DIGEST"
             test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$DIGEST"

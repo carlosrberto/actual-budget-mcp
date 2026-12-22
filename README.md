@@ -503,8 +503,14 @@ docker exec actual-budget-mcp node dist/index.js token list
   [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
   say what is new), then `docker compose pull && docker compose up -d`.
 - **To check who built it:** each release carries an attestation that
-  GitHub built it from this repository.
-  `gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.1.0 --repo carlosrberto/actual-budget-mcp`
+  GitHub built it from this repository's `main`:
+
+  ```sh
+  gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.1.0 \
+    --repo carlosrberto/actual-budget-mcp \
+    --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
+    --source-ref refs/heads/main
+  ```
 
 ### Privacy
 
