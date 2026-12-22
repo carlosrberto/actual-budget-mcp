@@ -239,10 +239,20 @@ export async function launchHttp(
     });
     log.write({ level: "info", event: "start", outcome: "ok" });
     // Not waited for: it serves whether or not someone else answers.
-    void deps.auth.warnAtStart?.().then((warning) => {
-      if (warning === null) return;
-      log.write({ level: "warn", event: "start", ...warning });
-    });
+    deps.auth
+      .warnAtStart?.()
+      .then((warning) => {
+        if (warning === null) return;
+        log.write({ level: "warn", event: "start", ...warning });
+      })
+      // It shouldn't reject; if it does, that mustn't stop the server.
+      .catch(() =>
+        log.write({
+          level: "warn",
+          event: "start",
+          message: "The auth mode's check at start didn't work.",
+        }),
+      );
     return handle;
   } catch {
     log.write({

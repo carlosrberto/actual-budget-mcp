@@ -64,6 +64,11 @@ describe("personOf", () => {
     [["sub"], { sub: { value: "subject-a" } }],
     [["sub"], { sub: ["subject-a"] }],
     [["email"], { email: ["a@example.com"], email_verified: true }],
+    [["up", "sub"], { up: { sub: ["subject-a"] } }],
+    [
+      ["up", "email"],
+      { up: { email: ["a@example.com"], email_verified: true } },
+    ],
     [["groups"], { groups: ["subject-a", 7] }],
     [["up", "id"], { up: "subject-a" }],
     [["up", "id"], { up: null }],

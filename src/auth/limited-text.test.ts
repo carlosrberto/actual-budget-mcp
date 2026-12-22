@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { limitedText, TooLargeError } from "./limited-text.js";
 
-/** A body that never ends, and what was taken of it. */
+/** Past this the body fails, so a reader with no limit fails and doesn't hang. */
+const CEILING = 1024 * 1024;
+
+/** A body that never ends by itself, and what was taken of it. */
 function endless(chunkBytes: number) {
   const seen = { sent: 0, cancelled: false };
   const body = new ReadableStream<Uint8Array>({
     pull(controller) {
+      if (seen.sent > CEILING) {
+        controller.error(new Error("read without a limit"));
+        return;
+      }
       seen.sent += chunkBytes;
       controller.enqueue(new Uint8Array(chunkBytes));
     },

@@ -378,6 +378,22 @@ describe("launchHttp", () => {
     });
   });
 
+  it("says nothing when the auth mode found nothing, and goes on when it fails", async () => {
+    const serve = async () => ({ port: 8080, close: async () => undefined });
+    const healthy = await launched(serve, { warnAtStart: async () => null });
+    await new Promise(setImmediate);
+    expect(healthy.logged).toHaveLength(1);
+    const broken = await launched(serve, {
+      warnAtStart: () => Promise.reject(new Error("a secret")),
+    });
+    await new Promise(setImmediate);
+    expect(broken.logged[1]).toEqual({
+      level: "warn",
+      event: "start",
+      message: "The auth mode's check at start didn't work.",
+    });
+  });
+
   it("logs why it can't listen, and serves nothing", async () => {
     const { started, logged } = await launched(() =>
       Promise.reject(new Error("EADDRINUSE 127.0.0.1:8080")),
