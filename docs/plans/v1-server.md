@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 6 done, phase 8 built, waiting for its review
+Status: in progress; phases 0 to 6 and 8 done, phase 9 under way
 Updated: 2026-12-22
 
 ## Why another Actual MCP
@@ -81,18 +81,23 @@ client ── stdio or HTTP ──▶ transport
 
 ## What is known about the clients
 
-Checked on 2026-12-21; re-check before relying on any of it.
+Checked on 2026-12-21, and the first and third again on 2026-12-22 (the
+client pages of phase 9 cite the docs); re-check before relying on any
+of it.
 
 - **claude.ai and the Claude apps** reach a remote server from
   Anthropic's servers, not the person's device, through a custom
   connector. OAuth works with a pre-registered client: the connector's
-  advanced settings take a client ID and secret.
+  settings take a client ID and secret. A connector can also send a
+  fixed header instead, so on a personal plan the `tokens` mode serves
+  it. On a Team or Enterprise plan that header is one for the whole
+  organization, so there it would make everyone one person.
 - **Claude Code** runs servers over stdio, and reaches remote servers
   over HTTP with its own OAuth sign-in or a fixed header. Unverified:
   whether it can use a pre-registered client ID and secret when the
   provider has no dynamic registration.
-- **ChatGPT** reaches remote servers from OpenAI's servers, in its
-  developer mode. Its docs list predefined OAuth clients, dynamic client
+- **ChatGPT** reaches remote servers from OpenAI's servers, on the web
+  only. Its docs list predefined OAuth clients, dynamic client
   registration (RFC 7591) and Client ID Metadata Documents, with PKCE.
   It does not accept a fixed token header as connector auth.
 - **Dynamic registration is a property of the provider**, not of this
@@ -525,7 +530,9 @@ can show that.
 
 ### Phase 8: the rest of the read-only tools
 
-Built; issue #9 has the checklist. Done after phase 6 (see the order
+Status: done (#9)
+
+Done after phase 6 (see the order
 below). What is counted and how answers are shaped is
 [decision 0015](../decisions/0015-what-the-tools-count.md).
 
@@ -547,6 +554,55 @@ the server's copy as it was; and the seed covers "The seed budget"
 above. Of that list, case 8 is a deleted account, whose rows Actual
 deletes with it: the tests check that nothing of it is counted.
 
+### Phase 9: docs per auth mode and per client
+
+Status: in progress (#10)
+
+Someone who has never seen this repository can choose an auth mode,
+set it up, connect their client, and know who can read their budget,
+from the docs alone. The README had grown to hold all of it; it becomes
+the way in, and each subject gets one page. Nothing is said twice: a
+page links to the one that has it.
+
+What it builds:
+
+- **`docs/auth/`**: an overview (which mode for whom, and that `oidc`
+  isn't built yet), and a page each for `stdio` and `tokens`: when to
+  use it, how to set it up, its flow as a sequence diagram, and the
+  mistakes it invites. `oidc`'s page comes with phase 7.
+- **`docs/clients/`**: Claude Code; claude.ai and the Claude apps;
+  ChatGPT. How to connect, what each supports, what the person sees.
+  What a client does is taken from its official docs, linked, with the
+  date it was read; what was run here says so, and what needs an account
+  of the user's says that it was not run.
+- **`docs/actual-key.md`**: making an Actual API key and finding the Sync
+  ID, which every mode needs.
+- **`docs/how-it-works.md`**: the layers a request goes through, a
+  worker's life for one read, and who holds which secret, as diagrams.
+- **`docs/privacy.md`**: where the answers go and stay for each client,
+  and what whoever runs the server can read.
+- **The README** keeps what the server is, the tools, the settings, the
+  principals file and the container, and points to the rest. Its
+  warning says what works now, what doesn't, and that it goes with 1.0.
+
+Found while reading the clients' docs: claude.ai doesn't need OAuth on a
+personal plan (above), so only ChatGPT, and Claude on a Team or
+Enterprise plan, wait for `oidc` or need an OAuth proxy in front.
+
+Out of scope: `oidc`'s pages and diagram (phase 7), and any change to
+the server.
+
+Done means:
+
+- each page above exists, and every link and anchor between them works;
+- each diagram renders, and agrees with the code it shows;
+- a session that has only the docs follows every step for `stdio`,
+  `tokens` and Claude Code against the seeded Actual, in a throwaway
+  Claude Code configuration, and what it stumbles on is fixed;
+- the steps that need a claude.ai or ChatGPT account are listed for the
+  user on the issue;
+- the settings table still matches `src/config.ts` (its test).
+
 ### After the first tool
 
 4. **A worker per person** and the principal map: phase 4, above.
@@ -563,7 +619,7 @@ deletes with it: the tests check that nothing of it is counted.
 7. **`oidc`**, tested against at least two different providers; then
    claude.ai, Claude Code and ChatGPT connected for real.
 8. **The rest of the v1 tools**: phase 8, above.
-9. **Docs:** per auth mode, per client, and the mistakes each invites.
+9. **Docs:** phase 9, above.
 
 ## Open questions
 
