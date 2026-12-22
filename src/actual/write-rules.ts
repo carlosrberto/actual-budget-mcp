@@ -15,6 +15,7 @@
 
 import { isDay } from "./days.js";
 import { ActualError } from "./errors.js";
+import { isUuid } from "./ids.js";
 import type {
   Account,
   CategoryChange,
@@ -58,6 +59,12 @@ function checkCategoryExists(id: string, { categoryIds }: BudgetParts): void {
 const OFF_BUDGET =
   "That account is off budget, and its transactions can't have a category.";
 
+/** Whether two names are the same payee's, upper or lower case. */
+function sameName(one: string, other: string): boolean {
+  const fold = (name: string) => name.trim().toLocaleLowerCase("en-US");
+  return fold(one) === fold(other);
+}
+
 function checkPayee(payee: NewTransaction["payee"], parts: BudgetParts): void {
   if (payee === null) return;
   if ("id" in payee) {
@@ -77,12 +84,7 @@ function checkPayee(payee: NewTransaction["payee"], parts: BudgetParts): void {
     );
   }
   if (!ONE_LINE.test(name)) throw invalid("A payee's name must be one line.");
-  const wanted = name.toLocaleLowerCase("en-US");
-  if (
-    parts.payees.some(
-      (item) => item.name.trim().toLocaleLowerCase("en-US") === wanted,
-    )
-  ) {
+  if (parts.payees.some((item) => sameName(item.name, name))) {
     throw invalid(
       "A payee, or an account, already has that name: name it as an existing payee, not a new one.",
     );
@@ -94,6 +96,7 @@ export function checkNewTransaction(
   asked: NewTransaction,
   parts: BudgetParts,
 ): void {
+  if (!isUuid(asked.id)) throw invalid("The transaction's id must be a UUID.");
   const account = accountOf(asked.accountId, parts);
   if (account.closed) throw invalid("That account is closed.");
   if (!isDay(asked.date)) {
@@ -113,6 +116,39 @@ export function checkNewTransaction(
   checkPayee(asked.payee, parts);
   if (asked.notes !== null && asked.notes.length > MAX_NOTES) {
     throw invalid(`Notes can have at most ${MAX_NOTES} characters.`);
+  }
+}
+
+/**
+ * Throws unless the transaction found under a request's id is the one
+ * that request asks for, in every field it sets. Else a key used twice
+ * would answer another transaction as if it were this one.
+ */
+export function checkRepeat(
+  found: Transaction,
+  asked: NewTransaction,
+  payees: readonly Payee[],
+): void {
+  const { payee } = asked;
+  const samePayee =
+    payee !== null && "newName" in payee
+      ? payees.some(
+          (item) =>
+            item.id === found.payeeId && sameName(item.name, payee.newName),
+        )
+      : found.payeeId === (payee?.id ?? null);
+  if (
+    found.accountId !== asked.accountId ||
+    found.date !== asked.date ||
+    found.amount !== asked.amount ||
+    !samePayee ||
+    found.categoryId !== asked.categoryId ||
+    found.notes !== asked.notes ||
+    found.cleared !== asked.cleared
+  ) {
+    throw invalid(
+      "This request key was used for a different transaction, or that transaction was changed since: nothing was added. A new transaction needs a new key.",
+    );
   }
 }
 

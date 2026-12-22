@@ -10,6 +10,7 @@ import {
   type BudgetParts,
   checkCategoryChange,
   checkNewTransaction,
+  checkRepeat,
 } from "./write-rules.js";
 
 const PARTS: BudgetParts = {
@@ -21,7 +22,7 @@ const PARTS: BudgetParts = {
 };
 
 const NEW: NewTransaction = {
-  id: "t",
+  id: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   accountId: "checking",
   date: "2026-12-01",
   amount: -1250,
@@ -64,6 +65,7 @@ describe("checkNewTransaction", () => {
   });
 
   it.each<[string, Partial<NewTransaction>, string, RegExp]>([
+    ["an id that isn't a UUID", { id: "t" }, "invalid-request", /UUID/],
     ["an account there isn't", { accountId: "x" }, "not-found", /account/],
     ["a closed account", { accountId: "old" }, "invalid-request", /closed/],
     [
@@ -204,5 +206,59 @@ describe("checkCategoryChange", () => {
         /a part's id/,
       );
     }
+  });
+});
+
+describe("checkRepeat", () => {
+  const found = (change: Partial<Transaction> = {}) =>
+    row({
+      id: NEW.id,
+      accountId: "checking",
+      date: "2026-12-01",
+      amount: -1250,
+      payeeId: "p1",
+      categoryId: "food",
+      notes: "for the week",
+      cleared: false,
+      ...change,
+    });
+  const check = (
+    asked: Partial<NewTransaction> = {},
+    change: Partial<Transaction> = {},
+  ) => checkRepeat(found(change), { ...NEW, ...asked }, PAYEES);
+
+  it("takes the same request, its new payee made since", () => {
+    expect(() => check()).not.toThrow();
+    expect(() => check({ payee: { newName: "CORNER market" } })).not.toThrow();
+    expect(() =>
+      check(
+        { payee: null, categoryId: null, notes: null },
+        { payeeId: null, categoryId: null, notes: null },
+      ),
+    ).not.toThrow();
+  });
+
+  // One field at a time: each comparison is needed.
+  it.each<[string, Partial<NewTransaction>]>([
+    ["another account", { accountId: "card" }],
+    ["another day", { date: "2026-12-02" }],
+    ["another amount", { amount: -1251 }],
+    ["the other direction", { amount: 1250 }],
+    ["another payee", { payee: { id: "p2" } }],
+    ["another new payee", { payee: { newName: "Book Shop" } }],
+    [
+      "a new payee named as another there is",
+      { payee: { newName: "Café Olé" } },
+    ],
+    ["no payee", { payee: null }],
+    ["another category", { categoryId: "clubs" }],
+    ["no category", { categoryId: null }],
+    ["other notes", { notes: "for the month" }],
+    ["no notes", { notes: null }],
+    ["another cleared state", { cleared: true }],
+  ])("refuses the same key with %s", (_, asked) => {
+    const refused = refusal(() => check(asked));
+    expect(refused.code).toBe("invalid-request");
+    expect(refused.message).toContain("used for a different transaction");
   });
 });

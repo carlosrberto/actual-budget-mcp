@@ -74,7 +74,7 @@ const input = z.strictObject({
     .min(8)
     .max(100)
     .describe(
-      "A new unique text for each transaction to add, such as a UUID. Repeating a call with the same key never adds a second one.",
+      "A new unique text for each transaction to add, such as a UUID. Repeating the same call with the same key never adds a second one; the same key with anything else different is refused.",
     ),
   allowDuplicate: z
     .boolean()

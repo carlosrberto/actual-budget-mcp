@@ -26,17 +26,12 @@ import { readCategoryGroups, readPayees } from "./categories.js";
 import { ActualError } from "./errors.js";
 import { read, rowsData } from "./query.js";
 import { readTransaction } from "./transactions.js";
-import type {
-  BudgetChanges,
-  CategoryChange,
-  NewTransaction,
-  Transaction,
-  Written,
-} from "./types.js";
+import type { BudgetChanges, CategoryChange, Written } from "./types.js";
 import {
   type BudgetParts,
   checkCategoryChange,
   checkNewTransaction,
+  checkRepeat,
 } from "./write-rules.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
@@ -74,20 +69,6 @@ async function wasDeleted(id: string): Promise<boolean> {
   return rows.some((row) => row.tombstone === true);
 }
 
-/** A repeat finds the first one; the same key for another transaction doesn't. */
-function checkRepeat(found: Transaction, asked: NewTransaction): void {
-  if (
-    found.accountId !== asked.accountId ||
-    found.date !== asked.date ||
-    found.amount !== asked.amount
-  ) {
-    throw new ActualError("invalid-request", {
-      reason:
-        "That request key was used for a transaction with another account, day or amount: a new transaction needs a new key.",
-    });
-  }
-}
-
 /**
  * The changes over an open copy. `deliver` sends what was made in it, and
  * resolves only once Actual's server has it (deliver-change.ts).
@@ -121,7 +102,7 @@ export function createChanges(
     async createTransaction(asked) {
       const stored = await readTransaction(asked.id);
       if (stored !== null) {
-        checkRepeat(stored.transaction, asked);
+        checkRepeat(stored.transaction, asked, await readPayees());
         return { transaction: stored.transaction, changed: false };
       }
       if (await wasDeleted(asked.id)) {
