@@ -29,6 +29,7 @@ const HEADERS = {
   "cache-control": "no-store",
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
 };
 
 /** Pastes a key, and picks the budget of `person`. */
@@ -98,6 +99,8 @@ export function itEnrollsPeople(
       context();
     const browsers: Browser[] = [];
     const tokens: string[] = [];
+    /** Each one's last access token. */
+    const bearer = new Map<PersonName, string>();
     let a: Browser;
     let b: Browser;
     let clientA: Client;
@@ -113,6 +116,7 @@ export function itEnrollsPeople(
     const connect = async (name: PersonName) => {
       const { client, accessToken, idToken } = await clientOf(running(), name);
       tokens.push(accessToken, ...(idToken === undefined ? [] : [idToken]));
+      bearer.set(name, accessToken);
       return client;
     };
     const rows = () => running().files.withPeople((people) => people.all());
@@ -188,9 +192,14 @@ export function itEnrollsPeople(
     });
 
     it("a request with one check failing changes nothing", async () => {
-      const { pageUrl } = running();
+      const { pageUrl, server } = running();
       await b.open(pageUrl);
       await a.open(pageUrl);
+      const refusals = () =>
+        logLines(server.stderr())
+          .filter(({ outcome }) => outcome !== "ok")
+          .map(({ code }) => code);
+      const already = refusals().length;
       const before = rows();
       const { host, origin } = new URL(pageUrl);
       const good = {
@@ -223,6 +232,52 @@ export function itEnrollsPeople(
         expect([what, answer]).toEqual([what, status]);
       }
       expect(rows()).toEqual(before);
+      // Which check each met: the server's own, or the page's.
+      await expect
+        .poll(() => refusals().slice(already))
+        .toEqual([
+          "host-not-allowed",
+          "origin-not-ours",
+          "origin-not-allowed",
+          "origin-not-allowed",
+          "cross-site",
+          "bad-form-token",
+          "unexpected-field",
+          "body-too-large",
+        ]);
+    });
+
+    it("the page's session is nothing to MCP, nor a client's token to the page", async () => {
+      const { pageUrl, publicUrl } = running();
+      await b.open(pageUrl);
+      const before = rows();
+      const { host, origin } = new URL(pageUrl);
+      const cookie = [...b.cookiesOf(pageUrl)]
+        .map(([name, value]) => `${name}=${value}`)
+        .join("; ");
+      const authorization = `Bearer ${bearer.get("user-b")}`;
+      const json = { host, "content-type": "application/json" };
+      expect(await rawPost(publicUrl, { ...json, cookie }, "{}")).toBe(401);
+      // The token is good where it belongs.
+      expect(
+        await rawPost(publicUrl, { ...json, authorization }, "{}"),
+      ).not.toBe(401);
+      const form = {
+        host,
+        origin,
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/x-www-form-urlencoded",
+      };
+      const token = `form_token=${formTokenOf(b)}`;
+      const remove = `${pageUrl}/remove`;
+      expect(await rawPost(remove, { ...form, authorization }, token)).toBe(
+        303,
+      );
+      expect(rows()).toEqual(before);
+      // That form was good, but for its session.
+      expect(await rawPost(remove, { ...form, cookie }, "form_token=x")).toBe(
+        403,
+      );
     });
 
     it("someone in the file can't enroll, and is refused when in both", async () => {
