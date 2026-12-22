@@ -1,8 +1,9 @@
 # Phase 11: a page where people enroll themselves
 
-Status: in progress; steps 1 to 8 are built, waiting for the review (step 9,
-#21)
-Updated: 2026-12-22
+Status: in progress; steps 1 to 8 are built and reviewed (step 9), the
+findings fixed or answered on
+[#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21). Left: the
+user's own enrollment.
 
 ## Why
 
