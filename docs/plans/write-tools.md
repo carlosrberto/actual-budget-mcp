@@ -1,8 +1,8 @@
 # Phase 10: write tools, off unless turned on per person
 
 Status: the first two tools built and reviewed (#11); updating, deleting,
-splits and transfers in progress (#17); the choices "To confirm" wait for
-the user
+splits, transfers and the link to a schedule built (#17), not reviewed yet;
+the choices "To confirm" wait for the user
 Updated: 2026-12-22
 
 ## Why a phase of its own
@@ -74,8 +74,9 @@ Each is a test, most against the real Actual:
   unless the call says that it isn't one. A split counts as one, by its
   whole.
 - **A request key** used again with any field different is refused.
-- **Rules.** The person's rules in Actual aren't run, and none is learned:
-  what is written is what was asked.
+- **Rules.** What is written is what was asked, and no rule is learned. Of
+  what the person's rules would do, only the link to a schedule is kept
+  ([below](#the-schedule-it-pays)).
 
 ## Order of the work
 
@@ -153,6 +154,24 @@ flowchart LR
     end
 ```
 
+### The schedule it pays
+
+A schedule that posts by itself adds its payment unless a transaction is
+linked to it, so each new one (plain, a split, a transfer) is linked to the
+schedule the person's rules name for it, and the answer says which. Nothing
+else is taken from the rules:
+[decision 0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md).
+
+```mermaid
+flowchart TB
+    A["a new transaction,<br/>checked"] --> B{"can a rule<br/>make a payee?"}
+    B -- yes --> N["no rule is run<br/>the answer says so"]
+    B -- no --> R["Actual runs the rules<br/>over it, saving nothing"]
+    R --> K["the schedule is kept,<br/>all else dropped"]
+    N --> S["added, sent, read back"]
+    K --> S
+```
+
 ### Order and done
 
 The order of the work:
@@ -162,17 +181,20 @@ The order of the work:
 2. The two tools, and what was there before in the log line.
 3. The server's instructions: which tool for what (`src/tools/guide.ts`).
 4. Splits and transfers: the adapter, then `splits` and `create_transfer`.
-5. End to end against the seeded budgets, then mutations of each guard.
-6. The docs: the README's tools and limits, privacy.md, how-it-works.md.
+5. The link to a schedule (`src/actual/schedule-link.ts`).
+6. End to end against the seeded budgets, then mutations of each guard.
+7. The docs: the README's tools and limits, privacy.md, how-it-works.md.
 
 Done means:
 
 - each change lands once, and changes the fields asked and no other row,
   read back from a fresh download and counted in sync messages;
-- each refusal in decisions 0028 and 0029 leaves the server's copy as it was;
+- each refusal in decisions 0028 to 0030 leaves the server's copy as it was;
 - a split's parts and a transfer's two sides land together, as Actual
   stores its own, and once; a repeat with any part or side different is
   refused;
+- a schedule due today that posts by itself, paid here, isn't posted when
+  Actual runs its schedules, while an unpaid one is;
 - a delete whose answer was lost says `write-unconfirmed`, and finds the
   row gone when repeated;
 - with writes off, nothing is different: the reads' allow-only list,
@@ -206,8 +228,9 @@ which says where to change each:
 
 1. **Tools:** `create_transaction` and `update_transaction_category`, and
    those of #17, whose own choices are in
-   [decision 0028](../decisions/0028-update-and-delete-one-plain-transaction.md)
-   and [0029](../decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md).
+   decisions [0028](../decisions/0028-update-and-delete-one-plain-transaction.md),
+   [0029](../decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md)
+   and [0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md).
 2. **Opt-in:** per person, on or off, set by whoever runs the server;
    off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the

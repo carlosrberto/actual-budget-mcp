@@ -131,9 +131,9 @@ sequenceDiagram
     W->>A: downloads the budget and its latest changes, with the key
     A-->>W: the budget
     Note over W: Clears the key from Actual's library
-    T->>W: add this transaction, or change this category
+    T->>W: add, update or delete this transaction
     Note over W: Is it done already? Can the budget<br/>hold it as asked? If not: refused
-    Note over W: Makes the change in its copy
+    Note over W: Finds the schedule a new one pays,<br/>and makes the change in its copy
     W->>A: sends that change, with the key for this once
     A-->>W: has it
     Note over W: Clears the key again,<br/>and reads the row back
@@ -150,7 +150,8 @@ sequenceDiagram
   apps, the later one stays.
 
 Why it is built this way:
-[0019](decisions/0019-writes-are-off-and-one-at-a-time.md).
+[0019](decisions/0019-writes-are-off-and-one-at-a-time.md), and for the
+schedule, [0030](decisions/0030-a-new-transaction-is-linked-to-its-schedule.md).
 
 Why a process per person, and per read:
 [0007](decisions/0007-a-worker-per-person.md) and

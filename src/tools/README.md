@@ -15,6 +15,12 @@ returns plain data. It knows nothing about MCP, auth or people.
   change it makes is a `write` line in the log. It reads what it needs
   before the change, and nothing after: a read that failed then would
   look like a change that did.
+- What several changes take is in one place: a transaction's arguments in
+  `transaction-input.ts`, the key that makes a repeat find the first in
+  `request-key.ts`, and what a transaction is now, said before it is
+  changed, in `current-transaction.ts`.
+- `guide.ts` tells the client which tool is for what, in the server's
+  instructions. A new tool needs a mention there: a test fails without it.
 - Input is `z.strictObject`: an unknown argument is an error, never
   ignored.
 - What a tool throws becomes a `ToolFailure` (`define-tool.ts`): an

@@ -32,10 +32,11 @@ types, none of which loads the library.
   line in the wire's table (`src/principals/protocol.ts`).
 - `EditableSource`: a `BudgetSource` that also has `openToEdit()`, refused
   (`writes-off`) unless it was made with `writes`. It returns a
-  `BudgetEditor`: the reads, and the `BudgetChanges`
-  (`createTransaction`, `setCategory`), of which one open takes one
+  `BudgetEditor`: the reads, and the `BudgetChanges` (`types.ts`:
+  `createTransaction`, `createTransfer`, `setCategory`,
+  `updateTransaction`, `deleteTransaction`), of which one open takes one
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
-  A new change is a method there, its checks in `write-rules.ts`, and one
+  A new change is a method there, its checks in a rules module, and one
   line in the wire's table.
 - `BudgetList`: the budgets one API key opens, before any is chosen
   (`list-budgets.ts`): their sync ids, names, and which are encrypted. A key
@@ -63,11 +64,20 @@ the budget is open: `transactions.ts`, `categories.ts`,
 library: every throw becomes a fixed message, and an answer of an
 unexpected shape is a failure.
 
-A change is three modules. `write-rules.ts` says what the budget can't
-hold as asked, as plain checks. `changes.ts` makes the change in the copy
-and reads it back. `deliver-change.ts` sends it, and resolves only once
-Actual's server has it. `library-calls.test.ts` keeps the library's calls
-that write to the last two.
+A change is made in three steps, the first plain functions over plain data:
+
+- **What the budget can't hold is refused:** `write-rules.ts` for a new
+  transaction and a category, `transfer-rules.ts` for a new transfer,
+  `edit-rules.ts` for an update or a delete. `new-rows.ts` says which rows
+  a new one becomes.
+- **`changes.ts` makes the change** in the copy and reads it back. For a new
+  one, `schedule-link.ts` finds the schedule it pays.
+- **`deliver-change.ts` sends it,** and resolves only once Actual's server
+  has it.
+
+`library-calls.test.ts` keeps the library's calls that write to `changes.ts`
+and `deliver-change.ts`, and running the rules to `schedule-link.ts`, for
+`changes.ts` alone.
 
 `connection.ts` says whether a connection is well formed (the server
 URL, the API key's and the sync id's shapes, as Actual's server checks

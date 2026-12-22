@@ -17,8 +17,11 @@ changes.
   them when they [enrolled](#if-you-enrolled-on-the-servers-page), or
   `default`), the tool, the outcome and how long it took; never a key, a token or a
   password. A change has a line of its own (`write`), with the ids of the
-  transaction, and of the payee if it made one: random-looking codes that
-  say nothing by themselves, but find the row for whoever has the budget.
+  transaction (of a transfer, both sides), of the payee if it made one, and
+  of the account, payee and category that an update or a delete took away:
+  random-looking codes that say nothing by themselves, but find the row for
+  whoever has the budget. What an amount, a day or a note was before is only
+  in the tool's answer.
   An id that isn't such a code, as an importer may give, is logged as its
   hash; when the change wasn't confirmed, only as `not-a-uuid`, as it may
   be no transaction's id.
@@ -53,10 +56,16 @@ Nothing, unless whoever runs the server
 [turned writes on](../README.md#letting-it-change-a-budget) for you: they
 are off for everyone by default. With them on, through this server:
 
-- **Your AI client can,** one at a time, add a transaction to one of your
-  accounts (making its payee, if asked) and change the category of a
-  transaction. It can't delete anything, or change an amount, an account,
-  the budgeted amounts or your rules.
+- **Your AI client can,** one at a time, add a transaction or a transfer
+  between your accounts (making a payee, if asked), change a transaction
+  (its account, day, amount, payee, notes or category) and delete one. It
+  can't change your accounts, categories, budgeted amounts, schedules or
+  rules.
+- **A deleted transaction can't be brought back** in Actual, only added
+  again. The tool's answer, in your conversation, has what it was.
+- **Adding one marks a schedule as paid** when it is the payment your
+  schedule expects. Your rules are read for that, and nothing else they
+  would do is done.
 - **Only in your own budget,** with your own key.
 - **What you ask it to save is sent to Actual,** and seen by everyone who
   shares that budget, as if you had typed it in the app.

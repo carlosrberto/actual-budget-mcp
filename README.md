@@ -15,9 +15,9 @@ An [MCP](https://modelcontextprotocol.io) server for
 [Actual Budget](https://actualbudget.org) that several people can share:
 each person reaches only their own budgets, with their own Actual
 credentials, from the AI client they use. It only reads, unless you
-[turn writes on](#letting-it-change-a-budget) for a person: then two more
-[tools](#the-tools) can add a transaction and change a category. Each
-person's budget is opened by a process of their own, which alone holds
+[turn writes on](#letting-it-change-a-budget) for a person: then five more
+[tools](#the-tools) can add, change and delete transactions, one at a time.
+Each person's budget is opened by a process of their own, which alone holds
 their key.
 
 ## Where to start
@@ -60,8 +60,11 @@ With [writes on](#letting-it-change-a-budget), and only then:
 
 | tool | what it changes |
 | --- | --- |
-| `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. Not a transfer, nor a split. |
+| `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. One payment can be divided among categories (a split). |
+| `create_transfer` | Moves money between two of your accounts: both sides, linked. |
 | `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
+| `update_transaction` | Changes the account, day, amount, payee or notes of one transaction. |
+| `delete_transaction` | Deletes one transaction. It can't be brought back. |
 
 A transfer between your accounts is not spending, except one with a
 category into an off-budget account. Money in with no category is not
@@ -175,11 +178,15 @@ restart.
 - **Each call changes one thing,** and answers only once Actual has it.
   When it can't tell, it says `write-unconfirmed`: asking for the same
   again never adds a second one.
-- **There is no undo.** A category goes back by asking for the one before,
-  which the answer names. A transaction added by mistake is deleted in
-  Actual.
-- **Your rules in Actual aren't run** on what it adds: it saves what was
-  asked, and makes no new rule from it.
+- **There is no undo.** An update's answer says what was there before, so
+  you can ask for that again. A deleted transaction can only be added again,
+  as a new one: Actual has no way to bring it back. The answer says all of
+  what it was.
+- **A payment that a schedule expects is linked to it,** as in Actual's
+  app, so that a schedule that posts by itself doesn't add it again. The
+  answer names the schedule.
+- **Your other rules in Actual change nothing** of what it adds: it saves
+  what was asked, and makes no new rule from it.
 
 `create_transaction` also refuses what looks like a mistake:
 
@@ -193,10 +200,39 @@ restart.
   transaction a key, so that a call repeated after a lost answer finds the
   first one. The same key with anything different is refused, also when
   you changed the first one in Actual since.
+- **A split whose parts don't add up** to the amount, exactly.
+
+`create_transfer` does the same, and looks for a likely duplicate on both
+accounts, by day and amount: one side may have come with a bank import. To
+link two transactions that are there already, use Actual.
+
+`update_transaction` and `delete_transaction` change one row, and only if
+it is what the call says it is now: if anything of it changed since, they
+refuse (`changed-since`). They also refuse:
+
+- **a transfer,** whose two sides go together, and **a split,** whose parts
+  must add up. A part's payee and notes can be changed;
+- **a reconciled transaction or a starting balance,** except its notes (its
+  category has a tool of its own);
+- **anything in a closed account.**
+
+Do those in Actual. A payment whose day, amount or account you change keeps
+the schedule it is linked to, or none.
+
+One case can still add a payment twice: a schedule that posts by itself,
+paid before its day. Actual looks for a payment only from that day on. And
+if one of your rules may make a payee, no schedule is looked for: the
+answer says so (`scheduleNotChecked`), and you can link it in Actual.
 
 Try it first on a budget you can afford to get wrong. Why it is built
-this way:
-[decision 0019](docs/decisions/0019-writes-are-off-and-one-at-a-time.md).
+this way: decisions
+[0019](docs/decisions/0019-writes-are-off-and-one-at-a-time.md) (writes),
+[0028](docs/decisions/0028-update-and-delete-one-plain-transaction.md)
+(updates and deletes),
+[0029](docs/decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md)
+(splits and transfers) and
+[0030](docs/decisions/0030-a-new-transaction-is-linked-to-its-schedule.md)
+(schedules).
 
 ## Several people: a principals file
 

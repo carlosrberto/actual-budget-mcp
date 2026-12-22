@@ -110,8 +110,9 @@ sign-in settings can't be edited.
   **Allow once**, or **Always allow** for that tool from then on. Every
   tool here only reads, unless
   [writes are on](../../README.md#letting-it-change-a-budget) for you:
-  then keep **Allow once** for `create_transaction` and
-  `update_transaction_category`.
+  then keep **Allow once** for the
+  [tools that change it](../../README.md#the-tools), above all
+  `delete_transaction`.
 - The connector carries a **Custom** label: Anthropic hasn't reviewed it.
 - **If you also use Claude Code** with the same account, the connector
   shows up there too.

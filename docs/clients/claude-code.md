@@ -168,7 +168,7 @@ Then start Claude Code and ask, for example:
 Claude Code asks before it runs a tool
 (`mcp__actual-budget-mcp__list_accounts`) the first time. If
 [writes are on](../../README.md#letting-it-change-a-budget) for you, don't
-let it stop asking for the two tools that change your budget. The balances
+let it stop asking for the tools that change your budget. The balances
 should be the ones Actual shows next to each account, and the totals its
 **All accounts**, **On budget** and **Off budget** figures. Closed
 accounts are left out unless you ask for them. Each question downloads
