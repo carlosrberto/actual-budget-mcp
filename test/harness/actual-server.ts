@@ -21,6 +21,7 @@
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { testcontainers } from "./testcontainers.js";
 
 /**
  * The image, pinned by tag and digest. Its version must match
@@ -29,14 +30,6 @@ import { promisify } from "node:util";
  */
 export const ACTUAL_SERVER_VERSION = "26.12.0";
 export const ACTUAL_SERVER_IMAGE = `actualbudget/actual-server:${ACTUAL_SERVER_VERSION}@sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316`;
-
-/**
- * Testcontainers' reaper, pinned by digest too. Testcontainers 11.14.0
- * reads RYUK_CONTAINER_IMAGE when its module loads
- * (build/reaper/reaper.js), so it is set before the import below.
- */
-const RYUK_IMAGE =
-  "testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0";
 
 const PORT = 5006;
 
@@ -47,8 +40,7 @@ export interface RunningActual {
 }
 
 export async function startActualServer(): Promise<RunningActual> {
-  process.env.RYUK_CONTAINER_IMAGE ??= RYUK_IMAGE;
-  const { GenericContainer, Wait } = await import("testcontainers");
+  const { GenericContainer, Wait } = await testcontainers();
   const container = await new GenericContainer(ACTUAL_SERVER_IMAGE)
     .withExposedPorts(PORT)
     .withWaitStrategy(Wait.forHttp("/health", PORT).forStatusCode(200))

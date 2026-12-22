@@ -22,9 +22,18 @@
     {
       "customType": "regex",
       "description": "Testcontainers' reaper image, pinned by tag and digest.",
-      "managerFilePatterns": ["/^test/harness/actual-server\\.ts$/"],
+      "managerFilePatterns": ["/^test/harness/testcontainers\\.ts$/"],
       "matchStrings": [
         "\"(?<depName>testcontainers/ryuk):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The OIDC providers the end-to-end tests sign in at, pinned by tag and digest.",
+      "managerFilePatterns": ["/^test/harness/oidc-providers\\.ts$/"],
+      "matchStrings": [
+        "\"(?<depName>(?:dexidp/dex|quay\\.io/keycloak/keycloak)):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
       ],
       "datasourceTemplate": "docker"
     }
@@ -96,8 +105,12 @@
       "schedule": ["* 0-5 * * 1"]
     },
     {
-      "description": "Testcontainers' reaper image moves with the development tools.",
-      "matchPackageNames": ["testcontainers/ryuk"],
+      "description": "The images only the tests run, but for Actual's, move with the development tools.",
+      "matchPackageNames": [
+        "testcontainers/ryuk",
+        "dexidp/dex",
+        "quay.io/keycloak/keycloak"
+      ],
       "groupName": "development tools",
       "schedule": ["* 0-5 * * 1"]
     },

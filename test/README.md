@@ -22,7 +22,7 @@ runs the unit tests only, without Docker.
   one path (the budget download): the stop tests use it so a signal
   always lands while a read is under way, never by timing.
 - `harness/` is the server: the pinned images (Actual's and
-  Testcontainers' reaper, both by digest), the few HTTP calls the setup
+  Testcontainers' reaper, all by digest), the few HTTP calls the setup
   makes, and `readStoredBudget`, which reads a budget's sync messages
   and file inside the container, to check that nothing wrote to it.
 - `seed/` is the seed budgets as data (`budgets.ts`, with their right
@@ -70,6 +70,12 @@ runs the unit tests only, without Docker.
   token. Actual is behind the hold proxy, so a test can hold one
   person's read while the other's goes on, and see that a refused
   request asked Actual nothing.
+- `e2e/mcp-oidc-*.test.ts` run it in the `oidc` mode (`e2e/oidc.ts`).
+  With Dex and with Keycloak (`harness/oidc-providers.ts`, their images
+  pinned by digest) people sign in as they would: the SDK's client is
+  given only the server's address, and `e2e/sign-in.ts` plays the browser
+  at the provider's form. `mcp-oidc-refused.test.ts` has a provider of its
+  own, to sign what a real one wouldn't.
 - `e2e/mcp-*.test.ts` run the compiled server as a child process and
   drive it with the MCP SDK's own client over its stdio (`e2e/mcp.ts`):
   configuration in its environment, its stderr kept to check the log,

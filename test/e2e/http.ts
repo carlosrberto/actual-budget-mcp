@@ -29,7 +29,7 @@ export interface Deployment {
   tokenFor(person: string): Promise<string>;
 }
 
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   const server = createServer();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -38,8 +38,14 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-/** A principals file for user A and user B, their secrets, and no tokens yet. */
-export async function deployment(actualUrl: string): Promise<Deployment> {
+/**
+ * A principals file for user A and user B, their secrets, and no tokens
+ * yet; with who each is at an OIDC provider, when given.
+ */
+export async function deployment(
+  actualUrl: string,
+  identities: Readonly<Record<string, string>> = {},
+): Promise<Deployment> {
   const { userA, userB, serverEntry } = context();
   const dir = await mkdtemp(join(tmpdir(), "e2e-http-"));
   const write = (name: string, text: string) =>
@@ -52,6 +58,7 @@ export async function deployment(actualUrl: string): Promise<Deployment> {
     serverUrl: actualUrl,
     syncId,
     apiKeyFile: `${id}-key`,
+    ...(identities[id] === undefined ? {} : { oidcIdentity: identities[id] }),
   });
   await write(
     "principals.json",
