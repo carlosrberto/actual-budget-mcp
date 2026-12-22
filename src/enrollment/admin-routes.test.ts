@@ -194,6 +194,22 @@ describe("what an admin does", () => {
 });
 
 describe("someone who isn't an admin", () => {
+  it("is refused before their form is read", async () => {
+    const { signIn, logged } = await administered();
+    const { browser } = await signIn({ sub: "subject-b", ...ALLOWED });
+    await browser.get("/enroll");
+    logged.length = 0;
+    let read = false;
+    browser.whileSending = () => {
+      read = true;
+    };
+    const { status } = await browser.post("/enroll/admin/disable", {
+      id: ID_A,
+    });
+    expect(status).toBe(403);
+    expect(read).toBe(false);
+  });
+
   it.each(ACTIONS)("can't %s, not even themselves", async (action) => {
     const { signIn, people, dropped, logged } = await administered();
     const { browser } = await signIn({ sub: "subject-a", ...ALLOWED });

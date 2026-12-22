@@ -118,6 +118,8 @@ export function createRouter(
     const foreign = checkOwnForm(request.headers, publicUrl);
     if (foreign !== null) return { kind: "refused", code: foreign };
     if (session === null) return { kind: "go", to: links.home };
+    // First of all, so that nobody has the server wait for a form that
+    // isn't for them.
     const before = notFor?.(session) ?? null;
     if (before !== null) return { kind: "refused", code: before };
     const body = await request.readBody(MAX_FORM_BYTES);
