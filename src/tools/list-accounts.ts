@@ -16,7 +16,8 @@
 
 import * as z from "zod";
 import type { Account, AccountTotals, BudgetFormat } from "../actual/index.js";
-import { defineTool } from "./define-tool.js";
+import { defineTool, READS_ONLY } from "./define-tool.js";
+import { leftOutSchema } from "./left-out.js";
 import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
 
 const input = z.strictObject({
@@ -57,15 +58,7 @@ const output = z.strictObject({
     .describe(
       "As the app's sidebar computes them: a split counts as its children here, so a total differs from the sum of the balances when a split's children don't add up to its parent.",
     ),
-  leftOut: z
-    .array(
-      z.strictObject({
-        what: z.string(),
-        count: z.int(),
-        why: z.string(),
-      }),
-    )
-    .describe("What this answer does not list, and why. Empty if nothing."),
+  leftOut: leftOutSchema,
 });
 
 export type ListAccountsOutput = z.infer<typeof output>;
@@ -119,12 +112,7 @@ export const listAccounts = defineTool({
     "Lists the budget's accounts with their current balances, as Actual's sidebar shows them: on-budget accounts first, then off-budget (tracking) ones, with the sidebar's totals. Closed accounts are left out unless includeClosed is true; `leftOut` says what was left out. Every amount comes as integer cents and as text in the budget's currency.",
   input,
   output,
-  hints: {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false,
-  },
+  hints: READS_ONLY,
   run: ({ includeClosed }, { budget }) =>
     budget.read(async (reader) =>
       describeAccounts(
