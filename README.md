@@ -196,8 +196,8 @@ answered for the wrong month. Over HTTP one time zone serves everyone.
 ### What the configuration is
 
 Claude Code passes these to the server as environment variables (step
-4 sets them). They are read once at start and then removed from the
-server's environment.
+4 sets them). The `ACTUAL_` ones are read once at start and then removed
+from the server's environment; `TZ` is Node's own.
 
 | variable | required | what |
 | --- | --- | --- |
@@ -214,6 +214,7 @@ server's environment.
 | `ACTUAL_TOKENS_FILE` | HTTP | With the `tokens` mode: the path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. |
 | `ACTUAL_HTTP_ADDRESS` | no | Over HTTP: the IP address to listen on, 127.0.0.1 (this machine only) by default; 0.0.0.0 for every network, as in a container. |
 | `ACTUAL_HTTP_ALLOWED_HOSTS` | no | Over HTTP: the names clients reach this server by, separated by commas, without a scheme or port, such as mcp.example.com. A request for any other name is refused; localhost, 127.0.0.1 and [::1] are always allowed. |
+| `TZ` | no | The time zone whose day is "today" in the answers, such as Europe/Lisbon. The machine's by default, which in a container is UTC; a name it doesn't know is read as UTC. |
 
 The server never takes Actual's server password: in Actual, that
 password opens every budget on the server, not one person's. Other
