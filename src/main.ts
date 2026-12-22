@@ -20,7 +20,7 @@ import { performance } from "node:perf_hooks";
 import { sweepStaleCopies } from "./actual/copies.js";
 import { dayOf } from "./actual/days.js";
 import { ActualError } from "./actual/errors.js";
-import type { BudgetSource } from "./actual/types.js";
+import type { BudgetSource, EditableSource } from "./actual/types.js";
 import { createAuth } from "./auth/modes.js";
 import type { HttpAuth } from "./auth/types.js";
 import {
@@ -50,7 +50,7 @@ import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
 import type { WorkerSpec } from "./principals/protocol.js";
 import { createWorkerSource } from "./principals/worker-source.js";
 import { checkBudget, type Hints, hintsFor } from "./startup-check.js";
-import { budgetAccess, TOOLS } from "./tools/index.js";
+import { budgetAccess, editAccess, toolsFor } from "./tools/index.js";
 import { createHttpHandler, serveOverHttp } from "./transport/http.js";
 import { createMcpServer } from "./transport/mcp-server.js";
 import { serveOverStdio } from "./transport/stdio.js";
@@ -79,12 +79,18 @@ export interface HttpConfigured {
   readonly config: HttpConfig;
 }
 
+/** One person's budget, and whether they may change it (decision 0019). */
+export interface Served {
+  readonly source: EditableSource;
+  readonly writes: boolean;
+}
+
 /** Over stdio: the pool, the served principal's source, and the check's settings. */
 export interface StdioConfigured {
   readonly transport: "stdio";
   readonly pool: PrincipalPool;
   readonly principalId: string;
-  readonly source: BudgetSource;
+  readonly served: Served;
   readonly checkTimeoutMs: number;
   readonly hints: Hints;
 }
@@ -131,7 +137,7 @@ export function configure(
     transport: "stdio",
     pool,
     principalId: answer.principal.id,
-    source: answer.source,
+    served: { source: answer.source, writes: answer.principal.writes },
     checkTimeoutMs: config.checkTimeoutMs,
     hints: hintsFor(config.form),
   };
@@ -157,12 +163,12 @@ export interface Started {
  * returns null, having served nothing.
  */
 export async function launch(
-  source: BudgetSource,
+  served: Served,
   deps: LaunchDeps,
 ): Promise<Started | null> {
   const { log } = deps;
   const began = deps.clock();
-  const failure = await deps.check(source);
+  const failure = await deps.check(served.source);
   const durationMs = Math.round(deps.clock() - began);
   if (failure !== null) {
     log.write({
@@ -175,25 +181,28 @@ export async function launch(
     });
     return null;
   }
-  const handle = deps.serve(serverFactory(source, deps), log);
+  const handle = deps.serve(serverFactory(served, deps), log);
   log.write({ level: "info", event: "start", outcome: "ok", durationMs });
   return { close: () => handle.close() };
 }
 
 /** Makes MCP servers whose tools reach one budget source, and no other. */
 function serverFactory(
-  source: BudgetSource,
+  { source, writes }: Served,
   deps: Pick<LaunchDeps, "log" | "version" | "clock" | "now">,
 ) {
   const context = {
     budget: budgetAccess(source),
     today: () => dayOf(deps.now()),
   };
+  const tools = toolsFor(
+    writes ? { budget: editAccess(source), log: deps.log } : null,
+  );
   return () =>
     createMcpServer({
       name: NAME,
       version: deps.version,
-      tools: TOOLS,
+      tools,
       context,
       log: deps.log,
       clock: deps.clock,
@@ -218,10 +227,10 @@ export async function launchHttp(
   const access = createAccess({
     authenticator: deps.auth.authenticator,
     pool,
-    makeHandler: (principalId, source) => {
-      const named = withPrincipal(log, principalId);
+    makeHandler: ({ id, writes }, source) => {
+      const named = withPrincipal(log, id);
       return createHttpHandler(
-        serverFactory(source, { ...deps, log: named }),
+        serverFactory({ source, writes }, { ...deps, log: named }),
         named,
       );
     },
@@ -331,6 +340,7 @@ export async function main(): Promise<void> {
         createWorkerSource({
           spawn: () => forkWorker(WORKER_ENTRY, process.env),
           spec: specOf(principal, tempRoot),
+          writes: principal.writes,
           requestTimeoutMs: config.readTimeoutMs,
           sweep,
           log: withPrincipal(log, principal.id),
@@ -400,8 +410,8 @@ export async function main(): Promise<void> {
       serve: serveOverHttp,
     });
   } else {
-    const { source, principalId, checkTimeoutMs, hints } = configured;
-    started = await launch(source, {
+    const { served, principalId, checkTimeoutMs, hints } = configured;
+    started = await launch(served, {
       ...common,
       log: withPrincipal(log, principalId),
       serve: serveOverStdio,

@@ -51,6 +51,7 @@ describe("principalsFromFile", () => {
           serverUrl: "https://actual.example.test",
           syncId: "sync-user-a",
           apiKey: { file: "/secrets/user-a-key" },
+          writes: false,
         },
         {
           id: "user-b",
@@ -58,6 +59,7 @@ describe("principalsFromFile", () => {
           syncId: "sync-user-b",
           apiKey: { file: "/etc/actual-mcp/user-b-key" },
           encryptionPassword: { file: "/etc/actual-mcp/user-b-password" },
+          writes: false,
         },
       ],
     });
@@ -101,6 +103,25 @@ describe("principalsFromFile", () => {
     (oidcIdentity) => {
       expect(refusal(fileOf({ ...USER_A, oidcIdentity })).message).toMatch(
         /^The principal "user-a": oidcIdentity must be text/,
+      );
+    },
+  );
+
+  it("turns writes on for whoever's entry says so, and no one else", () => {
+    const { principals } = principalsFromFile(
+      fileOf({ ...USER_A, writes: true }, USER_B),
+      deps,
+    );
+    expect(principals.map(({ writes }) => writes)).toEqual([true, false]);
+    const off = principalsFromFile(fileOf({ ...USER_A, writes: false }), deps);
+    expect(off.principals[0]?.writes).toBe(false);
+  });
+
+  it.each(["true", "false", 1, 0, null, "", []])(
+    "refuses writes: %j, which is neither true nor false",
+    (writes) => {
+      expect(refusal(fileOf({ ...USER_A, writes })).message).toBe(
+        'The principal "user-a": writes must be true or false, without quotes.',
       );
     },
   );
@@ -185,6 +206,7 @@ describe("resolvePrincipal", () => {
     serverUrl: "https://actual.example.test",
     syncId: "sync-user-a",
     apiKey: { file: "/secrets/user-a" },
+    writes: false,
   };
   const userB: Principal = { ...userA, id: "user-b", syncId: "sync-user-b" };
 

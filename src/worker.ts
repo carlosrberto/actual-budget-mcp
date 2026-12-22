@@ -31,8 +31,8 @@ const loop = createWorkerLoop({
   },
   finish: () => exitNow(0),
   readFile: (path) => readFileSync(path, "utf8"),
-  makeSource: (connection, tempRoot) =>
-    createLocalBudgetSource(connection, { tempRoot }),
+  makeSource: (connection, tempRoot, writes) =>
+    createLocalBudgetSource(connection, { tempRoot, writes }),
 });
 
 let exiting = false;

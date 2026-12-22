@@ -10,6 +10,8 @@
  *   configuration, and says why the startup check failed);
  * - `crash`: an unexpected error;
  * - `sweep`: stale budget copies removed at start;
+ * - `write`: a change to a budget, confirmed by Actual (`ok`) or not
+ *   known to be saved (`failed`), and the ids of what it touched;
  * - `tool`: one tool call; `sdk`: an MCP SDK warning;
  * - `transport`: the transport failed, or the SDK's HTTP handler
  *   refused or failed a request;
@@ -23,6 +25,7 @@ export type LogEvent =
   | "crash"
   | "sweep"
   | "tool"
+  | "write"
   | "sdk"
   | "transport"
   | "request"
@@ -39,6 +42,11 @@ export interface LogEntry {
   /** A failure's short code: as the client sees it, or the startup check's. */
   readonly code?: string;
   readonly durationMs?: number;
+  /**
+   * The ids of what a `write` touched, as Actual made them or as made
+   * from the request's key: a UUID each, never text someone chose.
+   */
+  readonly ids?: readonly string[];
   /** How many, for an event about several things (`sweep`). */
   readonly count?: number;
   /**

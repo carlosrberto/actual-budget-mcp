@@ -43,7 +43,7 @@ FROM scratch
 COPY --from=system /system/ /
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LABEL org.opencontainers.image.title="actual-budget-mcp" \
-      org.opencontainers.image.description="A multi-person, read-only MCP server for Actual Budget" \
+      org.opencontainers.image.description="A multi-person MCP server for Actual Budget, read-only by default" \
       org.opencontainers.image.source="https://github.com/carlosrberto/actual-budget-mcp"
 ENV NODE_ENV=production \
     ACTUAL_HTTP_PORT=8080 \

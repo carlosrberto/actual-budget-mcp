@@ -12,6 +12,7 @@ function principal(id: string, syncId = `sync-${id}`): Principal {
     serverUrl: "https://actual.example.test",
     syncId,
     apiKey: { file: `/secrets/${id}` },
+    writes: false,
   };
 }
 
@@ -23,6 +24,7 @@ function setup(principals: Principal[]) {
     made.push(p);
     const source: WorkerSource = {
       open: () => Promise.reject(new Error("not opened here")),
+      openToEdit: () => Promise.reject(new Error("not opened here")),
       dispose: () => {
         disposed += 1;
       },

@@ -219,6 +219,34 @@ describe("VARIABLES", () => {
   });
 });
 
+describe("ACTUAL_WRITES", () => {
+  const files: ConfigFiles = {
+    readText: () => {
+      throw new Error("no file in this test");
+    },
+    isFile: () => false,
+  };
+  const writesWith = (value: string | undefined) =>
+    serverConfigFromEnv({ ...FULL, [ENV.writes]: value }, files).map
+      .principals[0]?.writes;
+
+  it("is off unless it says true", () => {
+    expect(writesWith(undefined)).toBe(false);
+    expect(writesWith("false")).toBe(false);
+    expect(writesWith("true")).toBe(true);
+    expect(writesWith(" true\n")).toBe(true);
+  });
+
+  it.each(["", " ", "1", "yes", "TRUE", "on", "0"])(
+    "refuses %j, which is neither",
+    (value) => {
+      expect(() => writesWith(value)).toThrow(
+        /^ACTUAL_WRITES is wrong\. It must be true or false/,
+      );
+    },
+  );
+});
+
 describe("serverConfigFromEnv", () => {
   const PRINCIPALS = JSON.stringify({
     principals: [
@@ -278,6 +306,7 @@ describe("serverConfigFromEnv", () => {
             syncId: "00000000-0000-4000-8000-000000000000",
             apiKey: { value: KEY },
             encryptionPassword: { value: "pw" },
+            writes: false,
           },
         ],
       },

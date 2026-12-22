@@ -8,9 +8,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ActualError } from "../actual/errors.js";
-import type { BudgetSource } from "../actual/types.js";
+import type { EditableSource } from "../actual/types.js";
 import type { LogEntry } from "../log/index.js";
-import { fakeReader } from "../testing/fake-reader.js";
+import { fakeEditor, fakeReader } from "../testing/fake-reader.js";
+import { row } from "../testing/rows.js";
 import { budgetAccess } from "../tools/budget-access.js";
 import type { WorkerHandle } from "./fork.js";
 import type { ToWorker, WorkerSpec } from "./protocol.js";
@@ -56,6 +57,8 @@ class FakeWorker implements WorkerHandle {
   hung: boolean;
   /** Opens wait for this, when set. */
   openGate: Promise<void> | undefined;
+  /** Changes wait for this, when set. */
+  changeGate: Promise<void> | undefined;
   readonly #stubborn: boolean;
   readonly #openFails: boolean;
   #message: ((message: unknown) => void)[] = [];
@@ -77,7 +80,16 @@ class FakeWorker implements WorkerHandle {
     readFile: () => {
       throw new Error("no files here");
     },
-    makeSource: (): BudgetSource => ({
+    makeSource: (): EditableSource => ({
+      openToEdit: async () =>
+        fakeEditor({
+          accounts: async () => [CHECKING],
+          setCategory: async ({ transactionId, from }) => {
+            await this.changeGate;
+            if (from !== null) throw new ActualError("changed-since");
+            return { transaction: row({ id: transactionId }), changed: true };
+          },
+        }),
       open: async () => {
         await this.openGate;
         if (this.#openFails) throw new ActualError("auth-failed");
@@ -147,7 +159,11 @@ class FakeWorker implements WorkerHandle {
 }
 
 function setup(
-  overrides: { requestTimeoutMs?: number; spec?: WorkerSpec } = {},
+  overrides: {
+    requestTimeoutMs?: number;
+    spec?: WorkerSpec;
+    writes?: boolean;
+  } = {},
   options: FakeOptions = {},
 ) {
   const workers: FakeWorker[] = [];
@@ -165,6 +181,7 @@ function setup(
       return worker;
     },
     spec: overrides.spec ?? SPEC,
+    ...(overrides.writes === undefined ? {} : { writes: overrides.writes }),
     requestTimeoutMs: overrides.requestTimeoutMs ?? 1000,
     stopGraceMs: 100,
     sweep: () => {
@@ -552,5 +569,84 @@ describe("a failed start", () => {
     expect(workers[0]?.signals).toEqual(["SIGTERM"]);
     await settle(source.open());
     expect(workers).toHaveLength(2);
+  });
+});
+
+describe("a change", () => {
+  const ASKED = { transactionId: "t", from: null, to: "c" };
+
+  async function openedToEdit(source: WorkerSource) {
+    const { value, error } = await settle(source.openToEdit());
+    if (value === undefined) throw error;
+    return value;
+  }
+
+  it.each([undefined, false])(
+    "is refused with writes %j, before any worker starts",
+    async (writes) => {
+      const { source, workers } = setup(writes === undefined ? {} : { writes });
+      const { error } = await settle(source.openToEdit());
+      expect(error).toMatchObject({ code: "writes-off" });
+      expect(workers).toHaveLength(0);
+    },
+  );
+
+  it("has a worker of its own, the only one told that it may write", async () => {
+    const { source, workers } = setup({ writes: true });
+    const reader = await opened(source);
+    await settle(reader.close());
+    const editor = await openedToEdit(source);
+    expect((await settle(editor.accounts())).value).toEqual([CHECKING]);
+    expect((await settle(editor.setCategory(ASKED))).value).toMatchObject({
+      changed: true,
+      transaction: { id: "t" },
+    });
+    await settle(editor.close());
+    expect(workers.map(({ received }) => received[0])).toEqual([
+      { type: "init", spec: SPEC },
+      { type: "init", spec: { ...SPEC, writes: true } },
+    ]);
+  });
+
+  it("waits its turn like a read", async () => {
+    const { source, startedClean } = setup({ writes: true });
+    const reader = await opened(source);
+    const editing = source.openToEdit();
+    await settle(reader.close());
+    await settle(editing);
+    expect(startedClean).toEqual([true, true]);
+  });
+
+  it("that is refused says why, as the worker did", async () => {
+    const { source } = setup({ writes: true });
+    const editor = await openedToEdit(source);
+    const { error } = await settle(
+      editor.setCategory({ ...ASKED, from: "other" }),
+    );
+    expect(error).toMatchObject({ code: "changed-since" });
+  });
+
+  it("cut short by a crash or a timeout may have been saved, and says so", async () => {
+    for (const cut of ["crash", "timeout"]) {
+      const { source, workers } = setup({
+        writes: true,
+        requestTimeoutMs: 500,
+      });
+      const editor = await openedToEdit(source);
+      const [worker] = workers;
+      if (worker === undefined) throw new Error("no worker");
+      worker.changeGate = new Promise(() => undefined);
+      const changing = editor.setCategory(ASKED);
+      changing.catch(() => undefined);
+      if (cut === "crash") worker.exit();
+      expect((await settle(changing)).error).toMatchObject({
+        code: "write-unconfirmed",
+      });
+      // A read cut short is still a plain failure.
+      expect((await settle(editor.accounts())).error).not.toMatchObject({
+        code: "write-unconfirmed",
+      });
+      await settle(editor.close());
+    }
   });
 });

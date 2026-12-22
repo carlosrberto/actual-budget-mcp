@@ -5,8 +5,17 @@
 // job, not this one's: the server's source queues all of a person's
 // reads, however many accesses ask (src/principals/worker-source.ts).
 
-import type { BudgetReader, BudgetSource } from "../actual/index.js";
-import type { BudgetAccess, BudgetView } from "./types.js";
+import type {
+  BudgetReader,
+  BudgetSource,
+  EditableSource,
+} from "../actual/index.js";
+import type {
+  BudgetAccess,
+  BudgetEdit,
+  BudgetView,
+  EditAccess,
+} from "./types.js";
 
 /** The reader's reads only, so a tool can't close what it was lent. */
 function viewOf(reader: BudgetReader): BudgetView {
@@ -31,6 +40,24 @@ export function budgetAccess(source: BudgetSource): BudgetAccess {
         return await use(viewOf(reader));
       } finally {
         await reader.close();
+      }
+    },
+  };
+}
+
+/** The same for a change; the source refuses it when writes are off. */
+export function editAccess(source: EditableSource): EditAccess {
+  return {
+    async edit<T>(use: (budget: BudgetEdit) => Promise<T>): Promise<T> {
+      const editor = await source.openToEdit();
+      try {
+        return await use({
+          ...viewOf(editor),
+          createTransaction: (asked) => editor.createTransaction(asked),
+          setCategory: (asked) => editor.setCategory(asked),
+        });
+      } finally {
+        await editor.close();
       }
     },
   };

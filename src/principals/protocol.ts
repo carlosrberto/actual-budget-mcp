@@ -1,8 +1,8 @@
 // The messages between the main process and a person's worker, over
 // Node's IPC channel (JSON). Plain data both ways, and checked on
 // arrival: each side parses what it gets and drops what doesn't fit.
-// A new read is one line in `READ_ARGS`: its name, and how its argument
-// is parsed.
+// A new read is one line in `READ_ARGS`, and a new change one in
+// `CHANGE_ARGS`: its name, and how its argument is parsed.
 //
 // main → worker: `init` once, with the person's spec, then `call`s, one
 // at a time. worker → main: `ready` or `init-failed`, then one `result`
@@ -17,7 +17,13 @@ import {
   actualCodeOf,
   isActualErrorCode,
 } from "../actual/errors.js";
-import type { BudgetReader, TransactionRange } from "../actual/types.js";
+import type {
+  BudgetChanges,
+  BudgetReader,
+  CategoryChange,
+  NewTransaction,
+  TransactionRange,
+} from "../actual/types.js";
 import type { SecretRef } from "./map.js";
 
 /** What a worker needs to serve one person. Secrets are refs (decision 0007). */
@@ -28,6 +34,11 @@ export interface WorkerSpec {
   readonly encryptionPassword?: SecretRef;
   /** Where the worker makes its budget copies; the main process sweeps it. */
   readonly tempRoot: string;
+  /**
+   * Set only for a worker started to make a change (decision 0019): any
+   * other refuses one, whatever it is sent.
+   */
+  readonly writes?: true;
 }
 
 /** BudgetReader's reads: everything but `close`. */
@@ -66,8 +77,28 @@ const READ_ARGS: {
 
 export const READ_METHODS = Object.keys(READ_ARGS) as readonly ReadMethod[];
 
-/** What a worker answers: BudgetSource's `open`, the reads, then `close`. */
-export type Method = "open" | "close" | ReadMethod;
+export type ChangeMethod = keyof BudgetChanges;
+
+export type ChangeArg<M extends ChangeMethod> = Parameters<BudgetChanges[M]>[0];
+
+/** Every change a worker started for one takes, checked in the same way. */
+const CHANGE_ARGS: {
+  readonly [M in ChangeMethod]: (
+    value: unknown,
+  ) => ChangeArg<M> | typeof MALFORMED;
+} = {
+  createTransaction: newTransactionOf,
+  setCategory: categoryChangeOf,
+};
+
+const CHANGE_METHODS = Object.keys(CHANGE_ARGS) as readonly ChangeMethod[];
+
+export function isChangeMethod(method: Method): method is ChangeMethod {
+  return Object.hasOwn(CHANGE_ARGS, method);
+}
+
+/** What a worker answers: `open`, the reads, a change, then `close`. */
+export type Method = "open" | "close" | ReadMethod | ChangeMethod;
 
 export type ToWorker =
   | { readonly type: "init"; readonly spec: WorkerSpec }
@@ -75,7 +106,7 @@ export type ToWorker =
       readonly type: "call";
       readonly id: number;
       readonly method: Method;
-      /** A read's argument, when it takes one. */
+      /** A read's argument, when it takes one, or a change's. */
       readonly arg?: unknown;
     };
 
@@ -184,6 +215,7 @@ function specOf(value: unknown): WorkerSpec | null {
     typeof value.serverUrl !== "string" ||
     typeof value.syncId !== "string" ||
     typeof value.tempRoot !== "string" ||
+    !(value.writes === undefined || value.writes === true) ||
     apiKey === null ||
     encryptionPassword === null
   ) {
@@ -195,7 +227,48 @@ function specOf(value: unknown): WorkerSpec | null {
     apiKey,
     ...(encryptionPassword === undefined ? {} : { encryptionPassword }),
     tempRoot: value.tempRoot,
+    ...(value.writes === true ? { writes: true } : {}),
   };
+}
+
+const isTextOrNull = (value: unknown): value is string | null =>
+  value === null || typeof value === "string";
+
+function payeeOf(value: unknown): NewTransaction["payee"] | typeof MALFORMED {
+  if (value === null) return null;
+  if (!isRecord(value)) return MALFORMED;
+  if (typeof value.id === "string") return { id: value.id };
+  if (typeof value.newName === "string") return { newName: value.newName };
+  return MALFORMED;
+}
+
+function newTransactionOf(value: unknown): NewTransaction | typeof MALFORMED {
+  if (!isRecord(value)) return MALFORMED;
+  const { id, accountId, date, amount, categoryId, notes, cleared } = value;
+  const payee = payeeOf(value.payee);
+  if (
+    typeof id !== "string" ||
+    typeof accountId !== "string" ||
+    typeof date !== "string" ||
+    typeof amount !== "number" ||
+    typeof cleared !== "boolean" ||
+    !isTextOrNull(categoryId) ||
+    !isTextOrNull(notes) ||
+    payee === MALFORMED
+  ) {
+    return MALFORMED;
+  }
+  return { id, accountId, date, amount, payee, categoryId, notes, cleared };
+}
+
+function categoryChangeOf(value: unknown): CategoryChange | typeof MALFORMED {
+  if (!isRecord(value)) return MALFORMED;
+  const { transactionId, from, to } = value;
+  return typeof transactionId === "string" &&
+    isTextOrNull(from) &&
+    isTextOrNull(to)
+    ? { transactionId, from, to }
+    : MALFORMED;
 }
 
 function rangeOf(value: unknown): TransactionRange | typeof MALFORMED {
@@ -231,14 +304,16 @@ export function parseToWorker(message: unknown): ToWorker | null {
   if (method === "open" || method === "close") {
     return { type: "call", id, method };
   }
-  const read = READ_METHODS.find((name) => name === method);
-  if (read === undefined) return null;
-  const arg = READ_ARGS[read](message.arg);
+  const known = [...READ_METHODS, ...CHANGE_METHODS].find(
+    (name) => name === method,
+  );
+  if (known === undefined) return null;
+  const arg = { ...READ_ARGS, ...CHANGE_ARGS }[known](message.arg);
   if (arg === MALFORMED) return null;
   return {
     type: "call",
     id,
-    method: read,
+    method: known,
     ...(arg === undefined ? {} : { arg }),
   };
 }

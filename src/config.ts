@@ -4,8 +4,8 @@
 // own.
 //
 // Two forms, never both (decision 0007):
-// - one person: ACTUAL_SERVER_URL, ACTUAL_API_KEY, ACTUAL_SYNC_ID and
-//   ACTUAL_ENCRYPTION_PASSWORD, as in phase 3: a principal map of one;
+// - one person: ACTUAL_SERVER_URL, ACTUAL_API_KEY, ACTUAL_SYNC_ID,
+//   ACTUAL_ENCRYPTION_PASSWORD and ACTUAL_WRITES: a principal map of one;
 // - a principals file (ACTUAL_PRINCIPALS_FILE), whose secrets are paths
 //   the workers read.
 //
@@ -87,6 +87,7 @@ const ONE_PERSON_VARIABLES = [
   ENV.apiKey,
   ENV.syncId,
   ENV.encryptionPassword,
+  ENV.writes,
 ] as const;
 
 /** Read only when serving over HTTP. */
@@ -143,10 +144,16 @@ export const VARIABLES: readonly Variable[] = [
     what: "Only for a budget with end-to-end encryption: its encryption password. Leave it out otherwise; set but empty is refused.",
   },
   {
+    name: ENV.writes,
+    required: "no",
+    secret: false,
+    what: "`true` offers the tools that change your budget too; off by default (`false`). With a principals file, each person's entry says it instead.",
+  },
+  {
     name: ENV.principalsFile,
     required: "principals file",
     secret: false,
-    what: 'Instead of the four above: the path of a principals file, which lists several people and where each one\'s secrets are (see "Several people"). Not with any of the four.',
+    what: 'Instead of the five above: the path of a principals file, which lists several people and where each one\'s secrets are (see "Several people"). Not with any of the five.',
   },
   {
     name: ENV.principal,
@@ -347,6 +354,16 @@ function isSet(value: string | undefined): value is string {
   return value !== undefined && value.trim() !== "";
 }
 
+/** Whether the one person's budget may be changed: off unless it says `true`. */
+function writesFromEnv(env: Env): boolean {
+  const value = env[ENV.writes]?.trim();
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new ConfigError(
+    `${ENV.writes} is wrong. It must be true or false; unset it for a server that only reads.`,
+  );
+}
+
 /** The one-person form: phase 3's variables, as a map of one. */
 function onePersonMap(env: Env): PrincipalMap {
   if (env[ENV.principal] !== undefined) {
@@ -367,6 +384,7 @@ function onePersonMap(env: Env): PrincipalMap {
         ...(connection.encryptionPassword === undefined
           ? {}
           : { encryptionPassword: { value: connection.encryptionPassword } }),
+        writes: writesFromEnv(env),
       },
     ],
   };

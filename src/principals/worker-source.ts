@@ -19,15 +19,28 @@
 //   removes the copies dead workers left, so a killed worker's decrypted
 //   copy is gone by the time anyone hears it failed.
 //
+// - A change is made by a worker started for it alone (`openToEdit`,
+//   decision 0019), in the same line as the reads. A person whose writes
+//   are off gets none: it is refused before a turn or a worker. One that
+//   was cut short may have reached Actual: it fails as
+//   `write-unconfirmed`, never as if nothing had happened.
+//
 // The channel holds the main process open only while a worker starts,
 // answers or ends, so the process still exits once its client is gone
 // and nothing is being read, as in phase 3.
 
 import { ActualError } from "../actual/errors.js";
-import type { BudgetReader, BudgetSource } from "../actual/types.js";
+import type {
+  BudgetChanges,
+  BudgetEditor,
+  BudgetReader,
+  EditableSource,
+} from "../actual/types.js";
 import type { Log } from "../log/index.js";
 import type { WorkerHandle } from "./fork.js";
 import {
+  type ChangeArg,
+  type ChangeMethod,
   fromWire,
   type Method,
   parseFromWorker,
@@ -39,7 +52,10 @@ import { createTurns } from "./turns.js";
 
 export interface WorkerSourceDeps {
   readonly spawn: () => WorkerHandle;
-  readonly spec: WorkerSpec;
+  /** What a worker is sent; never says `writes`, which this decides. */
+  readonly spec: Omit<WorkerSpec, "writes">;
+  /** Whether this person's budget may be changed; no, when left out. */
+  readonly writes?: boolean;
   /** How long one request (the start, an open, a read, a wait for the reader before) may take. */
   readonly requestTimeoutMs: number;
   /** How many reads may wait their turn; one past it is refused (`busy`). */
@@ -53,7 +69,7 @@ export interface WorkerSourceDeps {
 }
 
 /** A BudgetSource over workers, which can also be stopped and waited for. */
-export interface WorkerSource extends BudgetSource {
+export interface WorkerSource extends EditableSource {
   /** Ends the source: stops every worker, and waits until they are gone. */
   stop(): Promise<void>;
 }
@@ -173,7 +189,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     }
   };
 
-  const start = (): Running => {
+  const start = (spec: WorkerSpec): Running => {
     const handle = deps.spawn();
     let readyOutcome: {
       resolve: () => void;
@@ -263,7 +279,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     alive.add(running);
     hold(running);
     log.write({ level: "info", event: "worker", message: "Started a worker." });
-    if (!handle.send({ type: "init", spec: deps.spec })) end(running, "lost");
+    if (!handle.send({ type: "init", spec })) end(running, "lost");
     return running;
   };
 
@@ -337,27 +353,65 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     };
   };
 
-  return {
-    async open() {
-      if (disposed) throw new ActualError("closed");
-      // Given up by the reader's close, or by this open's failure, each
-      // once the worker is gone.
-      const release = await turns.acquire();
-      let running: Running | undefined;
+  /** The changes, over a worker started for one. */
+  const changesOver = (running: Running): BudgetChanges => {
+    const change = async <M extends ChangeMethod>(
+      method: M,
+      arg: ChangeArg<M>,
+    ): Promise<Awaited<ReturnType<BudgetChanges[M]>>> => {
       try {
-        if (disposed) throw new ActualError("closed");
-        running = start();
-        await running.ready;
-        await call(running, "open");
-        if (disposed) throw new ActualError("closed");
-        return readerOver(running, release);
+        return (await call(running, method, arg)) as Awaited<
+          ReturnType<BudgetChanges[M]>
+        >;
       } catch (thrown) {
-        // A worker whose open failed holds the person's credential:
-        // nothing else would end it.
-        if (running !== undefined) await finish(running);
-        release();
+        // The worker ended before it answered: what it had sent, nobody
+        // here knows.
+        if (running.gone || running.endedFor !== undefined) {
+          throw new ActualError("write-unconfirmed");
+        }
         throw thrown;
       }
+    };
+    return {
+      createTransaction: (asked) => change("createTransaction", asked),
+      setCategory: (asked) => change("setCategory", asked),
+    };
+  };
+
+  /** Waits its turn, and opens the budget in a worker of its own. */
+  const openWith = async <T>(
+    spec: WorkerSpec,
+    over: (running: Running, release: () => void) => T,
+  ): Promise<T> => {
+    if (disposed) throw new ActualError("closed");
+    // Given up by the reader's close, or by this open's failure, each
+    // once the worker is gone.
+    const release = await turns.acquire();
+    let running: Running | undefined;
+    try {
+      if (disposed) throw new ActualError("closed");
+      running = start(spec);
+      await running.ready;
+      await call(running, "open");
+      if (disposed) throw new ActualError("closed");
+      return over(running, release);
+    } catch (thrown) {
+      // A worker whose open failed holds the person's credential:
+      // nothing else would end it.
+      if (running !== undefined) await finish(running);
+      release();
+      throw thrown;
+    }
+  };
+
+  return {
+    open: () => openWith(deps.spec, readerOver),
+    async openToEdit(): Promise<BudgetEditor> {
+      if (deps.writes !== true) throw new ActualError("writes-off");
+      return openWith({ ...deps.spec, writes: true }, (running, release) => ({
+        ...readerOver(running, release),
+        ...changesOver(running),
+      }));
     },
     dispose() {
       disposed = true;

@@ -35,6 +35,11 @@ export interface Principal {
    * secret; the other modes don't read it.
    */
   readonly oidcIdentity?: string;
+  /**
+   * Whether the tools that change this person's budget are offered to
+   * them (decision 0019). Off unless their entry turns it on.
+   */
+  readonly writes: boolean;
 }
 
 export interface PrincipalMap {
@@ -86,6 +91,7 @@ const ENTRY_FIELDS = new Set([
   "apiKeyFile",
   "encryptionPasswordFile",
   "oidcIdentity",
+  "writes",
 ]);
 
 /** One line of printable text, as a claim's value is; long enough for any subject. */
@@ -94,7 +100,7 @@ const IDENTITY = /^[^\p{C}\p{Zl}\p{Zp}]{1,512}$/u;
 /**
  * Reads the principals file's text:
  * `{ "principals": [ { "id", "serverUrl", "syncId", "apiKeyFile",
- * "encryptionPasswordFile"?, "oidcIdentity"? }, ... ] }`.
+ * "encryptionPasswordFile"?, "oidcIdentity"?, "writes"? }, ... ] }`.
  */
 export function principalsFromFile(
   text: string,
@@ -197,6 +203,13 @@ function principalFromEntry(
       `${where}: oidcIdentity must be text, as the token's claim has it, with no spaces around it.`,
     );
   }
+  const { writes = false } = entry;
+  if (typeof writes !== "boolean") {
+    // "false", as text, must not read as on.
+    throw new PrincipalMapError(
+      `${where}: writes must be true or false, without quotes.`,
+    );
+  }
   return {
     id,
     serverUrl,
@@ -206,6 +219,7 @@ function principalFromEntry(
       ? {}
       : { encryptionPassword: fileRef("encryptionPasswordFile") }),
     ...(identity === undefined ? {} : { oidcIdentity: identity }),
+    writes,
   };
 }
 

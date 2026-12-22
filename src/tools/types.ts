@@ -5,7 +5,7 @@
 // it into an MCP tool (src/transport/mcp-server.ts).
 
 import type * as z from "zod";
-import type { BudgetReader } from "../actual/index.js";
+import type { BudgetChanges, BudgetReader } from "../actual/index.js";
 
 /** What a tool may do with an open budget: read it. Closing is not its job. */
 export type BudgetView = Omit<BudgetReader, "close">;
@@ -18,6 +18,14 @@ export type BudgetView = Omit<BudgetReader, "close">;
  */
 export interface BudgetAccess {
   read<T>(use: (budget: BudgetView) => Promise<T>): Promise<T>;
+}
+
+/** What a tool that changes the budget may do with it: read it, and change it once. */
+export type BudgetEdit = BudgetView & BudgetChanges;
+
+/** As `BudgetAccess`, for one change; only the tools in changes.ts get it. */
+export interface EditAccess {
+  edit<T>(use: (budget: BudgetEdit) => Promise<T>): Promise<T>;
 }
 
 /** What every tool's `run` is given. */

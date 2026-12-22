@@ -22,6 +22,7 @@ const principal = (id: string, oidcIdentity?: string): Principal => ({
   serverUrl: "https://actual.example.test",
   syncId: `sync-${id}`,
   apiKey: { file: `/keys/${id}` },
+  writes: false,
   ...(oidcIdentity === undefined ? {} : { oidcIdentity }),
 });
 

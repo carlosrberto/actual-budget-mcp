@@ -13,16 +13,22 @@
 // adapter's own close, which removes the copy while the process lives
 // on, is never called here. A failed open ends the worker the same way,
 // once its error has left.
+//
+// A change is taken only by a worker started for one (its spec says so,
+// decision 0019). Any other opens the budget for reading, and refuses a
+// change.
 
 import { ActualError } from "../actual/errors.js";
 import type {
   ActualConnection,
+  BudgetEditor,
   BudgetReader,
-  BudgetSource,
+  EditableSource,
 } from "../actual/types.js";
 import type { SecretRef } from "./map.js";
 import {
   type FromWorker,
+  isChangeMethod,
   parseToWorker,
   type ToWorker,
   toWire,
@@ -36,7 +42,12 @@ export interface WorkerLoopDeps {
   finish(): void;
   /** A secret file's whole text; throws if it can't be read. */
   readFile(path: string): string;
-  makeSource(connection: ActualConnection, tempRoot: string): BudgetSource;
+  /** `writes`: whether it may open the budget for a change. */
+  makeSource(
+    connection: ActualConnection,
+    tempRoot: string,
+    writes: boolean,
+  ): EditableSource;
 }
 
 export interface WorkerLoop {
@@ -92,8 +103,9 @@ function connectionOf(
 }
 
 export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
-  let source: BudgetSource | undefined;
-  let reader: BudgetReader | undefined;
+  let source: EditableSource | undefined;
+  let writes = false;
+  let reader: BudgetReader | BudgetEditor | undefined;
   let queue: Promise<void> = Promise.resolve();
   let opened = false;
   let finished = false;
@@ -107,7 +119,7 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
       // library's state with whatever the first left under way.
       if (opened) throw new ActualError("already-open");
       opened = true;
-      reader = await source.open();
+      reader = await (writes ? source.openToEdit() : source.open());
       return null;
     }
     if (message.method === "close") {
@@ -116,9 +128,15 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
       return null;
     }
     if (reader === undefined) throw new ActualError("closed");
-    // parseToWorker checked the argument against this very read.
-    const read = reader[message.method] as (arg: unknown) => Promise<unknown>;
-    return read.call(reader, message.arg);
+    if (isChangeMethod(message.method) && !writes) {
+      throw new ActualError("writes-off");
+    }
+    // parseToWorker checked the argument against this very method, and a
+    // reader opened for a change has the changes too.
+    const run = (reader as BudgetEditor)[message.method] as (
+      arg: unknown,
+    ) => Promise<unknown>;
+    return run.call(reader, message.arg);
   };
 
   const handleOne = async (raw: unknown): Promise<void> => {
@@ -127,9 +145,11 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
     if (message.type === "init") {
       if (source !== undefined) return;
       try {
+        writes = message.spec.writes === true;
         source = deps.makeSource(
           connectionOf(message.spec, deps.readFile),
           message.spec.tempRoot,
+          writes,
         );
         deps.send({ type: "ready" });
       } catch (thrown) {

@@ -2,7 +2,8 @@
 // (decision 0018), and its hints are the ones its verb has.
 
 import { describe, expect, it } from "vitest";
-import { TOOLS } from "./index.js";
+import { silentLog } from "../log/index.js";
+import { toolsFor } from "./index.js";
 import type { Tool, ToolHints } from "./types.js";
 
 type VerbHints = Pick<ToolHints, "readOnlyHint" | "destructiveHint">;
@@ -39,7 +40,11 @@ function problems({ name, hints }: Pick<Tool, "name" | "hints">): string[] {
   ];
 }
 
-const ALL = TOOLS;
+/** Reads and changes alike. */
+const ALL = toolsFor({
+  budget: { edit: () => Promise.reject(new Error("not opened")) },
+  log: silentLog,
+});
 
 it.each(ALL.map((tool) => [tool.name, tool] as const))(
   "%s follows the rule",

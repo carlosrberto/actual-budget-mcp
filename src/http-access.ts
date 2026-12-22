@@ -4,8 +4,9 @@
 // per principal and kept, whose tools can reach that one source. So a
 // request refused here has started no worker and asked Actual nothing.
 
-import type { BudgetSource } from "./actual/types.js";
+import type { EditableSource } from "./actual/types.js";
 import type { Authenticator, RequestHeaders } from "./auth/types.js";
+import type { Principal } from "./principals/map.js";
 import type { PrincipalPool } from "./principals/pool.js";
 import type { Access, McpHttpHandler } from "./transport/http.js";
 
@@ -14,8 +15,8 @@ export interface AccessDeps {
   readonly pool: PrincipalPool;
   /** Makes a principal's handler, over their source only. */
   readonly makeHandler: (
-    principalId: string,
-    source: BudgetSource,
+    principal: Pick<Principal, "id" | "writes">,
+    source: EditableSource,
   ) => McpHttpHandler;
 }
 
@@ -30,10 +31,10 @@ export function createAccess(
     if (!answer.ok) {
       return { kind: "forbidden", code: `${answer.reason}-principal` };
     }
-    const { id } = answer.principal;
+    const { id, writes } = answer.principal;
     let handler = handlers.get(id);
     if (handler === undefined) {
-      handler = deps.makeHandler(id, answer.source);
+      handler = deps.makeHandler({ id, writes }, answer.source);
       handlers.set(id, handler);
     }
     return { kind: "allowed", handler };

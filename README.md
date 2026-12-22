@@ -14,9 +14,11 @@
 An [MCP](https://modelcontextprotocol.io) server for
 [Actual Budget](https://actualbudget.org) that several people can share:
 each person reaches only their own budgets, with their own Actual
-credentials, from the AI client they use. It only reads: ten
-[tools](#the-tools), none of which can change a budget. Each person's
-budget is read by a process of their own, which alone holds their key.
+credentials, from the AI client they use. It only reads, unless you
+[turn writes on](#letting-it-change-a-budget) for a person: then two more
+[tools](#the-tools) can add a transaction and change a category. Each
+person's budget is opened by a process of their own, which alone holds
+their key.
 
 ## Where to start
 
@@ -35,7 +37,7 @@ order, in [the plan](docs/plans/v1-server.md).
 
 ## The tools
 
-All of them only read. Amounts are written in the budget's currency,
+These only read. Amounts are written in the budget's currency,
 with Actual's sign: money out is negative. Each answer says what it left
 out, and why.
 
@@ -51,6 +53,13 @@ out, and why.
 | `list_categories` | Category groups and their categories. |
 | `list_budget_months` | The months the budget has, with each one's totals. |
 | `list_payees` | Payees, or those whose name contains some text. |
+
+With [writes on](#letting-it-change-a-budget), and only then:
+
+| tool | what it changes |
+| --- | --- |
+| `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. Not a transfer, nor a split. |
+| `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
 
 A transfer between your accounts is not spending, except one with a
 category into an off-budget account. Money in with no category is not
@@ -111,7 +120,8 @@ own.
 | `ACTUAL_API_KEY` | one person | Your Actual API key, made while signed in as you (Settings, General, Security, API keys). A secret. |
 | `ACTUAL_SYNC_ID` | one person | The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID. |
 | `ACTUAL_ENCRYPTION_PASSWORD` | no | Only for a budget with end-to-end encryption: its encryption password. Leave it out otherwise; set but empty is refused. A secret. |
-| `ACTUAL_PRINCIPALS_FILE` | principals file | Instead of the four above: the path of a principals file, which lists several people and where each one's secrets are (see "Several people"). Not with any of the four. |
+| `ACTUAL_WRITES` | no | `true` offers the tools that change your budget too; off by default (`false`). With a principals file, each person's entry says it instead. |
+| `ACTUAL_PRINCIPALS_FILE` | principals file | Instead of the five above: the path of a principals file, which lists several people and where each one's secrets are (see "Several people"). Not with any of the five. |
 | `ACTUAL_PRINCIPAL` | principals file | With ACTUAL_PRINCIPALS_FILE, over stdio: the id of the person this server is for. Not over HTTP, where the request says who is asking. |
 | `ACTUAL_START_TIMEOUT_SECONDS` | no | Over stdio: how many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
 | `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |
@@ -134,9 +144,36 @@ password opens every budget on the server, not one person's. Other
 tool, are not read: the server warns about them by name in its log, and
 removes them from its environment.
 
+## Letting it change a budget
+
+Off by default, and per person. Turn it on for yourself with
+`ACTUAL_WRITES=true`, or for a person of a principals file with
+`"writes": true` in their entry, then restart the server. Your client may
+need to read the tools again. To turn it off, take the setting out and
+restart.
+
+- **For anyone else the tools aren't there,** and a call to one is
+  refused.
+- **Your AI client should ask you before each change.** The tools say
+  that they write; whether the client asks is its setting, so don't choose
+  "always allow" for them. A model can be misled, by a note in your budget
+  too.
+- **Each call changes one thing,** and answers only once Actual has it.
+  When it can't tell, it says `write-unconfirmed`: asking for the same
+  again never adds a second one.
+- **There is no undo.** A category goes back by asking for the one before,
+  which the answer names. A transaction added by mistake is deleted in
+  Actual.
+- **Your rules in Actual aren't run** on what it adds: it saves what was
+  asked.
+
+Try it first on a budget you can afford to get wrong. Why it is built
+this way:
+[decision 0019](docs/decisions/0019-writes-are-off-and-one-at-a-time.md).
+
 ## Several people: a principals file
 
-Instead of the four connection variables, the server can take a
+Instead of the one person's variables, the server can take a
 **principals file**: a list of people, each with their own Actual
 server, budget and key. Over HTTP it serves all of them (see
 [`tokens`](docs/auth/tokens.md) and [`oidc`](docs/auth/oidc.md)); over [stdio](docs/auth/stdio.md), one:
@@ -176,18 +213,21 @@ budget reads them.
 - `oidcIdentity` (only for the [`oidc`](docs/auth/oidc.md) mode): who the
   person is at the provider they sign in at. The other modes don't read
   it.
+- `writes` (`true` or `false`, without quotes; `false` if left out):
+  whether this person may [change their
+  budget](#letting-it-change-a-budget) through the server.
 - Any other field is refused, a key written into the file included: so
   is an empty list, or two entries with one id. A refusal names the
   entry and the field, never a value.
 
 Over stdio, set `ACTUAL_PRINCIPALS_FILE` to the file's path and
 `ACTUAL_PRINCIPAL` to an id, and none of `ACTUAL_SERVER_URL`,
-`ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and `ACTUAL_ENCRYPTION_PASSWORD`:
-the server refuses to start with both forms.
+`ACTUAL_API_KEY`, `ACTUAL_SYNC_ID`, `ACTUAL_ENCRYPTION_PASSWORD` and
+`ACTUAL_WRITES`: the server refuses to start with both forms.
 
 **How it runs** (drawn in [How it works](docs/how-it-works.md)).
 Whichever form, the server never loads Actual's
-library itself. For each read it starts a separate process for the
+library itself. For each read, or change, it starts a separate process for the
 person, which reads the key, downloads the budget, answers and ends,
 removing its copy of the budget as it goes: over stdio, the first one at
 the check the server makes as it starts, then one per question. A person's

@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { BudgetReader, BudgetSource } from "../actual/index.js";
-import { fakeReader } from "../testing/fake-reader.js";
-import { budgetAccess } from "./budget-access.js";
+import { fakeEditor, fakeReader } from "../testing/fake-reader.js";
+import { budgetAccess, editAccess } from "./budget-access.js";
 
 function fakeSource() {
   const events: string[] = [];
@@ -71,5 +71,29 @@ describe("budgetAccess", () => {
     const access = budgetAccess(source);
     await expect(access.read(async () => "x")).rejects.toThrow("open failed");
     await expect(access.read(async () => "y")).resolves.toBe("y");
+  });
+});
+
+describe("editAccess", () => {
+  it("lends the reads and the changes, not close, and closes whatever happens", async () => {
+    let closed = 0;
+    const editor = fakeEditor({
+      close: async () => {
+        closed += 1;
+      },
+    });
+    const access = editAccess({
+      open: () => Promise.reject(new Error("opened for reading")),
+      openToEdit: async () => editor,
+      dispose: () => undefined,
+    });
+    const { close: _, ...lent } = editor;
+    expect(
+      await access.edit(async (budget) => Object.keys(budget).sort()),
+    ).toEqual(Object.keys(lent).sort());
+    await expect(
+      access.edit(() => Promise.reject(new Error("failed"))),
+    ).rejects.toThrow("failed");
+    expect(closed).toBe(2);
   });
 });

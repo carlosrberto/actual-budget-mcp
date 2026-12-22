@@ -7,9 +7,10 @@ import { ActualError } from "../actual/errors.js";
 import type {
   ActualConnection,
   BudgetReader,
-  BudgetSource,
+  EditableSource,
 } from "../actual/types.js";
-import { fakeReader } from "../testing/fake-reader.js";
+import { fakeEditor, fakeReader } from "../testing/fake-reader.js";
+import { row } from "../testing/rows.js";
 import type { FromWorker, WorkerSpec } from "./protocol.js";
 import { createWorkerLoop } from "./worker-loop.js";
 
@@ -44,6 +45,7 @@ function setup(
   files: Record<string, string> = {},
   options: { openFails?: boolean } = {},
 ) {
+  const mayWrite: boolean[] = [];
   const sent: FromWorker[] = [];
   const events: string[] = [];
   const made: { connection: ActualConnection; tempRoot: string }[] = [];
@@ -60,13 +62,23 @@ function setup(
       if (text === undefined) throw new Error(`ENOENT: ${path}`);
       return text;
     },
-    makeSource: (connection, tempRoot): BudgetSource => {
+    makeSource: (connection, tempRoot, writes): EditableSource => {
       made.push({ connection, tempRoot });
+      mayWrite.push(writes);
       return {
         open: async () => {
           events.push("open");
           if (options.openFails) throw new ActualError("auth-failed");
           return readerLogging(events);
+        },
+        openToEdit: async () => {
+          events.push("open to edit");
+          return fakeEditor({
+            setCategory: async ({ transactionId }) => {
+              events.push(`set the category of ${transactionId}`);
+              return { transaction: row({ id: transactionId }), changed: true };
+            },
+          });
         },
         dispose: () => {
           disposed += 1;
@@ -74,7 +86,7 @@ function setup(
       };
     },
   });
-  return { loop, sent, events, made, disposed: () => disposed };
+  return { loop, sent, events, made, mayWrite, disposed: () => disposed };
 }
 
 const SPEC: WorkerSpec = {
@@ -283,5 +295,49 @@ describe("calls", () => {
     const { loop, disposed } = await ready();
     loop.dispose();
     expect(disposed()).toBe(1);
+  });
+});
+
+describe("a change", () => {
+  const CHANGE = {
+    type: "call",
+    method: "setCategory",
+    arg: { transactionId: "t", from: null, to: "c" },
+  };
+  const spec = {
+    ...SPEC,
+    apiKey: { value: KEY },
+    encryptionPassword: undefined,
+  };
+
+  it("is made by a worker started for one, which opens the budget for it", async () => {
+    const { loop, sent, events, mayWrite } = setup();
+    await loop.handle({ type: "init", spec: { ...spec, writes: true } });
+    await loop.handle({ type: "call", id: 1, method: "open" });
+    await loop.handle({ ...CHANGE, id: 2 });
+    expect(mayWrite).toEqual([true]);
+    expect(events.filter((e) => !e.startsWith("sent"))).toEqual([
+      "open to edit",
+      "set the category of t",
+    ]);
+    expect(sent[2]).toMatchObject({
+      type: "result",
+      id: 2,
+      value: { changed: true },
+    });
+  });
+
+  it("is refused by any other, which only opens for reading", async () => {
+    const { loop, sent, events, mayWrite } = setup();
+    await loop.handle({ type: "init", spec });
+    await loop.handle({ type: "call", id: 1, method: "open" });
+    await loop.handle({ ...CHANGE, id: 2 });
+    expect(mayWrite).toEqual([false]);
+    expect(events.filter((e) => !e.startsWith("sent"))).toEqual(["open"]);
+    expect(sent[2]).toEqual({
+      type: "error",
+      id: 2,
+      error: { code: "writes-off" },
+    });
   });
 });

@@ -56,13 +56,13 @@ afterEach(async () => {
   close = undefined;
 });
 
-async function connect() {
+async function connect(tools = TOOLS) {
   const logged: LogEntry[] = [];
   let tick = 0;
   const server = createMcpServer({
     name: "test",
     version: "0.0.0",
-    tools: TOOLS,
+    tools,
     context: {
       budget: { read: async () => undefined as never },
       today: () => "2026-12-21",
@@ -80,6 +80,25 @@ async function connect() {
   };
   return { client, logged };
 }
+
+describe("the instructions", () => {
+  const writer: Tool = {
+    ...fake("writer", async () => ({ value: 0 })),
+    hints: { ...HINTS, readOnlyHint: false },
+  };
+
+  it("say that nothing changes the budget only when no tool does", async () => {
+    const { client } = await connect();
+    expect(client.getInstructions()).toContain("read-only: nothing here");
+  });
+
+  it("say when to change it, once a tool can", async () => {
+    const { client } = await connect([...TOOLS, writer]);
+    const told = client.getInstructions();
+    expect(told).not.toContain("read-only");
+    expect(told).toContain("Make a change only when the person asks");
+  });
+});
 
 describe("tools/list", () => {
   it("doesn't promise to announce changes: it never does", async () => {

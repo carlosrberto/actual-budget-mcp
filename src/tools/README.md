@@ -1,6 +1,7 @@
 # tools
 
-The MCP tools, read-only. A tool is a module with a `ToolSpec`
+The MCP tools: those that read, and, for a person whose writes are on,
+those that change the budget. A tool is a module with a `ToolSpec`
 (`types.ts`): its name, description, Zod input and output schemas, its
 hints, and `run`, which reads the budget through `BudgetAccess` and
 returns plain data. It knows nothing about MCP, auth or people.
@@ -8,6 +9,12 @@ returns plain data. It knows nothing about MCP, auth or people.
 - A new tool is a new module built with `defineTool`, added to `TOOLS`
   in `index.ts`: nothing else changes. Its name follows
   [the rule](../../docs/tool-names.md), which a test holds it to.
+- A tool that changes the budget is built with `defineChange`
+  (`define-change.ts`) and added to `CHANGE_TOOLS`. It alone gets an
+  `EditAccess`; `toolsFor` leaves it out for a person without writes. Each
+  change it makes is a `write` line in the log. It reads what it needs
+  before the change, and nothing after: a read that failed then would
+  look like a change that did.
 - Input is `z.strictObject`: an unknown argument is an error, never
   ignored.
 - What a tool throws becomes a `ToolFailure` (`define-tool.ts`): an

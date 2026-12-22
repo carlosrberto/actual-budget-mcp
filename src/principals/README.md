@@ -12,7 +12,8 @@ Knows nothing of MCP or auth; never loads Actual's library.
   when anything is wrong (empty, malformed, an unknown field, two
   entries with one id), naming the entry and field, never a value.
   `resolvePrincipal` refuses an id that matches no one or more than
-  one, whatever built the map.
+  one, whatever built the map. `writes` says whether the person's budget
+  may be changed, off unless their entry says so.
 - `pool.ts`: one source per principal, made on first use and kept;
   refusals come before anything is made. `stop` ends them all.
 - `worker-source.ts`: one person's `BudgetSource` over workers, so
@@ -23,11 +24,16 @@ Knows nothing of MCP or auth; never loads Actual's library.
   doesn't start or answer in time; sweeps dead workers' copies after
   every exit, before failing what waited on it. The IPC channel holds
   the main process open only while a worker starts, answers or ends.
+  `openToEdit` is the same for a change
+  ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)):
+  refused before any worker when writes are off, and its worker is the
+  only one told `writes`. A change cut short is `write-unconfirmed`.
 - `turns.ts`: one person's line of reads, plain logic over timers:
   one holds the turn; only the head of the line is timed, against that
   holder (`timeout`); a full line refuses at once (`busy`).
 - `protocol.ts`: the IPC messages, checked on arrival on both sides.
-  An error crosses as `ActualError`'s parts, never as text.
+  An error crosses as `ActualError`'s parts, never as text. A new read is
+  a line in `READ_ARGS`, a new change one in `CHANGE_ARGS`.
 - `worker-loop.ts`: what a worker does with its messages, over what it
   is given (send, finish, read a file, make the source): one open,
   then, on close, the answer and `finish`. Tested with fakes.

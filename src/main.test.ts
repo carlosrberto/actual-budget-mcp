@@ -3,6 +3,7 @@
 // principal that matches no one) logs why, without a value, and makes no
 // worker; a failed startup check logs why and serves nothing.
 
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import {
   type ConfigFiles,
@@ -23,14 +24,18 @@ import {
 import type { PrincipalPool } from "./principals/pool.js";
 import type { WorkerSource } from "./principals/worker-source.js";
 import { type CheckFailure, FILE_HINTS, HINTS } from "./startup-check.js";
+import { CHANGE_TOOLS, TOOLS } from "./tools/index.js";
 import type { HttpDeps } from "./transport/http.js";
+import type { createMcpServer } from "./transport/mcp-server.js";
 
 const KEY = `actual_${"C".repeat(43)}`;
 
+const notOpened = async () => {
+  throw new Error("not opened in these tests");
+};
 const source: WorkerSource = {
-  open: async () => {
-    throw new Error("not opened in these tests");
-  },
+  open: notOpened,
+  openToEdit: notOpened,
   dispose: () => undefined,
   stop: async () => undefined,
 };
@@ -124,7 +129,7 @@ describe("configure", () => {
     const env: Record<string, string | undefined> = { ...FULL };
     const { given, logged, made, config } = configureDeps(env);
     expect(configure(given)).toMatchObject({
-      source,
+      served: { source, writes: false },
       principalId: ONE_PERSON_ID,
       checkTimeoutMs: 12_000,
       hints: HINTS,
@@ -160,7 +165,7 @@ describe("configure", () => {
       ACTUAL_PASSWORD: "invented-server-password",
     };
     const { given, logged } = configureDeps(env);
-    expect(configureStdio(given).source).toBe(source);
+    expect(configureStdio(given).served.source).toBe(source);
     expect(logged).toEqual([
       expect.objectContaining({
         level: "warn",
@@ -256,7 +261,7 @@ describe("configure's startup check limit", () => {
 describe("launch", () => {
   it("checks the budget first, then serves and logs the start", async () => {
     const { given, logged, served, checked } = launchDeps(null);
-    expect(await launch(source, given)).not.toBeNull();
+    expect(await launch({ source, writes: false }, given)).not.toBeNull();
     expect(checked()).toBe(1);
     expect(served()).toBe(1);
     expect(logged).toEqual([
@@ -270,7 +275,7 @@ describe("launch", () => {
       message: "Actual refused the credential. Check ACTUAL_API_KEY.",
     };
     const { given, logged, served } = launchDeps(failure);
-    expect(await launch(source, given)).toBeNull();
+    expect(await launch({ source, writes: false }, given)).toBeNull();
     expect(served()).toBe(0);
     expect(logged).toEqual([
       {
@@ -282,6 +287,43 @@ describe("launch", () => {
         message: failure.message,
       },
     ]);
+  });
+});
+
+describe("the tools served", () => {
+  /** The names of the tools the server made has registered. */
+  async function toolsWith(writes: boolean): Promise<string[]> {
+    const { given } = launchDeps(null);
+    let made: ReturnType<typeof createMcpServer> | undefined;
+    await launch(
+      { source, writes },
+      {
+        ...given,
+        serve: (factory) => {
+          made = factory() as ReturnType<typeof createMcpServer>;
+          return { close: async () => undefined };
+        },
+      },
+    );
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await made?.connect(serverSide);
+    const client = new Client({ name: "test-client", version: "0.0.0" });
+    await client.connect(clientSide);
+    const { tools } = await client.listTools();
+    await client.close();
+    return tools.map(({ name }) => name);
+  }
+
+  const reads = TOOLS.map(({ name }) => name);
+
+  it("only read, for someone whose writes are off", async () => {
+    expect(await toolsWith(false)).toEqual(reads);
+  });
+
+  it("change the budget too, for someone whose writes are on", async () => {
+    const names = await toolsWith(true);
+    expect(names).toHaveLength(TOOLS.length + CHANGE_TOOLS.length);
+    expect(names).toEqual(expect.arrayContaining(reads));
   });
 });
 

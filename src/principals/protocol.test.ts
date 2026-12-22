@@ -125,6 +125,72 @@ describe("parseToWorker", () => {
   });
 });
 
+describe("parseToWorker, for a change", () => {
+  const NEW = {
+    id: "t",
+    accountId: "a",
+    date: "2026-12-01",
+    amount: -1250,
+    payee: null,
+    categoryId: null,
+    notes: null,
+    cleared: false,
+  };
+  const call = (method: string, arg: unknown) => ({
+    type: "call",
+    id: 1,
+    method,
+    arg,
+  });
+
+  it("takes a spec that says it may write, and only as true", () => {
+    const spec = { ...SPEC, writes: true };
+    expect(parseToWorker({ type: "init", spec })).toEqual({
+      type: "init",
+      spec,
+    });
+    for (const writes of [false, "true", 1, null]) {
+      expect(
+        parseToWorker({ type: "init", spec: { ...SPEC, writes } }),
+      ).toBeNull();
+    }
+  });
+
+  it.each([null, { id: "p" }, { newName: "Corner Market" }])(
+    "takes a new transaction with the payee %j, and no field it doesn't know",
+    (payee) => {
+      const arg = { ...NEW, payee };
+      expect(
+        parseToWorker(call("createTransaction", { ...arg, reconciled: true })),
+      ).toEqual(call("createTransaction", arg));
+    },
+  );
+
+  it("takes a category change", () => {
+    const arg = { transactionId: "t", from: null, to: "c" };
+    expect(parseToWorker(call("setCategory", arg))).toEqual(
+      call("setCategory", arg),
+    );
+  });
+
+  it.each([
+    ["nothing", "createTransaction", undefined],
+    ["an amount as text", "createTransaction", { ...NEW, amount: "12" }],
+    [
+      "no category said",
+      "createTransaction",
+      { ...NEW, categoryId: undefined },
+    ],
+    ["a payee of no kind", "createTransaction", { ...NEW, payee: {} }],
+    ["cleared as text", "createTransaction", { ...NEW, cleared: "false" }],
+    ["no transaction", "setCategory", { from: null, to: null }],
+    ["no `from`", "setCategory", { transactionId: "t", to: "c" }],
+    ["no `to`", "setCategory", { transactionId: "t", from: "c" }],
+  ])("drops one with %s", (_, method, arg) => {
+    expect(parseToWorker(call(method, arg))).toBeNull();
+  });
+});
+
 describe("parseFromWorker", () => {
   it("takes each kind of answer", () => {
     expect(parseFromWorker({ type: "ready" })).toEqual({ type: "ready" });

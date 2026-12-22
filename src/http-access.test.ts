@@ -13,6 +13,7 @@ const principal = (id: string): Principal => ({
   serverUrl: "https://actual.example.test",
   syncId: `sync-${id}`,
   apiKey: { file: `/secrets/${id}` },
+  writes: id === "user-b",
 });
 
 function setup(
@@ -24,6 +25,7 @@ function setup(
   const pool = createPrincipalPool({ principals: ids.map(principal) }, (p) => {
     const source: WorkerSource = {
       open: () => Promise.reject(new Error("not opened here")),
+      openToEdit: () => Promise.reject(new Error("not opened here")),
       dispose: () => undefined,
       stop: async () => undefined,
     };
@@ -36,8 +38,9 @@ function setup(
         typeof answer === "function" ? answer(headers) : answer,
     },
     pool,
-    makeHandler: (id, source) => {
-      handlers.push(`${id} over ${sources.get(source as WorkerSource)}`);
+    makeHandler: ({ id, writes }, source) => {
+      const own = `${id} over ${sources.get(source as WorkerSource)}`;
+      handlers.push(writes ? `${own}, with writes` : own);
       return { handle: async () => undefined, close: async () => undefined };
     },
   });
@@ -53,7 +56,7 @@ describe("access over HTTP", () => {
     const first = await access({});
     expect(first.kind).toBe("allowed");
     expect(await access({})).toEqual(first);
-    expect(handlers).toEqual(["user-b over user-b"]);
+    expect(handlers).toEqual(["user-b over user-b, with writes"]);
   });
 
   it("never gives one person the handler made for another", async () => {
@@ -67,7 +70,11 @@ describe("access over HTTP", () => {
       if (answer.kind !== "allowed") throw new Error("refused");
       asked.push(answer.handler);
     }
-    expect(handlers).toEqual(["user-a over user-a", "user-b over user-b"]);
+    // And whether they may write is their own setting too.
+    expect(handlers).toEqual([
+      "user-a over user-a",
+      "user-b over user-b, with writes",
+    ]);
     expect(asked[1]).not.toBe(asked[0]);
     expect(asked[2]).toBe(asked[0]);
   });

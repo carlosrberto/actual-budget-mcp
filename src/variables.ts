@@ -9,6 +9,7 @@ export const ENV = {
   apiKey: "ACTUAL_API_KEY",
   syncId: "ACTUAL_SYNC_ID",
   encryptionPassword: "ACTUAL_ENCRYPTION_PASSWORD",
+  writes: "ACTUAL_WRITES",
   principalsFile: "ACTUAL_PRINCIPALS_FILE",
   principal: "ACTUAL_PRINCIPAL",
   startTimeout: "ACTUAL_START_TIMEOUT_SECONDS",

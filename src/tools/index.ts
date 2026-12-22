@@ -1,7 +1,10 @@
-// The tools the server offers: the one place a new tool is added. Each
+// The tools the server offers: the one place a new tool is added, to
+// TOOLS if it reads and to CHANGE_TOOLS if it changes the budget. Each
 // is its own module, built with defineTool, and knows nothing of its
 // neighbours, MCP or auth.
 
+import { createTransaction } from "./create-transaction.js";
+import type { ChangeDeps, ChangeTool } from "./define-change.js";
 import { getBudgetMonth } from "./get-budget-month.js";
 import { getCategoryTrend } from "./get-category-trend.js";
 import { getNetWorth } from "./get-net-worth.js";
@@ -13,6 +16,7 @@ import { listPayees } from "./list-payees.js";
 import { listSchedules } from "./list-schedules.js";
 import { searchTransactions } from "./search-transactions.js";
 import type { Tool } from "./types.js";
+import { updateTransactionCategory } from "./update-transaction-category.js";
 
 export const TOOLS: readonly Tool[] = [
   listAccounts,
@@ -27,7 +31,22 @@ export const TOOLS: readonly Tool[] = [
   listPayees,
 ];
 
-export { budgetAccess } from "./budget-access.js";
+/** The tools that change the budget: only for a person whose writes are on. */
+export const CHANGE_TOOLS: readonly ChangeTool[] = [
+  createTransaction,
+  updateTransactionCategory,
+];
+
+/**
+ * One person's tools. `changes` is what the tools that change the budget
+ * need, null when this person's writes are off: then there are none.
+ */
+export function toolsFor(changes: ChangeDeps | null): readonly Tool[] {
+  if (changes === null) return TOOLS;
+  return [...TOOLS, ...CHANGE_TOOLS.map((tool) => tool(changes))];
+}
+
+export { budgetAccess, editAccess } from "./budget-access.js";
 export type {
   BudgetAccess,
   BudgetView,

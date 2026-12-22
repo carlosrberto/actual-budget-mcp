@@ -2,11 +2,16 @@
 // itself, so a new tool is held to them without editing this file.
 
 import { describe, expect, it } from "vitest";
-import { TOOLS } from "./index.js";
+import { silentLog } from "../log/index.js";
+import { CHANGE_TOOLS, TOOLS, toolsFor } from "./index.js";
+
+const unopened = { edit: () => Promise.reject(new Error("not opened")) };
+const WITH_CHANGES = toolsFor({ budget: unopened, log: silentLog });
+const CHANGES = WITH_CHANGES.slice(TOOLS.length);
 
 describe("the tool registry", () => {
   it("has tools with unique names", () => {
-    const names = TOOLS.map((tool) => tool.name);
+    const names = WITH_CHANGES.map((tool) => tool.name);
     expect(new Set(names).size).toBe(names.length);
   });
 
@@ -22,6 +27,31 @@ describe("the tool registry", () => {
       expect(tool.title).not.toBe("");
       expect(tool.description.length).toBeGreaterThan(40);
       expect(tool.input.safeParse({ notAnArgument: true }).success).toBe(false);
+    },
+  );
+
+  it("offers the tools that change the budget only where changes are possible", () => {
+    expect(toolsFor(null)).toBe(TOOLS);
+    expect(WITH_CHANGES.slice(0, TOOLS.length)).toEqual(TOOLS);
+    expect(CHANGES).toHaveLength(CHANGE_TOOLS.length);
+  });
+
+  it.each(CHANGES.map((tool) => [tool.name, tool] as const))(
+    "%s says that it writes, and refuses unknown arguments",
+    (_, tool) => {
+      expect(tool.hints).toEqual({
+        readOnlyHint: false,
+        destructiveHint: expect.any(Boolean),
+        // A client may repeat a call whose answer was lost.
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+      expect(tool.title).not.toBe("");
+      expect(tool.description).toMatch(/Only when the person asks/);
+      const refused = tool.input.safeParse({ notAnArgument: true });
+      expect(refused.error?.issues.map(({ code }) => code)).toContain(
+        "unrecognized_keys",
+      );
     },
   );
 });
