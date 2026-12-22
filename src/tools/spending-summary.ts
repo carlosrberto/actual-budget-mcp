@@ -1,0 +1,246 @@
+// spending_summary: how much was spent in a period, and on what. What
+// counts as spending is spending.ts's; the rest of the period's rows are
+// said in `leftOut`, with their amounts, so nothing disappears silently.
+
+import * as z from "zod";
+import type {
+  Account,
+  BudgetFormat,
+  CategoryGroup,
+  Payee,
+  Transaction,
+} from "../actual/index.js";
+import { defineTool, READS_ONLY } from "./define-tool.js";
+import { leftOutOf, leftOutSchema } from "./left-out.js";
+import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
+import { namer } from "./named.js";
+import { type DayRange, daySchema, monthlyRange } from "./periods.js";
+import { type Flow, flowIn, sumOf } from "./spending.js";
+
+const GROUPINGS = ["category", "category_group", "payee", "account"] as const;
+type Grouping = (typeof GROUPINGS)[number];
+
+const input = z.strictObject({
+  start: daySchema
+    .optional()
+    .describe(
+      "First day, YYYY-MM-DD, included. Default: the first day of the end's month.",
+    ),
+  end: daySchema
+    .optional()
+    .describe(
+      "Last day, YYYY-MM-DD, included. Default: the last day of the current month.",
+    ),
+  groupBy: z
+    .enum(GROUPINGS)
+    .default("category")
+    .describe("What to break the total down by."),
+  limit: z
+    .int()
+    .min(1)
+    .max(500)
+    .default(100)
+    .describe("How many lines to list at most; the total covers all."),
+});
+
+const output = z.strictObject({
+  currency: currencySchema,
+  start: z.string(),
+  end: z.string(),
+  groupBy: z.enum(GROUPINGS),
+  total: moneySchema.describe(
+    "All the spending in the period. Negative is money spent, as in Actual; refunds are taken off.",
+  ),
+  lines: z
+    .array(
+      z.strictObject({
+        id: z
+          .string()
+          .nullable()
+          .describe("Null for the spending that has none (uncategorized)."),
+        name: z.string().nullable(),
+        group: z
+          .string()
+          .optional()
+          .describe("A category's group, when broken down by category."),
+        hidden: z
+          .literal(true)
+          .optional()
+          .describe("Only on a category or group hidden in Actual."),
+        amount: moneySchema.describe(
+          "Negative is money spent. Positive: more came back than was spent.",
+        ),
+        count: z
+          .int()
+          .describe("How many transactions, a split's parts each as one."),
+      }),
+    )
+    .describe("Most spent first. They add up to `total`, but for `leftOut`."),
+  leftOut: leftOutSchema,
+});
+
+export type SpendingSummaryOutput = z.infer<typeof output>;
+
+/** What the adapter read, for one summary. */
+export interface SummarizedBudget {
+  readonly accounts: readonly Account[];
+  readonly groups: readonly CategoryGroup[];
+  readonly payees: readonly Payee[];
+  readonly format: BudgetFormat;
+  readonly rows: readonly Transaction[];
+}
+
+interface Label {
+  readonly id: string | null;
+  readonly name: string | null;
+  readonly group?: string;
+  readonly hidden?: true;
+}
+
+const NONE: Label = { id: null, name: null };
+
+/** How each row is labelled, per grouping. */
+function labeller(
+  groupBy: Grouping,
+  { accounts, groups, payees }: SummarizedBudget,
+): (row: Transaction) => Label {
+  switch (groupBy) {
+    case "account": {
+      const accountOf = namer(accounts);
+      return (row) => accountOf(row.accountId) ?? NONE;
+    }
+    case "payee": {
+      const payeeOf = namer(payees);
+      return (row) => payeeOf(row.payeeId) ?? NONE;
+    }
+    default: {
+      const labels = new Map<string | null, Label>();
+      for (const group of groups) {
+        for (const category of group.categories) {
+          const byGroup = groupBy === "category_group";
+          const hidden = group.hidden || (!byGroup && category.hidden);
+          labels.set(category.id, {
+            ...(byGroup
+              ? { id: group.id, name: group.name }
+              : { id: category.id, name: category.name, group: group.name }),
+            ...(hidden ? { hidden: true as const } : {}),
+          });
+        }
+      }
+      return (row) => labels.get(row.categoryId) ?? NONE;
+    }
+  }
+}
+
+const NOT_SPENDING: readonly (readonly [
+  Exclude<Flow, "spending">,
+  string,
+  string,
+])[] = [
+  ["income", "income", "Money in an income category is not spending."],
+  [
+    "transfer",
+    "transfers between the person's own accounts",
+    "Moving money between on-budget accounts is not spending.",
+  ],
+  [
+    "uncategorized-transfer",
+    "uncategorized transfers with off-budget accounts",
+    "A transfer to an off-budget account is spending only once it has a category in Actual.",
+  ],
+  [
+    "starting-balance",
+    "starting balances",
+    "What an account started with is not spending.",
+  ],
+  [
+    "off-budget",
+    "transactions in off-budget accounts",
+    "Off-budget (tracking) accounts are outside the budget, so what happens in them is not spending.",
+  ],
+];
+
+/** The answer, from what the adapter read. */
+export function describeSpending(
+  budget: SummarizedBudget,
+  range: DayRange,
+  { groupBy, limit }: { readonly groupBy: Grouping; readonly limit: number },
+): SpendingSummaryOutput {
+  const { accounts, groups, format, rows } = budget;
+  const flowOf = flowIn(accounts, groups);
+  const byFlow = Map.groupBy(rows, flowOf);
+  const spending = byFlow.get("spending") ?? [];
+  const labelOf = labeller(groupBy, budget);
+
+  const lines = [...Map.groupBy(spending, (row) => labelOf(row).id).values()]
+    .map((members) => ({
+      // Every group has a first row: that is what made it.
+      ...labelOf(members[0] as Transaction),
+      cents: sumOf(members),
+      count: members.length,
+    }))
+    .sort(
+      (a, b) =>
+        a.cents - b.cents ||
+        (a.name ?? "").localeCompare(b.name ?? "", "en-US"),
+    );
+  const unlisted = lines.slice(limit);
+
+  return {
+    currency: currencyOf(format),
+    ...range,
+    groupBy,
+    total: money(sumOf(spending), format),
+    lines: lines.slice(0, limit).map(({ cents, count, ...label }) => ({
+      ...label,
+      amount: money(cents, format),
+      count,
+    })),
+    leftOut: leftOutOf([
+      {
+        what: "lines past the limit",
+        count: unlisted.length,
+        amount: money(
+          unlisted.reduce((sum, line) => sum + line.cents, 0),
+          format,
+        ),
+        why: "Not listed, but in the total. Raise `limit` to list them.",
+      },
+      ...NOT_SPENDING.map(([flow, what, why]) => {
+        const left = byFlow.get(flow) ?? [];
+        return {
+          what,
+          count: left.length,
+          amount: money(sumOf(left), format),
+          why,
+        };
+      }),
+    ]),
+  };
+}
+
+export const spendingSummary = defineTool({
+  name: "spending_summary",
+  title: "Summarize spending",
+  description:
+    "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first. The current month unless given days. Splits count by their parts and refunds are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",
+  input,
+  output,
+  hints: READS_ONLY,
+  run: (asked, { budget, today }) => {
+    const range = monthlyRange(asked, today());
+    return budget.read(async (reader) =>
+      describeSpending(
+        {
+          accounts: await reader.accounts(),
+          groups: await reader.categoryGroups(),
+          payees: await reader.payees(),
+          format: await reader.format(),
+          rows: await reader.transactions(range),
+        },
+        range,
+        asked,
+      ),
+    );
+  },
+});
