@@ -204,10 +204,10 @@ describe("serverConfigFromEnv", () => {
   const PRINCIPALS = JSON.stringify({
     principals: [
       {
-        id: "ana",
+        id: "user-a",
         serverUrl: "https://actual.example.test",
-        syncId: "sync-ana",
-        apiKeyFile: "keys/ana",
+        syncId: "sync-user-a",
+        apiKeyFile: "keys/user-a",
       },
     ],
   });
@@ -227,7 +227,7 @@ describe("serverConfigFromEnv", () => {
   };
   const FILE_ENV = {
     [ENV.principalsFile]: "/etc/mcp/principals.json",
-    [ENV.principal]: "ana",
+    [ENV.principal]: "user-a",
   };
 
   function refusalOf(
@@ -271,9 +271,9 @@ describe("serverConfigFromEnv", () => {
     const config = serverConfigFromEnv(FILE_ENV, files);
     expect(read.at(-1)).toBe("/etc/mcp/principals.json");
     expect(config.form).toBe("principals file");
-    expect(config).toMatchObject({ transport: "stdio", principalId: "ana" });
+    expect(config).toMatchObject({ transport: "stdio", principalId: "user-a" });
     expect(config.map.principals[0]?.apiKey).toEqual({
-      file: "/etc/mcp/keys/ana",
+      file: "/etc/mcp/keys/user-a",
     });
   });
 
@@ -289,7 +289,7 @@ describe("serverConfigFromEnv", () => {
   );
 
   it("refuses ACTUAL_PRINCIPAL without the file", () => {
-    expect(refusalOf({ ...FULL, [ENV.principal]: "ana" }).message).toMatch(
+    expect(refusalOf({ ...FULL, [ENV.principal]: "user-a" }).message).toMatch(
       new RegExp(`^${ENV.principal} is set without ${ENV.principalsFile}`),
     );
   });
@@ -338,7 +338,7 @@ describe("serverConfigFromEnv", () => {
 
 describe("serverConfigFromEnv over HTTP", () => {
   const PRINCIPALS = JSON.stringify({
-    principals: ["ana", "ben"].map((id) => ({
+    principals: ["user-a", "user-b"].map((id) => ({
       id,
       serverUrl: "https://actual.example.test",
       syncId: `sync-${id}`,
@@ -355,7 +355,7 @@ describe("serverConfigFromEnv over HTTP", () => {
     readText: (path) => (path === "/etc/mcp/tokens.json" ? tokens : PRINCIPALS),
     isFile: () => true,
   });
-  const TOKENS = JSON.stringify({ tokens: [token("ana", "a")] });
+  const TOKENS = JSON.stringify({ tokens: [token("user-a", "a")] });
   const HTTP_ENV = {
     [ENV.principalsFile]: "/etc/mcp/principals.json",
     [ENV.httpPort]: "8080",
@@ -386,7 +386,10 @@ describe("serverConfigFromEnv over HTTP", () => {
       auth: { mode: "tokens", tokensFile: "/etc/mcp/tokens.json" },
       readTimeoutMs: 60_000,
     });
-    expect(config.map.principals.map((p) => p.id)).toEqual(["ana", "ben"]);
+    expect(config.map.principals.map((p) => p.id)).toEqual([
+      "user-a",
+      "user-b",
+    ]);
   });
 
   it("reads the address and the allowed names", () => {
@@ -446,7 +449,7 @@ describe("serverConfigFromEnv over HTTP", () => {
   it.each([ENV.principal, ENV.startTimeout])(
     "refuses %s, which only stdio reads",
     (name) => {
-      expect(refusalOf({ ...HTTP_ENV, [name]: "ana" })).toBe(
+      expect(refusalOf({ ...HTTP_ENV, [name]: "user-a" })).toBe(
         `${name} can't be used with ${ENV.httpPort}: only stdio reads it.`,
       );
     },
@@ -487,10 +490,10 @@ describe("serverConfigFromEnv over HTTP", () => {
 
   it("refuses a token for someone the principals file doesn't have", () => {
     const tokens = JSON.stringify({
-      tokens: [token("ana", "a"), token("cleo", "c")],
+      tokens: [token("user-a", "a"), token("user-c", "c")],
     });
     expect(refusalOf(HTTP_ENV, tokens)).toMatch(
-      /tokens\[1\] is for "cleo", who isn't in/,
+      /tokens\[1\] is for "user-c", who isn't in/,
     );
   });
 
@@ -499,7 +502,7 @@ describe("serverConfigFromEnv over HTTP", () => {
       `${ENV.tokensFile} is wrong. It is not valid JSON.`,
     );
     const tokens = JSON.stringify({
-      tokens: [token("ana", "a"), token("ben", "a")],
+      tokens: [token("user-a", "a"), token("user-b", "a")],
     });
     expect(refusalOf(HTTP_ENV, tokens)).toMatch(/are the same token/);
   });

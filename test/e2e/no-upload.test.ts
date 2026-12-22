@@ -6,7 +6,7 @@
 // writes `lastUploaded` as today (`downloadBudget`), whatever the
 // file's metadata.json says, so a fresh copy never qualifies: this
 // test shows it against the real server, with the date the seed put in
-// Ana's file (test/seed/apply.ts, `uploadedLongAgo`).
+// User A's file (test/seed/apply.ts, `uploadedLongAgo`).
 
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,7 +22,7 @@ import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
 import { LONG_AGO } from "../seed/apply.js";
 import { context } from "./helpers.js";
 
-const { ana, serverUrl } = context();
+const { userA, serverUrl } = context();
 const WORKER_ENTRY = join(dirname(context().serverEntry), "worker.js");
 
 let proxy: HoldProxy;
@@ -54,8 +54,8 @@ function zipEntry(zip: Buffer, name: string): Buffer {
 it("is what the server's file says: last uploaded long ago", async () => {
   const answer = await fetch(`${serverUrl}/sync/download-user-file`, {
     headers: {
-      "x-actual-token": ana.apiKey,
-      "x-actual-file-id": ana.cloudFileId,
+      "x-actual-token": userA.apiKey,
+      "x-actual-file-id": userA.cloudFileId,
     },
   });
   expect(answer.status).toBe(200);
@@ -77,8 +77,8 @@ it("gets no upload, nor any other change, when read", async () => {
       }),
     spec: {
       serverUrl: proxy.url,
-      syncId: ana.syncId,
-      apiKey: { value: ana.apiKey },
+      syncId: userA.syncId,
+      apiKey: { value: userA.apiKey },
       tempRoot,
     },
     requestTimeoutMs: 30_000,

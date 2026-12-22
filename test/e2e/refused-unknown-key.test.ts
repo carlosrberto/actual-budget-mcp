@@ -13,11 +13,11 @@ import {
 } from "./helpers.js";
 
 it("refuses an unknown API key, without naming it", async () => {
-  const { ana } = context();
+  const { userA } = context();
   const key = `actual_${randomBytes(32).toString("base64url")}`;
   const root = await tempRoot();
   const source = createLocalBudgetSource(
-    connectionFor(ana, { credential: { kind: "api-key", key } }),
+    connectionFor(userA, { credential: { kind: "api-key", key } }),
     { tempRoot: root },
   );
   const thrown = await refusal(() => source.open());

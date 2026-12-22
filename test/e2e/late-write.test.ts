@@ -6,7 +6,7 @@
 // and the library would retry it and print its path (`Failed to write
 // to ...`). The adapter must wait for its own writes instead.
 //
-// Ben's budget, not Ana's: Ana's was renamed after its upload, and the
+// User B's budget, not user A's: user A's was renamed after its upload, and the
 // library's own write of the new name is one no caller can wait for.
 // A worker ends with its read for that one
 // (workers-late-write.test.ts, decision 0010).
@@ -17,7 +17,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { createLocalBudgetSource } from "../../src/actual/index.js";
 import { connectionFor, context, entries, tempRoot } from "./helpers.js";
 
-const { ben } = context();
+const { userB } = context();
 const DELAY_MS = 1500;
 
 const printed: string[] = [];
@@ -75,7 +75,7 @@ afterAll(() => {
 
 it("waits for the library's writes into the copy before removing it", async () => {
   const root = await tempRoot();
-  const reader = await createLocalBudgetSource(connectionFor(ben), {
+  const reader = await createLocalBudgetSource(connectionFor(userB), {
     tempRoot: root,
   }).open();
   expect(writes.length).toBeGreaterThan(0);

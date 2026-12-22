@@ -25,8 +25,8 @@ import {
   startServer,
 } from "./mcp.js";
 
-const { ana, ben } = context();
-const SECRETS = [ana.apiKey, ben.apiKey, ben.encryptionPassword ?? ""];
+const { userA, userB } = context();
+const SECRETS = [userA.apiKey, userB.apiKey, userB.encryptionPassword ?? ""];
 
 /** A well-formed API key no Actual server made. */
 const unknownKey = `actual_${randomBytes(32).toString("base64url").slice(0, 43)}`;
@@ -56,7 +56,7 @@ function serverLines(stderr: string) {
 describe("a working configuration", () => {
   it("is checked before serving, logged ok, and leaves no copy", async () => {
     const dir = await freshTmp();
-    const server = await startServer(envFor(ana, { TMPDIR: dir }));
+    const server = await startServer(envFor(userA, { TMPDIR: dir }));
     try {
       // Connected means the check passed: it ran before the first answer.
       expect(serverLines(server.stderr())).toEqual([
@@ -80,9 +80,10 @@ describe("a working configuration", () => {
 
 describe("a configuration the check refuses", () => {
   it("a key Actual doesn't know: auth-failed, pointing at the API key", async () => {
-    const line = await failedStart(envFor(ana, { [ENV.apiKey]: unknownKey }), [
-      unknownKey,
-    ]);
+    const line = await failedStart(
+      envFor(userA, { [ENV.apiKey]: unknownKey }),
+      [unknownKey],
+    );
     expect(line).toMatchObject({
       level: "error",
       event: "start",
@@ -94,7 +95,7 @@ describe("a configuration the check refuses", () => {
 
   it("another person's budget: budget-not-found, pointing at the sync id", async () => {
     const line = await failedStart(
-      envFor(ana, { [ENV.syncId]: ben.syncId }),
+      envFor(userA, { [ENV.syncId]: userB.syncId }),
       [],
     );
     expect(line).toMatchObject({ code: "budget-not-found" });
@@ -102,7 +103,7 @@ describe("a configuration the check refuses", () => {
   });
 
   it("an encrypted budget without its password: encryption-failed", async () => {
-    const env = envFor(ben);
+    const env = envFor(userB);
     delete env[ENV.encryptionPassword];
     const line = await failedStart(env, []);
     expect(line).toMatchObject({ code: "encryption-failed" });
@@ -112,7 +113,7 @@ describe("a configuration the check refuses", () => {
   it("an encrypted budget with a wrong password: encryption-failed", async () => {
     const wrong = "an-invented-wrong-password";
     const line = await failedStart(
-      envFor(ben, { [ENV.encryptionPassword]: wrong }),
+      envFor(userB, { [ENV.encryptionPassword]: wrong }),
       [wrong],
     );
     expect(line).toMatchObject({ code: "encryption-failed" });
@@ -120,7 +121,7 @@ describe("a configuration the check refuses", () => {
 
   it("a server that refuses connections: network-failure, pointing at the URL", async () => {
     const line = await failedStart(
-      envFor(ana, { [ENV.serverUrl]: "http://127.0.0.1:1" }),
+      envFor(userA, { [ENV.serverUrl]: "http://127.0.0.1:1" }),
       [],
     );
     expect(line).toMatchObject({ code: "network-failure" });
@@ -151,7 +152,7 @@ describe("a server that never answers", () => {
     const url = await listening(silent);
     const began = Date.now();
     const line = await failedStart(
-      envFor(ana, {
+      envFor(userA, {
         [ENV.serverUrl]: url,
         [ENV.startTimeout]: "3",
       }),
@@ -186,7 +187,7 @@ describe("a server refusing this address for its rate limit", () => {
 
   it("is rate-limited, says how long to wait, and doesn't blame the URL", async () => {
     const url = await listening(limited as unknown as Server);
-    const line = await failedStart(envFor(ana, { [ENV.serverUrl]: url }), []);
+    const line = await failedStart(envFor(userA, { [ENV.serverUrl]: url }), []);
     expect(line).toMatchObject({ code: "rate-limited" });
     expect(line?.message).toContain("32 seconds");
     expect(line?.message).toContain("not the problem");
@@ -196,7 +197,7 @@ describe("a server refusing this address for its rate limit", () => {
 describe("stopped during the check", () => {
   it("by SIGTERM, it removes the check's copy before exiting", async () => {
     const dir = await freshTmp();
-    const child = spawnServer(envFor(ben, { TMPDIR: dir }));
+    const child = spawnServer(envFor(userB, { TMPDIR: dir }));
     const exited = new Promise<number | null>((resolve) =>
       child.on("close", (code) => resolve(code)),
     );

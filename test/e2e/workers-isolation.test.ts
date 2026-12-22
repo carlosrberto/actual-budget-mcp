@@ -1,5 +1,5 @@
 // Isolation between people, with real worker processes against the real
-// Actual (decision 0007): Ana and Ben in one principal map, read through
+// Actual (decision 0007): user A and user B in one principal map, read through
 // the pool, a worker source each, and the unchanged tools over
 // BudgetAccess. This file's process plays the main process; the workers
 // are the compiled src/worker.ts, as a deployment forks them.
@@ -46,8 +46,8 @@ import {
 } from "../harness/hold-proxy.js";
 import { context, heldDuring } from "./helpers.js";
 
-const { ana, ben } = context();
-const SECRETS = [ana.apiKey, ben.apiKey, ben.encryptionPassword ?? ""];
+const { userA, userB } = context();
+const SECRETS = [userA.apiKey, userB.apiKey, userB.encryptionPassword ?? ""];
 const WORKER_ENTRY = join(dirname(context().serverEntry), "worker.js");
 const listAccounts = TOOLS.find((tool) => tool.name === "list_accounts");
 
@@ -59,9 +59,9 @@ beforeAll(async () => {
   secretsDir = await mkdtemp(join(tmpdir(), "e2e-secrets-"));
   const write = (name: string, text: string) =>
     writeFile(join(secretsDir, name), text, { mode: 0o600 });
-  await write("ana-key", `${ana.apiKey}\n`);
-  await write("ben-key", `${ben.apiKey}\n`);
-  await write("ben-password", `${ben.encryptionPassword ?? ""}\n`);
+  await write("user-a-key", `${userA.apiKey}\n`);
+  await write("user-b-key", `${userB.apiKey}\n`);
+  await write("user-b-password", `${userB.encryptionPassword ?? ""}\n`);
 });
 
 afterAll(async () => {
@@ -70,7 +70,7 @@ afterAll(async () => {
 
 /** The two people's map, as the principals file gives it. */
 function twoPeople(extra: unknown[] = []): PrincipalMap {
-  const entry = (id: string, person: typeof ana, password?: string) => ({
+  const entry = (id: string, person: typeof userA, password?: string) => ({
     id,
     serverUrl: proxy.url,
     syncId: person.syncId,
@@ -80,8 +80,8 @@ function twoPeople(extra: unknown[] = []): PrincipalMap {
   return principalsFromFile(
     JSON.stringify({
       principals: [
-        entry("ana", ana),
-        entry("ben", ben, "ben-password"),
+        entry("user-a", userA),
+        entry("user-b", userB, "user-b-password"),
         ...extra,
       ],
     }),
@@ -125,7 +125,7 @@ async function poolOf(
           PATH: process.env.PATH,
           NODE_ENV: "production",
           // As a client may pass its environment on: never reaches a worker.
-          ACTUAL_API_KEY: ana.apiKey,
+          ACTUAL_API_KEY: userA.apiKey,
         });
         const sent: ToWorker[] = [];
         started.push({ principal: principal.id, handle, sent });
@@ -177,7 +177,7 @@ function idsOf(answer: Answer): string[] {
   return answer.accounts.map((account) => account.id).sort();
 }
 
-const openIds = (person: typeof ana, closed: readonly string[]) =>
+const openIds = (person: typeof userA, closed: readonly string[]) =>
   Object.entries(person.accountIds)
     .filter(([key]) => !closed.includes(key))
     .map(([, id]) => id)
@@ -206,25 +206,25 @@ function running(pid: number): boolean {
 describe("each person sees only their own budget", () => {
   it("one after the other, and both at once, each in their own worker", async () => {
     const { pool, started } = await poolOf(twoPeople());
-    const anaIds = idsOf(await accountsOf(pool, "ana"));
-    const benIds = idsOf(await accountsOf(pool, "ben"));
-    // Ana's closed wallet is left out by default.
-    expect(anaIds).toEqual(openIds(ana, ["wallet"]));
-    expect(benIds).toEqual(openIds(ben, []));
-    for (const id of anaIds) expect(benIds).not.toContain(id);
+    const userAIds = idsOf(await accountsOf(pool, "user-a"));
+    const userBIds = idsOf(await accountsOf(pool, "user-b"));
+    // User A's closed wallet is left out by default.
+    expect(userAIds).toEqual(openIds(userA, ["wallet"]));
+    expect(userBIds).toEqual(openIds(userB, []));
+    for (const id of userAIds) expect(userBIds).not.toContain(id);
 
-    const [anaAgain, benAgain] = await Promise.all([
-      accountsOf(pool, "ana"),
-      accountsOf(pool, "ben"),
+    const [userAAgain, userBAgain] = await Promise.all([
+      accountsOf(pool, "user-a"),
+      accountsOf(pool, "user-b"),
     ]);
-    expect(idsOf(anaAgain)).toEqual(anaIds);
-    expect(idsOf(benAgain)).toEqual(benIds);
+    expect(idsOf(userAAgain)).toEqual(userAIds);
+    expect(idsOf(userBAgain)).toEqual(userBIds);
     // A worker per read, each the person's own.
     expect(started.map((s) => s.principal).sort()).toEqual([
-      "ana",
-      "ana",
-      "ben",
-      "ben",
+      "user-a",
+      "user-a",
+      "user-b",
+      "user-b",
     ]);
     expect(new Set(started.map((s) => pidOf(s.handle))).size).toBe(4);
   });
@@ -232,7 +232,7 @@ describe("each person sees only their own budget", () => {
 
 describe("a principal that matches no one, or two", () => {
   it.each([
-    ["no one", twoPeople, "cleo", "unknown"],
+    ["no one", twoPeople, "user-c", "unknown"],
     [
       "two",
       // A map with a twin, built without the file's own duplicate check.
@@ -241,10 +241,10 @@ describe("a principal that matches no one, or two", () => {
         const [first] = map.principals;
         if (first === undefined) throw new Error("no principal");
         return {
-          principals: [...map.principals, { ...first, syncId: ben.syncId }],
+          principals: [...map.principals, { ...first, syncId: userB.syncId }],
         };
       },
-      "ana",
+      "user-a",
       "ambiguous",
     ],
   ] as const)(
@@ -261,45 +261,51 @@ describe("a principal that matches no one, or two", () => {
     expect(() =>
       twoPeople([
         {
-          id: "ana",
+          id: "user-a",
           serverUrl: proxy.url,
-          syncId: ben.syncId,
-          apiKeyFile: "ben-key",
+          syncId: userB.syncId,
+          apiKeyFile: "user-b-key",
         },
       ]),
-    ).toThrow(/Two principals have the id "ana"/);
+    ).toThrow(/Two principals have the id "user-a"/);
   });
 });
 
 describe("one person's worker killed in the middle of a read", () => {
   it("fails that read only, is swept first, and the next read starts a new worker", async () => {
     const { pool, started, logged, tempRoot } = await poolOf(twoPeople());
-    // Ana's read held at the download; Ben reads meanwhile.
+    // User A's read held at the download; user B reads meanwhile.
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
-    const anaRead = accountsOf(pool, "ana");
-    anaRead.catch(() => undefined);
-    await heldDuring(held, anaRead);
-    expect(idsOf(await accountsOf(pool, "ben"))).toEqual(openIds(ben, []));
-    const anaWorker = pidOf(started.find((s) => s.principal === "ana")?.handle);
+    const userARead = accountsOf(pool, "user-a");
+    userARead.catch(() => undefined);
+    await heldDuring(held, userARead);
+    expect(idsOf(await accountsOf(pool, "user-b"))).toEqual(openIds(userB, []));
+    const userAWorker = pidOf(
+      started.find((s) => s.principal === "user-a")?.handle,
+    );
     expect(await copiesIn(tempRoot)).toHaveLength(1);
 
-    process.kill(anaWorker, "SIGKILL");
-    await expect(anaRead).rejects.toMatchObject({ code: "worker-failed" });
+    process.kill(userAWorker, "SIGKILL");
+    await expect(userARead).rejects.toMatchObject({ code: "worker-failed" });
     // Swept before the read was failed.
     expect(await copiesIn(tempRoot)).toEqual([]);
     expect(logged).toContainEqual(
-      expect.objectContaining({ event: "sweep", principal: "ana", count: 1 }),
+      expect.objectContaining({
+        event: "sweep",
+        principal: "user-a",
+        count: 1,
+      }),
     );
     proxy.release();
 
-    // Ben reads on; Ana's next read starts a new worker.
-    expect(idsOf(await accountsOf(pool, "ben"))).toEqual(openIds(ben, []));
-    expect(idsOf(await accountsOf(pool, "ana"))).toEqual(
-      openIds(ana, ["wallet"]),
+    // User B reads on; user A's next read starts a new worker.
+    expect(idsOf(await accountsOf(pool, "user-b"))).toEqual(openIds(userB, []));
+    expect(idsOf(await accountsOf(pool, "user-a"))).toEqual(
+      openIds(userA, ["wallet"]),
     );
-    const anaWorkers = started.filter((s) => s.principal === "ana");
-    expect(anaWorkers).toHaveLength(2);
-    expect(pidOf(anaWorkers[1]?.handle)).not.toBe(anaWorker);
+    const userAWorkers = started.filter((s) => s.principal === "user-a");
+    expect(userAWorkers).toHaveLength(2);
+    expect(pidOf(userAWorkers[1]?.handle)).not.toBe(userAWorker);
   });
 });
 
@@ -311,23 +317,23 @@ describe("a worker that hangs", () => {
       requestTimeoutMs: 5000,
     });
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
-    const anaRead = accountsOf(pool, "ana");
-    anaRead.catch(() => undefined);
-    await heldDuring(held, anaRead);
+    const userARead = accountsOf(pool, "user-a");
+    userARead.catch(() => undefined);
+    await heldDuring(held, userARead);
     expect(await copiesIn(tempRoot)).toHaveLength(1);
-    await expect(anaRead).rejects.toMatchObject({ code: "timeout" });
+    await expect(userARead).rejects.toMatchObject({ code: "timeout" });
     expect(running(pidOf(started[0]?.handle))).toBe(false);
     expect(await copiesIn(tempRoot)).toEqual([]);
     expect(logged).toContainEqual(
       expect.objectContaining({
         event: "worker",
-        principal: "ana",
+        principal: "user-a",
         code: "timeout",
       }),
     );
     proxy.release();
-    expect(idsOf(await accountsOf(pool, "ana"))).toEqual(
-      openIds(ana, ["wallet"]),
+    expect(idsOf(await accountsOf(pool, "user-a"))).toEqual(
+      openIds(userA, ["wallet"]),
     );
     expect(started).toHaveLength(2);
   });
@@ -336,7 +342,7 @@ describe("a worker that hangs", () => {
 describe("a worker per read", () => {
   it("is gone, with its copy, once the read is answered", async () => {
     const { pool, started, logged, tempRoot } = await poolOf(twoPeople());
-    await accountsOf(pool, "ana");
+    await accountsOf(pool, "user-a");
     expect(running(pidOf(started[0]?.handle))).toBe(false);
     expect(await copiesIn(tempRoot)).toEqual([]);
     // An ordinary end: no failure, no sweep, no library text.
@@ -345,18 +351,18 @@ describe("a worker per read", () => {
   });
 
   it("is gone, with its copy, when the open fails: it held the person's key", async () => {
-    // Ana's key, for Ben's budget: Actual refuses it.
+    // User A's key, for user B's budget: Actual refuses it.
     const { pool, started, tempRoot } = await poolOf(
       twoPeople([
         {
-          id: "cleo",
+          id: "user-c",
           serverUrl: proxy.url,
-          syncId: ben.syncId,
-          apiKeyFile: "ana-key",
+          syncId: userB.syncId,
+          apiKeyFile: "user-a-key",
         },
       ]),
     );
-    await expect(accountsOf(pool, "cleo")).rejects.toMatchObject({
+    await expect(accountsOf(pool, "user-c")).rejects.toMatchObject({
       code: "budget-not-found",
     });
     expect(running(pidOf(started[0]?.handle))).toBe(false);
@@ -367,15 +373,15 @@ describe("a worker per read", () => {
     const { pool, started } = await poolOf(twoPeople());
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
     // Two reads, two accesses over the person's one source.
-    const first = accountsOf(pool, "ana");
-    const second = accountsOf(pool, "ana");
+    const first = accountsOf(pool, "user-a");
+    const second = accountsOf(pool, "user-a");
     await heldDuring(held, first);
     await sleep(300);
     // The second waits its turn: no second worker while the first reads.
     expect(started).toHaveLength(1);
     proxy.release();
     const [one, two] = await Promise.all([first, second]);
-    expect(idsOf(one)).toEqual(openIds(ana, ["wallet"]));
+    expect(idsOf(one)).toEqual(openIds(userA, ["wallet"]));
     expect(idsOf(two)).toEqual(idsOf(one));
     expect(started).toHaveLength(2);
     expect(running(pidOf(started[0]?.handle))).toBe(false);
@@ -386,26 +392,26 @@ describe("a worker per read", () => {
 describe("credentials", () => {
   it("never cross: a worker is sent only its own person's files, and no secret anywhere", async () => {
     const { pool, started, logged } = await poolOf(twoPeople());
-    await accountsOf(pool, "ana");
-    await accountsOf(pool, "ben");
+    await accountsOf(pool, "user-a");
+    await accountsOf(pool, "user-b");
     const initOf = (id: string) =>
       started
         .find((s) => s.principal === id)
         ?.sent.find((m) => m.type === "init");
-    expect(initOf("ana")).toEqual({
+    expect(initOf("user-a")).toEqual({
       type: "init",
       spec: {
         serverUrl: proxy.url,
-        syncId: ana.syncId,
-        apiKey: { file: join(secretsDir, "ana-key") },
+        syncId: userA.syncId,
+        apiKey: { file: join(secretsDir, "user-a-key") },
         tempRoot: expect.any(String),
       },
     });
-    expect(initOf("ben")).toMatchObject({
+    expect(initOf("user-b")).toMatchObject({
       spec: {
-        syncId: ben.syncId,
-        apiKey: { file: join(secretsDir, "ben-key") },
-        encryptionPassword: { file: join(secretsDir, "ben-password") },
+        syncId: userB.syncId,
+        apiKey: { file: join(secretsDir, "user-b-key") },
+        encryptionPassword: { file: join(secretsDir, "user-b-password") },
       },
     });
     const everything =
@@ -426,7 +432,7 @@ describe("credentials", () => {
       const { pool, started } = await poolOf(twoPeople());
       // Held at the download, so the worker is still there to read.
       const { held } = proxy.holdNext(DOWNLOAD_PATH);
-      const read = accountsOf(pool, "ana");
+      const read = accountsOf(pool, "user-a");
       await heldDuring(held, read);
       const { readFile } = await import("node:fs/promises");
       const environ = await readFile(
@@ -438,7 +444,7 @@ describe("credentials", () => {
       expect(
         environ.split("\0").some((line) => line.startsWith("ACTUAL_")),
       ).toBe(false);
-      expect(environ.includes(ana.apiKey)).toBe(false);
+      expect(environ.includes(userA.apiKey)).toBe(false);
     },
   );
 });

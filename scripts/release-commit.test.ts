@@ -27,7 +27,7 @@ beforeAll(() => {
   const run = gitIn(origin);
   const git: Git = (...args) =>
     run(
-      ...["-c", "user.name=Ana", "-c", "user.email=ana@example.com"],
+      ...["-c", "user.name=User", "-c", "user.email=user@example.com"],
       ...["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"],
       ...args,
     );

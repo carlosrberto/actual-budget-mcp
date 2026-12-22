@@ -21,7 +21,7 @@ import {
 } from "./harness/actual-server.js";
 import { startHoldProxy } from "./harness/hold-proxy.js";
 import { seedBudgets } from "./seed/apply.js";
-import { ANA, BEN } from "./seed/budgets.js";
+import { USER_A, USER_B } from "./seed/budgets.js";
 import type { SeededBudget } from "./seed/model.js";
 import { USER_C } from "./seed/user-c.js";
 import { USER_D } from "./seed/user-d.js";
@@ -43,8 +43,8 @@ export interface E2eContext {
   readonly serverEntry: string;
   readonly serverUrl: string;
   readonly containerId: string;
-  readonly ana: SeededPerson;
-  readonly ben: SeededPerson;
+  readonly userA: SeededPerson;
+  readonly userB: SeededPerson;
   /** What each of these budgets is for: test/seed/user-*.ts. */
   readonly userC: SeededPerson;
   readonly userD: SeededPerson;
@@ -126,15 +126,15 @@ export default async function setup(
   let forwarder: Awaited<ReturnType<typeof startHoldProxy>> | undefined;
   try {
     const password = randomBytes(24).toString("base64url");
-    const benEncryption = randomBytes(24).toString("base64url");
+    const userBEncryption = randomBytes(24).toString("base64url");
     await bootstrap(server.url, password);
-    const [ana, ben, userC, userD, userE] = await seedBudgets(
+    const [userA, userB, userC, userD, userE] = await seedBudgets(
       server.url,
       password,
-      [ANA, BEN, USER_C, USER_D, USER_E],
-      { [BEN.name]: benEncryption },
+      [USER_A, USER_B, USER_C, USER_D, USER_E],
+      { [USER_B.name]: userBEncryption },
     );
-    if (!ana || !ben || !userC || !userD || !userE) {
+    if (!userA || !userB || !userC || !userD || !userE) {
       throw new Error("The seed did not return every budget");
     }
     const token = await login(server.url, password);
@@ -153,8 +153,11 @@ export default async function setup(
       serverEntry,
       serverUrl: forwarder.url,
       containerId: server.containerId,
-      ana: await person("ana", ana),
-      ben: { ...(await person("ben", ben)), encryptionPassword: benEncryption },
+      userA: await person("user-a", userA),
+      userB: {
+        ...(await person("user-b", userB)),
+        encryptionPassword: userBEncryption,
+      },
       userC: await person("user-c", userC),
       userD: await person("user-d", userD),
       userE: await person("user-e", userE),

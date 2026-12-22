@@ -37,43 +37,49 @@ function setup(principals: Principal[]) {
 
 describe("the principal pool", () => {
   it("makes each principal's own source on first use, and keeps it", () => {
-    const { pool, made } = setup([principal("ana"), principal("ben")]);
+    const { pool, made } = setup([principal("user-a"), principal("user-b")]);
     expect(made).toEqual([]);
-    const ana = pool.sourceFor("ana");
-    const ben = pool.sourceFor("ben");
-    const anaAgain = pool.sourceFor("ana");
-    if (!ana.ok || !ben.ok || !anaAgain.ok) throw new Error("refused");
-    expect(made.map((p) => p.id)).toEqual(["ana", "ben"]);
-    expect(ana.source).not.toBe(ben.source);
-    expect(anaAgain.source).toBe(ana.source);
-    expect(ben.principal.syncId).toBe("sync-ben");
+    const userA = pool.sourceFor("user-a");
+    const userB = pool.sourceFor("user-b");
+    const userAAgain = pool.sourceFor("user-a");
+    if (!userA.ok || !userB.ok || !userAAgain.ok) throw new Error("refused");
+    expect(made.map((p) => p.id)).toEqual(["user-a", "user-b"]);
+    expect(userA.source).not.toBe(userB.source);
+    expect(userAAgain.source).toBe(userA.source);
+    expect(userB.principal.syncId).toBe("sync-user-b");
   });
 
   it("refuses an unknown principal without making anything", () => {
-    const { pool, made } = setup([principal("ana")]);
-    expect(pool.sourceFor("ben")).toEqual({ ok: false, reason: "unknown" });
+    const { pool, made } = setup([principal("user-a")]);
+    expect(pool.sourceFor("user-b")).toEqual({ ok: false, reason: "unknown" });
     expect(made).toEqual([]);
   });
 
   it("refuses an ambiguous principal without making anything", () => {
-    const { pool, made } = setup([principal("ana"), principal("ana", "other")]);
-    expect(pool.sourceFor("ana")).toEqual({ ok: false, reason: "ambiguous" });
+    const { pool, made } = setup([
+      principal("user-a"),
+      principal("user-a", "other"),
+    ]);
+    expect(pool.sourceFor("user-a")).toEqual({
+      ok: false,
+      reason: "ambiguous",
+    });
     expect(made).toEqual([]);
   });
 
   it("stops every source it made", async () => {
-    const { pool, stopped } = setup([principal("ana"), principal("ben")]);
-    pool.sourceFor("ana");
-    pool.sourceFor("ben");
+    const { pool, stopped } = setup([principal("user-a"), principal("user-b")]);
+    pool.sourceFor("user-a");
+    pool.sourceFor("user-b");
     await pool.stop();
     expect(stopped()).toBe(2);
   });
 
   it("gives a source that opens nothing to a request after the stop", async () => {
-    const { pool, disposed } = setup([principal("ana")]);
+    const { pool, disposed } = setup([principal("user-a")]);
     await pool.stop();
     expect(disposed()).toBe(0);
-    expect(pool.sourceFor("ana").ok).toBe(true);
+    expect(pool.sourceFor("user-a").ok).toBe(true);
     expect(disposed()).toBe(1);
   });
 });

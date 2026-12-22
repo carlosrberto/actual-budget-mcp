@@ -1,4 +1,4 @@
-// Ana's API key asking for Ben's budget: the server keeps a key to the
+// User A's API key asking for user B's budget: the server keeps a key to the
 // budgets it was made for, so the adapter can't open it. A failed open
 // leaves no token in the library and no copy on disk.
 
@@ -14,11 +14,11 @@ import {
   tempRoot,
 } from "./helpers.js";
 
-it("refuses Ana's key on Ben's budget, without naming the key, and cleans up", async () => {
-  const { ana, ben } = context();
+it("refuses user A's key on user B's budget, without naming the key, and cleans up", async () => {
+  const { userA, userB } = context();
   const root = await tempRoot();
   const source = createLocalBudgetSource(
-    connectionFor(ana, { syncId: ben.syncId }),
+    connectionFor(userA, { syncId: userB.syncId }),
     {
       tempRoot: root,
     },
@@ -28,7 +28,7 @@ it("refuses Ana's key on Ben's budget, without naming the key, and cleans up", a
     name: "ActualError",
     code: "budget-not-found",
   });
-  expectNoSecret(thrown, [ana.apiKey, ben.apiKey]);
+  expectNoSecret(thrown, [userA.apiKey, userB.apiKey]);
   expect(await libraryHoldsToken()).toBe(false);
   expect(await entries(root)).toEqual([]);
 });

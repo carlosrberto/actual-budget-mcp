@@ -58,7 +58,7 @@ and a wait long enough for every retry is about 7 s on every close.
   `timeout`. `BudgetAccess` (`src/tools/`) only opens, lends and
   closes. This is the seam phase 5's concurrent requests use.
 - `test/e2e/workers-late-write.test.ts` proves it on a real worker:
-  Ana's seed budget is renamed after its upload, and a hook loaded
+  user A's seed budget is renamed after its upload, and a hook loaded
   into the worker (`test/harness/slow-rename-write.mjs`) holds the
   library's write of the new name for 1.5 s. Under 0007's lifetime the
   write fails after the copy is gone. Now it never resumes.
@@ -93,7 +93,7 @@ and a wait long enough for every retry is about 7 s on every close.
   its exit (`worker-output`), so the log gains at most one such line
   per read.
 - Opening a budget still never writes to it (0004):
-  `test/e2e/no-upload.test.ts` reads Ana's budget, whose file on the
+  `test/e2e/no-upload.test.ts` reads user A's budget, whose file on the
   server says it was last uploaded in 2001. It shows that no upload,
   rename, reset or delete reaches the server. The library's
   `possiblyUpload` can't fire after a download, which sets

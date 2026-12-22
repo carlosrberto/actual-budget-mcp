@@ -9,13 +9,13 @@ import { ENV } from "../../src/config.js";
 import { context } from "./helpers.js";
 import { envFor, leakedSecrets, logLines, runToExit } from "./mcp.js";
 
-const { ana } = context();
+const { userA } = context();
 
 describe("a missing or malformed configuration", () => {
   it.each([ENV.serverUrl, ENV.apiKey, ENV.syncId])(
     "refuses to start without %s, naming it",
     async (name) => {
-      const env = envFor(ana);
+      const env = envFor(userA);
       delete env[name];
       const { code, stdout, stderr } = await runToExit(env);
       expect(code).toBe(1);
@@ -27,14 +27,14 @@ describe("a missing or malformed configuration", () => {
           message: expect.stringMatching(new RegExp(`^${name} is not set\\.`)),
         }),
       ]);
-      expect(leakedSecrets(stderr, [ana.apiKey])).toEqual([]);
+      expect(leakedSecrets(stderr, [userA.apiKey])).toEqual([]);
     },
   );
 
   it("refuses a malformed API key without printing it", async () => {
     const malformed = `actual_${"x".repeat(10)}`;
     const { code, stdout, stderr } = await runToExit(
-      envFor(ana, { [ENV.apiKey]: malformed }),
+      envFor(userA, { [ENV.apiKey]: malformed }),
     );
     expect(code).toBe(1);
     expect(stdout).toBe("");
@@ -52,12 +52,12 @@ describe("a missing or malformed configuration", () => {
 
   it("refuses a server URL without a scheme, before contacting anything", async () => {
     const { code, stdout, stderr } = await runToExit(
-      envFor(ana, { [ENV.serverUrl]: "actual.example.test" }),
+      envFor(userA, { [ENV.serverUrl]: "actual.example.test" }),
     );
     expect(code).toBe(1);
     expect(stdout).toBe("");
     expect(stderr).toContain(`${ENV.serverUrl} is wrong.`);
-    expect(leakedSecrets(stderr, [ana.apiKey])).toEqual([]);
+    expect(leakedSecrets(stderr, [userA.apiKey])).toEqual([]);
   });
 });
 
@@ -70,7 +70,7 @@ describe("an unsupported Node", () => {
       process.execPath,
       ["--import", pretend, context().serverEntry],
       {
-        env: { PATH: process.env.PATH ?? "", ...envFor(ana) },
+        env: { PATH: process.env.PATH ?? "", ...envFor(userA) },
         encoding: "utf8",
       },
     );

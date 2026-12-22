@@ -19,12 +19,12 @@ import {
   startServer,
 } from "./mcp.js";
 
-const { ana, ben, serverUrl } = context();
-const SECRETS = [ana.apiKey, ben.apiKey, ben.encryptionPassword ?? ""];
+const { userA, userB, serverUrl } = context();
+const SECRETS = [userA.apiKey, userB.apiKey, userB.encryptionPassword ?? ""];
 
 let dir: string;
 
-const entry = (id: string, person: typeof ana, password = false) => ({
+const entry = (id: string, person: typeof userA, password = false) => ({
   id,
   serverUrl,
   syncId: person.syncId,
@@ -36,13 +36,13 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "e2e-principals-"));
   const write = (name: string, text: string) =>
     writeFile(join(dir, name), text, { mode: 0o600 });
-  await write("ana-key", `${ana.apiKey}\n`);
-  await write("ben-key", ben.apiKey);
-  await write("ben-password", `${ben.encryptionPassword ?? ""}\n`);
+  await write("user-a-key", `${userA.apiKey}\n`);
+  await write("user-b-key", userB.apiKey);
+  await write("user-b-password", `${userB.encryptionPassword ?? ""}\n`);
   await write(
     "principals.json",
     JSON.stringify({
-      principals: [entry("ana", ana), entry("ben", ben, true)],
+      principals: [entry("user-a", userA), entry("user-b", userB, true)],
     }),
   );
 });
@@ -64,8 +64,8 @@ interface Answer {
 
 describe("a principals file", () => {
   it.each([
-    ["ana", ana, ["wallet"]],
-    ["ben", ben, []],
+    ["user-a", userA, ["wallet"]],
+    ["user-b", userB, []],
   ] as const)(
     "serves %s their own budget, and only theirs",
     async (id, person, closed) => {
@@ -117,7 +117,7 @@ async function refusedStart(env: Record<string, string>) {
 
 describe("refused before any worker starts", () => {
   it("a principal the file doesn't have", async () => {
-    expect(await refusedStart(fileEnv("cleo"))).toEqual([
+    expect(await refusedStart(fileEnv("user-c"))).toEqual([
       expect.objectContaining({
         event: "start",
         outcome: "failed",
@@ -128,29 +128,32 @@ describe("refused before any worker starts", () => {
 
   it("two entries with one id", async () => {
     const path = await principalsFile("twins.json", [
-      entry("ana", ana),
-      { ...entry("ana", ben), apiKeyFile: "ben-key" },
+      entry("user-a", userA),
+      { ...entry("user-a", userB), apiKeyFile: "user-b-key" },
     ]);
-    const [line] = await refusedStart(fileEnv("ana", path));
-    expect(line?.message).toMatch(/Two principals have the id "ana"/);
+    const [line] = await refusedStart(fileEnv("user-a", path));
+    expect(line?.message).toMatch(/Two principals have the id "user-a"/);
   });
 
   it("a key written into the file, without printing it", async () => {
     const path = await principalsFile("inline.json", [
-      { ...entry("ana", ana), apiKey: ana.apiKey },
+      { ...entry("user-a", userA), apiKey: userA.apiKey },
     ]);
-    const [line] = await refusedStart(fileEnv("ana", path));
+    const [line] = await refusedStart(fileEnv("user-a", path));
     expect(line?.message).toMatch(/"apiKey".*Secrets are never in this file/);
   });
 
   it("an empty file", async () => {
     const path = await principalsFile("empty.json", []);
-    const [line] = await refusedStart(fileEnv("ana", path));
+    const [line] = await refusedStart(fileEnv("user-a", path));
     expect(line?.message).toMatch(/principals list is empty/);
   });
 
   it("the file and the one-person variables together", async () => {
-    const [line] = await refusedStart({ ...envFor(ana), ...fileEnv("ana") });
+    const [line] = await refusedStart({
+      ...envFor(userA),
+      ...fileEnv("user-a"),
+    });
     expect(line?.message).toMatch(/are both set/);
   });
 });
@@ -159,16 +162,16 @@ describe("a secret file the worker can't use", () => {
   it("fails the check at start, naming the entry's field", async () => {
     await writeFile(join(dir, "empty-key"), "\n");
     const path = await principalsFile("no-key.json", [
-      { ...entry("ana", ana), apiKeyFile: "empty-key" },
+      { ...entry("user-a", userA), apiKeyFile: "empty-key" },
     ]);
-    const { code, stderr } = await runToExit(fileEnv("ana", path));
+    const { code, stderr } = await runToExit(fileEnv("user-a", path));
     expect(code).toBe(1);
     const failed = logLines(stderr).filter((line) => line.event === "start");
     expect(failed).toEqual([
       expect.objectContaining({
         outcome: "failed",
         code: "credential-unreadable",
-        principal: "ana",
+        principal: "user-a",
         message: expect.stringContaining("apiKeyFile"),
       }),
     ]);
@@ -176,9 +179,9 @@ describe("a secret file the worker can't use", () => {
 
   it("a key for another person's budget is refused by Actual itself", async () => {
     const path = await principalsFile("crossed.json", [
-      { ...entry("ana", ana), apiKeyFile: "ben-key" },
+      { ...entry("user-a", userA), apiKeyFile: "user-b-key" },
     ]);
-    const { code, stderr } = await runToExit(fileEnv("ana", path));
+    const { code, stderr } = await runToExit(fileEnv("user-a", path));
     expect(code).toBe(1);
     expect(logLines(stderr)).toContainEqual(
       expect.objectContaining({ event: "start", code: "budget-not-found" }),

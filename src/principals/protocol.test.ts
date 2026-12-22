@@ -13,8 +13,8 @@ import {
 
 const SPEC = {
   serverUrl: "https://actual.example.test",
-  syncId: "sync-ana",
-  apiKey: { file: "/secrets/ana" },
+  syncId: "sync-user",
+  apiKey: { file: "/secrets/user" },
   tempRoot: "/tmp",
 };
 

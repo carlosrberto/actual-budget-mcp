@@ -226,17 +226,17 @@ and only the process that reads that person's budget reads them.
 {
   "principals": [
     {
-      "id": "ana",
+      "id": "user-a",
       "serverUrl": "https://actual.example.com",
       "syncId": "the budget's Sync ID",
-      "apiKeyFile": "/run/secrets/ana-actual-key"
+      "apiKeyFile": "/run/secrets/user-a-actual-key"
     },
     {
-      "id": "ben",
+      "id": "user-b",
       "serverUrl": "https://actual.example.com",
       "syncId": "the budget's Sync ID",
-      "apiKeyFile": "secrets/ben-actual-key",
-      "encryptionPasswordFile": "secrets/ben-encryption-password"
+      "apiKeyFile": "secrets/user-b-actual-key",
+      "encryptionPasswordFile": "secrets/user-b-encryption-password"
     }
   ]
 }
@@ -283,12 +283,12 @@ What happens to one question:
 
 ```mermaid
 sequenceDiagram
-    participant C as Ana's client
+    participant C as the user's client
     participant H as HTTP handler
     participant A as auth (tokens)
     participant P as the people served (pool)
-    participant Q as Ana's queue
-    participant W as Ana's worker
+    participant Q as the user's queue
+    participant W as the user's worker
     participant B as Actual server
     C->>H: POST /mcp, with a token
     Note over H: Refuses a foreign Host or Origin (403)<br/>and any path but /mcp (404)
@@ -299,23 +299,23 @@ sequenceDiagram
     else the tokens file can't be used
         A-->>H: can't tell
         H-->>C: 503
-    else one person, Ana
-        A-->>H: Ana
-        H->>P: Ana's budget?
-        opt she isn't among the people the server started with
+    else one person, the user
+        A-->>H: the user
+        H->>P: the user's budget?
+        opt they aren't among the people the server started with
             P-->>H: nobody by that name
             H-->>C: 403, and it ends here
         end
-        P-->>H: her queue
+        P-->>H: their queue
         Note over H: Takes the token off the request,<br/>then reads its body
         H->>Q: a read, please
         alt 20 reads already waiting
             Q-->>H: busy
             H-->>C: 200, with the tool's error, busy
-        else her turn, now or after the reads before it
-            Q->>W: start, for Ana's budget
-            W->>B: open the budget, with Ana's Actual key
-            B-->>W: Ana's budget
+        else their turn, now or after the reads before it
+            Q->>W: start, for the user's budget
+            W->>B: open the budget, with their Actual key
+            B-->>W: the user's budget
             W-->>H: the accounts
             Note over W: Removes its copy of the budget and exits
             H-->>C: 200, with the answer
@@ -330,9 +330,9 @@ sequenceDiagram
   `503`; if the token's person isn't among those the server started
   with, `403`. The request's body hasn't been read yet, and no budget
   has been touched.
-- **Each person has a queue of their own.** One of Ana's questions is
+- **Each person has a queue of their own.** One of user A's questions is
   read at a time, and up to 20 more wait. One past that gets the error
-  `busy` as the tool's answer. Ben's don't wait for hers.
+  `busy` as the tool's answer. User B's don't wait for them.
 - **Each read has a process of its own, the worker,** and only it reads
   that person's Actual key. It opens the budget, gives its answer,
   removes its copy and exits.
@@ -349,7 +349,7 @@ export ACTUAL_TOKENS_FILE=/etc/actual-budget-mcp/tokens.json
 **2. Make a token for each person,** or one for each of their devices:
 
 ```sh
-node dist/index.js token create ana --name "Ana's laptop"
+node dist/index.js token create user-a --name "User A's laptop"
 ```
 
 It prints the token (`abm_` and 43 more characters) **once**. Give it to
@@ -446,13 +446,13 @@ without showing it:
 
 ```sh
 mkdir -p -m 700 config config/secrets data
-printf "Ana's Actual API key: "; IFS= read -rs key; echo
-(umask 077; printf '%s' "$key" > config/secrets/ana-actual-key)
+printf "User A's Actual API key: "; IFS= read -rs key; echo
+(umask 077; printf '%s' "$key" > config/secrets/user-a-actual-key)
 unset key
 ```
 
 Then write `config/principals.json` (see "Several people"), with paths
-relative to it, such as `"apiKeyFile": "secrets/ana-actual-key"`. Its
+relative to it, such as `"apiKeyFile": "secrets/user-a-actual-key"`. Its
 `serverUrl` is Actual's address *from the container*, where `localhost`
 is the container itself.
 
@@ -489,7 +489,7 @@ stops answering and doesn't end on `docker stop`
 one:
 
 ```sh
-docker compose run --rm -T actual-budget-mcp token create ana --name "Ana's laptop"
+docker compose run --rm -T actual-budget-mcp token create user-a --name "User A's laptop"
 docker compose up -d
 docker compose ps       # "healthy" after a few seconds
 ```
@@ -509,7 +509,7 @@ abm() {
 }
 image=ghcr.io/carlosrberto/actual-budget-mcp:0.1
 
-abm --rm "$image" token create ana --name "Ana's laptop"
+abm --rm "$image" token create user-a --name "User A's laptop"
 abm -d --name actual-budget-mcp --restart unless-stopped \
   -p 127.0.0.1:8080:8080 -e ACTUAL_HTTP_ALLOWED_HOSTS=mcp.example.com "$image"
 docker exec actual-budget-mcp node dist/index.js token list

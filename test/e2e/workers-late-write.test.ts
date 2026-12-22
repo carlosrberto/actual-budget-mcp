@@ -1,5 +1,5 @@
 // A write Actual's library starts and nobody awaits can't outlive the
-// person's copy, nor kill their worker (decision 0010). Ana's budget
+// person's copy, nor kill their worker (decision 0010). User A's budget
 // was renamed after its upload, so each download's sync brings a
 // `prefs` message, and the library writes the new name to the copy's
 // `metadata.json` without awaiting it. A hook loaded into the worker
@@ -18,10 +18,10 @@ import { type LogEntry, withPrincipal } from "../../src/log/index.js";
 import { forkWorker } from "../../src/principals/fork.js";
 import { createWorkerSource } from "../../src/principals/worker-source.js";
 import { budgetAccess, TOOLS } from "../../src/tools/index.js";
-import { ANA } from "../seed/budgets.js";
+import { USER_A } from "../seed/budgets.js";
 import { context } from "./helpers.js";
 
-const { ana, serverUrl } = context();
+const { userA, serverUrl } = context();
 const WORKER_ENTRY = join(dirname(context().serverEntry), "worker.js");
 const HOOK = fileURLToPath(
   new URL("../harness/slow-rename-write.mjs", import.meta.url),
@@ -39,17 +39,17 @@ it("is still under way at the end of the read, and changes nothing after it", as
         NODE_ENV: "production",
         NODE_OPTIONS: `--import ${HOOK}`,
         SLOW_WRITE_MARKS: marks,
-        SLOW_WRITE_NAME: ANA.renamedAfterUpload,
+        SLOW_WRITE_NAME: USER_A.renamedAfterUpload,
       }),
     spec: {
       serverUrl,
-      syncId: ana.syncId,
-      apiKey: { value: ana.apiKey },
+      syncId: userA.syncId,
+      apiKey: { value: userA.apiKey },
       tempRoot,
     },
     requestTimeoutMs: 30_000,
     sweep: () => sweepStaleCopies(tempRoot),
-    log: withPrincipal({ write: (entry) => logged.push(entry) }, "ana"),
+    log: withPrincipal({ write: (entry) => logged.push(entry) }, "user-a"),
   });
   const listAccounts = TOOLS.find((tool) => tool.name === "list_accounts");
   if (listAccounts === undefined) throw new Error("no list_accounts");

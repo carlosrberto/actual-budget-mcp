@@ -1,4 +1,4 @@
-// Runs the built server over HTTP for Ana and Ben, as a deployment
+// Runs the built server over HTTP for user A and user B, as a deployment
 // would: a principals file, tokens made with the server's own `token`
 // command, and the MCP SDK's client with a header token, as Claude Code
 // connects. Actual is reached through a proxy (harness/hold-proxy.ts),
@@ -38,15 +38,15 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-/** A principals file for Ana and Ben, their secrets, and no tokens yet. */
+/** A principals file for user A and user B, their secrets, and no tokens yet. */
 export async function deployment(actualUrl: string): Promise<Deployment> {
-  const { ana, ben, serverEntry } = context();
+  const { userA, userB, serverEntry } = context();
   const dir = await mkdtemp(join(tmpdir(), "e2e-http-"));
   const write = (name: string, text: string) =>
     writeFile(join(dir, name), text, { mode: 0o600 });
-  await write("ana-key", ana.apiKey);
-  await write("ben-key", ben.apiKey);
-  await write("ben-password", ben.encryptionPassword ?? "");
+  await write("user-a-key", userA.apiKey);
+  await write("user-b-key", userB.apiKey);
+  await write("user-b-password", userB.encryptionPassword ?? "");
   const entry = (id: string, syncId: string) => ({
     id,
     serverUrl: actualUrl,
@@ -57,10 +57,10 @@ export async function deployment(actualUrl: string): Promise<Deployment> {
     "principals.json",
     JSON.stringify({
       principals: [
-        entry("ana", ana.syncId),
+        entry("user-a", userA.syncId),
         {
-          ...entry("ben", ben.syncId),
-          encryptionPasswordFile: "ben-password",
+          ...entry("user-b", userB.syncId),
+          encryptionPasswordFile: "user-b-password",
         },
       ],
     }),

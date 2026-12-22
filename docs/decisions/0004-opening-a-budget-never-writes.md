@@ -51,7 +51,7 @@ handlers and events, without patching it (`src/actual/local.ts`):
 The download's single sync still sends any change the library makes
 while loading the copy; the tests show there are none.
 
-The end-to-end suite pins it: Ana's seeded budget has a schedule due
+The end-to-end suite pins it: user A's seeded budget has a schedule due
 today that posts automatically; `test/e2e/no-write.test.ts` opens,
 reads (before and after the library's background delay), closes, and
 checks that the server's stored messages and file are unchanged and

@@ -233,7 +233,7 @@ Built (#3), reviewed, findings fixed: the MCP SDK is v2
 copy of the budget, so answers are current. Balances are the app's
 (splits as their parent); the totals are the app's sidebar totals,
 which count split children, so they can differ from the sum of the
-balances (Ben's seed pins it). Closed accounts are left out unless
+balances (user B's seed pins it). Closed accounts are left out unless
 asked for, and the answer says so; the closed wallet holds money, so
 the totals' closed filters are pinned. A signal or a crash removes the
 budget's local copy before the exit, even mid-read, and each start
@@ -331,7 +331,7 @@ Done means:
 - unit tests for the map, the resolver, the protocol, the worker's
   loop and the source (crash, hang, a worker per read, the queue)
   with fakes;
-- end-to-end, with Ana and Ben and real workers: each sees only their
+- end-to-end, with user A and user B and real workers: each sees only their
   own budget, both at once; an unknown or ambiguous principal is
   refused with no worker started; killing one person's worker mid-read
   fails that read only, sweeps its copy, and the next read restarts
@@ -364,7 +364,7 @@ the review). A budget whose file says it was last uploaded long ago
 gets no upload when read (`test/e2e/no-upload.test.ts`, 0004). The
 README's steps 4 and 5 were run again, for real, in a throwaway Claude
 Code 2.1.353 configuration against the seeded container: `Connected`
-for Ana and for Ben (encrypted). Run on Node 26.15. Left out: no auth
+for user A and for user B (encrypted). Run on Node 26.15. Left out: no auth
 mode (a principal is chosen by `ACTUAL_PRINCIPAL`), no HTTP, and no
 separate OS user per worker (0007, Alternatives). The test reading a
 worker's environment from `/proc` runs on Linux only (`skipIf`); on
@@ -415,7 +415,7 @@ Done means:
 - unit tests, with fakes: the tokens file, the authenticator, the CLI,
   the configuration's two transports, the pool after a stop;
 - end-to-end, over real HTTP with real workers, both protocol eras:
-  Ana's and Ben's tokens each reach only their own budget, both at
+  user A's and user B's tokens each reach only their own budget, both at
   once; one person's reads take turns while the other's go on; a full
   line answers `busy`;
 - refused with no worker started and no request to Actual: no token, a
@@ -439,9 +439,9 @@ limit and timeout above removed by itself fails a test, but the SDK's
 two settings for a body of undeclared size, which back each other:
 removed together, they do. Claude Code 2.1.354 was run for real against
 the seeded container: in a throwaway configuration, `claude mcp get`
-connected with Ana's and with Ben's token, and named the 401 of an
+connected with user A's and with user B's token, and named the 401 of an
 unknown token and the 503 of a broken tokens file; with a configuration
-given for one run, it asked `list_accounts` and answered from Ana's
+given for one run, it asked `list_accounts` and answered from user A's
 budget. Not run: the README's step that pipes the configuration to
 `claude mcp add-json`, which Claude Code refuses inside a session; the
 same configuration was added with `claude mcp add`. Left out: token

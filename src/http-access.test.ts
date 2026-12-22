@@ -46,28 +46,28 @@ function setup(
 
 describe("access over HTTP", () => {
   it("gives a person one handler, over their own source, and keeps it", async () => {
-    const { access, handlers } = setup(["ana", "ben"], {
+    const { access, handlers } = setup(["user-a", "user-b"], {
       kind: "person",
-      principalId: "ben",
+      principalId: "user-b",
     });
     const first = await access({});
     expect(first.kind).toBe("allowed");
     expect(await access({})).toEqual(first);
-    expect(handlers).toEqual(["ben over ben"]);
+    expect(handlers).toEqual(["user-b over user-b"]);
   });
 
   it("never gives one person the handler made for another", async () => {
-    const { access, handlers } = setup(["ana", "ben"], (headers) => ({
+    const { access, handlers } = setup(["user-a", "user-b"], (headers) => ({
       kind: "person",
       principalId: headers.who?.[0] ?? "",
     }));
     const asked = [];
-    for (const who of ["ana", "ben", "ana"]) {
+    for (const who of ["user-a", "user-b", "user-a"]) {
       const answer = await access({ who: [who] });
       if (answer.kind !== "allowed") throw new Error("refused");
       asked.push(answer.handler);
     }
-    expect(handlers).toEqual(["ana over ana", "ben over ben"]);
+    expect(handlers).toEqual(["user-a over user-a", "user-b over user-b"]);
     expect(asked[1]).not.toBe(asked[0]);
     expect(asked[2]).toBe(asked[0]);
   });
@@ -77,19 +77,19 @@ describe("access over HTTP", () => {
     { kind: "forbidden", code: "insufficient-scope", challenge: "Bearer" },
     { kind: "unavailable", code: "tokens-file-unusable" },
   ] as const)("passes on $kind, making no source", async (answer) => {
-    const { access, handlers, made } = setup(["ana"], answer);
+    const { access, handlers, made } = setup(["user-a"], answer);
     expect(await access({})).toEqual(answer);
     expect(made()).toBe(0);
     expect(handlers).toEqual([]);
   });
 
   it.each([
-    [["ana"], "unknown-principal"],
-    [["cleo", "cleo"], "ambiguous-principal"],
+    [["user-a"], "unknown-principal"],
+    [["user-c", "user-c"], "ambiguous-principal"],
   ])("forbids a person who is in %j not once", async (ids, code) => {
     const { access, made } = setup(ids, {
       kind: "person",
-      principalId: "cleo",
+      principalId: "user-c",
     });
     expect(await access({})).toEqual({ kind: "forbidden", code });
     expect(made()).toBe(0);

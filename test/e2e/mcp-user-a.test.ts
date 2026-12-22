@@ -1,10 +1,10 @@
 // list_accounts through real MCP: the built server as a child process
-// over stdio, Ana's API key in its environment, the SDK's client asking
+// over stdio, user A's API key in its environment, the SDK's client asking
 // tools/list then tools/call, the numbers checked against the seed.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TOOLS } from "../../src/tools/index.js";
-import { ANA_EXPECTED } from "../seed/budgets.js";
+import { USER_A_EXPECTED } from "../seed/budgets.js";
 import { context } from "./helpers.js";
 import {
   envFor,
@@ -14,12 +14,12 @@ import {
   startServer,
 } from "./mcp.js";
 
-const { ana, ben } = context();
+const { userA, userB } = context();
 let server: RunningServer;
 const answers: string[] = [];
 
 beforeAll(async () => {
-  server = await startServer(envFor(ana));
+  server = await startServer(envFor(userA));
 });
 
 afterAll(async () => {
@@ -49,10 +49,10 @@ interface Answer {
 }
 
 function expectedAccount(name: string) {
-  const account = ANA_EXPECTED.accounts.find((a) => a.name === name);
+  const account = USER_A_EXPECTED.accounts.find((a) => a.name === name);
   if (account === undefined) throw new Error(`no expected account ${name}`);
   const formatted =
-    ANA_EXPECTED.formatted[name as keyof typeof ANA_EXPECTED.formatted];
+    USER_A_EXPECTED.formatted[name as keyof typeof USER_A_EXPECTED.formatted];
   return {
     name,
     offBudget: account.offBudget,
@@ -77,7 +77,7 @@ describe("tools/list", () => {
 });
 
 describe("tools/call list_accounts", () => {
-  it("lists Ana's open accounts, on budget first, with balances and totals as the seed says", async () => {
+  it("lists user A's open accounts, on budget first, with balances and totals as the seed says", async () => {
     const result = await call({});
     expect(result.isError).toBeFalsy();
     const answer = result.structuredContent as Answer;
@@ -97,13 +97,13 @@ describe("tools/call list_accounts", () => {
       ].map(expectedAccount),
     );
     expect(answer.totals).toEqual({
-      all: { cents: ANA_EXPECTED.totals.all, formatted: "16.491,16\u202F€" },
+      all: { cents: USER_A_EXPECTED.totals.all, formatted: "16.491,16\u202F€" },
       onBudget: {
-        cents: ANA_EXPECTED.totals.onBudget,
+        cents: USER_A_EXPECTED.totals.onBudget,
         formatted: "5.465,41\u202F€",
       },
       offBudget: {
-        cents: ANA_EXPECTED.totals.offBudget,
+        cents: USER_A_EXPECTED.totals.offBudget,
         formatted: "11.025,75\u202F€",
       },
     });
@@ -117,12 +117,12 @@ describe("tools/call list_accounts", () => {
     ]);
   });
 
-  it("gives the seed's ids, none of Ben's", async () => {
+  it("gives the seed's ids, none of user B's", async () => {
     const answer = (await call({ includeClosed: true }))
       .structuredContent as Answer;
     const ids = answer.accounts.map((account) => account.id).sort();
-    expect(ids).toEqual(Object.values(ana.accountIds).sort());
-    for (const id of Object.values(ben.accountIds))
+    expect(ids).toEqual(Object.values(userA.accountIds).sort());
+    for (const id of Object.values(userB.accountIds))
       expect(ids).not.toContain(id);
   });
 
@@ -133,7 +133,7 @@ describe("tools/call list_accounts", () => {
       expectedAccount("Old Cash Wallet"),
     );
     expect(answer.totals.closed).toEqual({
-      cents: ANA_EXPECTED.totals.closed,
+      cents: USER_A_EXPECTED.totals.closed,
       formatted: "-5,00\u202F€",
     });
     expect(answer.leftOut).toEqual([]);
@@ -165,12 +165,12 @@ describe("the channel and the log", () => {
       }),
     );
     const text = server.stderr();
-    expect(leakedSecrets(text, [ana.apiKey])).toEqual([]);
+    expect(leakedSecrets(text, [userA.apiKey])).toEqual([]);
     expect(text).not.toContain("includeClosed");
     expect(text).not.toContain("Everyday Checking");
   });
 
   it("never put the API key in an answer", () => {
-    expect(leakedSecrets(answers.join("\n"), [ana.apiKey])).toEqual([]);
+    expect(leakedSecrets(answers.join("\n"), [userA.apiKey])).toEqual([]);
   });
 });

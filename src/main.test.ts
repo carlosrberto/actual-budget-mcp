@@ -176,16 +176,16 @@ describe("configure with a principals file", () => {
   const FILE = JSON.stringify({
     principals: [
       {
-        id: "ana",
+        id: "user-a",
         serverUrl: "https://actual.example.test",
-        syncId: "sync-ana",
-        apiKeyFile: "/secrets/ana",
+        syncId: "sync-user-a",
+        apiKeyFile: "/secrets/user-a",
       },
       {
-        id: "ben",
+        id: "user-b",
         serverUrl: "https://actual.example.test",
-        syncId: "sync-ben",
-        apiKeyFile: "/secrets/ben",
+        syncId: "sync-user-b",
+        apiKeyFile: "/secrets/user-b",
       },
     ],
   });
@@ -194,11 +194,11 @@ describe("configure with a principals file", () => {
   it("serves the principal named, with the file's hints", () => {
     const env = {
       [ENV.principalsFile]: "/etc/principals.json",
-      [ENV.principal]: "ben",
+      [ENV.principal]: "user-b",
     };
     const { given, made } = configureDeps(env, files);
     const configured = configureStdio(given);
-    expect(configured.principalId).toBe("ben");
+    expect(configured.principalId).toBe("user-b");
     expect(configured.hints).toBe(FILE_HINTS);
     expect(made()).toBe(1);
     expect(env).toEqual({});
@@ -207,7 +207,7 @@ describe("configure with a principals file", () => {
   it("refuses a principal the file doesn't have, making no source", () => {
     const env = {
       [ENV.principalsFile]: "/etc/principals.json",
-      [ENV.principal]: "cleo",
+      [ENV.principal]: "user-c",
     };
     const { given, logged, made } = configureDeps(env, files);
     expect(configure(given)).toBeNull();
@@ -224,7 +224,7 @@ describe("configure with a principals file", () => {
     const env = {
       ...FULL,
       [ENV.principalsFile]: "/etc/principals.json",
-      [ENV.principal]: "ana",
+      [ENV.principal]: "user-a",
     };
     const { given, logged, made } = configureDeps(env, files);
     expect(configure(given)).toBeNull();
@@ -312,7 +312,10 @@ describe("launchHttp", () => {
         clock: () => 0,
         auth: {
           authenticator: {
-            authenticate: async () => ({ kind: "person", principalId: "ana" }),
+            authenticate: async () => ({
+              kind: "person",
+              principalId: "user-a",
+            }),
           },
           publicDocuments,
         },

@@ -24,7 +24,7 @@ import {
 const KEY = `actual_${"S".repeat(43)}`;
 const SPEC: WorkerSpec = {
   serverUrl: "https://actual.example.test",
-  syncId: "sync-ana",
+  syncId: "sync-user",
   apiKey: { value: KEY },
   tempRoot: "/tmp/root",
 };

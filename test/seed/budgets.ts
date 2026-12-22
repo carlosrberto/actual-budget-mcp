@@ -17,13 +17,13 @@
 //  14. an uncleared row and a reconciled row (Travel Card);
 //  16. (part) a schedule due today that posts automatically, which
 //      opening the budget must not post (decision 0004).
-// Also the amounts' formatting: Ana's budget is in euros, written
-// "1.234,56 €" (symbol after, a narrow no-break space); Ben's in yen,
+// Also the amounts' formatting: user A's budget is in euros, written
+// "1.234,56 €" (symbol after, a narrow no-break space); user B's in yen,
 // with no decimals (case 1's no-decimals currency).
-// Also: Ben's budget is end-to-end encrypted, has a row made after the
+// Also: user B's budget is end-to-end encrypted, has a row made after the
 // upload (a sync message, not part of the file), and a split whose
 // children don't add up to its parent.
-// Also: Ana's budget is renamed after its upload, so every download
+// Also: user A's budget is renamed after its upload, so every download
 // gets a `prefs` message whose write the library doesn't await (0010),
 // and its file on the server says it was last uploaded long ago, which
 // would make the library upload it, were the date kept (0004).
@@ -36,9 +36,9 @@ import type { SeedBudget } from "./model.js";
 const EIGHT_115 = utils.amountToInteger(8.115);
 const ONE_005 = utils.amountToInteger(1.005);
 
-export const ANA: SeedBudget = {
-  name: "Ana Household",
-  renamedAfterUpload: "Ana and Family Household",
+export const USER_A: SeedBudget = {
+  name: "User A Household",
+  renamedAfterUpload: "User A and Family Household",
   uploadedLongAgo: true,
   groups: [
     {
@@ -214,8 +214,8 @@ export const ANA: SeedBudget = {
   ],
 };
 
-export const BEN: SeedBudget = {
-  name: "Ben Personal",
+export const USER_B: SeedBudget = {
+  name: "User B Personal",
   encrypted: true,
   prefs: { defaultCurrencyCode: "JPY" },
   groups: [{ name: "Everyday", categories: [{ key: "food", name: "Food" }] }],
@@ -267,8 +267,8 @@ export const BEN: SeedBudget = {
   ],
 };
 
-/** The right answers for Ana's budget. */
-export const ANA_EXPECTED = {
+/** The right answers for user A's budget. */
+export const USER_A_EXPECTED = {
   /** Every account, by name, as the adapter reports it. */
   accounts: [
     // 250000 + 2001 (from the wallet) + 320000 - 1999 - 812 - 100
@@ -335,8 +335,8 @@ export const ANA_EXPECTED = {
   one005: 100,
 } as const;
 
-/** The right answers for Ben's budget. */
-export const BEN_EXPECTED = {
+/** The right answers for user B's budget. */
+export const USER_B_EXPECTED = {
   accounts: [
     { name: "Emergency Fund", offBudget: true, closed: false, balance: 300000 },
     // 80000 - 4250 - 3000 (the split's parent) - 1250

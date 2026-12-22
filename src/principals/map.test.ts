@@ -12,18 +12,18 @@ import {
 
 const KEY = `actual_${"K".repeat(43)}`;
 
-const ANA = {
-  id: "ana",
+const USER_A = {
+  id: "user-a",
   serverUrl: "https://actual.example.test",
-  syncId: "sync-ana",
-  apiKeyFile: "/secrets/ana-key",
+  syncId: "sync-user-a",
+  apiKeyFile: "/secrets/user-a-key",
 };
-const BEN = {
-  id: "ben",
+const USER_B = {
+  id: "user-b",
   serverUrl: "https://actual.example.test/",
-  syncId: "sync-ben",
-  apiKeyFile: "ben-key",
-  encryptionPasswordFile: "ben-password",
+  syncId: "sync-user-b",
+  apiKeyFile: "user-b-key",
+  encryptionPasswordFile: "user-b-password",
 };
 
 const deps = { baseDir: "/etc/actual-mcp", isFile: () => true };
@@ -44,20 +44,20 @@ function refusal(text: string, given = deps): PrincipalMapError {
 
 describe("principalsFromFile", () => {
   it("reads each principal, its secrets as file refs, relative paths from the file's folder", () => {
-    expect(principalsFromFile(fileOf(ANA, BEN), deps)).toEqual({
+    expect(principalsFromFile(fileOf(USER_A, USER_B), deps)).toEqual({
       principals: [
         {
-          id: "ana",
+          id: "user-a",
           serverUrl: "https://actual.example.test",
-          syncId: "sync-ana",
-          apiKey: { file: "/secrets/ana-key" },
+          syncId: "sync-user-a",
+          apiKey: { file: "/secrets/user-a-key" },
         },
         {
-          id: "ben",
+          id: "user-b",
           serverUrl: "https://actual.example.test/",
-          syncId: "sync-ben",
-          apiKey: { file: "/etc/actual-mcp/ben-key" },
-          encryptionPassword: { file: "/etc/actual-mcp/ben-password" },
+          syncId: "sync-user-b",
+          apiKey: { file: "/etc/actual-mcp/user-b-key" },
+          encryptionPassword: { file: "/etc/actual-mcp/user-b-password" },
         },
       ],
     });
@@ -65,7 +65,7 @@ describe("principalsFromFile", () => {
 
   it("checks each secret path is a file, without reading it", () => {
     const seen: string[] = [];
-    principalsFromFile(fileOf(BEN), {
+    principalsFromFile(fileOf(USER_B), {
       ...deps,
       isFile: (path) => {
         seen.push(path);
@@ -73,12 +73,12 @@ describe("principalsFromFile", () => {
       },
     });
     expect(seen).toEqual([
-      "/etc/actual-mcp/ben-key",
-      "/etc/actual-mcp/ben-password",
+      "/etc/actual-mcp/user-b-key",
+      "/etc/actual-mcp/user-b-password",
     ]);
-    const missing = refusal(fileOf(ANA), { ...deps, isFile: () => false });
+    const missing = refusal(fileOf(USER_A), { ...deps, isFile: () => false });
     expect(missing.message).toBe(
-      'The principal "ana": apiKeyFile is not a file this server can see.',
+      'The principal "user-a": apiKeyFile is not a file this server can see.',
     );
     expect(missing.message).not.toContain("/secrets");
   });
@@ -88,9 +88,9 @@ describe("principalsFromFile", () => {
   });
 
   it("refuses two principals with one id", () => {
-    expect(refusal(fileOf(ANA, BEN, { ...BEN, syncId: "x" })).message).toBe(
-      'Two principals have the id "ben"; each id must be unique.',
-    );
+    expect(
+      refusal(fileOf(USER_A, USER_B, { ...USER_B, syncId: "x" })).message,
+    ).toBe('Two principals have the id "user-b"; each id must be unique.');
   });
 
   it("refuses text that isn't JSON without quoting it", () => {
@@ -110,28 +110,28 @@ describe("principalsFromFile", () => {
 
   it("refuses a field it doesn't read, at the top", () => {
     expect(
-      refusal(JSON.stringify({ principals: [ANA], admins: [] })).message,
+      refusal(JSON.stringify({ principals: [USER_A], admins: [] })).message,
     ).toBe('It has a field this server doesn\'t read: "admins".');
   });
 
   it("refuses a secret written into the file, naming the field and never the value", () => {
-    const error = refusal(fileOf({ ...ANA, apiKey: KEY }));
+    const error = refusal(fileOf({ ...USER_A, apiKey: KEY }));
     expect(error.message).toMatch(/^principals\[0\] has a field .*"apiKey"/);
     expect(error.message).toContain("Secrets are never in this file");
     expect(error.message).not.toContain(KEY);
   });
 
   it("doesn't print an unknown field's name when it looks like anything but a name", () => {
-    const error = refusal(fileOf({ ...ANA, [KEY]: true }));
+    const error = refusal(fileOf({ ...USER_A, [KEY]: true }));
     expect(error.message).toContain("(an unusual name)");
     expect(error.message).not.toContain(KEY);
   });
 
   it.each([
-    ["no id", { ...ANA, id: undefined }],
-    ["an id in capitals", { ...ANA, id: "Ana" }],
-    ["an id with a space", { ...ANA, id: "ana b" }],
-    ["an id that is a key", { ...ANA, id: KEY }],
+    ["no id", { ...USER_A, id: undefined }],
+    ["an id in capitals", { ...USER_A, id: "User-A" }],
+    ["an id with a space", { ...USER_A, id: "user-a b" }],
+    ["an id that is a key", { ...USER_A, id: KEY }],
   ])("refuses %s without echoing it", (_, entry) => {
     const error = refusal(fileOf(entry));
     expect(error.message).toMatch(/^principals\[0\]\.id must be/);
@@ -139,21 +139,21 @@ describe("principalsFromFile", () => {
   });
 
   it.each([
-    ["serverUrl", { ...ANA, serverUrl: undefined }, /has no serverUrl/],
-    ["syncId", { ...ANA, syncId: " " }, /has no syncId/],
-    ["apiKeyFile", { ...ANA, apiKeyFile: undefined }, /has no apiKeyFile/],
+    ["serverUrl", { ...USER_A, serverUrl: undefined }, /has no serverUrl/],
+    ["syncId", { ...USER_A, syncId: " " }, /has no syncId/],
+    ["apiKeyFile", { ...USER_A, apiKeyFile: undefined }, /has no apiKeyFile/],
     [
       "serverUrl",
-      { ...ANA, serverUrl: "actual.example.test" },
+      { ...USER_A, serverUrl: "actual.example.test" },
       /serverUrl is wrong\. It is not a URL/,
     ],
     [
       "serverUrl",
-      { ...ANA, serverUrl: `https://me:${KEY}@actual.example.test` },
+      { ...USER_A, serverUrl: `https://me:${KEY}@actual.example.test` },
       /serverUrl is wrong\. .*user or password/,
     ],
-    ["syncId", { ...ANA, syncId: "My Budget" }, /syncId is wrong/],
-    ["entry", "ana", /^principals\[0\] is not an object/],
+    ["syncId", { ...USER_A, syncId: "My Budget" }, /syncId is wrong/],
+    ["entry", "user-a", /^principals\[0\] is not an object/],
   ])("refuses a bad %s, naming the principal", (_, entry, message) => {
     const error = refusal(fileOf(entry));
     expect(error.message).toMatch(message);
@@ -162,25 +162,25 @@ describe("principalsFromFile", () => {
 });
 
 describe("resolvePrincipal", () => {
-  const ana: Principal = {
-    id: "ana",
+  const userA: Principal = {
+    id: "user-a",
     serverUrl: "https://actual.example.test",
-    syncId: "sync-ana",
-    apiKey: { file: "/secrets/ana" },
+    syncId: "sync-user-a",
+    apiKey: { file: "/secrets/user-a" },
   };
-  const ben: Principal = { ...ana, id: "ben", syncId: "sync-ben" };
+  const userB: Principal = { ...userA, id: "user-b", syncId: "sync-user-b" };
 
   it("finds the one principal with that id", () => {
-    expect(resolvePrincipal({ principals: [ana, ben] }, "ben")).toEqual({
+    expect(resolvePrincipal({ principals: [userA, userB] }, "user-b")).toEqual({
       ok: true,
-      principal: ben,
+      principal: userB,
     });
   });
 
-  it.each(["cleo", "", "Ana", "ana "])(
+  it.each(["user-c", "", "User-A", "user-a "])(
     "refuses %j, which matches no one",
     (id) => {
-      expect(resolvePrincipal({ principals: [ana, ben] }, id)).toEqual({
+      expect(resolvePrincipal({ principals: [userA, userB] }, id)).toEqual({
         ok: false,
         reason: "unknown",
       });
@@ -188,8 +188,10 @@ describe("resolvePrincipal", () => {
   );
 
   it("refuses an id two principals have, whichever came first", () => {
-    const twin: Principal = { ...ana, syncId: "sync-other" };
-    expect(resolvePrincipal({ principals: [ana, ben, twin] }, "ana")).toEqual({
+    const twin: Principal = { ...userA, syncId: "sync-other" };
+    expect(
+      resolvePrincipal({ principals: [userA, userB, twin] }, "user-a"),
+    ).toEqual({
       ok: false,
       reason: "ambiguous",
     });

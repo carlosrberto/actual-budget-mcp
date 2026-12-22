@@ -79,7 +79,7 @@ function setup(
 
 const SPEC: WorkerSpec = {
   serverUrl: "https://actual.example.test",
-  syncId: "sync-ben",
+  syncId: "sync-user-b",
   apiKey: { file: "/s/key" },
   encryptionPassword: { file: "/s/password" },
   tempRoot: "/tmp/root",
@@ -98,7 +98,7 @@ describe("init", () => {
         connection: {
           serverUrl: SPEC.serverUrl,
           credential: { kind: "api-key", key: KEY },
-          syncId: "sync-ben",
+          syncId: "sync-user-b",
           // One final line break dropped; the rest kept as it is.
           encryptionPassword: " two words ",
         },

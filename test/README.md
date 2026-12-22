@@ -8,7 +8,7 @@ runs the unit tests only, without Docker.
   `pnpm build` does; gitignored), then starts
   `actualbudget/actual-server` with Testcontainers, seeds the budgets in `seed/`, makes one API key per
   person scoped to that person's budget, and provides the test files
-  the server URL, the container id, the ids, the keys and Ben's
+  the server URL, the container id, the ids, the keys and user B's
   encryption password. The server password, keys and encryption
   password are made fresh each run and are never printed.
 - Everything reaches Actual through a forwarder in the global setup that
@@ -27,8 +27,8 @@ runs the unit tests only, without Docker.
 - `seed/` is the seed budgets as data (`budgets.ts`, with their right
   answers written by hand) and the code that writes them through
   Actual's library (`apply.ts`): imported as a file, then changes made
-  after the upload, through a normal sync (Ben's row, Ana's rename),
-  and Ana's file uploaded again first with an old `lastUploaded`. New cases from "The
+  after the upload, through a normal sync (user B's row, user A's rename),
+  and user A's file uploaded again first with an old `lastUploaded`. New cases from "The
   seed budget" in `docs/plans/v1-server.md` are added there by the
   phase that needs them.
 - `seed/user-c.ts`, `user-d.ts` and `user-e.ts` are the budgets the
@@ -40,15 +40,15 @@ runs the unit tests only, without Docker.
   the server's copy didn't change. `e2e/mcp-tools.test.ts` asks every
   tool of the registry once through MCP; a new tool fails there until
   it has arguments.
-- `e2e/workers-isolation.test.ts` plays the main process itself: Ana
-  and Ben in one principal map, real workers forked from the compiled
+- `e2e/workers-isolation.test.ts` plays the main process itself: user A
+  and user B in one principal map, real workers forked from the compiled
   `worker.js`, read through the pool and the unchanged tools. Each sees
   only their own budget; an unknown or ambiguous principal starts no
   worker; one person's killed or hung worker fails that read only and
   is swept; each read's worker is gone with its copy once answered,
   and two reads for one person take turns; no secret is in what a
   worker is sent. `e2e/workers-late-write.test.ts` holds the library's
-  own unawaited write (Ana's budget is renamed after its upload) past
+  own unawaited write (user A's budget is renamed after its upload) past
   the read's end (0010); `e2e/no-upload.test.ts` reads a budget whose
   file says it was last uploaded long ago and sees no upload (0004);
   `e2e/fork.test.ts` forks small scripts to check a fork's stdout,
@@ -59,7 +59,7 @@ runs the unit tests only, without Docker.
   process, and the adapter lets a process serve one connection only, so
   a test that needs another person or credential is another file.
 - `e2e/mcp-http.test.ts` runs the compiled server over HTTP
-  (`e2e/http.ts`): a principals file for Ana and Ben, tokens made with
+  (`e2e/http.ts`): a principals file for user A and user B, tokens made with
   the server's own `token` command, and the SDK's client with a header
   token. Actual is behind the hold proxy, so a test can hold one
   person's read while the other's goes on, and see that a refused

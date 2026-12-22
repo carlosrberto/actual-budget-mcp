@@ -1,5 +1,5 @@
 // Runs the built image with the Docker CLI, as the README says to:
-// Ana's and Ben's configuration in a folder, tokens made by the image's
+// User A's and user B's configuration in a folder, tokens made by the image's
 // own `token` command, and the hardening the README recommends.
 //
 // The image under test is named by IMAGE. The container reaches Actual
@@ -58,7 +58,7 @@ export interface Place {
 
 /** The configuration folder and an empty data folder, this user's alone. */
 export async function makePlace(): Promise<Place> {
-  const { ana, ben, containerId } = inject("e2e");
+  const { userA, userB, containerId } = inject("e2e");
   const address = await inspect(
     containerId,
     "{{.NetworkSettings.Networks.bridge.IPAddress}}",
@@ -70,9 +70,9 @@ export async function makePlace(): Promise<Place> {
   await mkdir(data, { mode: 0o700 });
   const write = (name: string, text: string) =>
     writeFile(join(config, name), text, { mode: 0o600 });
-  await write("secrets/ana-actual-key", ana.apiKey);
-  await write("secrets/ben-actual-key", ben.apiKey);
-  await write("secrets/ben-encryption", ben.encryptionPassword ?? "");
+  await write("secrets/user-a-actual-key", userA.apiKey);
+  await write("secrets/user-b-actual-key", userB.apiKey);
+  await write("secrets/user-b-encryption", userB.encryptionPassword ?? "");
   const entry = (id: string, syncId: string) => ({
     id,
     serverUrl: `http://${address}:5006`,
@@ -83,10 +83,10 @@ export async function makePlace(): Promise<Place> {
     "principals.json",
     JSON.stringify({
       principals: [
-        entry("ana", ana.syncId),
+        entry("user-a", userA.syncId),
         {
-          ...entry("ben", ben.syncId),
-          encryptionPasswordFile: "secrets/ben-encryption",
+          ...entry("user-b", userB.syncId),
+          encryptionPasswordFile: "secrets/user-b-encryption",
         },
       ],
     }),

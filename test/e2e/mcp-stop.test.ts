@@ -23,7 +23,7 @@ import {
 import { context, heldDuring } from "./helpers.js";
 import { envFor, logLines, type RunningServer, startServer } from "./mcp.js";
 
-const { ana, ben } = context();
+const { userA, userB } = context();
 
 async function freshTmp(): Promise<string> {
   return mkdtemp(join(tmpdir(), "e2e-stop-"));
@@ -42,7 +42,7 @@ afterAll(async () => {
 });
 
 /** A person's environment, through the proxy, with its own TMPDIR. */
-function viaProxy(person: typeof ana, dir: string) {
+function viaProxy(person: typeof userA, dir: string) {
   return envFor(person, { TMPDIR: dir, [ENV.serverUrl]: proxy.url });
 }
 
@@ -111,9 +111,9 @@ async function heldRead(server: RunningServer, dir: string): Promise<string> {
 
 describe("stopped in the middle of a read", () => {
   it.each([
-    ["SIGTERM", ana],
-    ["SIGINT", ana],
-    ["SIGTERM", ben],
+    ["SIGTERM", userA],
+    ["SIGINT", userA],
+    ["SIGTERM", userB],
   ] as const)(
     "by %s, it removes the copy before exiting",
     async (signal, person) => {
@@ -137,7 +137,7 @@ describe("stopped in the middle of a read", () => {
 
   it("by SIGHUP to it and its worker at once, as a closed terminal sends it, each ends cleanly", async () => {
     const dir = await freshTmp();
-    const server = await startServer(viaProxy(ana, dir));
+    const server = await startServer(viaProxy(userA, dir));
     await heldRead(server, dir);
     const worker = workerOf(server);
     process.kill(worker, "SIGHUP");
@@ -154,7 +154,7 @@ describe("stopped in the middle of a read", () => {
 
   it("by SIGTERM with its worker stuck, it kills the worker and sweeps the copy before exiting", async () => {
     const dir = await freshTmp();
-    const server = await startServer(viaProxy(ana, dir));
+    const server = await startServer(viaProxy(userA, dir));
     await heldRead(server, dir);
     const worker = workerOf(server);
     // Stopped, the worker can act neither on SIGTERM nor on its parent
@@ -173,7 +173,7 @@ describe("stopped in the middle of a read", () => {
 
   it("by its stdin closing, it finishes the read, removes the copy and exits", async () => {
     const dir = await freshTmp();
-    const server = await startServer(viaProxy(ana, dir));
+    const server = await startServer(viaProxy(userA, dir));
     await heldRead(server, dir);
     server.child.stdin?.end();
     // The read was under way when stdin closed; now let it finish.
@@ -186,7 +186,7 @@ describe("stopped in the middle of a read", () => {
 describe("killed in the middle of a read", () => {
   it("the worker: that read fails, its copy is swept at once, and the next read starts a new worker", async () => {
     const dir = await freshTmp();
-    const server = await startServer(viaProxy(ana, dir));
+    const server = await startServer(viaProxy(userA, dir));
     try {
       const { held } = proxy.holdNext(DOWNLOAD_PATH);
       const reading = server.client.callTool({
@@ -223,7 +223,7 @@ describe("killed in the middle of a read", () => {
 
   it("the server: its worker removes the copy and exits by itself", async () => {
     const dir = await freshTmp();
-    const killed = await startServer(viaProxy(ana, dir));
+    const killed = await startServer(viaProxy(userA, dir));
     await heldRead(killed, dir);
     const worker = workerOf(killed);
     killed.child.kill("SIGKILL");
@@ -235,7 +235,7 @@ describe("killed in the middle of a read", () => {
 
   it("both: the copy is left, and the next start removes it", async () => {
     const dir = await freshTmp();
-    const killed = await startServer(viaProxy(ana, dir));
+    const killed = await startServer(viaProxy(userA, dir));
     const copy = await heldRead(killed, dir);
     const worker = workerOf(killed);
     // Stopped first, so it can't see the server go; then both killed.
@@ -249,7 +249,7 @@ describe("killed in the middle of a read", () => {
     // SIGKILL can't be handled: the copy is still there.
     expect(await readdir(dir)).toEqual([copy]);
 
-    const next = await startServer(viaProxy(ana, dir));
+    const next = await startServer(viaProxy(userA, dir));
     try {
       expect(await readdir(dir)).toEqual([]);
       expect(logLines(next.stderr())).toContainEqual(
@@ -269,12 +269,12 @@ describe("killed in the middle of a read", () => {
 
   it("leaves another running server's copy alone", async () => {
     const dir = await freshTmp();
-    const reading = await startServer(viaProxy(ana, dir));
+    const reading = await startServer(viaProxy(userA, dir));
     const copy = await heldRead(reading, dir);
     // Stop the read where it is, without ending the process.
     reading.child.kill("SIGSTOP");
     try {
-      const next = await startServer(viaProxy(ben, dir));
+      const next = await startServer(viaProxy(userB, dir));
       await next.close();
       expect(await readdir(dir)).toContain(copy);
       expect(logLines(next.stderr())).not.toContainEqual(

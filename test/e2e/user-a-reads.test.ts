@@ -1,4 +1,4 @@
-// Ana's budget through the adapter, with her API key: the accounts and
+// User A's budget through the adapter, with their API key: the accounts and
 // their balances, a month of transactions with a split and transfers,
 // and the starting balances. The right answers are in seed/budgets.ts.
 
@@ -10,19 +10,19 @@ import {
   type BudgetSource,
   createLocalBudgetSource,
 } from "../../src/actual/index.js";
-import { ANA, ANA_EXPECTED } from "../seed/budgets.js";
+import { USER_A, USER_A_EXPECTED } from "../seed/budgets.js";
 import { byName, connectionFor, context } from "./helpers.js";
 
 it("runs Actual's library as a deployment does", () => {
   expect(process.env.NODE_ENV).toBe("production");
 });
 
-const { ana, ben } = context();
+const { userA, userB } = context();
 let source: BudgetSource;
 let reader: BudgetReader;
 
 beforeAll(async () => {
-  source = createLocalBudgetSource(connectionFor(ana));
+  source = createLocalBudgetSource(connectionFor(userA));
   reader = await source.open();
 });
 
@@ -31,30 +31,30 @@ afterAll(async () => {
 });
 
 function accountId(key: string): string {
-  const id = ana.accountIds[key];
+  const id = userA.accountIds[key];
   if (id === undefined) throw new Error(`no seeded account "${key}"`);
   return id;
 }
 
-describe("Ana's accounts", () => {
+describe("User A's accounts", () => {
   it("lists every account with its flags and balance in integer cents", async () => {
-    expect(byName(await reader.accounts())).toEqual(ANA_EXPECTED.accounts);
+    expect(byName(await reader.accounts())).toEqual(USER_A_EXPECTED.accounts);
   });
 
-  it("returns the ids the seed made, and none of Ben's", async () => {
+  it("returns the ids the seed made, and none of user B's", async () => {
     const ids = (await reader.accounts()).map((account) => account.id).sort();
-    expect(ids).toEqual(Object.values(ana.accountIds).sort());
-    for (const id of Object.values(ben.accountIds))
+    expect(ids).toEqual(Object.values(userA.accountIds).sort());
+    for (const id of Object.values(userB.accountIds))
       expect(ids).not.toContain(id);
   });
 });
 
-describe("Ana's totals and format", () => {
+describe("User A's totals and format", () => {
   it("has the sidebar's totals, closed accounts apart", async () => {
-    expect(await reader.accountTotals()).toEqual(ANA_EXPECTED.totals);
+    expect(await reader.accountTotals()).toEqual(USER_A_EXPECTED.totals);
   });
 
-  it("reads how her budget writes amounts from its synced prefs", async () => {
+  it("reads how their budget writes amounts from its synced prefs", async () => {
     expect(await reader.format()).toEqual({
       currency: { code: "EUR", symbol: "€", decimalPlaces: 2 },
       numberFormat: "dot-comma",
@@ -65,7 +65,7 @@ describe("Ana's totals and format", () => {
   });
 });
 
-describe("Ana's transactions", () => {
+describe("User A's transactions", () => {
   it("reads a month of one account with the split's children, not its parent", async () => {
     const rows = await reader.transactions({
       accountId: accountId("checking"),
@@ -73,9 +73,9 @@ describe("Ana's transactions", () => {
       end: "2026-10-31",
     });
     const amounts = rows.map((row) => row.amount).sort((a, b) => a - b);
-    expect(amounts).toEqual(ANA_EXPECTED.checkingOctober.amounts);
+    expect(amounts).toEqual(USER_A_EXPECTED.checkingOctober.amounts);
     expect(amounts.reduce((sum, amount) => sum + amount, 0)).toBe(
-      ANA_EXPECTED.checkingOctober.sum,
+      USER_A_EXPECTED.checkingOctober.sum,
     );
     expect(
       rows.every((row) => row.date >= "2026-10-01" && row.date <= "2026-10-31"),
@@ -98,8 +98,8 @@ describe("Ana's transactions", () => {
       end: "2026-10-06",
     });
     expect(rows.map((row) => [row.date, row.amount]).sort()).toEqual([
-      ["2026-10-05", -ANA_EXPECTED.eight115],
-      ["2026-10-06", -ANA_EXPECTED.one005],
+      ["2026-10-05", -USER_A_EXPECTED.eight115],
+      ["2026-10-06", -USER_A_EXPECTED.one005],
     ]);
   });
 
@@ -144,7 +144,7 @@ describe("Ana's transactions", () => {
       end: "2026-09-01",
     });
     const starting = rows.filter((row) => row.startingBalance);
-    const expected = ANA.accounts
+    const expected = USER_A.accounts
       .map((account) => ({
         accountId: accountId(account.key),
         amount: account.startingBalance.amount,
@@ -183,7 +183,7 @@ describe("Ana's transactions", () => {
   it("refuses an account id the budget doesn't have, rather than answering nothing", async () => {
     await expect(
       reader.transactions({
-        accountId: ben.accountIds.main ?? "missing",
+        accountId: userB.accountIds.main ?? "missing",
         start: "2026-10-01",
         end: "2026-10-31",
       }),
@@ -227,10 +227,10 @@ describe("the reader's life", () => {
   });
 
   it("refuses a second connection in the same process", () => {
-    expect(() => createLocalBudgetSource(connectionFor(ben))).toThrow(
+    expect(() => createLocalBudgetSource(connectionFor(userB))).toThrow(
       ActualError,
     );
-    expect(() => createLocalBudgetSource(connectionFor(ben))).toThrow(
+    expect(() => createLocalBudgetSource(connectionFor(userB))).toThrow(
       expect.objectContaining({ code: "process-claimed" }),
     );
   });
@@ -239,7 +239,7 @@ describe("the reader's life", () => {
     await reader.close();
     await expect(reader.accounts()).rejects.toMatchObject({ code: "closed" });
     reader = await source.open();
-    expect(byName(await reader.accounts())).toEqual(ANA_EXPECTED.accounts);
+    expect(byName(await reader.accounts())).toEqual(USER_A_EXPECTED.accounts);
   });
 
   it("turns what Actual throws during a read into an ActualError", async () => {
@@ -253,13 +253,13 @@ describe("the reader's life", () => {
 });
 
 function payeeId(name: string): string {
-  const id = ana.payeeIds[name];
+  const id = userA.payeeIds[name];
   if (id === undefined) throw new Error(`no seeded payee "${name}"`);
   return id;
 }
 
 function categoryId(key: string): string {
-  const id = ana.categoryIds[key];
+  const id = userA.categoryIds[key];
   if (id === undefined) throw new Error(`no seeded category "${key}"`);
   return id;
 }

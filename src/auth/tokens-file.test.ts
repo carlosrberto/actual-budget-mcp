@@ -10,7 +10,7 @@ import {
 } from "./tokens-file.js";
 
 const entry = (change: Partial<TokenEntry> = {}): TokenEntry => ({
-  principal: "ana",
+  principal: "user-a",
   name: "laptop",
   sha256: "a".repeat(64),
   createdAt: "2026-12-21T10:00:00.000Z",
@@ -46,7 +46,7 @@ describe("parseTokensFile", () => {
   it("reads back what formatTokensFile wrote", () => {
     const entries = [
       entry(),
-      entry({ principal: "ben", sha256: "b".repeat(64) }),
+      entry({ principal: "user-b", sha256: "b".repeat(64) }),
     ];
     expect(parseTokensFile(formatTokensFile(entries))).toEqual(entries);
     expect(parseTokensFile(formatTokensFile([]))).toEqual([]);
@@ -59,8 +59,8 @@ describe("parseTokensFile", () => {
   it("refuses one hash twice, whoever it is for", () => {
     const text = formatTokensFile([
       entry(),
-      entry({ principal: "cleo", sha256: "c".repeat(64) }),
-      entry({ principal: "ben" }),
+      entry({ principal: "user-c", sha256: "c".repeat(64) }),
+      entry({ principal: "user-b" }),
     ]);
     expect(refusal(text)).toMatch(/tokens\[0\] and tokens\[2\] are the same/);
   });
@@ -76,7 +76,7 @@ describe("parseTokensFile", () => {
   });
 
   it.each([
-    ["principal", "Ana Maria"],
+    ["principal", "User A"],
     ["name", ""],
     ["name", "two\nlines"],
     ["name", "\u001b[31mred"],

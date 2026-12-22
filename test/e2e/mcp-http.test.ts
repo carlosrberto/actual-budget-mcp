@@ -1,4 +1,4 @@
-// The built server over real HTTP, for Ana and Ben at once: each token
+// The built server over real HTTP, for user A and user B at once: each token
 // reaches its own person's budget and no other; one person's reads take
 // turns while the other's go on; and every refusal comes before a
 // worker starts or Actual is asked.
@@ -39,19 +39,19 @@ import {
 } from "./http.js";
 import { leakedSecrets, logLines, runToExit } from "./mcp.js";
 
-const { ana, ben, serverUrl } = context();
+const { userA, userB, serverUrl } = context();
 
 let proxy: HoldProxy;
 let place: Deployment;
 let server: HttpServer;
-let anas: string;
-let bens: string;
+let tokenA: string;
+let tokenB: string;
 
 beforeAll(async () => {
   proxy = await startHoldProxy(serverUrl);
   place = await deployment(proxy.url);
-  anas = await place.tokenFor("ana");
-  bens = await place.tokenFor("ben");
+  tokenA = await place.tokenFor("user-a");
+  tokenB = await place.tokenFor("user-b");
   server = await startHttp(place.env);
 });
 
@@ -71,8 +71,8 @@ function idsOf(result: Awaited<ReturnType<typeof list>>): string[] {
   return accounts.map((account) => account.id).sort();
 }
 
-/** Every open account of a person's budget; Ana's wallet is closed. */
-const openIds = (person: typeof ana) =>
+/** Every open account of a person's budget; user A's wallet is closed. */
+const openIds = (person: typeof userA) =>
   Object.entries(person.accountIds)
     .filter(([key]) => key !== "wallet")
     .map(([, id]) => id)
@@ -85,12 +85,13 @@ const workerStarts = () =>
 
 describe("each person's own budget", () => {
   it.each([
-    ["ana", false],
-    ["ben", false],
-    ["ana", true],
-    ["ben", true],
+    ["user-a", false],
+    ["user-b", false],
+    ["user-a", true],
+    ["user-b", true],
   ])("%s, over the 2026-07-28 protocol: %s", async (who, modern) => {
-    const [token, person] = who === "ana" ? [anas, ana] : [bens, ben];
+    const [token, person] =
+      who === "user-a" ? [tokenA, userA] : [tokenB, userB];
     const client = await connect(server.url, token, { modern });
     try {
       expect(idsOf(await list(client))).toEqual(openIds(person));
@@ -108,8 +109,8 @@ describe("each person's own budget", () => {
 describe("at the same time", () => {
   it("one person's held read doesn't hold the other's", async () => {
     const [a, b] = [
-      await connect(server.url, anas),
-      await connect(server.url, bens),
+      await connect(server.url, tokenA),
+      await connect(server.url, tokenB),
     ];
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
     let done = false;
@@ -117,18 +118,18 @@ describe("at the same time", () => {
       done = true;
     });
     await heldDuring(held, waiting);
-    expect(idsOf(await list(b))).toEqual(openIds(ben));
+    expect(idsOf(await list(b))).toEqual(openIds(userB));
     expect(done).toBe(false);
     proxy.release();
-    expect(idsOf(await waiting)).toEqual(openIds(ana));
+    expect(idsOf(await waiting)).toEqual(openIds(userA));
     await Promise.all([a.close(), b.close()]);
   });
 
   it("one person's burst takes turns in one line, and past it is busy", async () => {
     // Two clients with one token: the line is the person's, not a client's.
     const clients = [
-      await connect(server.url, anas),
-      await connect(server.url, anas),
+      await connect(server.url, tokenA),
+      await connect(server.url, tokenA),
     ] as const;
     const before = workerStarts();
     const { held } = proxy.holdNext(DOWNLOAD_PATH);
@@ -150,10 +151,10 @@ describe("at the same time", () => {
     expect(JSON.stringify(refused)).toMatch(/busy: .*busy: /);
     expect(workerStarts()).toBe(before + 1);
     proxy.release();
-    expect(idsOf(await first)).toEqual(openIds(ana));
+    expect(idsOf(await first)).toEqual(openIds(userA));
     const answers = (await Promise.all(burst)).filter((r) => !r.isError);
     expect(answers).toHaveLength(DEFAULT_MAX_WAITING);
-    for (const answer of answers) expect(idsOf(answer)).toEqual(openIds(ana));
+    for (const answer of answers) expect(idsOf(answer)).toEqual(openIds(userA));
     await Promise.all(clients.map((client) => client.close()));
   });
 });
@@ -198,7 +199,7 @@ describe("refused before any worker or Actual", () => {
   it("a person's Actual key, which is not a token here", () =>
     untouched(async () => {
       const answer = await rawCall(server.url, {
-        Authorization: `Bearer ${ana.apiKey}`,
+        Authorization: `Bearer ${userA.apiKey}`,
       });
       expect(answer.status).toBe(401);
     }));
@@ -210,7 +211,9 @@ describe("refused before any worker or Actual", () => {
           server.url,
           {
             method: "POST",
-            headers: { Authorization: [`Bearer ${anas}`, `Bearer ${bens}`] },
+            headers: {
+              Authorization: [`Bearer ${tokenA}`, `Bearer ${tokenB}`],
+            },
           },
           (incoming) => resolve(incoming.resume().statusCode),
         );
@@ -224,7 +227,7 @@ describe("refused before any worker or Actual", () => {
   it("a good token from a page on another site", () =>
     untouched(async () => {
       const answer = await rawCall(server.url, {
-        Authorization: `Bearer ${anas}`,
+        Authorization: `Bearer ${tokenA}`,
         Origin: "https://evil.example",
       });
       expect(answer.status).toBe(403);
@@ -234,14 +237,14 @@ describe("refused before any worker or Actual", () => {
     untouched(async () => {
       const answer = await rawCall(
         server.url,
-        { Authorization: `Bearer ${anas}` },
+        { Authorization: `Bearer ${tokenA}` },
         "x".repeat(MAX_BODY_BYTES + 1),
       );
       expect(answer.status).toBe(413);
     }));
 
   it("a token revoked while the server runs", async () => {
-    const token = await place.tokenFor("ana");
+    const token = await place.tokenFor("user-a");
     const ask = () => rawCall(server.url, { Authorization: `Bearer ${token}` });
     const before = await ask();
     expect(before.status).toBe(200);
@@ -253,14 +256,15 @@ describe("refused before any worker or Actual", () => {
     });
     // The others still work.
     const others = await rawCall(server.url, {
-      Authorization: `Bearer ${anas}`,
+      Authorization: `Bearer ${tokenA}`,
     });
     expect(others.status).toBe(200);
   });
 
   it("everyone, with a 503, while the tokens file can't be used", async () => {
     const good = await readFile(place.tokensPath, "utf8");
-    const ask = () => rawCall(server.url, { Authorization: `Bearer ${anas}` });
+    const ask = () =>
+      rawCall(server.url, { Authorization: `Bearer ${tokenA}` });
     await untouched(async () => {
       await writeFile(place.tokensPath, "{");
       expect((await ask()).status).toBe(503);
@@ -275,10 +279,10 @@ describe("refused before any worker or Actual", () => {
 
   it("a token for someone the running server doesn't have", async () => {
     const good = await readFile(place.tokensPath, "utf8");
-    await writeFile(place.tokensPath, good.replaceAll('"ana"', '"cleo"'));
+    await writeFile(place.tokensPath, good.replaceAll('"user-a"', '"user-c"'));
     await untouched(async () => {
       const answer = await rawCall(server.url, {
-        Authorization: `Bearer ${anas}`,
+        Authorization: `Bearer ${tokenA}`,
       });
       expect(answer.status).toBe(403);
       expect(lastCode()).toBe("unknown-principal");
@@ -290,11 +294,11 @@ describe("refused before any worker or Actual", () => {
 describe("no token and no secret", () => {
   it("is in the log, the tokens file or any answer; stdout is empty", async () => {
     const secrets = [
-      anas,
-      bens,
-      ana.apiKey,
-      ben.apiKey,
-      ben.encryptionPassword ?? "",
+      tokenA,
+      tokenB,
+      userA.apiKey,
+      userB.apiKey,
+      userB.encryptionPassword ?? "",
     ];
     expect(leakedSecrets(server.stderr(), secrets)).toEqual([]);
     expect(
@@ -330,7 +334,7 @@ describe("a start that would serve no one, or someone unknown", () => {
 
   it("is refused: a token for a person who left the principals file", async () => {
     const other = await deployment(serverUrl);
-    await other.tokenFor("ben");
+    await other.tokenFor("user-b");
     const path = other.env[ENV.principalsFile] ?? "";
     const parsed = JSON.parse(await readFile(path, "utf8")) as {
       principals: unknown[];
@@ -341,7 +345,7 @@ describe("a start that would serve no one, or someone unknown", () => {
     );
     const { code, stderr } = await runToExit(other.env);
     expect(code).toBe(1);
-    expect(stderr).toMatch(/is for \\"ben\\", who isn't in/);
+    expect(stderr).toMatch(/is for \\"user-b\\", who isn't in/);
   });
 });
 
@@ -349,7 +353,7 @@ describe("stopped in the middle of a read", () => {
   it("takes no new connection, ends the worker, removes its copy and exits", async () => {
     const dir = await tempRoot();
     const other = await deployment(proxy.url);
-    const token = await other.tokenFor("ana");
+    const token = await other.tokenFor("user-a");
     const stopping = await startHttp({ ...other.env, TMPDIR: dir });
     // Runs after a timeout too, when a `finally` never comes.
     onTestFinished(() => void stopping.child.kill("SIGKILL"));
@@ -415,7 +419,7 @@ function readAvailable(path: string): string {
 describe("a log nobody reads", () => {
   it("doesn't stop the server, and is written out if read as it exits", async () => {
     const other = await deployment(serverUrl);
-    const token = await other.tokenFor("ben");
+    const token = await other.tokenFor("user-b");
     // A pipe held open, both ways, and never read: it fills after a few
     // hundred lines, and holds 64 KiB on Linux and on macOS.
     const fifo = join(other.dir, "log");
@@ -446,7 +450,7 @@ describe("a log nobody reads", () => {
         Authorization: `Bearer ${token}`,
       });
       expect(status).toBe(200);
-      expect(body).toContain(openIds(ben)[0]);
+      expect(body).toContain(openIds(userB)[0]);
       // A second a line, as the synchronous log would wait, is minutes.
       expect(performance.now() - began).toBeLessThan(20_000);
 

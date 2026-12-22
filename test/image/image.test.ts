@@ -23,7 +23,7 @@ import {
   until,
 } from "./docker.js";
 
-const { ana, ben, containerId: actual } = inject("e2e");
+const { userA, userB, containerId: actual } = inject("e2e");
 const run = `abm-image-${randomBytes(4).toString("hex")}`;
 const names = {
   server: `${run}-server`,
@@ -34,14 +34,20 @@ const names = {
 let place: Place;
 let options: readonly string[];
 let server: Container;
-let anas: string;
-let bens: string;
+let tokenA: string;
+let tokenB: string;
 
 beforeAll(async () => {
   place = await makePlace();
   options = [...HARDENED, ...READ_ONLY, ...place.mounts];
-  anas = await token(options, "create", "ana", "--name", "Ana's laptop");
-  bens = await token(options, "create", "ben");
+  tokenA = await token(
+    options,
+    "create",
+    "user-a",
+    "--name",
+    "User A's laptop",
+  );
+  tokenB = await token(options, "create", "user-b");
   server = await serve(names.server, options);
 });
 
@@ -53,8 +59,8 @@ afterAll(async () => {
   await place?.remove();
 });
 
-/** Every open account of a person's budget; Ana's wallet is closed. */
-const openIds = (person: typeof ana) =>
+/** Every open account of a person's budget; user A's wallet is closed. */
+const openIds = (person: typeof userA) =>
   Object.entries(person.accountIds)
     .filter(([key]) => key !== "wallet")
     .map(([, id]) => id)
@@ -141,8 +147,8 @@ describe("serving", () => {
   });
 
   it("answers each token from its person's budget, and leaves no copy", async () => {
-    expect(await answeredIds(anas)).toEqual(openIds(ana));
-    expect(await answeredIds(bens)).toEqual(openIds(ben));
+    expect(await answeredIds(tokenA)).toEqual(openIds(userA));
+    expect(await answeredIds(tokenB)).toEqual(openIds(userB));
     await until("the copies are gone", async () => {
       return (await copiesIn(server.name)).length === 0;
     });
@@ -150,7 +156,7 @@ describe("serving", () => {
 
   it("refuses a wrong token, and one revoked by a command run inside it", async () => {
     expect(await statusWith(`abm_${"x".repeat(43)}`)).toBe(401);
-    const phone = await token(options, "create", "ana", "--name", "phone");
+    const phone = await token(options, "create", "user-a", "--name", "phone");
     expect(await statusWith(phone)).toBe(200);
     const inside = (...args: string[]) =>
       docker("exec", server.name, "node", "dist/index.js", "token", ...args);
@@ -161,15 +167,15 @@ describe("serving", () => {
       ?.split("\t")[0];
     await inside("revoke", id ?? "");
     expect(await statusWith(phone)).toBe(401);
-    expect(await statusWith(anas)).toBe(200);
+    expect(await statusWith(tokenA)).toBe(200);
   });
 
   it("has no token, key or password in its log", async () => {
     const log = await server.log();
     expect(logLines(log).some((line) => line.event === "tool")).toBe(true);
-    const secrets = [anas, bens, ana.apiKey, ben.apiKey];
+    const secrets = [tokenA, tokenB, userA.apiKey, userB.apiKey];
     expect(
-      leakedSecrets(log, [...secrets, ben.encryptionPassword ?? "none"]),
+      leakedSecrets(log, [...secrets, userB.encryptionPassword ?? "none"]),
     ).toEqual([]);
   });
 });
@@ -181,15 +187,15 @@ describe("a new volume, as the image's own user", () => {
       JSON.stringify({
         principals: [
           {
-            id: "ana",
+            id: "user-a",
             serverUrl: "https://actual.example.com",
-            syncId: ana.syncId,
+            syncId: userA.syncId,
             apiKeyFile: "key",
           },
         ],
       }),
     ).toString("base64");
-    const script = `echo ${people} | base64 -d > /tmp/p.json && ACTUAL_PRINCIPALS_FILE=/tmp/p.json node dist/index.js token create ana && stat -c '%u %a' /data/tokens.json`;
+    const script = `echo ${people} | base64 -d > /tmp/p.json && ACTUAL_PRINCIPALS_FILE=/tmp/p.json node dist/index.js token create user-a && stat -c '%u %a' /data/tokens.json`;
     const { stdout } = await docker(
       ...["run", "--rm", "-v", `${names.volume}:/data`],
       ...["--entrypoint", "sh", image(), "-c", script],
@@ -206,7 +212,7 @@ describe("docker stop during a read", () => {
     await docker("pause", actual);
     try {
       const call = rawCall(stopping.url, {
-        Authorization: `Bearer ${anas}`,
+        Authorization: `Bearer ${tokenA}`,
       }).catch(() => undefined);
       await until("the read has a copy", async () => {
         return (await copiesIn(stopping.name)).length === 1;

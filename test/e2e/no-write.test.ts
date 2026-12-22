@@ -1,5 +1,5 @@
 // Opening, reading and closing a budget writes nothing back to the
-// server (decision 0004), though Ana's budget has a schedule due today
+// server (decision 0004), though user A's budget has a schedule due today
 // that posts automatically, which Actual's library would post after
 // its first sync. Also: what the adapter leaves behind in the process
 // and on disk, and that the library stays silent on stdout.
@@ -16,7 +16,7 @@ import {
   type StoredBudget,
 } from "../harness/actual-server.js";
 import { today } from "../seed/apply.js";
-import { ANA_EXPECTED } from "../seed/budgets.js";
+import { USER_A_EXPECTED } from "../seed/budgets.js";
 import {
   byName,
   connectionFor,
@@ -26,8 +26,9 @@ import {
   tempRoot,
 } from "./helpers.js";
 
-const { ana, containerId } = context();
-const stored = () => readStoredBudget(containerId, ana.syncId, ana.cloudFileId);
+const { userA, containerId } = context();
+const stored = () =>
+  readStoredBudget(containerId, userA.syncId, userA.cloudFileId);
 
 let before: StoredBudget;
 let root: string;
@@ -61,7 +62,7 @@ beforeAll(async () => {
       out[method] = original;
     });
   }
-  reader = await createLocalBudgetSource(connectionFor(ana), {
+  reader = await createLocalBudgetSource(connectionFor(userA), {
     tempRoot: root,
   }).open();
 });
@@ -82,7 +83,7 @@ it("doesn't post the due schedule, and reads the same before and after the libra
   const rowsToday = await reader.transactions({ start: today(), end: today() });
   expect(rowsToday.filter((row) => row.amount === -12345)).toEqual([]);
   expect(byName(await reader.accounts())).toEqual(first);
-  expect(first).toEqual(ANA_EXPECTED.accounts);
+  expect(first).toEqual(USER_A_EXPECTED.accounts);
 });
 
 it("leaves the server's copy of the budget as it was, after close", async () => {
