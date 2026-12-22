@@ -1,7 +1,8 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: draft; after v1 (docs/plans/v1-server.md, phases 0-9)
-Updated: 2026-12-21
+Status: draft; last, after all of v1 (docs/plans/v1-server.md: phase 8,
+then 9, then 7)
+Updated: 2026-12-22
 
 ## Why a phase of its own
 

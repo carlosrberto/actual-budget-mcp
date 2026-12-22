@@ -529,12 +529,13 @@ can show that.
 5. **HTTP and `tokens`**: phase 5, above.
 6. **Packaging and releases**: phase 6, above.
 
-   **Order after phase 6: phase 8, phase 9, the write tools
-   (`write-tools.md`), then phase 7 last** (decided 2026-12-21). The
+   **Order after phase 6: phase 8, phase 9, phase 7, then the write
+   tools (phase 10, `write-tools.md`) last** (decided 2026-12-22). The
    tools are what make the server useful, and an OAuth proxy in front
-   can already do the login, so `oidc` waits; phase 9 documents stdio
-   and tokens, and phase 7 adds the `oidc` pages to those docs itself.
-   The numbers stay as they are.
+   can already do the login, so `oidc` comes after the docs; phase 9
+   documents stdio and tokens, and phase 7 adds the `oidc` pages to
+   those docs itself. The write tools wait until v1 is whole. The
+   numbers stay as they are.
 7. **`oidc`**, tested against at least two different providers; then
    claude.ai, Claude Code and ChatGPT connected for real.
 8. **The rest of the v1 tools**, each with its numbers checked.
