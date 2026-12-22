@@ -1,5 +1,5 @@
-// The budget's transactions, splits inlined: a split as its children,
-// never as its parent and children both.
+// The budget's transactions: a split as its children or, when asked, as
+// its parent, never as both.
 //
 // Read in @actual-app/api 26.12.0 (loot-core's src/server/aql/, in
 // dist/index.js), and relied on here:
@@ -47,7 +47,7 @@ const FIELDS = [
 export async function readTransactions(
   range: TransactionRange,
 ): Promise<readonly Transaction[]> {
-  const { start, end, accountId, categoryId } = range;
+  const { start, end, accountId, categoryId, whole } = range;
   for (const day of [start, end]) {
     if (day !== undefined && !isDay(day)) {
       throw new ActualError("invalid-request", {
@@ -83,7 +83,11 @@ export async function readTransactions(
     categoryId === undefined ? query : query.filter({ category: categoryId });
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(ofCategory.select(FIELDS).options({ splits: "inline" })),
+      api.aqlQuery(
+        ofCategory
+          .select(FIELDS)
+          .options({ splits: whole === true ? "none" : "inline" }),
+      ),
     ),
   );
   const parentNotes = new Map<unknown, unknown>();

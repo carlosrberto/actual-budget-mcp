@@ -5,10 +5,11 @@
 import { rm } from "node:fs/promises";
 import * as api from "@actual-app/api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { SearchTransactionsOutput } from "../../src/tools/search-transactions.js";
 import { today } from "../seed/apply.js";
 import { USER_F_DUE } from "../seed/user-f.js";
 import { context, tempRoot } from "./helpers.js";
-import { leakedSecrets, logLines } from "./mcp.js";
+import { envFor, leakedSecrets, logLines, startServer } from "./mcp.js";
 import { type Row, type Writer, writer } from "./writes.js";
 
 const { userF, userA } = context();
@@ -159,6 +160,44 @@ describe("create_transaction", () => {
     ).toHaveLength(2);
   });
 
+  it("refuses the same request with only its notes or category changed", async () => {
+    const same = {
+      ...NEW,
+      payee: "Corner Market",
+      category: "Food",
+      notes: "two\nlines",
+      requestKey: "f-create-1",
+    };
+    for (const change of [{ notes: "other" }, { category: "Fun" }]) {
+      const said = await leavingNoTrace(() =>
+        f.refused("create_transaction", { ...same, ...change }),
+      );
+      expect(said).toContain("used for a different transaction");
+    }
+  });
+
+  it("takes a split for one payment: its whole is a duplicate, a part isn't", async () => {
+    const args = {
+      ...NEW,
+      date: "2026-11-07",
+      payee: "Department Store",
+    };
+    const said = await leavingNoTrace(() =>
+      f.refused("create_transaction", {
+        ...args,
+        amount: "30",
+        requestKey: "f-split-1",
+      }),
+    );
+    expect(said).toContain("possible-duplicate");
+    const { created } = await f.call("create_transaction", {
+      ...args,
+      amount: "10",
+      requestKey: "f-split-2",
+    });
+    expect(created).toBe(true);
+  });
+
   it.each<[string, Record<string, unknown>, RegExp]>([
     ["an unknown account", { account: "Checkin" }, /not-found/],
     [
@@ -186,8 +225,8 @@ describe("create_transaction", () => {
     ["a mistyped year", { date: "0206-12-01" }, /check the year/],
     [
       "a key used for something else",
-      { amount: "12.35", requestKey: "f-create-1" },
-      /needs a new key/,
+      { requestKey: "f-create-1" },
+      /used for a different transaction/,
     ],
     ["a day there isn't", { date: "2026-02-30" }, /doesn't exist/],
     ["an amount with a sign", { amount: "-5" }, /digits/],
@@ -324,15 +363,29 @@ describe("update_transaction_category", () => {
     expect(answer).toMatch(said);
   });
 
-  it("refuses a transaction there isn't", async () => {
-    const answer = await leavingNoTrace(() =>
-      f.refused("update_transaction_category", {
-        transactionId: "00000000-0000-4000-8000-000000000000",
-        category: "Food",
-        currentCategory: null,
-      }),
-    );
-    expect(answer).toContain("not-found");
+  it("refuses another person's transaction, and one nobody has", async () => {
+    const a = await startServer(envFor(userA));
+    const result = await a.client.callTool({
+      name: "search_transactions",
+      arguments: { limit: 1 },
+    });
+    await a.close();
+    const theirs = (result.structuredContent as SearchTransactionsOutput)
+      .transactions[0]?.id;
+    expect(theirs).toMatch(/^[0-9a-f-]{36}$/);
+    for (const transactionId of [
+      theirs,
+      "00000000-0000-4000-8000-000000000000",
+    ]) {
+      const answer = await leavingNoTrace(() =>
+        f.refused("update_transaction_category", {
+          transactionId,
+          category: "Food",
+          currentCategory: null,
+        }),
+      );
+      expect(answer).toContain("not-found");
+    }
   });
 });
 
@@ -360,7 +413,7 @@ it("logged each change once, with its ids, and nothing of what was asked", async
   // for a refusal.
   const count = (tool: string) =>
     writes.filter((line) => line.tool === tool).length;
-  expect(count("create_transaction")).toBe(6);
+  expect(count("create_transaction")).toBe(7);
   expect(count("update_transaction_category")).toBe(5);
   for (const line of writes) {
     expect(line).toMatchObject({ outcome: "ok", principal: "default" });

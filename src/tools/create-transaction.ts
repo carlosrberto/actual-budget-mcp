@@ -212,6 +212,8 @@ export const createTransaction = defineChange({
             start: date,
             end: date,
             accountId: account.id,
+            // A split is one payment: its whole counts, not each part.
+            whole: true,
           }),
         );
       }

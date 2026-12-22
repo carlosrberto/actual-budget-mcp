@@ -276,13 +276,15 @@ function rangeOf(value: unknown): TransactionRange | typeof MALFORMED {
     !isRecord(value) ||
     ![value.start, value.end, value.accountId, value.categoryId].every(
       (field) => field === undefined || typeof field === "string",
-    )
+    ) ||
+    !(value.whole === undefined || value.whole === true)
   ) {
     return MALFORMED;
   }
   return {
     ...(typeof value.start === "string" ? { start: value.start } : {}),
     ...(typeof value.end === "string" ? { end: value.end } : {}),
+    ...(value.whole === true ? { whole: true } : {}),
     ...(typeof value.accountId === "string"
       ? { accountId: value.accountId }
       : {}),

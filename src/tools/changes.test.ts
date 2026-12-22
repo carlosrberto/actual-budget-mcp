@@ -254,6 +254,7 @@ describe("create_transaction", () => {
           start: "2026-12-20",
           end: "2026-12-20",
           accountId: "checking",
+          whole: true,
         },
       ]);
     });

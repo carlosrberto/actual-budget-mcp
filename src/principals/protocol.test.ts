@@ -98,6 +98,13 @@ describe("parseToWorker", () => {
     expect(parseToWorker(message)).toBeNull();
   });
 
+  it("takes a range of whole splits, and only as true", () => {
+    const call = (arg: object) =>
+      parseToWorker({ type: "call", id: 3, method: "transactions", arg });
+    expect(call({ whole: true })).toMatchObject({ arg: { whole: true } });
+    expect(call({ whole: "true" })).toBeNull();
+  });
+
   it("takes a transactions call with its range", () => {
     expect(
       parseToWorker({
