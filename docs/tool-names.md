@@ -1,0 +1,29 @@
+# How a tool is named
+
+For whoever adds a tool. The rule is
+[decision 0018](decisions/0018-a-tool-is-named-verb-first.md), and
+`src/tools/tool-names.test.ts` holds every registered tool to it.
+
+A name is snake_case, verb first: `<verb>_<noun>`. The noun is plural for
+a collection and singular for one thing.
+
+| name | what it does | hints |
+| --- | --- | --- |
+| `list_<things>` | a whole collection, with light filters at most | reads only |
+| `search_<things>` | a filtered, paged query over a large set | reads only |
+| `get_<thing>` | one item, or one computed view or report | reads only |
+| `create_<thing>` | adds one | writes, not destructive |
+| `update_<thing>` | changes several fields of one | writes, destructive |
+| `update_<thing>_<field>` | changes that field only | writes, destructive |
+| `delete_<thing>` | removes one | writes, destructive |
+
+- **No other verb** without a new decision.
+- **The hints follow from the verb.** "Reads only" is
+  `readOnlyHint: true`; "destructive" is `destructiveHint: true`, as what
+  was there before is replaced or gone. `idempotentHint` is set per tool:
+  whether repeating the same call changes anything more.
+- **A name says all that the tool can touch.** One that changes a
+  transaction's category and nothing else is `update_transaction_category`,
+  not `update_transaction`.
+- **The module has the tool's name,** with `-` for `_`:
+  `list_schedules` is `src/tools/list-schedules.ts`.

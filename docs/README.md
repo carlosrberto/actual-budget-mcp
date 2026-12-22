@@ -20,5 +20,6 @@ The tools, the settings, the principals file and the container are in
 the [README](../README.md).
 
 For whoever works on the server: [decisions/](decisions/README.md) (what
-was chosen, and why), [plans/](plans/README.md) (what isn't built yet)
-and [releasing.md](releasing.md).
+was chosen, and why), [plans/](plans/README.md) (what isn't built yet),
+[tool-names.md](tool-names.md) (how a tool is named) and
+[releasing.md](releasing.md).

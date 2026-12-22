@@ -5,10 +5,9 @@ import { describe, expect, it } from "vitest";
 import { TOOLS } from "./index.js";
 
 describe("the tool registry", () => {
-  it("has tools with unique snake_case names", () => {
+  it("has tools with unique names", () => {
     const names = TOOLS.map((tool) => tool.name);
     expect(new Set(names).size).toBe(names.length);
-    for (const name of names) expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   });
 
   it.each(TOOLS.map((tool) => [tool.name, tool] as const))(

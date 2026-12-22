@@ -15,9 +15,9 @@ rows their own way (read at 26.12.0; the places are cited in the code).
 ## Decision
 
 **A number that Actual shows is Actual's.** `get_budget_month`,
-`list_budget_months` and `get_category_trend` answer the budget page's own cells;
-they add nothing up from rows. `get_net_worth` follows Actual's net worth
-report: every account, off-budget and closed too; a month counts
+`list_budget_months` and `get_category_trend` answer the budget page's
+own cells; they add nothing up from rows. `get_net_worth` follows
+Actual's net worth report: every account, off-budget and closed too; a month counts
 everything dated in it, later days too; a transfer whose sides have
 different dates counts on the later one. Its `change` is over all the
 months listed, the first one's own change in it, so it differs from the

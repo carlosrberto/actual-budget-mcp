@@ -6,7 +6,8 @@ hints, and `run`, which reads the budget through `BudgetAccess` and
 returns plain data. It knows nothing about MCP, auth or people.
 
 - A new tool is a new module built with `defineTool`, added to `TOOLS`
-  in `index.ts`: nothing else changes.
+  in `index.ts`: nothing else changes. Its name follows
+  [the rule](../../docs/tool-names.md), which a test holds it to.
 - Input is `z.strictObject`: an unknown argument is an error, never
   ignored.
 - What a tool throws becomes a `ToolFailure` (`define-tool.ts`): an
