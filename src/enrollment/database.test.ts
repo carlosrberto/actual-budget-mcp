@@ -12,6 +12,7 @@ import {
   statSync,
   symlinkSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -244,6 +245,29 @@ describe("a backup", () => {
     const db = new DatabaseSync(copy, { readOnly: true });
     expect(db.prepare("SELECT id FROM people").all()).toHaveLength(1);
     db.close();
+  });
+
+  it("keeps no writer waiting while the copy is being saved", async () => {
+    const path = newPath();
+    const db = openDatabase(path);
+    let changed = 0;
+    await backupDatabase(path, join(newDir(), "copy.sqlite"), () => {
+      changed = db.run(ROW);
+    });
+    db.close();
+    expect(changed).toBe(1);
+  });
+
+  it("that can't be saved whole leaves no file", async () => {
+    const path = newPath();
+    openDatabase(path).close();
+    const copy = join(newDir(), "copy.sqlite");
+    const failing = backupDatabase(path, copy, (file, bytes) => {
+      writeSync(file, bytes.subarray(0, 100));
+      throw new Error("disk full");
+    });
+    await expect(failing).rejects.toThrow("disk full");
+    expect(existsSync(copy)).toBe(false);
   });
 
   it("never replaces a file, nor makes one it can't fill", async () => {

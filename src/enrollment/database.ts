@@ -9,13 +9,17 @@
 // - `BEGIN EXCLUSIVE` on an empty file takes its lock at once, and a second
 //   one, from this process or another, fails with SQLITE_BUSY (5);
 // - `readOnly` fails on a file that isn't there, where the default makes it;
-// - `backup` to an empty file that exists keeps that file's mode. From a
-//   connection without a read transaction it fails at once, saying "not an
-//   error", while another process is writing.
+// - `serialize` gives the file's own bytes, from a read-only connection too.
 
-import { closeSync, openSync, realpathSync, rmSync } from "node:fs";
+import {
+  closeSync,
+  openSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { backup, DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from "node:sqlite";
 import { BackupExistsError, DatabaseError } from "./problems.js";
 
 /** A value of a column, as SQLite keeps it. */
@@ -204,35 +208,50 @@ function over(db: DatabaseSync, close: () => void): Database {
   };
 }
 
-/**
- * Copies the database as it is at one moment, while a server may be using
- * it, to a new file that only its owner can read.
- */
-export async function backupDatabase(from: string, to: string): Promise<void> {
-  let source: DatabaseSync | undefined;
+/** The whole database as it is at one moment, while a server may use it. */
+function snapshot(path: string): Uint8Array {
+  const db = new DatabaseSync(path, {
+    readOnly: true,
+    timeout: BACKUP_BUSY_TIMEOUT_MS,
+  });
   try {
-    source = new DatabaseSync(from, {
-      readOnly: true,
-      timeout: BACKUP_BUSY_TIMEOUT_MS,
-    });
     // A read transaction: waits for a write under way, and keeps the next
-    // one waiting until the copy is done.
-    source.exec("BEGIN");
-    if (pragma(source, "application_id") !== APPLICATION_ID) {
+    // one waiting until all of it is read.
+    db.exec("BEGIN");
+    if (pragma(db, "application_id") !== APPLICATION_ID) {
       throw new DatabaseError("not-ours");
     }
-    try {
-      closeSync(openSync(to, "wx", 0o600));
-    } catch (thrown) {
-      throw codeOf(thrown) === "EEXIST" ? new BackupExistsError() : thrown;
-    }
-    try {
-      await backup(source, to);
-    } catch (thrown) {
-      rmSync(to, { force: true });
-      throw thrown;
-    }
+    return db.serialize();
   } finally {
-    source?.close();
+    db.close();
+  }
+}
+
+type WriteFile = (file: number, bytes: Uint8Array) => void;
+
+/**
+ * Copies the database to a new file that only its owner can read. In
+ * memory first, so that a slow disk there never keeps the server waiting.
+ */
+export async function backupDatabase(
+  from: string,
+  to: string,
+  write: WriteFile = (file, bytes) =>
+    writeFileSync(file, bytes, { flush: true }),
+): Promise<void> {
+  const bytes = snapshot(from);
+  let file: number;
+  try {
+    file = openSync(to, "wx", 0o600);
+  } catch (thrown) {
+    throw codeOf(thrown) === "EEXIST" ? new BackupExistsError() : thrown;
+  }
+  try {
+    write(file, bytes);
+  } catch (thrown) {
+    rmSync(to, { force: true });
+    throw thrown;
+  } finally {
+    closeSync(file);
   }
 }
