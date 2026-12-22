@@ -1,8 +1,9 @@
 # Claude Code
 
-Claude Code can use this server in both ways: [over stdio](#over-stdio-for-yourself),
-as a program on your machine, for yourself; or [over HTTP](#over-http-with-a-token),
-on a server that someone runs for several people, with a token of yours.
+Claude Code can use this server in every way: [over stdio](#over-stdio-for-yourself),
+as a program on your machine, for yourself; or over HTTP, on a server that
+someone runs for several people, [with a token of yours](#over-http-with-a-token)
+or by [signing in](#over-http-signing-in). Whoever runs it says which.
 
 Checked with Claude Code 2.1.355 on macOS, on 2026-12-22. What this page
 says it shows or does, without a link, is what that version did; another
@@ -98,6 +99,42 @@ unset token
 The same scopes apply: not `--scope project`, which would put your token
 in a file meant to be committed.
 
+## Over HTTP, signing in
+
+> **Not tried yet** with this server: this section comes from Claude
+> Code's docs, read on 2026-12-22.
+
+For a server in the [`oidc`](../auth/oidc.md) mode. Whoever runs it gives
+you its address, and usually a client ID, which names Claude Code to the
+provider you sign in at. They register that client there with this redirect
+address, on a port of their choice, here 3118:
+
+```
+http://localhost:3118/callback
+```
+
+With both, and that port:
+
+```sh
+claude mcp add --transport http --scope user \
+  --client-id the-client-id --callback-port 3118 \
+  actual-budget-mcp https://mcp.example.com/mcp
+claude mcp login actual-budget-mcp
+```
+
+- Your browser opens at the provider: sign in **as yourself**. On a machine
+  without one, `claude mcp login actual-budget-mcp --no-browser` prints the
+  address, and takes back the one you end up at
+  ([its docs](https://code.claude.com/docs/en/mcp#authenticate-from-the-command-line)).
+- If the client has a secret, add `--client-secret`, with nothing after it:
+  it asks for it.
+- A provider that takes clients it doesn't know needs neither
+  `--client-id` nor `--callback-port`.
+- Don't also give an `Authorization` header: Claude Code would use that and
+  not sign in.
+
+## Both here and on claude.ai
+
 If you added the server to claude.ai as a connector, Claude Code signed
 in with that account lists it too, by itself
 ([its docs](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claude-ai)).
@@ -146,7 +183,8 @@ claude mcp remove actual-budget-mcp --scope user
 
 To change anything, remove it and add it again. When you remove it for
 good, also [revoke the key](../actual-key.md#what-to-know-about-the-key),
-or ask whoever runs the server to revoke the token.
+or ask whoever runs the server to revoke the token. If you signed in, the
+token expires by itself.
 
 ## When it doesn't connect over HTTP
 
@@ -156,10 +194,10 @@ at `Error detail`.
 
 | it says | what to do |
 | --- | --- |
-| `HTTP 401` | the token is mistyped or revoked: ask for another |
+| `HTTP 401` | the token is mistyped or revoked: ask for another. If you sign in instead, do it (again): `claude mcp login actual-budget-mcp`; if it goes on, the server's log has [the reason](../auth/oidc.md#when-it-refuses) |
 | `HTTP 403`, "This Host is not allowed" | whoever runs the server adds the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`, and checks that the reverse proxy passes `Host` on |
-| `HTTP 403`, "This server doesn't serve you" | the token is for someone added to the principals file since the server started: it needs a restart |
-| `HTTP 503`, "can't check tokens now" | the server can't read its tokens file, or the file is malformed: `token list` on the server says which. Your token may be fine |
+| `HTTP 403`, "This server doesn't serve you" | the token is for someone added to the principals file since the server started: it needs a restart. If you signed in: with an account that isn't listed there |
+| `HTTP 503`, "can't check tokens now" | the server can't read its tokens file, or the file is malformed: `token list` on the server says which. If you sign in instead, it can't reach the provider. Your token may be fine |
 | `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |
 | `ENOTFOUND` | the name in the address doesn't exist: check for a typo |
 | "MCP endpoint not found" | the address must end in `/mcp`, with nothing after it |

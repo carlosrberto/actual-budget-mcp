@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 6, 8 and 9 done, phase 7 in progress
+Status: in progress; phases 0 to 6, 8 and 9 done, phase 7 built and waiting for its review
 Updated: 2026-12-22
 
 ## Why another Actual MCP
@@ -530,7 +530,7 @@ can show that.
 
 ### Phase 7: signing in with OAuth
 
-Status: in progress (#8)
+Status: built (#8), waiting for its review; not yet connected from claude.ai, Claude Code or ChatGPT
 
 The second auth mode for HTTP, `oidc`: each person signs in at an OIDC
 provider that the deployment already has, and their client sends the

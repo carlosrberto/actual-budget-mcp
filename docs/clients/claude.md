@@ -6,24 +6,24 @@ web, and it is in all of them.
 
 > **What was tried:** on 2026-12-22, claude.ai was connected through an
 > OAuth proxy in front of this server, in the `tokens` mode, and got its
-> answer. **Not tried yet:** Claude sending a token itself, as below. Those
-> steps come from Anthropic's docs, read the same day.
+> answer. **Not tried yet:** Claude signing in at a provider for this
+> server's `oidc` mode, or sending a token itself. Those steps come from
+> Anthropic's docs, read the same day.
 
-| your plan | can you connect? |
-| --- | --- |
-| Free, Pro, Max, Ultra | yes, with a [token](../auth/tokens.md) of yours, by Anthropic's docs. On Free, [one custom connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all |
-| Team, Enterprise | **not with a token**: only behind an OAuth proxy |
+| your plan | with the server in `oidc` | with the server in `tokens` |
+| --- | --- | --- |
+| Free, Pro, Max, Ultra | [you sign in](#signing-in-with-oauth) | [with a token of yours](#with-a-token-on-a-personal-plan) |
+| Team, Enterprise | an Owner adds it, and [each member signs in](#signing-in-with-oauth) | **no** |
 
-**Why not on a Team or Enterprise plan:** there an Owner adds the
+On Free, you can have
+[one custom connector](https://claude.com/docs/connectors/custom/add-unlisted.md)
+in all.
+
+**Why not a token on a Team or Enterprise plan:** there an Owner adds the
 connector, with one key, and
 [every member's requests carry that same key](https://claude.com/docs/connectors/building/authentication.md#static-credentials-in-request-headers).
 This server would take them all for the person whose token it is, and show
 everyone that person's budget. It can't tell. Don't do it.
-
-**OAuth login (`oidc`) isn't built yet;** it is planned:
-[#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8). Until
-then, signing in with OAuth needs a proxy in front:
-[what it has to do](../auth/README.md#signing-in-with-oauth).
 
 ## What the server needs
 
@@ -42,9 +42,44 @@ the desktop app included. So:
   one: [the `Origin` check](#the-origin-check). See to it if the first try
   is refused.
 
-Set it up as in [`tokens`](../auth/tokens.md), with a reverse proxy.
+Set it up as in [`oidc`](../auth/oidc.md) or
+[`tokens`](../auth/tokens.md), with a reverse proxy. For `oidc`, the
+provider has to be on the public internet too: Claude's servers
+[ask it directly](https://claude.com/docs/connectors/building/authentication.md),
+and give it 10 seconds to answer.
 
-## Connect it, on a personal plan
+## Signing in with OAuth
+
+**Whoever runs the server,** once, in the provider: register a client for
+Claude, with this redirect address
+([Anthropic's docs](https://claude.com/docs/connectors/building/authentication.md#callback-urls)):
+
+```
+https://claude.ai/api/mcp/auth_callback
+```
+
+Give people its client ID, and its secret if it has one: they name Claude
+to the provider, not a person. A provider that takes clients it doesn't
+know (Client ID Metadata Documents, or dynamic registration) needs none of
+this. If it offers the scope `offline_access`, Claude asks for it, to stay
+signed in.
+
+**Whoever connects:** on a Team or Enterprise plan an Owner does this in
+the organization's settings, under **Connectors**, and each member then
+chooses **Connect** in theirs. On a personal plan, you do both.
+
+1. On claude.ai, open
+   [Connectors](https://claude.ai/customize/connectors), then **Add**,
+   **Add custom connector**.
+2. Enter the server's address, `/mcp` included, such as
+   `https://mcp.example.com/mcp`, and choose **Continue**.
+3. Choose **OAuth** (or **Sign in now**). Under **OAuth client**, if you
+   were given a client ID, choose **Your own OAuth client** and enter it;
+   if not, keep what Claude chose.
+4. Choose **Add**, then **Connect**, and sign in **as yourself**: whoever
+   signs in is whose budget it shows.
+
+## With a token, on a personal plan
 
 From Anthropic's
 [Add a connector by URL](https://claude.com/docs/connectors/custom/add-unlisted.md#add-a-connector-by-url).
@@ -93,11 +128,12 @@ its stderr: the terminal it runs in, or `docker compose logs`.
 | nothing at all | the request didn't arrive: check the DNS name, port 443, the certificate and the firewall |
 | `host-not-allowed` | add the server's own name to `ACTUAL_HTTP_ALLOWED_HOSTS`, and have the reverse proxy pass `Host` on |
 | `origin-not-allowed` | the request named a website this server doesn't know as its `Origin`, perhaps Claude's own: [the `Origin` check](#the-origin-check) |
-| `no-token` | the connector was added without it: remove it, and choose **API key** this time |
+| `no-token` | with a token: the connector was added without it; remove it, and choose **API key** this time. With OAuth it is how each sign-in starts; if nothing follows it, [the metadata or the provider](../auth/oidc.md#when-it-refuses) isn't reachable |
 | `malformed-token` | what arrived isn't one of this server's tokens: often `Bearer` typed twice, or not at all |
 | `unknown-token` | mistyped or revoked: make another |
 | `unknown-principal` | the token is for someone added to the principals file since the server started: restart it |
 | `tokens-file-unusable` | the server can't read its tokens file, or the file is malformed: `token list` says which |
+| another | it is one of the `oidc` mode's: [its table](../auth/oidc.md#when-it-refuses) |
 
 ### The `Origin` check
 

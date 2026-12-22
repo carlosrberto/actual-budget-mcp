@@ -27,5 +27,5 @@ first.
 
 | plan | status |
 | --- | --- |
-| [v1-server.md](v1-server.md) | in progress; phases 0 to 6, 8 and 9 done, phase 7 (`oidc`) in progress |
+| [v1-server.md](v1-server.md) | in progress; phases 0 to 6, 8 and 9 done, phase 7 (`oidc`) built, waiting for its review |
 | [write-tools.md](write-tools.md) | draft: phase 10, last, after all of v1 (phase 7) |

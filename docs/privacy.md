@@ -22,7 +22,8 @@ budget, but it does show it to an AI provider.
 | --- | --- |
 | your AI provider | every answer a tool gave, and your conversation |
 | whoever runs the server over HTTP | your whole budget, and they can change it, with your Actual key; so can whoever steals a copy of their files |
-| whoever has your token | your budget, through this server, until the token is revoked |
+| whoever has your token | your budget, through this server, until the token is revoked, or expires if you sign in for it |
+| whoever runs the provider you sign in at, or has your account there | your budget, through this server: they can sign in as you |
 | whoever has your Actual key | that budget, and they can change it, until the key is revoked |
 | whoever runs an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
 | the others on the same server | nothing of yours: [how that is kept](how-it-works.md#who-holds-which-secret) |
@@ -34,7 +35,7 @@ below were read on 2026-12-22, and link to where.
 
 - **The answers go to the model Claude Code uses:** Anthropic's, or the
   provider you configured it to use.
-- **Your key or token is in plain text** in its configuration
+- **Your key, or a token you were given, is in plain text** in its configuration
   (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR` if you set
   it). Anyone who can read your files can read it. Over stdio, a
   [principals file](auth/stdio.md#keeping-the-key-out-of-the-clients-configuration)
@@ -53,7 +54,8 @@ below were read on 2026-12-22, and link to where.
 
 ## claude.ai and the Claude apps
 
-- **Your token is stored by Anthropic,** encrypted
+- **Your token,** pasted or got by signing in, **is stored by Anthropic,**
+  encrypted
   ([its docs](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)),
   and Anthropic's servers call this one.
 - **On a Free, Pro, Max or Ultra plan,** a chat you delete is removed
@@ -75,8 +77,8 @@ below were read on 2026-12-22, and link to where.
 
 ## ChatGPT
 
-- **OpenAI's servers call this one,** through the proxy that ChatGPT needs
-  for now.
+- **OpenAI's servers call this one,** and hold the token you got by signing
+  in.
 - **Your chats are kept until you delete them,** then removed within 30
   days, with exceptions
   ([Chat and file retention](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt)).
@@ -93,8 +95,8 @@ below were read on 2026-12-22, and link to where.
 
 1. [Revoke your key in Actual](actual-key.md#what-to-know-about-the-key).
    It stops at once, whoever holds it. Nobody else has to do anything.
-2. Have your token revoked, if you have one: whoever runs the server does
-   it.
+2. Have your token revoked, if you were given one: whoever runs the server
+   does it. If you sign in, have them take you off the server's list.
 3. Remove the server from your client:
    [Claude Code](clients/claude-code.md#changing-or-removing-it), or your
    connectors in claude.ai or ChatGPT.

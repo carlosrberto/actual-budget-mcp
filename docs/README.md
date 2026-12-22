@@ -8,10 +8,11 @@ that page, then your client's.
 | [auth/](auth/README.md) | How does the server know who is asking, and which mode is for me? |
 | [auth/stdio.md](auth/stdio.md) | One person, on their own machine. |
 | [auth/tokens.md](auth/tokens.md) | Several people on one server, each with a token. |
+| [auth/oidc.md](auth/oidc.md) | Several people on one server, each signing in at an OAuth provider. |
 | [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and what to do when it doesn't connect. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
-| [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, and why it can't yet by itself. |
+| [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, which needs people to sign in. |
 | [privacy.md](privacy.md) | Where your answers go, and who can read your budget. |
 | [how-it-works.md](how-it-works.md) | What a question goes through, and who holds which secret. |
 

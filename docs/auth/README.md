@@ -8,30 +8,30 @@ mode**.
 | --- | --- | --- | --- |
 | `stdio` | one person, on their own machine | your client starts the server for you alone | [stdio.md](stdio.md) |
 | `tokens` | several people, or one person on several devices | your client sends a token made for you | [tokens.md](tokens.md) |
-| `oidc` | several people who sign in | not built yet (below) | |
+| `oidc` | several people who sign in | your client sends a token from an OAuth provider you signed in at | [oidc.md](oidc.md) |
 
 Which one your client can use:
 
-| client | `stdio` | `tokens` |
-| --- | --- | --- |
-| [Claude Code](../clients/claude-code.md) | yes | yes |
-| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan, by its docs (not tried yet); otherwise behind an OAuth proxy |
-| [ChatGPT](../clients/chatgpt.md) | no | only behind an OAuth proxy |
+| client | `stdio` | `tokens` | `oidc` |
+| --- | --- | --- | --- |
+| [Claude Code](../clients/claude-code.md) | yes | yes | yes, by its docs |
+| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan, by its docs | yes, by its docs |
+| [ChatGPT](../clients/chatgpt.md) | no | no | yes, by its docs |
+
+"By its docs" is what hasn't been tried with this server yet.
 
 `stdio` needs no `ACTUAL_AUTH_MODE`: it is what the server does without
 `ACTUAL_HTTP_PORT`. With that port set, `ACTUAL_AUTH_MODE` chooses the
-mode, and `tokens` is the default and the only one so far.
+mode, and `tokens` is the default. A server has one mode: to have both,
+run two, on two names.
 
-## Signing in with OAuth
+## An OAuth proxy in front
 
-**OAuth login (`oidc`) isn't built yet.** It is planned:
-[#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8). Until
-then, a client that can only sign in with OAuth needs an OAuth proxy in
-front of this server.
-
-That proxy is yours to choose and run; none is part of this project or
-of its tests. claude.ai has been used through one; ChatGPT hasn't. This
-server stays in the `tokens` mode behind it, so the proxy has to:
+The other way to sign in with OAuth is a proxy that does it in front of a
+server in the `tokens` mode. It is worth it when your provider can't do
+what [`oidc`](oidc.md#what-the-provider-has-to-do) needs. The proxy is
+yours to choose and run; none is part of this project or of its tests.
+claude.ai has been used through one; ChatGPT hasn't. It has to:
 
 - sign each person in, and speak the OAuth that the client expects (its
   page here says which);

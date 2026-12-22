@@ -36,6 +36,10 @@ flowchart TD
   nothing about Actual. Over stdio there is no request to recognise: the
   settings name the person, and the server checks at start that they are
   in the principals file.
+  How it recognises one is the [auth mode](auth/README.md): a token's hash
+  in a file ([drawn here](auth/tokens.md#what-happens-to-one-question)), or
+  a provider's signature
+  ([drawn here](auth/oidc.md#what-happens-when-someone-connects)).
 - **Principals** turns the name into that person's own source of budget
   reads, or refuses it.
 - **Tools** get that one source. They can't name another person, or ask
@@ -133,6 +137,11 @@ flowchart LR
     WB -- "user B's key" --> A
 ```
 
+With the `oidc` mode the picture is the same but for the tokens: they come
+from the provider, expire by themselves, and there is no tokens file. The
+main process has the provider's public keys instead, which are no secret.
+This server has no secret of the provider's.
+
 One person over stdio, with the settings in the environment:
 
 ```mermaid
@@ -149,7 +158,7 @@ flowchart LR
 | secret | kept in | who has it while running |
 | --- | --- | --- |
 | a person's Actual API key, and encryption password | a file of its own (principals file), or the client's configuration (one person) | that person's worker; the main process only in the one-person form, where it arrives with the environment |
-| a person's token | their client; the server keeps a hash | the main process, while it checks a request; no tool or worker sees it |
+| a person's token | their client; the server keeps a hash (`tokens`), or nothing (`oidc`) | the main process, while it checks a request; no tool or worker sees it |
 | the decrypted budget | nowhere for good: a temporary folder for the length of a read, which also holds the key, as Actual's library saves it there | that person's worker |
 
 - **None of them is in the log,** which names the person, the tool and

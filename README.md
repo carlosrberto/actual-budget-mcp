@@ -3,12 +3,11 @@
 > [!WARNING]
 > **Early, and not finished.** What works today: one person on their own
 > machine, and several people on one server with a token each, both from
-> Claude Code. claude.ai has worked through an OAuth proxy in front; its
-> sending a token itself, on a personal plan, hasn't been tried. What
-> doesn't work yet: **signing in with OAuth**
-> ([#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8)),
-> which ChatGPT needs. Until 1.0, the tools, the configuration and the
-> files may change in any minor release, without a migration path; the
+> Claude Code. **Signing in with OAuth** is built and tested against two
+> providers, but no real client has been tried with it yet, ChatGPT
+> included. claude.ai has worked through an OAuth proxy in front. Until
+> 1.0, the tools, the configuration and the files may change in any minor
+> release, without a migration path; the
 > [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
 > say what did. This warning goes with 1.0.
 
@@ -24,9 +23,9 @@ budget is read by a process of their own, which alone holds their key.
 | you are | start here |
 | --- | --- |
 | one person, with Claude Code on your machine | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
-| setting it up for several people | [`tokens`](docs/auth/tokens.md), then [the container](#running-it-as-a-container) if you like |
+| setting it up for several people | [`tokens`](docs/auth/tokens.md), or [`oidc`](docs/auth/oidc.md) for them to sign in; then [the container](#running-it-as-a-container) if you like |
 | someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md) (not tried with a token yet) |
-| a ChatGPT user | [ChatGPT](docs/clients/chatgpt.md): not without an OAuth proxy yet |
+| someone who was told to sign in | your client's page: [Claude Code](docs/clients/claude-code.md#over-http-signing-in), [claude.ai and the Claude apps](docs/clients/claude.md#signing-in-with-oauth), [ChatGPT](docs/clients/chatgpt.md) |
 | not sure which | [How the server knows who is asking](docs/auth/README.md) |
 
 Before you connect anything, read [Privacy](docs/privacy.md): what a tool
@@ -140,7 +139,7 @@ removes them from its environment.
 Instead of the four connection variables, the server can take a
 **principals file**: a list of people, each with their own Actual
 server, budget and key. Over HTTP it serves all of them (see
-[`tokens`](docs/auth/tokens.md)); over [stdio](docs/auth/stdio.md), one:
+[`tokens`](docs/auth/tokens.md) and [`oidc`](docs/auth/oidc.md)); over [stdio](docs/auth/stdio.md), one:
 the one `ACTUAL_PRINCIPAL` names. The file holds no secret: each person's
 [API key](docs/actual-key.md) and encryption password are in files of
 their own, named by path, and only the process that reads that person's
@@ -174,6 +173,9 @@ budget reads them.
   ignored); the password file holds the password, and only a final
   line break is dropped. Make them readable by the server's user only
   (`chmod 600`): the server doesn't check that they are.
+- `oidcIdentity` (only for the [`oidc`](docs/auth/oidc.md) mode): who the
+  person is at the provider they sign in at. The other modes don't read
+  it.
 - Any other field is refused, a key written into the file included: so
   is an empty list, or two entries with one id. A refusal names the
   entry and the field, never a value.
@@ -201,7 +203,7 @@ server right after. Why it is built this way:
 ## Running it as a container
 
 The image is the HTTP form above, on port 8080: several people, a token
-each. For stdio,
+each, or [signing in](docs/auth/oidc.md#set-it-up). For stdio,
 [build it from the source](#building-it-from-the-source).
 
 Each release is published as `ghcr.io/carlosrberto/actual-budget-mcp`,

@@ -8,8 +8,8 @@ request without a good one is refused before any budget is touched.
 isn't on the server's machine: Claude Code anywhere, or
 [claude.ai and the Claude apps](../clients/claude.md) on a personal plan.
 For yourself on one machine, [`stdio`](stdio.md) is simpler. ChatGPT, and
-Claude on a Team or Enterprise plan, need
-[OAuth](README.md#signing-in-with-oauth), which isn't built yet.
+Claude on a Team or Enterprise plan, need people to sign in:
+[`oidc`](oidc.md).
 
 ## Set it up
 

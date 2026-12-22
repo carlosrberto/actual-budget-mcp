@@ -1,17 +1,14 @@
 # ChatGPT
 
-**ChatGPT can't connect to this server by itself yet.** It signs in with
-OAuth or not at all, and
-[can't present a key of yours](https://developers.openai.com/plugins/build/auth.md#client-identification),
-so it can't send a [token](../auth/tokens.md).
+ChatGPT signs in with OAuth or not at all, and
+[can't present a key of yours](https://developers.openai.com/plugins/build/auth.md#client-identification).
+So the server has to be in the [`oidc`](../auth/oidc.md) mode, where you
+sign in at a provider that whoever runs the server chose. (Or
+[an OAuth proxy](../auth/README.md#an-oauth-proxy-in-front) signs you in,
+in front of the `tokens` mode.)
 
-**OAuth login (`oidc`) isn't built yet;** it is planned:
-[#8](https://github.com/carlosrberto/actual-budget-mcp/issues/8). Until
-then, ChatGPT needs an OAuth proxy in front of this server:
-[what it has to do](../auth/README.md#signing-in-with-oauth).
-
-> **Not tried here.** What follows comes from OpenAI's docs, read on
-> 2026-12-22, for whoever runs such a proxy.
+> **Not tried yet** with ChatGPT. What follows comes from OpenAI's docs,
+> read on 2026-12-22.
 
 ## What ChatGPT supports
 
@@ -23,29 +20,38 @@ then, ChatGPT needs an OAuth proxy in front of this server:
 | sign-in | [OAuth, none, or a mix](https://developers.openai.com/api/docs/guides/custom-mcp-server.md): with a client ID and secret made beforehand, a Client ID Metadata Document, or dynamic registration, with PKCE |
 
 **Don't choose "No authentication".** This server refuses a request with
-no token (`401`). If a proxy adds one person's token to requests nobody
+no token (`401`). And if a proxy adds one person's token to requests nobody
 signed in for, anyone who finds the address reads that person's budget.
 
-## Connect it, through a proxy
+## Connect it
 
 From OpenAI's
 [Add custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
 
 1. Open [ChatGPT Plugins](https://chatgpt.com/plugins), choose the plus
    button, then **Add custom MCP server**.
-2. Give it a name, and under **Connection** enter the proxy's address,
-   the `/mcp` path included.
-3. Choose **OAuth**. If the proxy expects a client made beforehand,
-   whoever runs it gives you its client ID, and perhaps a secret: they
-   name ChatGPT to the proxy, not you. Enter them here.
+2. Give it a name, and under **Connection** enter the server's address,
+   the `/mcp` path included, such as `https://mcp.example.com/mcp`.
+3. Choose **OAuth**. If the provider expects a client made beforehand,
+   whoever runs the server gives you its client ID, and perhaps a secret:
+   they name ChatGPT to the provider, not you. Enter them here.
 4. Read the risk warning, select **I understand and want to continue**,
-   then **Create as a plugin**, and sign in.
+   then **Create as a plugin**, and sign in **as yourself**: whoever signs
+   in is whose budget it shows.
 
-ChatGPT shows the address it wants people sent back to after signing in;
-the proxy has to allow exactly that one. If the sign-in ends after a
-while, the proxy may not be issuing refresh tokens: OpenAI says that
-[ChatGPT may lose access](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
-without the `offline_access` scope.
+**For whoever runs the server,** in the provider:
+
+- **The redirect address** is the one ChatGPT shows as you add the server,
+  `https://chatgpt.com/connector/oauth/…`; copy it exactly.
+  [For some providers](https://developers.openai.com/plugins/build/auth.md#redirect-url)
+  it is `https://chatgpt.com/connector_platform_oauth_redirect`.
+- **It has to be on the public internet,** and say in its discovery
+  document that it supports `S256`.
+- **If people have to sign in again after a while,** it may not be giving
+  refresh tokens: OpenAI says that
+  [ChatGPT may lose access](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+  without the `offline_access` scope. Add it to `ACTUAL_OIDC_SCOPES` if the
+  provider has it.
 
 ## What you see
 
@@ -58,9 +64,8 @@ without the `offline_access` scope.
   to read them again: in a workspace, an admin does it with **Refresh**.
 
 If it doesn't connect, the server's log says why a request was refused,
-as in [claude.ai's table](claude.md#when-it-doesnt-connect). OpenAI's
-pages linked here say nothing of an `Origin` header; for
-`origin-not-allowed`, have the proxy drop it
-([what the check does](claude.md#the-origin-check)).
+in [`oidc`'s table](../auth/oidc.md#when-it-refuses). OpenAI's pages linked
+here say nothing of an `Origin` header; for `origin-not-allowed`, there are
+[two ways](claude.md#the-origin-check).
 
 Next: [where your answers go](../privacy.md#chatgpt).
