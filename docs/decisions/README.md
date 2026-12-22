@@ -58,3 +58,4 @@ revisit it.
 | [0016](0016-oidc-a-resource-server.md) | The `oidc` mode verifies a provider's JWTs, and maps one claim to one person |
 | [0017](0017-origins-have-their-own-setting.md) | An `Origin` is allowed by a setting of its own |
 | [0018](0018-a-tool-is-named-verb-first.md) | A tool is named verb first, and its verb says what it may do |
+| [0019](0019-writes-are-off-and-one-at-a-time.md) | Writes are off, per person, and each is one change by one worker |

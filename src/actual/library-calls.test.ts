@@ -18,8 +18,26 @@ const READS = [
   "getScheduleDates",
   "q",
 ];
-/** Messages sent past the API's functions: local.ts says why each. */
-const MESSAGES = ["close-budget", "save-prefs", "subscribe-set-token"];
+/**
+ * What else a module may call, and the messages it may send past the
+ * API's functions; its header says why each. Any other module has the
+ * reads alone.
+ */
+const ALLOWED: Readonly<
+  Record<string, { calls: readonly string[]; messages: readonly string[] }>
+> = {
+  "local.ts": {
+    calls: LIFECYCLE,
+    messages: ["close-budget", "save-prefs", "subscribe-set-token"],
+  },
+  // The two modules of a change (decision 0019): one makes it in the
+  // copy, the other lets it leave. Reached only through `openToEdit`.
+  "changes.ts": {
+    calls: [],
+    messages: ["payee-create", "transactions-batch-update"],
+  },
+  "deliver-change.ts": { calls: ["sync"], messages: ["subscribe-set-token"] },
+};
 
 /** The one way in: under one name, every use can be found. */
 const IMPORT = 'import * as api from "@actual-app/api";';
@@ -30,9 +48,9 @@ const IMPORT = 'import * as api from "@actual-app/api";';
  * new one fails here until it is allowed, instead of passing unseen.
  */
 function leftOver(name: string, source: string): string[] {
-  const opens = name === "local.ts";
-  const calls = [...READS, ...(opens ? LIFECYCLE : [])].join("|");
-  const messages = opens ? MESSAGES.join("|") : "(?!)";
+  const allowed = ALLOWED[name] ?? { calls: [], messages: [] };
+  const calls = [...READS, ...allowed.calls].join("|");
+  const messages = allowed.messages.join("|") || "(?!)";
   const rest = source
     // Comments name functions they don't call.
     .replace(/^\s*\/\*.*?\*\//gms, "")
@@ -65,7 +83,13 @@ it("finds the calls it is about", () => {
   for (const call of [...LIFECYCLE, ...READS]) {
     expect(all).toMatch(new RegExp(`\\bapi\\s*\\.\\s*${call}\\b`));
   }
-  for (const message of MESSAGES) expect(all).toContain(`send("${message}"`);
+  for (const [name, { calls, messages }] of Object.entries(ALLOWED)) {
+    const source = modules.find((module) => module.name === name)?.source ?? "";
+    for (const call of calls) expect(source).toContain(`api.${call}(`);
+    for (const message of messages) {
+      expect(source).toMatch(new RegExp(`send\\(\\s*"${message}"`));
+    }
+  }
 });
 
 it.each([
@@ -94,4 +118,27 @@ it("allows opening a budget, and messages, in local.ts only", () => {
   const lines = ["await api.init(config);", 'await lib.send("close-budget");'];
   expect(leftOver("local.ts", lines.join("\n"))).toEqual([]);
   expect(leftOver("query.ts", lines.join("\n"))).toEqual(lines);
+});
+
+it("allows a change, and sending it, each in its own module only", () => {
+  const change = 'await lib.send("transactions-batch-update", { added });';
+  const sync = "await api.sync();";
+  const others = ["local.ts", "transactions.ts", "query.ts"];
+  expect(leftOver("changes.ts", change)).toEqual([]);
+  expect(leftOver("deliver-change.ts", sync)).toEqual([]);
+  for (const name of [...others, "deliver-change.ts"]) {
+    expect(leftOver(name, change)).toEqual([change]);
+  }
+  for (const name of [...others, "changes.ts"]) {
+    expect(leftOver(name, sync)).toEqual([sync]);
+  }
+});
+
+it("has the changes made and sent by local.ts alone, for openToEdit", () => {
+  const using = modules.filter(({ source }) =>
+    /from "\.\/(changes|deliver-change)\.js"/.test(source),
+  );
+  expect(using.map(({ name }) => name)).toEqual(["local.ts"]);
+  const uses = using[0]?.source.match(/\b(createChanges|deliverChange)\(/g);
+  expect(uses).toEqual(["createChanges(", "deliverChange("]);
 });

@@ -26,6 +26,7 @@ import { isDay } from "./days.js";
 import { ActualError } from "./errors.js";
 import { idOrNull, integerOf, type Row, read, rowsData } from "./query.js";
 import type { Transaction, TransactionRange } from "./types.js";
+import type { StoredRow } from "./write-rules.js";
 
 const FIELDS = [
   "id",
@@ -100,6 +101,30 @@ export async function readTransactions(
   return rows.map((row) =>
     toTransaction(row, parentNotes.get(row.parent_id) ?? null),
   );
+}
+
+/** One transaction by its id, the whole of a split too; null if there is none. */
+export async function readTransaction(id: string): Promise<StoredRow | null> {
+  const byId = async (wanted: string): Promise<Row | undefined> => {
+    const answer = await read(() =>
+      api.aqlQuery(
+        api
+          .q("transactions")
+          .filter({ id: wanted })
+          .select([...FIELDS, "is_parent"])
+          .options({ splits: "all" }),
+      ),
+    );
+    return rowsData(answer)[0];
+  };
+  const row = await byId(id);
+  if (row === undefined) return null;
+  const parentId = idOrNull(row.parent_id);
+  const parent = parentId === null ? undefined : await byId(parentId);
+  return {
+    transaction: toTransaction(row, parent?.notes ?? null),
+    isSplit: row.is_parent === true,
+  };
 }
 
 function toTransaction(row: Row, parentNotes: unknown): Transaction {

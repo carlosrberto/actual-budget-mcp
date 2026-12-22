@@ -7,7 +7,7 @@
 export type ActualErrorCode =
   /** The connection was refused before reaching Actual. */
   | "invalid-connection"
-  /** A read was asked with malformed arguments. */
+  /** A read or a change was asked with something it can't take. */
   | "invalid-request"
   /** Actual refused the credential. */
   | "auth-failed"
@@ -27,6 +27,12 @@ export type ActualErrorCode =
   | "already-open"
   /** The reader was closed. */
   | "closed"
+  /** This person's budget may not be changed (decision 0019). */
+  | "writes-off"
+  /** What a change was to replace isn't there any more. */
+  | "changed-since"
+  /** A change was sent, and Actual's server didn't confirm that it has it. */
+  | "write-unconfirmed"
   /** Anything else Actual's library threw. */
   | "actual-error"
   // Raised by a budget source over a worker process (src/principals/),
@@ -42,7 +48,7 @@ export type ActualErrorCode =
 
 const MESSAGES: Record<ActualErrorCode, string> = {
   "invalid-connection": "The Actual connection is invalid.",
-  "invalid-request": "The read request is invalid.",
+  "invalid-request": "The request is invalid.",
   "auth-failed": "Actual refused the credential.",
   "network-failure": "The Actual server could not be reached.",
   "rate-limited":
@@ -54,6 +60,10 @@ const MESSAGES: Record<ActualErrorCode, string> = {
   "process-claimed": "This process already serves another Actual connection.",
   "already-open": "A budget is already open in this process.",
   closed: "The budget was closed.",
+  "writes-off": "Changes to this budget are not turned on.",
+  "changed-since": "The budget has changed since: nothing was written.",
+  "write-unconfirmed":
+    "Actual's server did not confirm the change, so it may or may not be saved. Repeat exactly the same call to find out: it is never saved twice.",
   "actual-error": "Actual's library failed.",
   "credential-unreadable": "The person's credential could not be read.",
   "worker-failed": "The worker reading this budget stopped unexpectedly.",

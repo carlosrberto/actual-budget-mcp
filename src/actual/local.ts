@@ -34,8 +34,8 @@
 //     that event this module sets `lastScheduleRun` to today through
 //     the `save-prefs` handler, which assigns the pref synchronously,
 //     so the service's own check after the sync sees it.
-//   - Any later sync would send the copy's local changes. None is made
-//     here, the token is cleared (`subscribe-set-token`) once the open
+//   - Any later sync would send the copy's local changes. A read makes
+//     none (a change does, and sends it: changes.ts), the token is cleared (`subscribe-set-token`) once the open
 //     is done, so a sync would be refused by the server, and close uses
 //     the `close-budget` handler instead of `shutdown()`, which syncs
 //     first.
@@ -80,9 +80,11 @@ import { tmpdir } from "node:os";
 import * as api from "@actual-app/api";
 import { readBudgetMonth, readBudgetMonths } from "./budget-months.js";
 import { readCategoryGroups, readPayees } from "./categories.js";
+import { createChanges } from "./changes.js";
 import { connectionProblem, normalizedServerUrl } from "./connection.js";
 import { makeCopyDir, removeCopyDir } from "./copies.js";
 import { dayOf } from "./days.js";
+import { deliverChange } from "./deliver-change.js";
 import { ActualError, toOpenError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
 import { integerData, read, readPrefs } from "./query.js";
@@ -93,21 +95,27 @@ import type {
   Account,
   AccountTotals,
   ActualConnection,
+  BudgetChanges,
+  BudgetEditor,
   BudgetFormat,
   BudgetMonth,
   BudgetReader,
-  BudgetSource,
+  CategoryChange,
   CategoryGroup,
+  EditableSource,
+  NewTransaction,
   Payee,
   Schedule,
   Transaction,
   TransactionRange,
+  Written,
 } from "./types.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
-/** Options for tests; a deployment passes none. */
 export interface LocalSourceOptions {
+  /** Whether it may open the budget for a change: no, unless this says so. */
+  readonly writes?: boolean;
   /** Where the private temporary directories are made. */
   readonly tempRoot?: string;
 }
@@ -127,11 +135,15 @@ let claimed = false;
 export function createLocalBudgetSource(
   connection: ActualConnection,
   options: LocalSourceOptions = {},
-): BudgetSource {
+): EditableSource {
   const checked = checkConnection(connection);
   if (claimed) throw new ActualError("process-claimed");
   claimed = true;
-  return new LocalBudgetSource(checked, options.tempRoot ?? tmpdir());
+  return new LocalBudgetSource(
+    checked,
+    options.tempRoot ?? tmpdir(),
+    options.writes === true,
+  );
 }
 
 function checkConnection(connection: ActualConnection): ActualConnection {
@@ -147,9 +159,18 @@ function checkConnection(connection: ActualConnection): ActualConnection {
   };
 }
 
-class LocalBudgetSource implements BudgetSource {
+/** What an open leaves for its reader. */
+interface OpenCopy {
+  readonly library: Library;
+  readonly dataDir: string;
+  readonly writes: Set<Promise<unknown>>;
+  readonly onClosed: () => void;
+}
+
+class LocalBudgetSource implements EditableSource {
   readonly #connection: ActualConnection;
   readonly #tempRoot: string;
+  readonly #mayWrite: boolean;
   #busy = false;
   #disposed = false;
   /** The copy of the open in progress or open now, if any. */
@@ -157,9 +178,14 @@ class LocalBudgetSource implements BudgetSource {
   /** Writes into the copy this module started without awaiting: waited for before it is removed. */
   readonly #writes = new Set<Promise<unknown>>();
 
-  constructor(connection: ActualConnection, tempRoot: string) {
+  constructor(
+    connection: ActualConnection,
+    tempRoot: string,
+    mayWrite: boolean,
+  ) {
     this.#connection = connection;
     this.#tempRoot = tempRoot;
+    this.#mayWrite = mayWrite;
   }
 
   dispose(): void {
@@ -169,6 +195,20 @@ class LocalBudgetSource implements BudgetSource {
   }
 
   async open(): Promise<BudgetReader> {
+    return new LocalBudgetReader(await this.#openCopy());
+  }
+
+  async openToEdit(): Promise<BudgetEditor> {
+    if (!this.#mayWrite) throw new ActualError("writes-off");
+    const copy = await this.#openCopy();
+    const { key } = this.#connection.credential;
+    return new LocalBudgetEditor(
+      copy,
+      createChanges(copy.library, () => deliverChange(copy.library, key)),
+    );
+  }
+
+  async #openCopy(): Promise<OpenCopy> {
     if (this.#disposed) throw new ActualError("closed");
     if (this.#busy) throw new ActualError("already-open");
     this.#busy = true;
@@ -211,10 +251,15 @@ class LocalBudgetSource implements BudgetSource {
       await lib.send("subscribe-set-token", { token: "" });
       // Disposed during the download: the copy is gone already.
       if (this.#disposed) throw new ActualError("closed");
-      return new LocalBudgetReader(lib, dataDir, this.#writes, () => {
-        this.#dataDir = undefined;
-        this.#busy = false;
-      });
+      return {
+        library: lib,
+        dataDir,
+        writes: this.#writes,
+        onClosed: () => {
+          this.#dataDir = undefined;
+          this.#busy = false;
+        },
+      };
     } catch (thrown) {
       const error = await withRateLimit(
         toOpenError(thrown),
@@ -294,20 +339,15 @@ class LocalBudgetReader implements BudgetReader {
   readonly #onClosed: () => void;
   #closed = false;
 
-  constructor(
-    library: Library,
-    dataDir: string,
-    writes: Set<Promise<unknown>>,
-    onClosed: () => void,
-  ) {
-    this.#library = library;
-    this.#dataDir = dataDir;
-    this.#writes = writes;
-    this.#onClosed = onClosed;
+  constructor(copy: OpenCopy) {
+    this.#library = copy.library;
+    this.#dataDir = copy.dataDir;
+    this.#writes = copy.writes;
+    this.#onClosed = copy.onClosed;
   }
 
   async accounts(): Promise<readonly Account[]> {
-    this.#checkOpen();
+    this.checkOpen();
     const rows = await read(() => api.getAccounts());
     const accounts: Account[] = [];
     for (const row of rows) {
@@ -333,7 +373,7 @@ class LocalBudgetReader implements BudgetReader {
   }
 
   async accountTotals(): Promise<AccountTotals> {
-    this.#checkOpen();
+    this.checkOpen();
     // The app's own queries, splits left at AQL's default ("inline").
     const sum = async (filter: Record<string, unknown>) =>
       integerData(
@@ -358,37 +398,37 @@ class LocalBudgetReader implements BudgetReader {
   }
 
   async format(): Promise<BudgetFormat> {
-    this.#checkOpen();
+    this.checkOpen();
     return budgetFormatFromPrefs(await readPrefs());
   }
 
   async transactions(range: TransactionRange): Promise<readonly Transaction[]> {
-    this.#checkOpen();
+    this.checkOpen();
     return readTransactions(range);
   }
 
   async categoryGroups(): Promise<readonly CategoryGroup[]> {
-    this.#checkOpen();
+    this.checkOpen();
     return readCategoryGroups();
   }
 
   async payees(): Promise<readonly Payee[]> {
-    this.#checkOpen();
+    this.checkOpen();
     return readPayees();
   }
 
   async budgetMonths(): Promise<readonly string[]> {
-    this.#checkOpen();
+    this.checkOpen();
     return readBudgetMonths();
   }
 
   async budgetMonth(month: string): Promise<BudgetMonth> {
-    this.#checkOpen();
+    this.checkOpen();
     return readBudgetMonth(month);
   }
 
   async schedules(through: string): Promise<readonly Schedule[]> {
-    this.#checkOpen();
+    this.checkOpen();
     return readSchedules(through);
   }
 
@@ -400,7 +440,27 @@ class LocalBudgetReader implements BudgetReader {
     this.#onClosed();
   }
 
-  #checkOpen(): void {
+  protected checkOpen(): void {
     if (this.#closed) throw new ActualError("closed");
+  }
+}
+
+/** A reader that also takes a change: only `openToEdit` makes one. */
+class LocalBudgetEditor extends LocalBudgetReader implements BudgetEditor {
+  readonly #changes: BudgetChanges;
+
+  constructor(copy: OpenCopy, changes: BudgetChanges) {
+    super(copy);
+    this.#changes = changes;
+  }
+
+  async createTransaction(asked: NewTransaction): Promise<Written> {
+    this.checkOpen();
+    return this.#changes.createTransaction(asked);
+  }
+
+  async setCategory(asked: CategoryChange): Promise<Written> {
+    this.checkOpen();
+    return this.#changes.setCategory(asked);
   }
 }

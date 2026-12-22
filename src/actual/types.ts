@@ -283,6 +283,52 @@ export interface BudgetReader {
   close(): Promise<void>;
 }
 
+/** A transaction to add: its account, payee and category already found. */
+export interface NewTransaction {
+  /**
+   * Made from the request, so that a repeat has the same one and finds
+   * the first instead of adding another.
+   */
+  readonly id: string;
+  readonly accountId: string;
+  readonly date: string;
+  /** Integer cents, negative for money out; never 0. */
+  readonly amount: number;
+  /** An existing payee, one to make, or none. */
+  readonly payee: { readonly id: string } | { readonly newName: string } | null;
+  readonly categoryId: string | null;
+  readonly notes: string | null;
+  readonly cleared: boolean;
+}
+
+/** A transaction's category, from what the asker believes it is. */
+export interface CategoryChange {
+  readonly transactionId: string;
+  /** What it replaces: refused if the transaction has another by now. */
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
+/** What a change left: the transaction as Actual's server has it now. */
+export interface Written {
+  readonly transaction: Transaction;
+  /** False when a repeat found it done already: nothing was sent. */
+  readonly changed: boolean;
+}
+
+/**
+ * The changes there are (decision 0019). Each checks what it is asked
+ * against the budget, sends one change, and answers only once Actual's
+ * server has it (`write-unconfirmed` otherwise).
+ */
+export interface BudgetChanges {
+  createTransaction(asked: NewTransaction): Promise<Written>;
+  setCategory(asked: CategoryChange): Promise<Written>;
+}
+
+/** An open budget that takes one change, then only reads. */
+export interface BudgetEditor extends BudgetReader, BudgetChanges {}
+
 /**
  * One person's budget, bound to that person's connection when it is
  * made. `open` downloads the budget, with every change synced to the
@@ -299,4 +345,10 @@ export interface BudgetSource {
    * Synchronous, so nothing runs between it and the exit.
    */
   dispose(): void;
+}
+
+/** A budget source that can also open the budget for a change. */
+export interface EditableSource extends BudgetSource {
+  /** As `open`; refused (`writes-off`) unless this person's writes are on. */
+  openToEdit(): Promise<BudgetEditor>;
 }

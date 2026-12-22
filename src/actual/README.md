@@ -1,7 +1,7 @@
 # actual
 
 The Actual adapter: the only code that touches `@actual-app/api`. Opens
-a budget with one person's credential, runs a read, closes. A change in
+a budget with one person's credential, runs a read or one change, closes. A change in
 a new Actual release lands here and nowhere else.
 
 ## The interface
@@ -30,6 +30,13 @@ types, none of which loads the library.
   day that doesn't exist is `invalid-request`.
   A new read is a method here, a module that implements it, and one
   line in the wire's table (`src/principals/protocol.ts`).
+- `EditableSource`: a `BudgetSource` that also has `openToEdit()`, refused
+  (`writes-off`) unless it was made with `writes`. It returns a
+  `BudgetEditor`: the reads, and the `BudgetChanges`
+  (`createTransaction`, `setCategory`), of which one open takes one
+  ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
+  A new change is a method there, its checks in `write-rules.ts`, and one
+  line in the wire's table.
 - `ActualError`: every failure, with a `code` and a fixed message.
   Three codes are a worker-backed source's (`credential-unreadable`,
   `worker-failed`, `timeout`), so the tools see one kind of error.
@@ -53,6 +60,12 @@ the budget is open: `transactions.ts`, `categories.ts`,
 library: every throw becomes a fixed message, and an answer of an
 unexpected shape is a failure.
 
+A change is three modules. `write-rules.ts` says what the budget can't
+hold as asked, as plain checks. `changes.ts` makes the change in the copy
+and reads it back. `deliver-change.ts` sends it, and resolves only once
+Actual's server has it. `library-calls.test.ts` keeps the library's calls
+that write to the last two.
+
 `connection.ts` says whether a connection is well formed (the server
 URL, the API key's and the sync id's shapes, as Actual's server checks
 them), with a fixed reason and the field it is about. It doesn't
@@ -70,7 +83,7 @@ mid-read, for a process about to exit on a signal or a crash.
 server, one token and one open budget per process, so a process gets
 one connection for its whole life: a second call throws
 `process-claimed`, and one source has at most one reader open. Once a
-budget is open the library holds no token; the copy, which Actual
+budget is open the library holds no token (but while a change is sent); the copy, which Actual
 writes the token into, is in a private temporary directory removed on
 close.
 

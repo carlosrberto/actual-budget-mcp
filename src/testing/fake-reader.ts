@@ -1,8 +1,8 @@
-// A BudgetReader for unit tests: whatever a test doesn't give fails
+// A BudgetReader, and a BudgetEditor, for unit tests: whatever a test doesn't give fails
 // when read, so a test says what it relies on, and a read added to the
 // interface is added here once, not in every test. Only tests import it.
 
-import type { BudgetReader } from "../actual/types.js";
+import type { BudgetEditor, BudgetReader } from "../actual/types.js";
 
 export function fakeReader(reads: Partial<BudgetReader> = {}): BudgetReader {
   const unused = () => Promise.reject(new Error("not read by this test"));
@@ -18,5 +18,15 @@ export function fakeReader(reads: Partial<BudgetReader> = {}): BudgetReader {
     schedules: unused,
     close: async () => undefined,
     ...reads,
+  };
+}
+
+export function fakeEditor(given: Partial<BudgetEditor> = {}): BudgetEditor {
+  const unused = () => Promise.reject(new Error("not changed by this test"));
+  return {
+    ...fakeReader(),
+    createTransaction: unused,
+    setCategory: unused,
+    ...given,
   };
 }

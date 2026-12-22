@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createLocalBudgetSource } from "./local.js";
-import type { ActualConnection } from "./types.js";
+import type { ActualConnection, EditableSource } from "./types.js";
 
 const KEY = `actual_${"A".repeat(43)}`;
 const GOOD: ActualConnection = {
@@ -58,8 +58,10 @@ describe("a password credential", () => {
 });
 
 describe("one connection per process", () => {
+  let source: EditableSource | undefined;
+
   it("lets the first well-formed connection claim the process, and refuses any other", () => {
-    expect(() => createLocalBudgetSource(GOOD)).not.toThrow();
+    source = createLocalBudgetSource(GOOD);
     expect(refusedWith(GOOD)).toMatchObject({ code: "process-claimed" });
     expect(
       refusedWith({
@@ -67,5 +69,11 @@ describe("one connection per process", () => {
         credential: { kind: "api-key", key: `actual_${"B".repeat(43)}` },
       }),
     ).toMatchObject({ code: "process-claimed" });
+  });
+
+  it("doesn't open for a change unless it was made for that, asking nothing of Actual", async () => {
+    await expect(source?.openToEdit()).rejects.toMatchObject({
+      code: "writes-off",
+    });
   });
 });
