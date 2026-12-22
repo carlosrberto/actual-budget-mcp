@@ -77,6 +77,9 @@ runs the unit tests only, without Docker.
   token. Actual is behind the hold proxy, so a test can hold one
   person's read while the other's goes on, and see that a refused
   request asked Actual nothing.
+- `e2e/enrolled.test.ts` runs it with the page's database, whose rows the
+  test writes beside the server (`e2e/enrolled.ts`): each is served or
+  refused from the next request on.
 - `e2e/mcp-oidc-*.test.ts` run it in the `oidc` mode (`e2e/oidc.ts`).
   With Dex and with Keycloak (`harness/oidc-providers.ts`, their images
   pinned by digest) people sign in as they would: the SDK's client is

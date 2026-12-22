@@ -22,6 +22,7 @@ import {
   type Transport,
 } from "@modelcontextprotocol/client";
 import { ENV } from "../../src/config.js";
+import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 import type { SeededPerson } from "../global-setup.js";
 import { context } from "./helpers.js";
 
@@ -186,7 +187,13 @@ export function spawnServer(env: Record<string, string>): ChildProcess {
     env[ENV.httpPort] === undefined
       ? { [ENV.startTimeout]: String(START_TIMEOUT_SECONDS) }
       : {};
-  return spawn(process.execPath, [context().serverEntry], {
+  // As the image starts it (decision 0020). Without the page there is no
+  // warning to silence, and one would fail the tests that read the log.
+  const flags =
+    env[ENROLL_ENV.database] === undefined
+      ? []
+      : ["--disable-warning=ExperimentalWarning"];
+  return spawn(process.execPath, [...flags, context().serverEntry], {
     // As a deployment runs Actual's library (test/README.md).
     env: {
       PATH: process.env.PATH ?? "",
