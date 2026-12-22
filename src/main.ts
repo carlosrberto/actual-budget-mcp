@@ -18,6 +18,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
 import { sweepStaleCopies } from "./actual/copies.js";
+import { dayOf } from "./actual/days.js";
 import { ActualError } from "./actual/errors.js";
 import type { BudgetSource } from "./actual/types.js";
 import { createAuth } from "./auth/index.js";
@@ -182,7 +183,10 @@ function serverFactory(
   source: BudgetSource,
   deps: Pick<LaunchDeps, "log" | "version" | "clock">,
 ) {
-  const context = { budget: budgetAccess(source) };
+  const context = {
+    budget: budgetAccess(source),
+    today: () => dayOf(new Date()),
+  };
   return () =>
     createMcpServer({
       name: NAME,

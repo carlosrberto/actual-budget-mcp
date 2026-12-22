@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { sweepStaleCopies } from "../../src/actual/copies.js";
+import { dayOf } from "../../src/actual/days.js";
 import { forkWorker } from "../../src/principals/fork.js";
 import { createWorkerSource } from "../../src/principals/worker-source.js";
 import { budgetAccess, TOOLS } from "../../src/tools/index.js";
@@ -90,6 +91,7 @@ it("gets no upload, nor any other change, when read", async () => {
     for (let i = 0; i < 2; i += 1) {
       await listAccounts.run(listAccounts.input.parse({}), {
         budget: budgetAccess(source),
+        today: () => dayOf(new Date()),
       });
     }
     // No wait for a late upload: each worker is gone with its read,

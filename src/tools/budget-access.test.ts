@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { BudgetReader, BudgetSource } from "../actual/index.js";
+import { fakeReader } from "../testing/fake-reader.js";
 import { budgetAccess } from "./budget-access.js";
 
 function fakeSource() {
@@ -34,12 +35,8 @@ describe("budgetAccess", () => {
     const keys = await budgetAccess(source).read(async (budget) =>
       Object.keys(budget).sort(),
     );
-    expect(keys).toEqual([
-      "accountTotals",
-      "accounts",
-      "format",
-      "transactions",
-    ]);
+    const { close: _, ...reads } = fakeReader();
+    expect(keys).toEqual(Object.keys(reads).sort());
   });
 
   it("opens and closes once per read", async () => {

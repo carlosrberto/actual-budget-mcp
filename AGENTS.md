@@ -142,6 +142,7 @@ src/
   principals/     the principal map, the pool, a worker process per person
   actual/         the Actual adapter: the only code that uses @actual-app/api
   tools/          the read-only MCP tools; nothing about auth or MCP
+  testing/        fakes for unit tests; not in the build
   cli/            the `token` command: makes, lists and revokes tokens;
                   and `health`, the image's health check
   log/            the log: JSON lines on stderr, typed fields only

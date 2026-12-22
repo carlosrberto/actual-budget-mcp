@@ -23,6 +23,8 @@ export interface BudgetAccess {
 /** What every tool's `run` is given. */
 export interface ToolContext {
   readonly budget: BudgetAccess;
+  /** The day it is, `YYYY-MM-DD`, in the server's time zone. */
+  readonly today: () => string;
 }
 
 /**

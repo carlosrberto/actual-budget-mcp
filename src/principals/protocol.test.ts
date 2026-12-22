@@ -77,6 +77,14 @@ describe("parseToWorker", () => {
     ["no temp root", { type: "init", spec: { ...SPEC, tempRoot: undefined } }],
     ["an unknown method", { type: "call", id: 1, method: "write" }],
     [
+      "a read without its argument",
+      { type: "call", id: 1, method: "budgetMonth" },
+    ],
+    [
+      "an argument of another type",
+      { type: "call", id: 1, method: "schedules", arg: 20261231 },
+    ],
+    [
       "an argument to a read that takes none",
       { type: "call", id: 1, method: "accounts", arg: "a" },
     ],

@@ -56,10 +56,7 @@
 //     POST sync, user-get-key; every other route wants a session. And
 //     only API keys are accepted here. (POST sync does take a key, and
 //     writes what it is sent: hence the guards above.)
-// - AQL `transactions`: `splits: "inline"` reads rows with
-//   `is_parent = 0` (children and plain rows), `splits: "none"` rows
-//   with `parent_id IS NULL` (parents and plain rows), from a view
-//   without tombstoned rows.
+// - AQL `transactions`: how `splits` counts them is in transactions.ts.
 // - `getAccounts()` maps rows to `{ id, name, offbudget, closed, ... }`
 //   (booleans), tombstoned (deleted) accounts left out; its
 //   `balance_current` is the bank-sync balance, not the budget's.
@@ -81,18 +78,28 @@
 
 import { tmpdir } from "node:os";
 import * as api from "@actual-app/api";
+import { readBudgetMonth, readBudgetMonths } from "./budget-months.js";
+import { readCategoryGroups, readPayees } from "./categories.js";
 import { connectionProblem, normalizedServerUrl } from "./connection.js";
 import { makeCopyDir, removeCopyDir } from "./copies.js";
+import { dayOf } from "./days.js";
 import { ActualError, toOpenError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
+import { integerData, read, readPrefs } from "./query.js";
 import { rateLimitOf } from "./rate-limit.js";
+import { readSchedules } from "./schedules.js";
+import { readTransactions } from "./transactions.js";
 import type {
   Account,
   AccountTotals,
   ActualConnection,
   BudgetFormat,
+  BudgetMonth,
   BudgetReader,
   BudgetSource,
+  CategoryGroup,
+  Payee,
+  Schedule,
   Transaction,
   TransactionRange,
 } from "./types.js";
@@ -140,13 +147,6 @@ function checkConnection(connection: ActualConnection): ActualConnection {
   };
 }
 
-/** Today as Actual's `currentDay()` writes it: local time, yyyy-MM-dd. */
-function today(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 class LocalBudgetSource implements BudgetSource {
   readonly #connection: ActualConnection;
   readonly #tempRoot: string;
@@ -192,7 +192,7 @@ class LocalBudgetSource implements BudgetSource {
         if (!opening || event?.type !== "start") return;
         this.#writes.add(
           lib
-            .send("save-prefs", { lastScheduleRun: today() })
+            .send("save-prefs", { lastScheduleRun: dayOf(new Date()) })
             .catch(() => undefined),
         );
       });
@@ -359,62 +359,37 @@ class LocalBudgetReader implements BudgetReader {
 
   async format(): Promise<BudgetFormat> {
     this.#checkOpen();
-    const prefs = await read(() => this.#library.send("preferences/get"));
-    if (typeof prefs !== "object" || prefs === null) {
-      throw new ActualError("actual-error", {
-        reason: "The budget's preferences did not read.",
-      });
-    }
-    return budgetFormatFromPrefs(prefs as Record<string, unknown>);
+    return budgetFormatFromPrefs(await readPrefs());
   }
 
   async transactions(range: TransactionRange): Promise<readonly Transaction[]> {
     this.#checkOpen();
-    if (!isDay(range.start) || !isDay(range.end)) {
-      throw new ActualError("invalid-request", {
-        reason: "Dates must be real days, written YYYY-MM-DD.",
-      });
-    }
-    if (range.accountId !== undefined) {
-      const { accountId } = range;
-      const accounts = await read(() => api.getAccounts());
-      if (!accounts.some((account) => account.id === accountId)) {
-        throw new ActualError("not-found", {
-          reason: "No account has that id.",
-        });
-      }
-    }
-    // `$and` of two conditions: a `{ $gte, $lte }` pair on one field
-    // loses its upper bound in AQL (the plan's rule for every tool).
-    const conditions: Record<string, unknown>[] = [
-      { date: { $gte: range.start } },
-      { date: { $lte: range.end } },
-    ];
-    if (range.accountId !== undefined)
-      conditions.push({ account: range.accountId });
-    const result = await read(() =>
-      api.aqlQuery(
-        api
-          .q("transactions")
-          .filter({ $and: conditions })
-          .select([
-            "id",
-            "account",
-            "date",
-            "amount",
-            "payee",
-            "category",
-            "notes",
-            "transfer_id",
-            "parent_id",
-            "cleared",
-            "reconciled",
-            "starting_balance_flag",
-          ])
-          .options({ splits: "inline" }),
-      ),
-    );
-    return rowsData(result).map(toTransaction);
+    return readTransactions(range);
+  }
+
+  async categoryGroups(): Promise<readonly CategoryGroup[]> {
+    this.#checkOpen();
+    return readCategoryGroups();
+  }
+
+  async payees(): Promise<readonly Payee[]> {
+    this.#checkOpen();
+    return readPayees();
+  }
+
+  async budgetMonths(): Promise<readonly string[]> {
+    this.#checkOpen();
+    return readBudgetMonths();
+  }
+
+  async budgetMonth(month: string): Promise<BudgetMonth> {
+    this.#checkOpen();
+    return readBudgetMonth(month);
+  }
+
+  async schedules(through: string): Promise<readonly Schedule[]> {
+    this.#checkOpen();
+    return readSchedules(through);
   }
 
   async close(): Promise<void> {
@@ -428,86 +403,4 @@ class LocalBudgetReader implements BudgetReader {
   #checkOpen(): void {
     if (this.#closed) throw new ActualError("closed");
   }
-}
-
-/** A real calendar day written YYYY-MM-DD (2026-02-31 is not one). */
-function isDay(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
-/** Runs a read; anything Actual throws becomes a fixed-message error. */
-async function read<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (thrown) {
-    throw toOpenError(thrown);
-  }
-}
-
-function dataOf(result: unknown): unknown {
-  if (typeof result !== "object" || result === null || !("data" in result)) {
-    throw new ActualError("actual-error", {
-      reason: "A query returned no data.",
-    });
-  }
-  return result.data;
-}
-
-function integerData(result: unknown): number {
-  const data = dataOf(result);
-  // An account with no transactions sums to null.
-  if (data === null) return 0;
-  if (typeof data !== "number" || !Number.isSafeInteger(data)) {
-    throw new ActualError("actual-error", {
-      reason: "A sum was not an integer.",
-    });
-  }
-  return data;
-}
-
-function rowsData(result: unknown): Record<string, unknown>[] {
-  const data = dataOf(result);
-  if (!Array.isArray(data)) {
-    throw new ActualError("actual-error", {
-      reason: "A query returned no rows.",
-    });
-  }
-  return data as Record<string, unknown>[];
-}
-
-function toTransaction(row: Record<string, unknown>): Transaction {
-  const amount = row.amount;
-  if (typeof amount !== "number" || !Number.isSafeInteger(amount)) {
-    throw new ActualError("actual-error", {
-      reason: "An amount was not an integer.",
-    });
-  }
-  return {
-    id: String(row.id),
-    accountId: String(row.account),
-    date: String(row.date),
-    amount,
-    payeeId: idOrNull(row.payee),
-    categoryId: idOrNull(row.category),
-    notes: typeof row.notes === "string" ? row.notes : null,
-    transferId: idOrNull(row.transfer_id),
-    parentId: idOrNull(row.parent_id),
-    cleared: row.cleared === true,
-    reconciled: row.reconciled === true,
-    startingBalance: row.starting_balance_flag === true,
-  };
-}
-
-function idOrNull(value: unknown): string | null {
-  return typeof value === "string" && value !== "" ? value : null;
 }

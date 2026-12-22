@@ -13,6 +13,7 @@ import {
   HINTS,
   hintsFor,
 } from "./startup-check.js";
+import { fakeReader } from "./testing/fake-reader.js";
 
 function sourceOpening(open: () => Promise<BudgetReader>) {
   const source: BudgetSource = { open, dispose: () => undefined };
@@ -20,14 +21,7 @@ function sourceOpening(open: () => Promise<BudgetReader>) {
 }
 
 function readerClosing(onClose: () => void): BudgetReader {
-  const unused = () => Promise.reject(new Error("not read by the check"));
-  return {
-    accounts: unused,
-    accountTotals: unused,
-    format: unused,
-    transactions: unused,
-    close: async () => onClose(),
-  };
+  return fakeReader({ close: async () => onClose() });
 }
 
 describe("checkBudget", () => {

@@ -6,7 +6,20 @@
 
 import type * as z from "zod";
 import { ActualError } from "../actual/errors.js";
-import { type Tool, ToolFailure, type ToolSpec } from "./types.js";
+import {
+  type Tool,
+  ToolFailure,
+  type ToolHints,
+  type ToolSpec,
+} from "./types.js";
+
+/** The hints of a tool that only reads the person's own budget. */
+export const READS_ONLY: ToolHints = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
 
 export function defineTool<Input extends z.ZodType, Output extends z.ZodType>(
   spec: ToolSpec<Input, Output>,

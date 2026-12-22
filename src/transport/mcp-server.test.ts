@@ -63,7 +63,10 @@ async function connect() {
     name: "test",
     version: "0.0.0",
     tools: TOOLS,
-    context: { budget: { read: async () => undefined as never } },
+    context: {
+      budget: { read: async () => undefined as never },
+      today: () => "2026-12-21",
+    },
     log: { write: (entry) => logged.push(entry) },
     clock: () => (tick += 7),
   });

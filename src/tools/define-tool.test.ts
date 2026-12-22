@@ -40,7 +40,13 @@ describe("defineTool", () => {
       },
     });
     await expect(
-      tool.run({}, { budget: { read: async () => undefined as never } }),
+      tool.run(
+        {},
+        {
+          budget: { read: async () => undefined as never },
+          today: () => "2026-12-21",
+        },
+      ),
     ).rejects.toMatchObject({ name: "ToolFailure", code: "network-failure" });
   });
 });

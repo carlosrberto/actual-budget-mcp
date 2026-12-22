@@ -1,0 +1,109 @@
+// The budget's transactions, splits inlined: a split as its children,
+// never as its parent and children both.
+//
+// Read in @actual-app/api 26.12.0 (loot-core's src/server/aql/, in
+// dist/index.js), and relied on here:
+//
+// - AQL `transactions`: `splits: "inline"` reads rows with
+//   `is_parent = 0` (children and plain rows), `splits: "none"` rows
+//   with `parent_id IS NULL` (parents and plain rows), from a view
+//   without tombstoned rows (`execTransactionsBasic`,
+//   `v_transactions_internal_alive`).
+// - With no order asked, rows come newest first, as the app lists them:
+//   date, then starting balances last, then `sort_order`, then id
+//   (`customizeQuery`). The order is total, so a page cut from it is
+//   the same on each read of the same budget.
+// - A path through a reference (`category.id`, `payee.transfer_acct`)
+//   joins the row it names, left out if it was deleted, as the app's
+//   reports read it (`makeQuery.ts` in its web build): a deleted
+//   category reads as none.
+// - A child has notes of its own, not its parent's (`makeChild`), so
+//   the parent's are read apart.
+
+import * as api from "@actual-app/api";
+import { isDay } from "./days.js";
+import { ActualError } from "./errors.js";
+import { idOrNull, integerOf, type Row, read, rowsData } from "./query.js";
+import type { Transaction, TransactionRange } from "./types.js";
+
+const FIELDS = [
+  "id",
+  "account",
+  "date",
+  "amount",
+  { payee: "payee.id" },
+  { category: "category.id" },
+  "notes",
+  "transfer_id",
+  { transfer_account: "payee.transfer_acct" },
+  "parent_id",
+  "cleared",
+  "reconciled",
+  "starting_balance_flag",
+];
+
+export async function readTransactions(
+  range: TransactionRange,
+): Promise<readonly Transaction[]> {
+  const { start, end, accountId } = range;
+  for (const day of [start, end]) {
+    if (day !== undefined && !isDay(day)) {
+      throw new ActualError("invalid-request", {
+        reason: "Dates must be real days, written YYYY-MM-DD.",
+      });
+    }
+  }
+  if (accountId !== undefined) {
+    const accounts = await read(() => api.getAccounts());
+    if (!accounts.some((account) => account.id === accountId)) {
+      throw new ActualError("not-found", { reason: "No account has that id." });
+    }
+  }
+  // `$and` of two conditions: a `{ $gte, $lte }` pair on one field
+  // loses its upper bound in AQL (the plan's rule for every tool).
+  const conditions: Row[] = [
+    ...(start === undefined ? [] : [{ date: { $gte: start } }]),
+    ...(end === undefined ? [] : [{ date: { $lte: end } }]),
+    ...(accountId === undefined ? [] : [{ account: accountId }]),
+  ];
+  const query = api.q("transactions").filter({ $and: conditions });
+  const rows = rowsData(
+    await read(() =>
+      api.aqlQuery(query.select(FIELDS).options({ splits: "inline" })),
+    ),
+  );
+  const parentNotes = new Map<unknown, unknown>();
+  if (rows.some((row) => idOrNull(row.parent_id) !== null)) {
+    const parents = await read(() =>
+      api.aqlQuery(
+        query
+          .filter({ is_parent: true })
+          .select(["id", "notes"])
+          .options({ splits: "none" }),
+      ),
+    );
+    for (const row of rowsData(parents)) parentNotes.set(row.id, row.notes);
+  }
+  return rows.map((row) =>
+    toTransaction(row, parentNotes.get(row.parent_id) ?? null),
+  );
+}
+
+function toTransaction(row: Row, parentNotes: unknown): Transaction {
+  return {
+    id: String(row.id),
+    accountId: String(row.account),
+    date: String(row.date),
+    amount: integerOf(row.amount, "An amount was not an integer."),
+    payeeId: idOrNull(row.payee),
+    categoryId: idOrNull(row.category),
+    notes: typeof row.notes === "string" ? row.notes : null,
+    transferId: idOrNull(row.transfer_id),
+    transferAccountId: idOrNull(row.transfer_account),
+    parentId: idOrNull(row.parent_id),
+    parentNotes: typeof parentNotes === "string" ? parentNotes : null,
+    cleared: row.cleared === true,
+    reconciled: row.reconciled === true,
+    startingBalance: row.starting_balance_flag === true,
+  };
+}

@@ -19,13 +19,17 @@ types, none of which loads the library.
 - `BudgetReader`: `accounts()`, `accountTotals()` (the app's sidebar
   totals, which count split children, not parents), `format()` (how
   the budget writes amounts, from its synced prefs),
-  `transactions(range)`, `close()`. Reads
-  only, from a private local copy, and nothing goes back to the server
+  `transactions(range)`, `categoryGroups()`, `payees()`,
+  `budgetMonths()` and `budgetMonth(month)` (the budget page's own
+  cells, for an envelope or a tracking budget), `schedules(through)`,
+  `close()`. Reads only, from a private local copy, and nothing goes back to the server
   ([decision 0004](../../docs/decisions/0004-opening-a-budget-never-writes.md)).
   Amounts are integer cents. A balance is computed as Actual's app
   computes it (split parents, every date); transaction rows come with
   splits as their children. An unknown account id is `not-found`, a
   day that doesn't exist is `invalid-request`.
+  A new read is a method here, a module that implements it, and one
+  line in the wire's table (`src/principals/protocol.ts`).
 - `ActualError`: every failure, with a `code` and a fixed message.
   Three codes are a worker-backed source's (`credential-unreadable`,
   `worker-failed`, `timeout`), so the tools see one kind of error.
@@ -37,6 +41,17 @@ reads the format from the prefs; `currencies.ts` is Actual's currency
 table, copied because the library doesn't export it, and checked
 against the installed library by its test. Neither imports the
 library, so the tools import `format.ts` directly.
+
+`days.ts` is arithmetic on days and months as text, and
+`schedule-status.ts` where a schedule stands on a day, as the app shows
+it. Both are plain code without the library or a clock, so the tools
+import them directly too.
+
+Each kind of read is its own module, and `local.ts` only checks that
+the budget is open: `transactions.ts`, `categories.ts`,
+`budget-months.ts`, `schedules.ts`. `query.ts` is how they ask the
+library: every throw becomes a fixed message, and an answer of an
+unexpected shape is a failure.
 
 `connection.ts` says whether a connection is well formed (the server
 URL, the API key's and the sync id's shapes, as Actual's server checks
@@ -80,4 +95,4 @@ together; the end-to-end harness refuses to run if they differ.
 
 The full digest is in `test/harness/actual-server.ts`. What was read in
 each one's source is said in comments where it is relied on:
-`local.ts`, `errors.ts`, `format.ts` and `currencies.ts` here, `test/harness/` and `test/seed/`.
+the modules that rely on it here, `test/harness/` and `test/seed/`.

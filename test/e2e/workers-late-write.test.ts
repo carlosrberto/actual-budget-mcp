@@ -13,6 +13,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { COPY_PREFIX, sweepStaleCopies } from "../../src/actual/copies.js";
+import { dayOf } from "../../src/actual/days.js";
 import { type LogEntry, withPrincipal } from "../../src/log/index.js";
 import { forkWorker } from "../../src/principals/fork.js";
 import { createWorkerSource } from "../../src/principals/worker-source.js";
@@ -55,6 +56,7 @@ it("is still under way at the end of the read, and changes nothing after it", as
   try {
     await listAccounts.run(listAccounts.input.parse({}), {
       budget: budgetAccess(source),
+      today: () => dayOf(new Date()),
     });
     const events = async () =>
       (await readFile(join(marks, "events"), "utf8"))

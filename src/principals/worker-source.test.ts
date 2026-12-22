@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ActualError } from "../actual/errors.js";
 import type { BudgetSource } from "../actual/types.js";
 import type { LogEntry } from "../log/index.js";
+import { fakeReader } from "../testing/fake-reader.js";
 import { budgetAccess } from "../tools/budget-access.js";
 import type { WorkerHandle } from "./fork.js";
 import type { ToWorker, WorkerSpec } from "./protocol.js";
@@ -80,7 +81,7 @@ class FakeWorker implements WorkerHandle {
       open: async () => {
         await this.openGate;
         if (this.#openFails) throw new ActualError("auth-failed");
-        return {
+        return fakeReader({
           accounts: async () => [CHECKING],
           accountTotals: async () => ({
             all: 5,
@@ -92,8 +93,7 @@ class FakeWorker implements WorkerHandle {
             throw new ActualError("actual-error");
           },
           transactions: async () => [],
-          close: async () => undefined,
-        };
+        });
       },
       dispose: () => undefined,
     }),

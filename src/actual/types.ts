@@ -111,8 +111,12 @@ export interface Transaction {
   readonly notes: string | null;
   /** The other side of a transfer, in the other account. */
   readonly transferId: string | null;
+  /** The other account, when the payee is an account: a transfer. */
+  readonly transferAccountId: string | null;
   /** Set on a split child: the split purchase it belongs to. */
   readonly parentId: string | null;
+  /** The notes of the split purchase a child belongs to. */
+  readonly parentNotes: string | null;
   readonly cleared: boolean;
   readonly reconciled: boolean;
   /** The row Actual made for an account's starting balance. */
@@ -121,13 +125,135 @@ export interface Transaction {
 
 /**
  * Which transactions to read. Both dates are inclusive, and must be
- * real calendar dates. An `accountId` the budget doesn't have is an
+ * real calendar dates; without one, there is no limit on that side. An `accountId` the budget doesn't have is an
  * error (`not-found`), never an empty list.
  */
 export interface TransactionRange {
   readonly accountId?: string;
+  readonly start?: string;
+  readonly end?: string;
+}
+
+/** A category. Being income is its own flag, not its group's. */
+export interface Category {
+  readonly id: string;
+  readonly name: string;
+  readonly income: boolean;
+  /** Its own flag: a category in a hidden group may not be hidden itself. */
+  readonly hidden: boolean;
+}
+
+/** A category group, in the app's order, with its categories in theirs. */
+export interface CategoryGroup extends Category {
+  readonly categories: readonly Category[];
+}
+
+/** A payee; one with a `transferAccountId` stands for that account. */
+export interface Payee {
+  readonly id: string;
+  readonly name: string;
+  readonly transferAccountId: string | null;
+}
+
+/** One line of a budget month, integer cents. */
+export interface BudgetMonthAmounts {
+  /** Null where Actual keeps no budget: income in an envelope budget. */
+  readonly budgeted: number | null;
+  /** What came in (positive) or went out (negative), refunds netted. */
+  readonly activity: number;
+  /** Null where Actual keeps no balance: income in an envelope budget. */
+  readonly balance: number | null;
+}
+
+export interface BudgetMonthCategory extends Category, BudgetMonthAmounts {
+  /** A negative balance stays with the category next month. */
+  readonly rollsOverOverspending: boolean;
+}
+
+export interface BudgetMonthGroup extends Category, BudgetMonthAmounts {
+  readonly categories: readonly BudgetMonthCategory[];
+}
+
+interface BudgetMonthTotals {
+  /** `YYYY-MM`. */
+  readonly month: string;
+  readonly income: number;
+  /** Assigned to spending categories: positive. */
+  readonly budgeted: number;
+  /** The spending groups' activity: negative when money went out. */
+  readonly spent: number;
+  readonly balance: number;
+  readonly groups: readonly BudgetMonthGroup[];
+}
+
+/**
+ * A month of the budget, as Actual's budget page shows it, integer
+ * cents. `toBudget` is `fromLastMonth + income + lastMonthOverspent -
+ * budgeted - heldForNextMonth`.
+ */
+export interface EnvelopeMonth extends BudgetMonthTotals {
+  readonly type: "envelope";
+  readonly toBudget: number;
+  readonly fromLastMonth: number;
+  /** Last month's overspending that no category kept: 0 or negative. */
+  readonly lastMonthOverspent: number;
+  readonly heldForNextMonth: number;
+}
+
+export interface TrackingMonth extends BudgetMonthTotals {
+  readonly type: "tracking";
+  readonly budgetedIncome: number;
+}
+
+export type BudgetMonth = EnvelopeMonth | TrackingMonth;
+
+/** What a schedule expects to pay: `from` and `to` are equal but for a range. */
+export interface ScheduleAmount {
+  readonly kind: "exact" | "approximate" | "range";
+  readonly from: number;
+  readonly to: number;
+}
+
+/** How a schedule repeats, as it was set up. */
+export interface Recurrence {
+  readonly frequency: "daily" | "weekly" | "monthly" | "yearly";
+  /** Every this many days, weeks, months or years. */
+  readonly interval: number;
+  /**
+   * For a monthly one set to chosen days: `day` is `"day"` for the nth
+   * day of the month, or a weekday (`MO`) for its nth one; -1 is the last.
+   */
+  readonly on: readonly { readonly day: string; readonly nth: number }[];
   readonly start: string;
-  readonly end: string;
+  readonly endDate: string | null;
+  /** Ends after this many occurrences. */
+  readonly endsAfter: number | null;
+  readonly weekends: "kept" | "moved-before" | "moved-after";
+}
+
+export interface ScheduleOccurrence {
+  readonly date: string;
+  /** A transaction linked to the schedule pays it, as Actual tells. */
+  readonly paid: boolean;
+}
+
+/** A schedule as stored; schedule-status.ts tells where it stands on a day. */
+export interface Schedule {
+  readonly id: string;
+  readonly name: string | null;
+  readonly payeeId: string | null;
+  readonly accountId: string | null;
+  readonly amount: ScheduleAmount | null;
+  /** The next payment's day as stored: past when missed, or not moved on yet. */
+  readonly nextDate: string | null;
+  readonly completed: boolean;
+  readonly postsAutomatically: boolean;
+  /** How early it shows as upcoming, as Actual stores it (schedule-status.ts). */
+  readonly upcomingLength: string;
+  /** Null for a one-off. */
+  readonly recurrence: Recurrence | null;
+  /** `nextDate`, however far, and every later day it falls on up to the day asked. */
+  readonly occurrences: readonly ScheduleOccurrence[];
 }
 
 /**
@@ -138,7 +264,17 @@ export interface BudgetReader {
   accounts(): Promise<readonly Account[]>;
   accountTotals(): Promise<AccountTotals>;
   format(): Promise<BudgetFormat>;
+  /** Splits as their children; newest first, as the app lists them. */
   transactions(range: TransactionRange): Promise<readonly Transaction[]>;
+  /** Every category not deleted, hidden ones too, in the app's order. */
+  categoryGroups(): Promise<readonly CategoryGroup[]>;
+  payees(): Promise<readonly Payee[]>;
+  /** The months that have a budget, `YYYY-MM`, oldest first. */
+  budgetMonths(): Promise<readonly string[]>;
+  /** One of them; any other is `not-found`. */
+  budgetMonth(month: string): Promise<BudgetMonth>;
+  /** Every schedule, with the days it falls on up to `through`. */
+  schedules(through: string): Promise<readonly Schedule[]>;
   /** Closes the budget and removes its local copy. */
   close(): Promise<void>;
 }

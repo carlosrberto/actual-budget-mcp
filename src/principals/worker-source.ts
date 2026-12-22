@@ -317,6 +317,11 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       accountTotals: () => read("accountTotals"),
       format: () => read("format"),
       transactions: (range) => read("transactions", range),
+      categoryGroups: () => read("categoryGroups"),
+      payees: () => read("payees"),
+      budgetMonths: () => read("budgetMonths"),
+      budgetMonth: (month) => read("budgetMonth", month),
+      schedules: (through) => read("schedules", through),
       async close() {
         if (closed) return;
         closed = true;

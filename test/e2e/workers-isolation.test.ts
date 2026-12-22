@@ -23,6 +23,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { COPY_PREFIX, sweepStaleCopies } from "../../src/actual/copies.js";
+import { dayOf } from "../../src/actual/days.js";
 import type { LogEntry } from "../../src/log/index.js";
 import { withPrincipal } from "../../src/log/index.js";
 import { forkWorker, type WorkerHandle } from "../../src/principals/fork.js";
@@ -168,6 +169,7 @@ async function accountsOf(pool: PrincipalPool, id: string): Promise<Answer> {
   const budget = budgetAccess(answer.source);
   return (await listAccounts.run(listAccounts.input.parse({}), {
     budget,
+    today: () => dayOf(new Date()),
   })) as Answer;
 }
 

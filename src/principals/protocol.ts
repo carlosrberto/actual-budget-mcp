@@ -42,6 +42,9 @@ const MALFORMED = Symbol("malformed");
 const nothing = (value: unknown) =>
   value === undefined ? undefined : MALFORMED;
 
+const text = (value: unknown) =>
+  typeof value === "string" ? value : MALFORMED;
+
 /**
  * Every read a worker answers, with how its argument is checked on
  * arrival. The type makes it complete: a read added to BudgetReader
@@ -54,6 +57,11 @@ const READ_ARGS: {
   accountTotals: nothing,
   format: nothing,
   transactions: rangeOf,
+  categoryGroups: nothing,
+  payees: nothing,
+  budgetMonths: nothing,
+  budgetMonth: text,
+  schedules: text,
 };
 
 export const READ_METHODS = Object.keys(READ_ARGS) as readonly ReadMethod[];
@@ -193,15 +201,15 @@ function specOf(value: unknown): WorkerSpec | null {
 function rangeOf(value: unknown): TransactionRange | typeof MALFORMED {
   if (
     !isRecord(value) ||
-    typeof value.start !== "string" ||
-    typeof value.end !== "string" ||
-    (value.accountId !== undefined && typeof value.accountId !== "string")
+    ![value.start, value.end, value.accountId].every(
+      (field) => field === undefined || typeof field === "string",
+    )
   ) {
     return MALFORMED;
   }
   return {
-    start: value.start,
-    end: value.end,
+    ...(typeof value.start === "string" ? { start: value.start } : {}),
+    ...(typeof value.end === "string" ? { end: value.end } : {}),
     ...(typeof value.accountId === "string"
       ? { accountId: value.accountId }
       : {}),

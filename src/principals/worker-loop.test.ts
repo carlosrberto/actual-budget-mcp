@@ -9,13 +9,14 @@ import type {
   BudgetReader,
   BudgetSource,
 } from "../actual/types.js";
+import { fakeReader } from "../testing/fake-reader.js";
 import type { FromWorker, WorkerSpec } from "./protocol.js";
 import { createWorkerLoop } from "./worker-loop.js";
 
 const KEY = `actual_${"W".repeat(43)}`;
 
-function fakeReader(events: string[]): BudgetReader {
-  return {
+function readerLogging(events: string[]): BudgetReader {
+  return fakeReader({
     accounts: async () => {
       events.push("accounts");
       return [];
@@ -36,7 +37,7 @@ function fakeReader(events: string[]): BudgetReader {
     close: async () => {
       events.push("close");
     },
-  };
+  });
 }
 
 function setup(
@@ -65,7 +66,7 @@ function setup(
         open: async () => {
           events.push("open");
           if (options.openFails) throw new ActualError("auth-failed");
-          return fakeReader(events);
+          return readerLogging(events);
         },
         dispose: () => {
           disposed += 1;
