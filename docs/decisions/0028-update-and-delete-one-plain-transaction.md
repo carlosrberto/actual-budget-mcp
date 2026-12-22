@@ -118,7 +118,7 @@ names.
 | 4 | **Starting balances:** treated as reconciled. | the same |
 | 5 | **Closed accounts:** nothing in one is changed or deleted, notes included. | `checkOpen` in `src/actual/edit-rules.ts` |
 | 6 | **What the call must say:** all six fields, for both tools. | `currentSchema` in `src/tools/current-transaction.ts` |
-| 7 | **No restore tool.** A deleted transaction is added again with `create_transaction`, from the answer; it is another one to Actual, without its imported id or its schedule. | a tool that clears `tombstone` |
+| 7 | **No restore tool.** A deleted transaction is added again with `create_transaction`, from the answer; it is another one to Actual, without its imported id, and its schedule is looked for again (0030). | a tool that clears `tombstone` |
 | 8 | **Cleared** can't be changed by either tool. | a field, or `update_transaction_cleared` |
 | 9 | **The log** has the ids of what was replaced, not its values. | `before` in `src/tools/define-change.ts` |
 | 10 | **A likely duplicate** made by an update isn't looked for. | `checkDuplicate` in `src/tools/create-transaction.ts` |
