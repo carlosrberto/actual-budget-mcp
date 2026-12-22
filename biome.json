@@ -34,7 +34,8 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter."
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
+                  "node:sqlite": "Only src/enrollment/database.ts uses SQLite; go through its interface."
                 },
                 "patterns": [
                   {
@@ -42,6 +43,43 @@
                     "message": "Only src/actual/ uses Actual's API; go through the adapter."
                   }
                 ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/actual/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/enrollment/database.ts uses SQLite; go through its interface."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/enrollment/database.ts",
+        "src/enrollment/database.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter."
+                }
               }
             }
           }
@@ -57,7 +95,8 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter."
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
+                  "node:sqlite": "Only src/enrollment/database.ts uses SQLite; go through its interface."
                 },
                 "patterns": [
                   {

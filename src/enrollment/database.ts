@@ -1,0 +1,238 @@
+// The database of enrolled people: opens the file, brings its schema up to
+// date, and keeps any other server away from it. The only module that
+// imports `node:sqlite`, whose interface may still change (decision 0020):
+// everyone else has the `Database` below, SQL in and plain rows out. It is
+// itself loaded only when the page is on, as `node:sqlite` prints a warning
+// as it loads.
+//
+// Checked in Node 26.15.1 (SQLite 3.51.2) with files on disk:
+// - `BEGIN EXCLUSIVE` on an empty file takes its lock at once, and a second
+//   one, from this process or another, fails with SQLITE_BUSY (5);
+// - `readOnly` fails on a file that isn't there, where the default makes it;
+// - `backup` to an empty file that exists keeps that file's mode. From a
+//   connection without a read transaction it fails at once, saying "not an
+//   error", while another process is writing.
+
+import { closeSync, openSync, realpathSync, rmSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { backup, DatabaseSync } from "node:sqlite";
+import { BackupExistsError, DatabaseError } from "./problems.js";
+
+/** A value of a column, as SQLite keeps it. */
+export type Value = string | number | null | Uint8Array;
+export type Values = Readonly<Record<string, Value>>;
+
+/** Every call may throw, when the file can't be read or written. */
+export interface Database {
+  /** The first row, or undefined. */
+  get(sql: string, values?: Values): Values | undefined;
+  all(sql: string, values?: Values): readonly Values[];
+  /** Changes rows; how many. */
+  run(sql: string, values?: Values): number;
+  /** All that `work` does, or none of it when it throws. Not inside another. */
+  transaction<T>(work: () => T): T;
+  /** Closes it, and lets another server have it. */
+  close(): void;
+}
+
+/** `PRAGMA application_id`: "abmE". Tells our file from any other program's. */
+const APPLICATION_ID = 0x61_62_6d_45;
+
+/**
+ * What takes the schema from each version to the next; `user_version` is
+ * how many were applied. One that was released is never changed.
+ *
+ * `people`: a row without a key is only ever that of someone disabled, who
+ * took it away (decision 0024).
+ */
+const MIGRATIONS: readonly string[] = [
+  `CREATE TABLE people (
+    id TEXT NOT NULL PRIMARY KEY,
+    issuer TEXT NOT NULL,
+    claim TEXT NOT NULL,
+    identity TEXT NOT NULL,
+    label TEXT NOT NULL,
+    server_url TEXT NOT NULL,
+    sync_id TEXT,
+    key_id TEXT,
+    sealed BLOB,
+    writes INTEGER NOT NULL CHECK (writes IN (0, 1)),
+    disabled INTEGER NOT NULL CHECK (disabled IN (0, 1)),
+    revision INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    changed_at TEXT NOT NULL,
+    UNIQUE (issuer, claim, identity),
+    CHECK ((sync_id IS NULL) = (key_id IS NULL)),
+    CHECK ((sync_id IS NULL) = (sealed IS NULL)),
+    CHECK (sealed IS NOT NULL OR (disabled = 1 AND writes = 0))
+  ) STRICT`,
+];
+
+/** The schema this version of the server writes. */
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/**
+ * How long a write waits for a backup, or a backup for a write. Each holds
+ * the file for a moment; a call blocks this process meanwhile.
+ */
+const BUSY_TIMEOUT_MS = 2000;
+const BACKUP_BUSY_TIMEOUT_MS = 10_000;
+
+const codeOf = (thrown: unknown) => (thrown as NodeJS.ErrnoException)?.code;
+
+/** Makes the file, only its owner's to read, unless it is there. */
+function ensureFile(path: string): void {
+  closeSync(openSync(path, "a", 0o600));
+}
+
+/**
+ * The one name of a file reached by several, so that two servers can't
+ * each lock a name of their own.
+ */
+function realPathOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch (thrown) {
+    if (codeOf(thrown) !== "ENOENT") throw thrown;
+    return join(realpathSync(dirname(path)), basename(path));
+  }
+}
+
+/**
+ * Holds `<path>.lock`, an empty SQLite file, for as long as this process
+ * lives or until it is closed. The system frees it however a process ends.
+ * The file is never removed: another server may be about to lock it.
+ */
+function lock(path: string): DatabaseSync {
+  const held = openLockFile(`${path}.lock`);
+  try {
+    held.exec("BEGIN EXCLUSIVE");
+    return held;
+  } catch {
+    held.close();
+    throw new DatabaseError("in-use");
+  }
+}
+
+/**
+ * Only SQLite may open a lock file that exists: closing any other handle on
+ * it, in the process that holds the lock, frees the lock ("How To Corrupt
+ * An SQLite Database File", section 2.2).
+ */
+function openLockFile(file: string): DatabaseSync {
+  try {
+    closeSync(openSync(file, "wx", 0o600));
+  } catch (thrown) {
+    if (codeOf(thrown) !== "EEXIST") throw thrown;
+  }
+  return new DatabaseSync(file, { timeout: 0 });
+}
+
+function pragma(db: DatabaseSync, name: string): number {
+  return Number(db.prepare(`PRAGMA ${name}`).get()?.[name]);
+}
+
+function inTransaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = work();
+    db.exec("COMMIT");
+    return result;
+  } catch (thrown) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw thrown;
+  }
+}
+
+/** Refuses a file that isn't ours or is newer, and updates an older one. */
+function migrate(db: DatabaseSync): void {
+  const application = pragma(db, "application_id");
+  const version = pragma(db, "user_version");
+  const isNew =
+    application === 0 &&
+    version === 0 &&
+    db.prepare("SELECT 1 FROM sqlite_schema").get() === undefined;
+  if (!isNew && application !== APPLICATION_ID) {
+    throw new DatabaseError("not-ours");
+  }
+  if (version > SCHEMA_VERSION) throw new DatabaseError("newer");
+  if (version === SCHEMA_VERSION) return;
+  inTransaction(db, () => {
+    for (const change of MIGRATIONS.slice(version)) db.exec(change);
+    db.exec(`PRAGMA application_id = ${APPLICATION_ID}`);
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  });
+}
+
+/** Opens the database, made if it isn't there; throws a DatabaseError. */
+export function openDatabase(path: string): Database {
+  const open: DatabaseSync[] = [];
+  const close = () => {
+    // The lock last.
+    for (const db of open.splice(0).reverse()) db.close();
+  };
+  try {
+    const real = realPathOf(path);
+    open.push(lock(real));
+    ensureFile(real);
+    const db = new DatabaseSync(real, { timeout: BUSY_TIMEOUT_MS });
+    open.push(db);
+    // At rest there is one file, and nothing of a removed row in it.
+    db.exec("PRAGMA journal_mode = DELETE");
+    db.exec("PRAGMA secure_delete = ON");
+    db.exec("PRAGMA synchronous = FULL");
+    migrate(db);
+    return over(db, close);
+  } catch (thrown) {
+    close();
+    if (thrown instanceof DatabaseError) throw thrown;
+    // SQLITE_NOTADB: not a database at all.
+    const { errcode } = thrown as { errcode?: unknown };
+    throw new DatabaseError(errcode === 26 ? "not-ours" : "unusable");
+  }
+}
+
+function over(db: DatabaseSync, close: () => void): Database {
+  return {
+    get: (sql, values = {}) =>
+      db.prepare(sql).get({ ...values }) as Values | undefined,
+    all: (sql, values = {}) => db.prepare(sql).all({ ...values }) as Values[],
+    run: (sql, values = {}) =>
+      Number(db.prepare(sql).run({ ...values }).changes),
+    transaction: (work) => inTransaction(db, work),
+    close,
+  };
+}
+
+/**
+ * Copies the database as it is at one moment, while a server may be using
+ * it, to a new file that only its owner can read.
+ */
+export async function backupDatabase(from: string, to: string): Promise<void> {
+  let source: DatabaseSync | undefined;
+  try {
+    source = new DatabaseSync(from, {
+      readOnly: true,
+      timeout: BACKUP_BUSY_TIMEOUT_MS,
+    });
+    // A read transaction: waits for a write under way, and keeps the next
+    // one waiting until the copy is done.
+    source.exec("BEGIN");
+    if (pragma(source, "application_id") !== APPLICATION_ID) {
+      throw new DatabaseError("not-ours");
+    }
+    try {
+      closeSync(openSync(to, "wx", 0o600));
+    } catch (thrown) {
+      throw codeOf(thrown) === "EEXIST" ? new BackupExistsError() : thrown;
+    }
+    try {
+      await backup(source, to);
+    } catch (thrown) {
+      rmSync(to, { force: true });
+      throw thrown;
+    }
+  } finally {
+    source?.close();
+  }
+}
