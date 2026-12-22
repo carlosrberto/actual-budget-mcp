@@ -25,9 +25,8 @@ flowchart TD
 
 ## Once, before the first release
 
-- **Settings, Actions, General, Workflow permissions:** allow GitHub
-  Actions to create and approve pull requests. Without it release-please
-  can't open its PR.
+- **The app** that release-please and Renovate act as (below), with its
+  ID and key. Without them the `release` run fails at its first step.
 - The repository must be public: GitHub attests images of a private one
   only on Enterprise Cloud, and an image that isn't attested isn't tagged.
 
@@ -38,10 +37,8 @@ flowchart TD
    every push. Read its changelog. For another version, push a commit
    with the footer `Release-As: x.y.z`. A pre-release (`x.y.z-rc.1`)
    works too; it never moves the image's minor tag.
-2. Start its CI from the PR ("Approve workflows to run"): GitHub holds
-   the runs of a PR made by a workflow.
-3. Merge it by squash or rebase (`main` is linear), with `main`'s own CI
-   green: the release workflow tests the image, not the code again.
+2. Its CI starts by itself, as for anyone's PR. Wait for it.
+3. Merge it by squash or rebase (`main` is linear), with CI green: the release workflow tests the image, not the code again.
 4. Watch the `release` run. If a job after `release-please` fails for a
    passing reason, "Re-run failed jobs". Not "Re-run all jobs": then
    release-please finds nothing left to release, and the image is
@@ -67,3 +64,41 @@ gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.1.0 \
   --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
   --source-ref refs/heads/main
 ```
+
+## The app, and its key
+
+release-please and Renovate act as `actual-budget-mcp-bot`, a GitHub App
+installed on this repository only. What it may do and why, and what a
+leaked key reaches, is in
+[decision 0014](decisions/0014-an-app-for-the-bots.md).
+
+| in Settings, Secrets and variables, Actions | what |
+| --- | --- |
+| variable `BOT_APP_ID` | the app's ID; not secret |
+| secret `BOT_APP_PRIVATE_KEY` | its private key, the whole `.pem` file |
+
+**To replace the key,** once in a while or when in doubt:
+
+1. In the app's settings (your account's Settings, Developer settings,
+   GitHub Apps), under Private keys, generate a new one. A `.pem` file is
+   downloaded.
+2. Put it in the secret from the file, so that it is never on screen or
+   in the shell's history:
+   `gh secret set BOT_APP_PRIVATE_KEY < the-file.pem`
+3. Start the `renovate` workflow by hand with the dry run `lookup`. If it
+   passes, the new key works.
+4. Delete the old key in the app's settings, and the file.
+
+**If the key leaked,** delete it in the app's settings first: the bots
+stop, and nothing else does. Deleting a key doesn't end the tokens
+already made with it, which last up to an hour, so suspend the app's
+installation too until that has passed. Then look at what the app did
+since: commits on every branch, workflow runs, releases and the image's
+versions. Only then make a new key.
+
+## Dependency updates
+
+The `renovate` workflow runs every day, and on Mondays a few times, when
+the weekly groups are due. What it may update is in `renovate.json`; a
+person merges each PR. Its Dependency Dashboard is an issue: tick a box
+there, then wait for the next run or start the workflow by hand.

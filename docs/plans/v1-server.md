@@ -518,7 +518,10 @@ workflow's permissions, GHCR, the attestation and the pruning.
 
 Not in this phase: the npm package for stdio, published the same way
 once the repo is public. Dependency updates with Renovate were brought
-forward to 2026-12-21 (`renovate.json` has the rules).
+forward to 2026-12-21 (`renovate.json` has the rules). Since 2026-12-22
+both run as this repository's own GitHub App
+([0014](../decisions/0014-an-app-for-the-bots.md)); only a run on GitHub
+can show that.
 
 ### After the first tool
 

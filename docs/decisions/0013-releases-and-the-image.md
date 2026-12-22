@@ -32,7 +32,9 @@ changelog and `package.json`'s version. A person merges it; that makes
 the tag (`v0.1.0`) and the GitHub Release. Before 1.0 a breaking change
 is a minor version; a `Release-As: x.y.z` footer picks any other. It
 uses the workflow's own token, so there is no other credential to keep;
-its pull request's CI is started by hand.
+its pull request's CI is started by hand. (Since
+[0014](0014-an-app-for-the-bots.md): it acts as this repository's own
+app, and that CI starts by itself.)
 
 **What ships is a `fix`.** release-please asks for a release only for
 `feat`, `fix`, a breaking change and the like, not for a `chore`. So
@@ -128,8 +130,9 @@ are themselves untagged: the action used
 
 ## Consequences
 
-- The release needs one setting: Actions may create pull requests
-  (`docs/releasing.md`).
+- The release needs one setting: Actions may create pull requests. (Since
+  [0014](0014-an-app-for-the-bots.md): the app and its key instead;
+  `docs/releasing.md`.)
 - If a job after the release fails, the GitHub Release is there without
   its image. Running the failed jobs again finishes it, or starting the
   `image` workflow for its tag; if the code is at fault, the next version

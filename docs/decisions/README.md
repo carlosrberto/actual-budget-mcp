@@ -53,3 +53,4 @@ revisit it.
 | [0011](0011-tokens-as-hashes-in-a-file.md) | A person's tokens are hashes in a file, administered with a CLI |
 | [0012](0012-stateless-http-on-node-http.md) | HTTP is stateless, on `node:http`, and checks everything before the body |
 | [0013](0013-releases-and-the-image.md) | Releases come from a merged pull request, and the image from the release |
+| [0014](0014-an-app-for-the-bots.md) | Renovate and release-please run as our own GitHub App |
