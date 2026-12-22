@@ -31,25 +31,30 @@ when the job ends.
 | Issues | write | write: the pull request's labels | write: the Dependency Dashboard, labels |
 | Workflows | write | | write: the actions pinned in workflows |
 | Commit statuses | write | | write: its "minimum release age" check |
-| Checks | write | | read: whether CI passed |
+| Checks | write; to be read | | read: whether CI passed |
 | Metadata | read | read | read |
 
-Renovate 45 only reads checks (its GitHub platform module, 45.47.5), so
-the app itself could have Checks as read-only.
+Renovate only reads checks (its GitHub platform module, 45.43.1), so the
+app itself should have Checks as read-only: a leaked key then can't
+forge a check that a rule may one day require.
 
 **The image never meets the app.** Its jobs push and attest with the
 workflow's own token, and the key isn't passed to `image.yml`. The app
 has no permission on packages.
 
-**The key is one repository secret,** `BOT_APP_PRIVATE_KEY`; the app's ID
-isn't secret and is the variable `BOT_APP_ID`. Two steps read the key, one
-in each workflow, both actions pinned by commit. Only runs on `main` get
-that far, and GitHub gives no secret to a fork's pull request. CI
-(`ci.yml`), which runs what a pull request brings, names no secret.
+**The key is a secret of the environment `bot`,**
+`BOT_APP_PRIVATE_KEY`, which only runs on `main` may use: a workflow
+changed on a branch can't read it. It must not be a repository secret
+too, which every branch can read. The app's ID isn't secret and is the
+repository variable `BOT_APP_ID`. Two steps read the key, one in each
+workflow, both actions pinned by commit. CI (`ci.yml`), which runs what a
+pull request brings, names neither. The two jobs say `deployment: false`,
+so that GitHub doesn't list each run as a deployment; the rule about
+branches holds all the same (GitHub docs, "Control deployments").
 
 ```mermaid
 flowchart LR
-    K[["app's private key<br/>(repository secret)"]]
+    K[["app's private key<br/>(environment bot, main only)"]]
     K --> A[release.yml:<br/>token step] -- "contents, pull requests,<br/>issues" --> RP[release-please]
     K --> B[renovate.yml:<br/>token step] -- "also workflows, statuses;<br/>checks to read" --> RN[Renovate]
     G[["workflow's GITHUB_TOKEN"]] -- "packages, attestations" --> I[image.yml]
@@ -58,25 +63,44 @@ flowchart LR
 
 **Renovate is pinned by version and digest,** because it is handed a
 token that can write. It updates itself in the weekly GitHub Actions
-pull request. GHCR gives no release dates, and Renovate holds back what
-has none when a minimum age is asked for, so `renovate.json` lifts that
-for this one image: without it, Renovate would never move itself.
+pull request, after the same three days as everything else. It comes from
+Docker Hub (`renovate/renovate`), with the same digest as on GHCR: GHCR
+gives no release dates, and Renovate holds back for ever what has none
+when a minimum age is asked for.
+
+**`main` takes no push from the app.** A ruleset restricts updates,
+deletions and force pushes, and only the repository's admin may bypass
+it. "Require a pull request" wouldn't do: the app can open one and merge
+it.
+
+**An image is only built from a commit of `main`** (`image.yml`). A tag
+can name any commit; without this, someone with the key could tag their
+own, have the untouched workflow started for it on `main`, and get an
+image that is honestly attested from there.
 
 ### What differs from Mend's hosted app
 
-`renovate.json` is the same but for that rule. What Mend adds around it
-isn't there (Renovate's docs, "Mend-hosted Apps Configuration", 45.47.5):
+`renovate.json` is the same. What Mend adds around it isn't there
+(Renovate's docs, "Mend-hosted Apps Configuration", 45.43.1):
 
 - **It runs once a day,** four times on Mondays, not all day long and at
   every event. A box ticked on the dashboard, or a rebase asked for,
   waits for the next run, or for one started by hand.
 - **The dashboard is a new issue,** made by the app: Renovate only looks
-  for its own. Mend's stays until someone closes it.
+  for its own issues and pull requests. Mend's stays until someone closes
+  it, and what Mend's bot had been told to ignore, by closing its pull
+  request, may be proposed again.
+- **Nothing is kept between runs,** so each looks everything up again.
 - **Fewer badges.** Mend adds `mergeConfidence:all-badges`;
   `config:recommended` keeps those for age and confidence.
 - **The logs are the workflow's,** and public, not on Mend's portal.
 - **The version is the one pinned,** not the one Mend chose that week.
 - **No onboarding.** Without a `renovate.json` it does nothing.
+
+**The two can't run side by side.** They use the same branch names, and
+neither sees the other's pull requests, so each would push over the
+other. Removing Mend's app is part of the move
+([docs/releasing.md](../releasing.md#moving-from-mends-renovate)).
 
 Vulnerability alerts are off in this repository, and the app can't read
 them. To have Renovate act on them, turn them on and give the app
@@ -86,28 +110,53 @@ them. To have Renovate act on them, turn them on and give the app
 
 **Take it as write access to this repository, and nothing else of its
 owner's.** The key makes tokens with everything the app may do, until it
-is revoked. Narrowing each job's token doesn't limit someone who has the
+is deleted. Narrowing each job's token doesn't limit someone who has the
 key itself.
 
-- It can push to `main`, which has no protection today, and change
-  workflows. A workflow it changes runs with the permissions it writes
-  there, so **it reaches the image too**: it can publish and attest one
-  from `main`, and that passes the check the README gives. "No
-  permission on packages" stops an accident, not a thief.
-- It can read the repository's other secrets the same way. There are
-  none today.
-- It can't reach another repository, the account, the repository's
-  settings, or anyone's deployment, budget or credentials, unless they
-  then run an image it made.
+**With `main` open, any token that can write contents reaches the
+image,** release-please's narrowed one included. It needs no permission
+on workflows or packages: push a changed `src/` to `main`, let
+release-please open its pull request, merge it, and the untouched
+`image.yml` builds, attests and tags the result. The ruleset is what
+stops this; the environment alone wouldn't.
 
-Renovate's own token, if stolen within its hour, has contents and
-workflows too: with them it can push a workflow that reads the key. That
-is why its image is pinned.
+**With both settings, this is still within reach:**
 
-Two settings would narrow this, and are the owner's to choose: the key
-in an environment limited to `main`, so that a workflow on another branch
-can't read it, and a ruleset on `main` that the app can't bypass. The
-first is worth little without the second.
+- **The image's tags.** A workflow pushed to a branch gets the
+  permissions it asks for, `packages: write` too, and the package trusts
+  the repository, not a branch. So it can point `0.1.0` or `0.1` at an
+  image of its own, or delete versions. It can't attest one from `main`.
+  What protects who runs the image is therefore the attestation, checked
+  **with `--source-ref refs/heads/main`**, or the digest of an image that
+  passed that check. Without that flag an image from a branch passes; a
+  tag alone proves nothing.
+- **What a person merges.** It can change the bots' pull requests, or open
+  one. The diff of a release pull request is worth reading: it should
+  touch the version, the manifest and the changelog only.
+- **Git tags and GitHub Releases,** which it can move, make and delete. An
+  image can't come from a commit that was never on `main`, but an older
+  one could get a newer version's name.
+- **Any repository secret,** through a workflow on a branch. There should
+  be none.
+
+It can't reach another repository, the account, the repository's
+settings, or anyone's deployment, budget or credentials, unless they then
+run an image it made.
+
+Renovate's own token, if stolen within its hour, can do the same for that
+hour, and so can release-please's, but for changing a workflow. Neither
+can read the key.
+
+### The settings, on 2026-12-22
+
+| setting | state |
+| --- | --- |
+| ruleset on `main`: restrict updates, deletions and force pushes; only the admin bypasses | on |
+| environment `bot`, for `main` only | on |
+| the key in it, and no longer a repository secret | pending |
+| the app's Checks as read-only | pending |
+| "Allow GitHub Actions to create and approve pull requests" off: nothing needs it once release-please is the app | pending |
+| a ruleset on tags `v*`: restrict updates and deletions, so that a release's tag can't move; release-please only makes new ones | suggested |
 
 ## Alternatives
 
@@ -120,15 +169,14 @@ first is worth little without the second.
 - **Mend's hosted Renovate.** Nothing to run and no key here, against a
   third party's standing write access; and release-please would still
   need something.
-- **An app for each.** A leak of release-please's key wouldn't reach the
-  workflows. Two keys to keep and rotate, in the same place, for one
-  maintainer.
+- **An app for each.** Little gained: release-please's key alone could
+  still write contents, which is what matters above. Two keys to keep and
+  rotate, in the same place, for one maintainer.
 
 ## Consequences
 
 - The release pull request's CI starts by itself.
-- "Allow GitHub Actions to create and approve pull requests" isn't
-  needed any more, and can be turned off.
+- Only the admin can push to `main` or merge into it.
 - There is a long-lived secret where there was none. Replacing it is in
   `docs/releasing.md`.
 - GitHub turns off a public repository's scheduled workflows after 60

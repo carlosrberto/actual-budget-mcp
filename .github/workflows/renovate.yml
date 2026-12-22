@@ -43,6 +43,10 @@ jobs:
     # Not in a fork, nor with a branch's copy of these settings.
     if: github.repository == 'carlosrberto/actual-budget-mcp' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Where the app's key is; only main may use it (decision 0014).
+    environment:
+      name: bot
+      deployment: false # it deploys nothing
     # The app's token lasts an hour.
     timeout-minutes: 30
     steps:
@@ -64,8 +68,9 @@ jobs:
         with:
           token: ${{ steps.bot.outputs.token }}
           # By digest, as it is handed the token; by default it would be
-          # whatever the newest release is.
-          renovate-image: ghcr.io/renovatebot/renovate:45.43.1@sha256:0598523dba77627fb9318faa6727dee960968904c443a4f31bfcb7716ba7489c
+          # whatever the newest release is. From Docker Hub, which gives
+          # release dates, so our minimum age holds for it too.
+          renovate-image: renovate/renovate:45.43.1@sha256:0598523dba77627fb9318faa6727dee960968904c443a4f31bfcb7716ba7489c
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           # renovate.json is there, and without it nothing should run.

@@ -106,11 +106,6 @@
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "schedule": ["* 0-5 * * 1"]
-    },
-    {
-      "description": "Renovate itself, in renovate.yml. GHCR gives no release dates, and what has none would wait for its minimum age forever (decision 0014).",
-      "matchPackageNames": ["ghcr.io/renovatebot/renovate"],
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
     }
   ]
 }

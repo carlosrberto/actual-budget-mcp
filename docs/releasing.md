@@ -38,15 +38,18 @@ flowchart TD
    with the footer `Release-As: x.y.z`. A pre-release (`x.y.z-rc.1`)
    works too; it never moves the image's minor tag.
 2. Its CI starts by itself, as for anyone's PR. Wait for it.
-3. Merge it by squash or rebase (`main` is linear), with CI green: the release workflow tests the image, not the code again.
+3. Merge it by squash or rebase (`main` is linear), with CI green:
+   the release workflow tests the image, not the code again. Its diff
+   should touch the version, the manifest and the changelog, nothing else.
 4. Watch the `release` run. If a job after `release-please` fails for a
    passing reason, "Re-run failed jobs". Not "Re-run all jobs": then
    release-please finds nothing left to release, and the image is
    skipped. If that happened, start the `image` workflow by hand (Actions,
    image, Run workflow, on `main`) with the release's tag, such as
    `v0.1.0`. Anyone who can write to the repository can. It refuses a
-   tag that already has its image. If the code is at fault, fix it and release the next
-   version; no tag names the failed image.
+   tag that already has its image, or whose commit isn't on `main`. If
+   the code is at fault, fix it and release the next version; no tag
+   names the failed image.
 
 After the first one:
 
@@ -65,6 +68,10 @@ gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.1.0 \
   --source-ref refs/heads/main
 ```
 
+The last line is needed: without it, an image made by a workflow on any
+branch passes too. A tag can be moved by whoever can write here, so what
+to run is best named by the digest that passed.
+
 ## The app, and its key
 
 release-please and Renovate act as `actual-budget-mcp-bot`, a GitHub App
@@ -72,10 +79,12 @@ installed on this repository only. What it may do and why, and what a
 leaked key reaches, is in
 [decision 0014](decisions/0014-an-app-for-the-bots.md).
 
-| in Settings, Secrets and variables, Actions | what |
+| where, in the repository's Settings | what |
 | --- | --- |
-| variable `BOT_APP_ID` | the app's ID; not secret |
-| secret `BOT_APP_PRIVATE_KEY` | its private key, the whole `.pem` file |
+| Secrets and variables, Actions: variable `BOT_APP_ID` | the app's ID; not secret |
+| Environments, `bot`: secret `BOT_APP_PRIVATE_KEY` | its private key, the whole `.pem` file; never a repository secret, which any branch's workflow can read |
+| Environments, `bot`: deployment branches | `main` only |
+| Rules, Rulesets, `main` | restrict updates, deletions and force pushes; only the admin bypasses |
 
 **To replace the key,** once in a while or when in doubt:
 
@@ -84,17 +93,24 @@ leaked key reaches, is in
    downloaded.
 2. Put it in the secret from the file, so that it is never on screen or
    in the shell's history:
-   `gh secret set BOT_APP_PRIVATE_KEY < the-file.pem`
+   `gh secret set BOT_APP_PRIVATE_KEY --env bot < the-file.pem`
 3. Start the `renovate` workflow by hand with the dry run `lookup`. If it
    passes, the new key works.
 4. Delete the old key in the app's settings, and the file.
 
-**If the key leaked,** delete it in the app's settings first: the bots
-stop, and nothing else does. Deleting a key doesn't end the tokens
-already made with it, which last up to an hour, so suspend the app's
-installation too until that has passed. Then look at what the app did
-since: commits on every branch, workflow runs, releases and the image's
-versions. Only then make a new key.
+**If the key leaked,** in this order:
+
+1. **Suspend the app's installation** (your account's Settings,
+   Applications, Installed GitHub Apps, Configure). That stops the key
+   and every token made with it at once. The bots stop; nothing else does.
+2. **Generate a new key** in the app's settings, and put it nowhere yet.
+   GitHub doesn't delete an app's only key.
+3. **Delete the leaked key.**
+4. **Look at what the app did:** commits on every branch, tags, pull
+   requests, workflow runs, releases, and the image's versions and tags.
+   Check the attestation of each image people may have pulled, as above.
+5. **Put the new key in the environment's secret,** as when replacing it,
+   and only then unsuspend the installation.
 
 ## Dependency updates
 
@@ -102,3 +118,17 @@ The `renovate` workflow runs every day, and on Mondays a few times, when
 the weekly groups are due. What it may update is in `renovate.json`; a
 person merges each PR. Its Dependency Dashboard is an issue: tick a box
 there, then wait for the next run or start the workflow by hand.
+
+### Moving from Mend's Renovate
+
+Once, when `renovate.yml` first reaches `main`:
+
+1. **Before the push,** uninstall Mend's Renovate app from the repository
+   (your account's Settings, Applications, Installed GitHub Apps). Two
+   Renovates use the same branches and push over each other, and ours
+   starts by itself at the next 01:17 UTC.
+2. Before the push too, put the app's key in the environment `bot`, and
+   delete the repository secret of the same name.
+3. Close Mend's Dependency Dashboard (#14). The app opens its own.
+4. After the push, start `renovate` by hand with the dry run `full`, and
+   then without one.

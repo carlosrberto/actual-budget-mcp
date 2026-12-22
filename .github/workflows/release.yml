@@ -28,6 +28,10 @@ jobs:
     if: github.repository == 'carlosrberto/actual-budget-mcp'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Where the app's key is; only main may use it (decision 0014).
+    environment:
+      name: bot
+      deployment: false # it deploys nothing
     # GitHub's own token does nothing here.
     permissions: {}
     outputs:

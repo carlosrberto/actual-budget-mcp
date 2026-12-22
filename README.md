@@ -512,6 +512,10 @@ docker exec actual-budget-mcp node dist/index.js token list
     --source-ref refs/heads/main
   ```
 
+  Keep the last line: it is what refuses an image made on another branch.
+  A tag can be moved, so to run exactly what you checked, name it by its
+  digest (`actual-budget-mcp@sha256:...`).
+
 ### Privacy
 
 - **What a tool returns goes to your AI provider.** The answers (your
