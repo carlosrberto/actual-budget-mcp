@@ -137,7 +137,8 @@ are themselves untagged: the action used
   its image. Running the failed jobs again finishes it, or starting the
   `image` workflow for its tag; if the code is at fault, the next version
   does.
-- The image is built from the released tag, but the attestation names the
+- The image is built from the released tag, which must be a commit of
+  `main` ([0014](0014-an-app-for-the-bots.md)), but the attestation names the
   commit its workflow ran on: a later one when the image is made by hand,
   or when another push to `main` came right after the merge.
 - Whoever can write to the repository can run a changed copy of the

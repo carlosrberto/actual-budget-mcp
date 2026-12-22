@@ -81,12 +81,18 @@ jobs:
       packages: write # push the image
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      revision: ${{ steps.source.outputs.revision }}
     steps:
       # Pinned by commit; the comment names the release it was taken from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0 # main's history, for the next step
           persist-credentials: false
+      # A tag can name any commit, and whoever can write here can make one
+      # and have this workflow started on main. The attestation says main,
+      # so what is built must have been on it.
+      - run: git merge-base --is-ancestor HEAD refs/remotes/origin/main || { echo "$TAG isn't a commit of main." >&2; exit 1; }
       - id: source
         run: |
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -116,12 +122,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     permissions:
-      contents: read # the test, at the tag
+      contents: read # the test, at the commit built
       packages: read # pull the image
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.build.outputs.revision }} # not the tag, which can move
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
