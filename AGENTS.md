@@ -27,15 +27,19 @@ decision record first:
   and never shared between people in the same process state. The one
   exception is a deployment that gives a budget to a group (decision
   0016): the group is then one person here.
-- **Fail closed.** Anyone not listed is refused. An empty or invalid
-  configuration refuses to start; it never means "everyone".
+- **Fail closed.** Anyone not listed, in the principals file or by
+  enrolling under the rule whoever runs the server set, is refused. An
+  empty or invalid configuration refuses to start; it never means
+  "everyone".
 - **Never guess who someone is.** A request matching no person, or more
   than one, is refused.
 - **Read-only by default.** Write tools are off unless configured on,
-  per person.
+  per person. A person who enrolls themselves can't turn their own on; an
+  admin does.
 - **No secret in a log, an error or a test fixture.** Tokens, Actual
   credentials and tool arguments are never logged; a log names the
-  person, the tool and the outcome.
+  person, the tool and the outcome. A stored Actual credential is
+  encrypted, and its key is kept apart.
 - **Modules, not special cases.** An auth mode, an AI client's quirk or
   a tool is a module behind an interface. Adding one must not change
   the others.
