@@ -1,0 +1,213 @@
+// The provider's keys: found by discovery, kept, read again when they may
+// have changed but not on anyone's demand, and an outage when they can't
+// be had.
+
+import { errors } from "jose";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  DISCOVERY_URL,
+  type FakeProvider,
+  fakeProvider,
+  ISSUER,
+  KEYS_URL,
+  type SigningKey,
+  signingKey,
+} from "../testing/oidc-provider.js";
+import {
+  createProviderKeys,
+  FAILED_PAUSE_MS,
+  MAX_AGE_MS,
+  REREAD_PAUSE_MS,
+} from "./provider-keys.js";
+
+let one: SigningKey;
+let two: SigningKey;
+beforeAll(async () => {
+  [one, two] = await Promise.all([signingKey("one"), signingKey("two")]);
+});
+
+function setup(provider: FakeProvider, issuer = ISSUER) {
+  const keys = createProviderKeys(issuer, provider);
+  const find = (kid: string | undefined) =>
+    keys(
+      { alg: "RS256", ...(kid === undefined ? {} : { kid }) },
+      { payload: "", signature: "" },
+    );
+  return { find, reads: () => provider.asked.length / 2 };
+}
+
+const NO_KEY = errors.JWKSNoMatchingKey;
+const UNREACHABLE = { code: "provider-unreachable" };
+const MISCONFIGURED = { code: "provider-misconfigured" };
+
+describe("the provider's keys", () => {
+  it("are found through discovery, and read once for many tokens", async () => {
+    const provider = fakeProvider(one, two);
+    const { find } = setup(provider);
+    expect(provider.asked).toEqual([]);
+    await Promise.all([find("one"), find("two"), find("one")]);
+    provider.pass(MAX_AGE_MS - 1);
+    expect(await find("one")).toMatchObject({ type: "public" });
+    expect(provider.asked).toEqual([DISCOVERY_URL, KEYS_URL]);
+  });
+
+  it("are read again when a token names a new one: a rotation", async () => {
+    const provider = fakeProvider(one);
+    const { find, reads } = setup(provider);
+    await find("one");
+    provider.publish(two);
+    provider.pass(REREAD_PAUSE_MS);
+    expect(await find("two")).toMatchObject({ type: "public" });
+    expect(reads()).toBe(2);
+    await expect(find("one")).rejects.toThrow(NO_KEY);
+  });
+
+  it("are not read again on demand, however many unknown keys come", async () => {
+    const provider = fakeProvider(one);
+    const { find, reads } = setup(provider);
+    for (let i = 0; i < 20; i++) {
+      await expect(find(`forged-${i}`)).rejects.toThrow(NO_KEY);
+    }
+    expect(reads()).toBe(1);
+    provider.pass(REREAD_PAUSE_MS);
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        expect(find(`forged-${i}`)).rejects.toThrow(NO_KEY),
+      ),
+    );
+    expect(reads()).toBe(2);
+  });
+
+  it("stop working once withdrawn, after the longest they are kept", async () => {
+    const provider = fakeProvider(one, two);
+    const { find } = setup(provider);
+    await find("one");
+    provider.publish(two);
+    provider.pass(MAX_AGE_MS);
+    await expect(find("one")).rejects.toThrow(NO_KEY);
+  });
+
+  it("follow a provider that moves them", async () => {
+    const provider = fakeProvider(one);
+    const { find } = setup(provider);
+    await find("one");
+    const moved = "https://id.example.test/moved";
+    provider.answers = {
+      [DISCOVERY_URL]: { issuer: ISSUER, jwks_uri: moved },
+      [moved]: { keys: [two.jwk] },
+    };
+    provider.pass(REREAD_PAUSE_MS);
+    expect(await find("two")).toMatchObject({ type: "public" });
+  });
+
+  it("refuse to choose between two for a token that names none", async () => {
+    const { find } = setup(fakeProvider(one, two));
+    await expect(find(undefined)).rejects.toThrow(
+      errors.JWKSMultipleMatchingKeys,
+    );
+    const { find: findOnly } = setup(fakeProvider(one));
+    expect(await findOnly(undefined)).toMatchObject({ type: "public" });
+  });
+});
+
+describe("a provider that can't be read", () => {
+  it("is an outage, tried again after a pause and not before", async () => {
+    const provider = fakeProvider(one);
+    const good = provider.answers;
+    provider.answers = { [DISCOVERY_URL]: new Error("ECONNREFUSED") };
+    const { find } = setup(provider);
+    await expect(find("one")).rejects.toMatchObject(UNREACHABLE);
+    provider.answers = good;
+    await expect(find("one")).rejects.toMatchObject(UNREACHABLE);
+    expect(provider.asked).toHaveLength(1);
+    provider.pass(FAILED_PAUSE_MS);
+    expect(await find("one")).toMatchObject({ type: "public" });
+  });
+
+  it("leaves the keys we have in use, until they are too old", async () => {
+    const provider = fakeProvider(one);
+    const { find } = setup(provider);
+    await find("one");
+    provider.answers = {};
+    provider.pass(REREAD_PAUSE_MS);
+    // It may be a new key: we can't tell.
+    await expect(find("two")).rejects.toMatchObject(UNREACHABLE);
+    await expect(find("two")).rejects.toMatchObject(UNREACHABLE);
+    expect(provider.asked).toHaveLength(3);
+    expect(await find("one")).toMatchObject({ type: "public" });
+    provider.pass(MAX_AGE_MS);
+    await expect(find("one")).rejects.toMatchObject(UNREACHABLE);
+  });
+
+  it("is not trusted for longer because the clock went back", async () => {
+    const provider = fakeProvider(one);
+    const { find } = setup(provider);
+    await find("one");
+    provider.publish(two);
+    provider.pass(-60_000);
+    await expect(find("one")).rejects.toThrow(NO_KEY);
+  });
+
+  it.each([
+    ["another issuer's document", { issuer: `${ISSUER}/`, jwks_uri: KEYS_URL }],
+    ["no key set", { issuer: ISSUER }],
+    [
+      "a key set over plain http",
+      { issuer: ISSUER, jwks_uri: "http://id.example.test/keys" },
+    ],
+    ["something else", ["hello"]],
+    ["null", new Response("null")],
+    ["not JSON", new Response("<html>")],
+  ])("is misconfigured when discovery has %s", async (_what, document) => {
+    const provider = fakeProvider(one);
+    provider.answers[DISCOVERY_URL] = document;
+    await expect(setup(provider).find("one")).rejects.toMatchObject(
+      MISCONFIGURED,
+    );
+    expect(provider.asked).toEqual([DISCOVERY_URL]);
+  });
+
+  it("is misconfigured when the key set isn't one", async () => {
+    const provider = fakeProvider(one);
+    provider.answers[KEYS_URL] = { keys: "none" };
+    await expect(setup(provider).find("one")).rejects.toMatchObject(
+      MISCONFIGURED,
+    );
+  });
+
+  it.each([302, 500])("is unreachable when it answers %i", async (status) => {
+    const provider = fakeProvider(one);
+    provider.answers[KEYS_URL] = Response.json({ keys: [one.jwk] }, { status });
+    await expect(setup(provider).find("one")).rejects.toMatchObject(
+      UNREACHABLE,
+    );
+  });
+
+  it("isn't followed to another address, nor waited for without end", async () => {
+    const provider = fakeProvider(one);
+    const given: (RequestInit | undefined)[] = [];
+    const keys = createProviderKeys(ISSUER, {
+      now: provider.now,
+      fetch: (input, init) => {
+        given.push(init);
+        return provider.fetch(input, init);
+      },
+    });
+    await keys({ alg: "RS256", kid: "one" }, { payload: "", signature: "" });
+    expect(given).toHaveLength(2);
+    for (const init of given) {
+      expect(init).toMatchObject({ redirect: "manual" });
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+});
+
+it("asks for the document of an issuer that ends in a slash", async () => {
+  const issuer = "https://id.example.test/";
+  const provider = fakeProvider(one);
+  provider.answers["https://id.example.test/.well-known/openid-configuration"] =
+    { issuer, jwks_uri: KEYS_URL };
+  expect(await setup(provider, issuer).find("one")).toMatchObject({
+    type: "public",
+  });
+});

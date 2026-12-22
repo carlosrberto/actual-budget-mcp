@@ -2,7 +2,7 @@
 // map and a worker process per read (decisions 0007 and 0010), the
 // tools, the log on stderr, and one of two transports: stdio, for one
 // person, whose budget is first checked to open; or HTTP, for everyone
-// with a token (decisions 0011 and 0012), where one person's broken
+// an auth mode recognises (decisions 0011, 0012 and 0016), where one person's broken
 // entry must not stop the others, so nothing is opened at start.
 // `configure`, `launch` and `launchHttp` do the wiring from what they
 // are given, so a test hands in fakes; `main` gives them the real
@@ -379,6 +379,8 @@ export async function main(): Promise<void> {
       log,
       auth: createAuth(configured.config.auth, {
         readFile: (path) => readFile(path, "utf8"),
+        fetch: globalThis.fetch,
+        now: common.now,
       }),
       serve: serveOverHttp,
     });

@@ -113,12 +113,17 @@ own.
 | `ACTUAL_SYNC_ID` | one person | The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID. |
 | `ACTUAL_ENCRYPTION_PASSWORD` | no | Only for a budget with end-to-end encryption: its encryption password. Leave it out otherwise; set but empty is refused. A secret. |
 | `ACTUAL_PRINCIPALS_FILE` | principals file | Instead of the four above: the path of a principals file, which lists several people and where each one's secrets are (see "Several people"). Not with any of the four. |
-| `ACTUAL_PRINCIPAL` | principals file | With ACTUAL_PRINCIPALS_FILE, over stdio: the id of the person this server is for. Not over HTTP, where the token says who is asking. |
+| `ACTUAL_PRINCIPAL` | principals file | With ACTUAL_PRINCIPALS_FILE, over stdio: the id of the person this server is for. Not over HTTP, where the request says who is asking. |
 | `ACTUAL_START_TIMEOUT_SECONDS` | no | Over stdio: how many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
 | `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |
 | `ACTUAL_HTTP_PORT` | HTTP | Serves over HTTP on this port instead of over stdio, to the people in ACTUAL_PRINCIPALS_FILE: a whole number from 1 to 65535. |
-| `ACTUAL_AUTH_MODE` | no | Over HTTP: how the server knows who is asking. `tokens`, the default, is the only mode so far. |
-| `ACTUAL_TOKENS_FILE` | HTTP | With the `tokens` mode: the path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. |
+| `ACTUAL_AUTH_MODE` | no | Over HTTP: how the server knows who is asking: `tokens`, the default, by a token you made for them; `oidc`, by their signing in at your OAuth provider. |
+| `ACTUAL_TOKENS_FILE` | HTTP, `tokens` | The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. The `oidc` mode doesn't read it. |
+| `ACTUAL_OIDC_ISSUER` | HTTP, `oidc` | The OAuth provider people sign in at: its issuer, exactly as its discovery document has it, with https://. |
+| `ACTUAL_OIDC_PUBLIC_URL` | HTTP, `oidc` | This server's address as people give it to their client, such as https://mcp.example.com/mcp. Its name must be in ACTUAL_HTTP_ALLOWED_HOSTS too. |
+| `ACTUAL_OIDC_AUDIENCE` | no | With the `oidc` mode: what the provider puts in a token's `aud` for this server, and for nothing else; several are separated by commas. ACTUAL_OIDC_PUBLIC_URL by default. |
+| `ACTUAL_OIDC_CLAIM` | no | With the `oidc` mode: the claim of a token that says who it is, compared with each person's `oidcIdentity` in the principals file. `sub` by default; a JSON Pointer, such as /federated_claims/user_id, for one inside another. |
+| `ACTUAL_OIDC_SCOPES` | no | With the `oidc` mode: the scopes clients are told to ask the provider for, separated by spaces. `openid` by default; add those your claim or audience needs. |
 | `ACTUAL_HTTP_ADDRESS` | no | Over HTTP: the IP address to listen on, 127.0.0.1 (this machine only) by default; 0.0.0.0 for every network, as in a container. |
 | `ACTUAL_HTTP_ALLOWED_HOSTS` | no | Over HTTP: the names clients reach this server by, separated by commas, without a scheme or port, such as mcp.example.com. A request for any other name is refused; localhost, 127.0.0.1 and [::1] are always allowed. |
 | `ACTUAL_HTTP_ALLOWED_ORIGINS` | no | Over HTTP: websites a request may say it comes from (its `Origin` header), besides the names above, separated by commas, each with its scheme, such as https://client.example.com. Only for a client whose requests are refused with `origin-not-allowed`. |

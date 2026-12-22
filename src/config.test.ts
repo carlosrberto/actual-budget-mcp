@@ -490,7 +490,7 @@ describe("serverConfigFromEnv over HTTP", () => {
     ).toMatchObject({ auth: { mode: "tokens" } });
     for (const mode of ["", "none", "toString"]) {
       expect(refusalOf({ ...HTTP_ENV, [ENV.authMode]: mode })).toBe(
-        `${ENV.authMode} is wrong. It must be one of: tokens.`,
+        `${ENV.authMode} is wrong. It must be one of: tokens, oidc.`,
       );
     }
   });
@@ -498,6 +498,11 @@ describe("serverConfigFromEnv over HTTP", () => {
   it.each([
     ENV.authMode,
     ENV.tokensFile,
+    ENV.oidcIssuer,
+    ENV.oidcPublicUrl,
+    ENV.oidcAudience,
+    ENV.oidcClaim,
+    ENV.oidcScopes,
     ENV.httpAddress,
     ENV.httpAllowedHosts,
     ENV.httpAllowedOrigins,
@@ -505,6 +510,90 @@ describe("serverConfigFromEnv over HTTP", () => {
     expect(refusalOf({ ...FULL, [name]: "x" })).toBe(
       `${name} can't be used without ${ENV.httpPort}: only HTTP reads it.`,
     );
+  });
+
+  describe("with the oidc mode", () => {
+    const people = (identity?: string) =>
+      JSON.stringify({
+        principals: [
+          {
+            ...JSON.parse(PRINCIPALS).principals[0],
+            ...(identity === undefined ? {} : { oidcIdentity: identity }),
+          },
+        ],
+      });
+    const OIDC_ENV = {
+      [ENV.principalsFile]: "/etc/mcp/principals.json",
+      [ENV.httpPort]: "8080",
+      [ENV.httpAllowedHosts]: "mcp.example.com",
+      [ENV.authMode]: "oidc",
+      [ENV.oidcIssuer]: "https://id.example.test",
+      [ENV.oidcPublicUrl]: "https://mcp.example.com/mcp",
+    };
+    const configOf = (
+      env: Record<string, string | undefined>,
+      principals = people("subject-a"),
+    ) =>
+      serverConfigFromEnv(env, {
+        readText: (path) => {
+          if (path !== "/etc/mcp/principals.json") throw new Error("ENOENT");
+          return principals;
+        },
+        isFile: () => true,
+      });
+
+    it("reads its settings, and no tokens file though the image names one", () => {
+      const env = { ...OIDC_ENV, [ENV.tokensFile]: "/data/tokens.json" };
+      expect(configOf(env)).toMatchObject({
+        transport: "http",
+        auth: {
+          mode: "oidc",
+          issuer: "https://id.example.test",
+          publicUrl: "https://mcp.example.com/mcp",
+          claim: ["sub"],
+          people: new Map([["subject-a", "user-a"]]),
+        },
+      });
+    });
+
+    it("may be tried on this machine, by any of its own names", () => {
+      for (const name of ["localhost", "127.0.0.1", "[::1]"]) {
+        const env = {
+          ...OIDC_ENV,
+          [ENV.oidcPublicUrl]: `http://${name}:8080/mcp`,
+        };
+        expect(configOf(env)).toMatchObject({ transport: "http" });
+      }
+    });
+
+    it.each([
+      [ENV.oidcIssuer, undefined, /is not set\. The OAuth provider/],
+      [ENV.oidcIssuer, "http://id.example.test", /is wrong/],
+      [ENV.oidcPublicUrl, undefined, /is not set/],
+      [ENV.oidcPublicUrl, "https://other.example.com/mcp", /names a host/],
+      [ENV.oidcPublicUrl, "https://mcp.example.com/", /must end in \/mcp/],
+      [ENV.oidcAudience, "", /is wrong/],
+      [ENV.oidcClaim, "", /is wrong/],
+      [ENV.oidcScopes, "", /is wrong/],
+    ])("refuses %s as %j, by its name", (name, value, why) => {
+      const wrong = () => configOf({ ...OIDC_ENV, [name]: value });
+      expect(wrong).toThrow(ConfigError);
+      expect(wrong).toThrow(new RegExp(`^${name} `));
+      expect(wrong).toThrow(why);
+    });
+
+    it("refuses a principals file where no one can sign in", () => {
+      expect(() => configOf(OIDC_ENV, people())).toThrow(
+        new RegExp(`^${ENV.principalsFile} has no oidcIdentity`),
+      );
+    });
+
+    it("refuses its settings in the tokens mode: the mode was forgotten", () => {
+      const env = { ...HTTP_ENV, [ENV.oidcIssuer]: "https://id.example.test" };
+      expect(refusalOf(env)).toBe(
+        `${ENV.oidcIssuer} can't be used with the tokens mode; to sign in at a provider, set ${ENV.authMode} to oidc.`,
+      );
+    });
   });
 
   it("refuses to serve no one: a tokens file with no tokens", () => {

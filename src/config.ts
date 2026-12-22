@@ -11,8 +11,10 @@
 //
 // And two transports: stdio, for one person (with a principals file,
 // ACTUAL_PRINCIPAL names them), or HTTP when ACTUAL_HTTP_PORT is set,
-// for everyone in the principals file who has a token (decision 0011).
-// A variable of the transport not chosen is refused, not ignored.
+// for everyone in the principals file whom the auth mode recognises: by
+// a token of ours (decision 0011), or signed in at a provider (0016).
+// A variable of the transport or the auth mode not chosen is refused, not
+// ignored, but for ACTUAL_TOKENS_FILE, which the container image sets.
 //
 // `VARIABLES` is the one list of what is read; the README's table
 // follows it, and a test checks that it does.
@@ -35,6 +37,11 @@ import {
 } from "./actual/connection.js";
 import type { ActualConnection } from "./actual/types.js";
 import type { AuthConfig } from "./auth/index.js";
+import {
+  OidcConfigError,
+  type OidcSettings,
+  oidcConfigFrom,
+} from "./auth/oidc-config.js";
 import { tokensFileProblem } from "./auth/tokens-config.js";
 import {
   isPrincipalId,
@@ -42,11 +49,19 @@ import {
   PrincipalMapError,
   principalsFromFile,
 } from "./principals/map.js";
+import { MCP_PATH } from "./transport/paths.js";
 
 export interface Variable {
   readonly name: string;
   /** "yes", "no", or the form it belongs to, as the README's table says. */
-  readonly required: "yes" | "no" | "one person" | "principals file" | "HTTP";
+  readonly required:
+    | "yes"
+    | "no"
+    | "one person"
+    | "principals file"
+    | "HTTP"
+    | "HTTP, `tokens`"
+    | "HTTP, `oidc`";
   /** Its value is a secret: never logged, echoed or printed. */
   readonly secret: boolean;
   /** What it holds and where to find it, in one sentence. */
@@ -81,6 +96,11 @@ export const ENV = {
   httpPort: "ACTUAL_HTTP_PORT",
   authMode: "ACTUAL_AUTH_MODE",
   tokensFile: "ACTUAL_TOKENS_FILE",
+  oidcIssuer: "ACTUAL_OIDC_ISSUER",
+  oidcPublicUrl: "ACTUAL_OIDC_PUBLIC_URL",
+  oidcAudience: "ACTUAL_OIDC_AUDIENCE",
+  oidcClaim: "ACTUAL_OIDC_CLAIM",
+  oidcScopes: "ACTUAL_OIDC_SCOPES",
   httpAddress: "ACTUAL_HTTP_ADDRESS",
   httpAllowedHosts: "ACTUAL_HTTP_ALLOWED_HOSTS",
   httpAllowedOrigins: "ACTUAL_HTTP_ALLOWED_ORIGINS",
@@ -94,10 +114,20 @@ const ONE_PERSON_VARIABLES = [
   ENV.encryptionPassword,
 ] as const;
 
+/** Read only in the `oidc` auth mode. */
+const OIDC_VARIABLES = [
+  ENV.oidcIssuer,
+  ENV.oidcPublicUrl,
+  ENV.oidcAudience,
+  ENV.oidcClaim,
+  ENV.oidcScopes,
+] as const;
+
 /** Read only when serving over HTTP. */
 const HTTP_VARIABLES = [
   ENV.authMode,
   ENV.tokensFile,
+  ...OIDC_VARIABLES,
   ENV.httpAddress,
   ENV.httpAllowedHosts,
   ENV.httpAllowedOrigins,
@@ -144,7 +174,7 @@ export const VARIABLES: readonly Variable[] = [
     name: ENV.principal,
     required: "principals file",
     secret: false,
-    what: `With ${ENV.principalsFile}, over stdio: the id of the person this server is for. Not over HTTP, where the token says who is asking.`,
+    what: `With ${ENV.principalsFile}, over stdio: the id of the person this server is for. Not over HTTP, where the request says who is asking.`,
   },
   {
     name: ENV.startTimeout,
@@ -168,13 +198,43 @@ export const VARIABLES: readonly Variable[] = [
     name: ENV.authMode,
     required: "no",
     secret: false,
-    what: "Over HTTP: how the server knows who is asking. `tokens`, the default, is the only mode so far.",
+    what: "Over HTTP: how the server knows who is asking: `tokens`, the default, by a token you made for them; `oidc`, by their signing in at your OAuth provider.",
   },
   {
     name: ENV.tokensFile,
-    required: "HTTP",
+    required: "HTTP, `tokens`",
     secret: false,
-    what: "With the `tokens` mode: the path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token.",
+    what: "The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. The `oidc` mode doesn't read it.",
+  },
+  {
+    name: ENV.oidcIssuer,
+    required: "HTTP, `oidc`",
+    secret: false,
+    what: "The OAuth provider people sign in at: its issuer, exactly as its discovery document has it, with https://.",
+  },
+  {
+    name: ENV.oidcPublicUrl,
+    required: "HTTP, `oidc`",
+    secret: false,
+    what: `This server's address as people give it to their client, such as https://mcp.example.com/mcp. Its name must be in ${ENV.httpAllowedHosts} too.`,
+  },
+  {
+    name: ENV.oidcAudience,
+    required: "no",
+    secret: false,
+    what: `With the \`oidc\` mode: what the provider puts in a token's \`aud\` for this server, and for nothing else; several are separated by commas. ${ENV.oidcPublicUrl} by default.`,
+  },
+  {
+    name: ENV.oidcClaim,
+    required: "no",
+    secret: false,
+    what: "With the `oidc` mode: the claim of a token that says who it is, compared with each person's `oidcIdentity` in the principals file. `sub` by default; a JSON Pointer, such as /federated_claims/user_id, for one inside another.",
+  },
+  {
+    name: ENV.oidcScopes,
+    required: "no",
+    secret: false,
+    what: "With the `oidc` mode: the scopes clients are told to ask the provider for, separated by spaces. `openid` by default; add those your claim or audience needs.",
   },
   {
     name: ENV.httpAddress,
@@ -529,23 +589,65 @@ function allowedOriginsFromEnv(raw: string | undefined): readonly string[] {
   return origins;
 }
 
+/** This machine's own names, which the transport always lets in. */
+const LOCAL_NAMES = ["localhost", "127.0.0.1", "[::1]"];
+
+/** The variable of each setting of the `oidc` mode; `people` are in the principals file. */
+const OIDC_SETTING: Record<keyof OidcSettings | "people", string> = {
+  issuer: ENV.oidcIssuer,
+  publicUrl: ENV.oidcPublicUrl,
+  audience: ENV.oidcAudience,
+  claim: ENV.oidcClaim,
+  scopes: ENV.oidcScopes,
+  people: ENV.principalsFile,
+};
+
+/** What an auth mode may need to know of the rest of the configuration. */
+interface AuthContext {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly files: ConfigFiles;
+  readonly map: PrincipalMap;
+  readonly allowedHosts: readonly string[];
+}
+
 /** What each auth mode reads: a new mode is a new entry here. */
 const AUTH_MODES: Readonly<
-  Record<
-    AuthConfig["mode"],
-    (
-      env: Readonly<Record<string, string | undefined>>,
-      files: ConfigFiles,
-      map: PrincipalMap,
-    ) => AuthConfig
-  >
+  Record<AuthConfig["mode"], (context: AuthContext) => AuthConfig>
 > = {
-  tokens(env, files, map) {
+  tokens({ env, files, map }) {
+    refuseSet(
+      env,
+      OIDC_VARIABLES,
+      `can't be used with the tokens mode; to sign in at a provider, set ${ENV.authMode} to oidc.`,
+    );
     const { path, text } = readFileOf(env, ENV.tokensFile, files);
     const ids = new Set(map.principals.map((principal) => principal.id));
     const problem = tokensFileProblem(text, ids);
     if (problem !== null) throw new ConfigError(`${ENV.tokensFile} ${problem}`);
     return { mode: "tokens", tokensFile: path };
+  },
+  oidc({ env, map, allowedHosts }) {
+    try {
+      return oidcConfigFrom(
+        {
+          issuer: env[ENV.oidcIssuer],
+          publicUrl: env[ENV.oidcPublicUrl],
+          audience: env[ENV.oidcAudience],
+          claim: env[ENV.oidcClaim],
+          scopes: env[ENV.oidcScopes],
+        },
+        {
+          principals: map.principals,
+          mcpPath: MCP_PATH,
+          hostAllowed: (name) =>
+            LOCAL_NAMES.includes(name) || allowedHosts.includes(name),
+        },
+      );
+    } catch (thrown) {
+      if (!(thrown instanceof OidcConfigError)) throw thrown;
+      const name = OIDC_SETTING[thrown.setting];
+      throw new ConfigError(`${name} ${thrown.message} ${whatOf(name)}`);
+    }
   },
 };
 
@@ -583,7 +685,7 @@ function httpConfig(
     address,
     allowedHosts,
     allowedOrigins,
-    auth: AUTH_MODES[mode](env, files, map),
+    auth: AUTH_MODES[mode]({ env, files, map, allowedHosts }),
   };
 }
 

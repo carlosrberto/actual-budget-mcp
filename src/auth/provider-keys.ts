@@ -1,0 +1,175 @@
+// The keys an OIDC provider signs with: found through its discovery
+// document, kept, and read again when they may have changed.
+//
+// - Discovery: `<issuer>/.well-known/openid-configuration`, whose
+//   `issuer` must be exactly the one configured (OpenID Connect Discovery
+//   1.0, sections 4.1 and 4.3), names the key set (`jwks_uri`). Both are
+//   read together each time, so a provider that moves its keys is
+//   followed.
+// - The keys are used for MAX_AGE_MS at most, so one the provider
+//   withdrew stops working here. Without the provider, after that, no
+//   token can be checked: an outage, never a pass.
+// - A token that names a key we don't have may mean a rotation, so they
+//   are read again. Anyone can send such a token, so not more often than
+//   REREAD_PAUSE_MS; requests at the same time share one reading.
+// - A reading that fails is tried again after FAILED_PAUSE_MS, however
+//   many ask meanwhile. It leaves the keys we have in use.
+//
+// jose's own `createRemoteJWKSet` (6.3.1, dist/webapi/jwks/remote.js)
+// reads the clock and the network itself, and doesn't do discovery; its
+// `createLocalJWKSet` (jwks/local.js), used here, picks the key: by `kid`
+// if the token has one, by the type its algorithm needs, never a secret
+// one, and refuses to choose between two.
+
+import {
+  createLocalJWKSet,
+  errors,
+  type JSONWebKeySet,
+  type JWTVerifyGetKey,
+} from "jose";
+import { secureUrl } from "./secure-url.js";
+
+export const MAX_AGE_MS = 10 * 60_000;
+export const REREAD_PAUSE_MS = 30_000;
+export const FAILED_PAUSE_MS = 5000;
+/** For each of the two documents. */
+const FETCH_TIMEOUT_MS = 5000;
+
+export type ProviderProblem =
+  /** No answer, or not a 200. */
+  | "provider-unreachable"
+  /** It answered something else than the documents of this issuer. */
+  | "provider-misconfigured";
+
+/** The provider's keys can't be had now; says nothing of the token. */
+export class ProviderError extends Error {
+  override readonly name = "ProviderError";
+  constructor(readonly code: ProviderProblem) {
+    super(code);
+  }
+}
+
+export interface ProviderDeps {
+  readonly fetch: typeof globalThis.fetch;
+  readonly now: () => Date;
+}
+
+/**
+ * Finds the key a token says it was signed with. Rejects with a
+ * ProviderError when the keys can't be had, and with one of jose's errors
+ * when they can and none fits.
+ */
+export function createProviderKeys(
+  issuer: string,
+  deps: ProviderDeps,
+): JWTVerifyGetKey {
+  let held: { readonly find: JWTVerifyGetKey; readonly at: number } | null =
+    null;
+  let last: { readonly at: number; readonly failure: ProviderError | null } = {
+    at: Number.NEGATIVE_INFINITY,
+    failure: null,
+  };
+  let reading: Promise<void> | null = null;
+
+  /** False too when the clock went back: then nothing is known. */
+  const within = (at: number, lengthMs: number) => {
+    const age = deps.now().getTime() - at;
+    return age >= 0 && age < lengthMs;
+  };
+  const current = () =>
+    held !== null && within(held.at, MAX_AGE_MS) ? held.find : null;
+
+  const read = async () => {
+    let failure: ProviderError | null = null;
+    try {
+      const find = await readKeys(issuer, deps.fetch);
+      held = { find, at: deps.now().getTime() };
+    } catch (thrown) {
+      failure =
+        thrown instanceof ProviderError
+          ? thrown
+          : new ProviderError("provider-misconfigured");
+    }
+    last = { at: deps.now().getTime(), failure };
+  };
+  /** Reads them again, or joins a reading under way; false if it is too soon. */
+  const readAgain = async (): Promise<boolean> => {
+    if (reading === null) {
+      const pause = last.failure === null ? REREAD_PAUSE_MS : FAILED_PAUSE_MS;
+      if (within(last.at, pause)) return false;
+      reading = read().finally(() => {
+        reading = null;
+      });
+    }
+    await reading;
+    return true;
+  };
+
+  return async (header, token) => {
+    if (current() === null) await readAgain();
+    const find = current();
+    if (find === null) {
+      throw last.failure ?? new ProviderError("provider-unreachable");
+    }
+    try {
+      return await find(header, token);
+    } catch (thrown) {
+      if (!(thrown instanceof errors.JWKSNoMatchingKey)) throw thrown;
+      const read = await readAgain();
+      // The key may be one we failed to hear of.
+      if (last.failure !== null) throw last.failure;
+      if (!read) throw thrown;
+      return (current() ?? find)(header, token);
+    }
+  };
+}
+
+async function readKeys(
+  issuer: string,
+  fetch: typeof globalThis.fetch,
+): Promise<JWTVerifyGetKey> {
+  const discovery = await readJson(
+    `${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`,
+    fetch,
+  );
+  const { issuer: named, jwks_uri: keysUrl } = discovery;
+  if (
+    named !== issuer ||
+    typeof keysUrl !== "string" ||
+    secureUrl(keysUrl) === null
+  ) {
+    throw new ProviderError("provider-misconfigured");
+  }
+  const keys = await readJson(keysUrl, fetch);
+  // Throws when it isn't a key set.
+  return createLocalJWKSet(keys as unknown as JSONWebKeySet);
+}
+
+async function readJson(
+  url: string,
+  fetch: typeof globalThis.fetch,
+): Promise<Record<string, unknown>> {
+  let text: string;
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "application/json" },
+      // The address was checked; where it redirects to wasn't.
+      redirect: "manual",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    text = await response.text();
+    if (response.status !== 200) throw new Error("not a 200");
+  } catch {
+    throw new ProviderError("provider-unreachable");
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new ProviderError("provider-misconfigured");
+  }
+  if (typeof value !== "object" || value === null) {
+    throw new ProviderError("provider-misconfigured");
+  }
+  return value as Record<string, unknown>;
+}
