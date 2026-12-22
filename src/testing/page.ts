@@ -7,12 +7,15 @@ import type { JWTPayload } from "jose";
 import { afterEach } from "vitest";
 import { ActualError } from "../actual/errors.js";
 import type { ListedBudget } from "../actual/types.js";
-import type { EnrollConfig } from "../enrollment/config.js";
 import { openDatabase } from "../enrollment/database.js";
 import { sealingKeysFrom } from "../enrollment/key-file.js";
 import { createPeople } from "../enrollment/people.js";
 import { createSealer } from "../enrollment/seal.js";
-import { type StartPageDeps, startPage } from "../enrollment/start-page.js";
+import {
+  type PageSettings,
+  type StartPageDeps,
+  startPage,
+} from "../enrollment/start-page.js";
 import type { LogEntry } from "../log/index.js";
 import type { BudgetChecks, BudgetToTry } from "../principals/budget-checks.js";
 import { fakeList } from "./fake-people.js";
@@ -94,7 +97,7 @@ export function pageTests() {
   return function setup(
     key: SigningKey,
     change: Partial<StartPageDeps> = {},
-    settings: Partial<EnrollConfig> & { publicUrl?: string } = {},
+    settings: Partial<PageSettings> & { publicUrl?: string } = {},
   ) {
     const { publicUrl = PUBLIC_URL, ...config } = settings;
     const provider = signInProvider(key);
@@ -110,8 +113,6 @@ export function pageTests() {
     const checks = fakeChecks();
     const page = startPage(
       {
-        databasePath: "",
-        sealerWith: () => sealer,
         serverUrl: SERVER,
         client: PAGE_CLIENT,
         scopes: ["openid"],

@@ -15,8 +15,14 @@ export interface StartPageDeps
   readonly fetch: typeof globalThis.fetch;
 }
 
+/** What the page needs of the settings: not what makes a sealer, for one. */
+export type PageSettings = Pick<
+  EnrollConfig,
+  "client" | "scopes" | "rule" | "serverUrl" | "details"
+>;
+
 export function startPage(
-  { client, scopes, rule, serverUrl, details }: EnrollConfig,
+  { client, scopes, rule, serverUrl, details }: PageSettings,
   { issuer, claim, publicUrl }: OidcAuthConfig,
   { fetch, ...deps }: StartPageDeps,
 ): EnrollmentPage {
