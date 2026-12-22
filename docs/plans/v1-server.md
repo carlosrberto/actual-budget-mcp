@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 6 and 8 done, phase 9 under way
+Status: in progress; phases 0 to 6 and 8 done, phase 9 built, waiting for its review
 Updated: 2026-12-22
 
 ## Why another Actual MCP
@@ -556,7 +556,7 @@ deletes with it: the tests check that nothing of it is counted.
 
 ### Phase 9: docs per auth mode and per client
 
-Status: in progress (#10)
+Status: built (#10), waiting for its review
 
 Someone who has never seen this repository can choose an auth mode,
 set it up, connect their client, and know who can read their budget,
@@ -603,6 +603,16 @@ Done means:
   user on the issue;
 - the settings table still matches `src/config.ts` (its test).
 
+Built (#10). A session with only the docs followed the steps for `stdio`
+(both forms), `tokens` and Claude Code 2.1.355 against the seeded Actual,
+for user A and user B, and reproduced every row of the HTTP table; what
+it stumbled on is fixed, and the changed steps were run again. Not run:
+the piped `claude mcp add-json`, which Claude Code refuses inside a
+session (its JSON was checked, and the same server added with `claude mcp
+add`); a question asked through Claude Code, which needs a login; the
+container's steps, run in phase 6 and unchanged; claude.ai and ChatGPT,
+which need the user's accounts. The pages for those two say so.
+
 ### After the first tool
 
 4. **A worker per person** and the principal map: phase 4, above.
@@ -617,7 +627,11 @@ Done means:
    those docs itself. The write tools wait until v1 is whole. The
    numbers stay as they are.
 7. **`oidc`**, tested against at least two different providers; then
-   claude.ai, Claude Code and ChatGPT connected for real.
+   claude.ai, Claude Code and ChatGPT connected for real. To settle there:
+   Claude's docs warn that a strict `Origin` check refuses its requests,
+   and this server's allows only the names it is reached by. Adding
+   `claude.ai` to `ACTUAL_HTTP_ALLOWED_HOSTS` lets it in, but allows it
+   as a `Host` too: a setting of its own for origins may be better.
 8. **The rest of the v1 tools**: phase 8, above.
 9. **Docs:** phase 9, above.
 
