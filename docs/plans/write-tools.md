@@ -28,7 +28,8 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Two tools** (below), each changing one thing.
+- **Five tools,** each changing one thing: the two below, and those of
+  [#17](#updating-and-deleting-a-transaction).
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -42,7 +43,7 @@ The choices are
 
 | tool | what it does | hints |
 | --- | --- | --- |
-| `create_transaction` | adds one plain transaction to one account | not destructive, idempotent |
+| `create_transaction` | adds one transaction to one account | not destructive, idempotent |
 | `update_transaction_category` | sets, changes or clears the category of one transaction | destructive, idempotent |
 
 `update_transaction_category` replaces a category only when told which one it
@@ -239,7 +240,9 @@ which says where to change each:
 4. **Undo:** no tool. The answer has what was there before.
 5. **Log:** one `write` line per change, with the ids of the transaction
    and of a payee it made.
-6. **Rules:** the person's rules in Actual are not run on what is added,
+6. **Rules:** of what the person's rules in Actual would do to what is
+   added, only the link to a schedule is kept
+   ([0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md)),
    and none is learned.
 7. **Limits:** a day at most ten years back and one ahead (a mistyped
    year within that still adds its empty months to the budget); a likely
