@@ -222,13 +222,15 @@ describe("update_transaction_category", () => {
       ["Food", null],
     ] as const;
     for (const [from, to] of steps) {
+      const stored = await f.messages();
       const answer = await f.call(
         "update_transaction_category",
         change(before, to, from),
       );
       expect(answer.changed).toBe(true);
       expect(answer.previousCategory?.name ?? null).toBe(from);
-      // Nothing else of it changed.
+      // One field of one row: no rule learned, nothing else touched.
+      expect(await f.messages()).toBe(stored + 1);
       expect(answer.transaction).toEqual({ ...before, category: to });
       expect(await only(filter)).toEqual(answer.transaction);
     }
