@@ -35,6 +35,9 @@ never writes to it.
   nodenv and similar, and `package.json` pins it for Volta, so in this
   folder `node` is 26. Step 4 records that Node's full path, so Claude
   Code runs it wherever it starts.
+- **pnpm.** A recent pnpm switches itself to the version this repo
+  pins in `package.json`. Without pnpm, or if yours doesn't switch, put
+  `npx pnpm@12.30.1` in place of `pnpm` in the commands below.
 - **Claude Code** (these steps were checked with 2.1.353), and `git`
   and `jq`.
 
@@ -43,8 +46,8 @@ never writes to it.
 ```sh
 git clone https://github.com/carlosrberto/actual-budget-mcp.git
 cd actual-budget-mcp
-npx pnpm@12.30.1 install --frozen-lockfile
-npx pnpm@12.30.1 build
+pnpm install --frozen-lockfile
+pnpm build
 ```
 
 The server is now `dist/index.js` in this folder. Keep the folder where
@@ -604,8 +607,8 @@ A build from the source (for the container, see its section):
 
 ```sh
 git pull
-npx pnpm@12.30.1 install --frozen-lockfile
-npx pnpm@12.30.1 build
+pnpm install --frozen-lockfile
+pnpm build
 ```
 
 Then restart Claude Code. The configuration stays as it is.
