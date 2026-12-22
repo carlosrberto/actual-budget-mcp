@@ -1,70 +1,46 @@
 // create_transaction: adds one plain transaction to one account. The
 // checks that need no clock and no currency are the adapter's, made on
 // the copy the change is made in (src/actual/write-rules.ts); here are
-// what an argument means and what looks like a mistake.
+// what looks like a mistake; what an argument means is transaction-input.ts.
 //
-// - The amount is text in the currency's own units, not cents as the
-//   answers have it: 1000 meant as ¥1,000 would be ¥10 as cents, and
-//   nothing could tell.
-// - The day is near today: Actual's budget starts three months before the
-//   first transaction (`getBudgetRange`, @actual-app/api 26.12.0), so a
-//   mistyped year adds that many empty months.
 // - A transaction with the same account, day, amount and payee is more
 //   often the same one than another: refused until the call says so.
 
 import { createHash } from "node:crypto";
 import * as z from "zod";
-import { addDays } from "../actual/days.js";
-import type {
-  BudgetFormat,
-  NewTransaction,
-  Transaction,
-} from "../actual/index.js";
+import type { NewTransaction, Transaction } from "../actual/index.js";
 import { defineChange } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
-import { daySchema } from "./periods.js";
+import {
+  amountInput,
+  centsOf,
+  checkDay,
+  checkOnePayee,
+  dayInput,
+  directionInput,
+  newPayeeInput,
+  notesInput,
+  payeeAsked,
+  payeeInput,
+  withMade,
+} from "./transaction-input.js";
 import { describer, transactionSchema } from "./transaction-row.js";
 import { ToolFailure } from "./types.js";
 
-const DAYS_BACK = 3653;
-const DAYS_AHEAD = 366;
-
 const input = z.strictObject({
   account: namedInput("account"),
-  date: daySchema.describe(
-    "The day, YYYY-MM-DD: at most ten years ago, and one year ahead.",
-  ),
-  amount: z
-    .string()
-    .regex(
-      /^\d{1,10}(\.\d{1,2})?$/,
-      'Write the amount as digits, with a point before any decimals: "12.50".',
-    )
-    .describe(
-      'In the budget\'s currency, as text, without sign, symbol or thousands separator: "12.50", or "1000" for ¥1,000. Not in cents.',
-    ),
-  direction: z
-    .enum(["in", "out"])
-    .describe("`out` for money spent, `in` for money received."),
-  payee: namedInput("payee")
-    .optional()
-    .describe(
-      "An existing payee's id or exact name (list_payees). Not one that stands for an account: transfers can't be made here.",
-    ),
-  newPayee: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      "Instead of `payee`: the name of a payee to make, when list_payees has none that fits.",
-    ),
+  date: dayInput,
+  amount: amountInput,
+  direction: directionInput,
+  payee: payeeInput.optional(),
+  newPayee: newPayeeInput.optional(),
   category: namedInput("category")
     .optional()
     .describe(
       "The category's id or exact name (list_categories). Left out, the transaction is uncategorized; an off-budget account takes none.",
     ),
-  notes: z.string().min(1).max(500).optional(),
+  notes: notesInput.optional(),
   cleared: z
     .boolean()
     .default(false)
@@ -109,35 +85,6 @@ export function idOfRequest(requestKey: string): string {
   ].join("-");
 }
 
-/** The cents of an amount written in units, as `input` lets it through. */
-export function centsOf(
-  amount: string,
-  direction: "in" | "out",
-  format: BudgetFormat,
-): number {
-  const [units = "", decimals = ""] = amount.split(".");
-  const cents = Number(units) * 100 + Number(decimals.padEnd(2, "0"));
-  if (cents === 0) {
-    throw new ToolFailure("invalid-request", "The amount can't be 0.");
-  }
-  if (format.currency.decimalPlaces === 0 && cents % 100 !== 0) {
-    throw new ToolFailure(
-      "invalid-request",
-      "The budget's currency has no decimals.",
-    );
-  }
-  return direction === "in" ? cents : -cents;
-}
-
-export function checkDay(date: string, today: string): void {
-  if (date < addDays(today, -DAYS_BACK) || date > addDays(today, DAYS_AHEAD)) {
-    throw new ToolFailure(
-      "invalid-request",
-      "That day is more than ten years ago or one year ahead: check the year.",
-    );
-  }
-}
-
 /** Refuses one that is there already, by all that is likely to be told of it. */
 export function checkDuplicate(
   asked: NewTransaction,
@@ -170,12 +117,7 @@ export const createTransaction = defineChange({
   // The request key makes a repeat find the first.
   idempotent: true,
   run: async (asked, { budget, today }) => {
-    if (asked.payee !== undefined && asked.newPayee !== undefined) {
-      throw new ToolFailure(
-        "invalid-request",
-        "Give `payee` or `newPayee`, not both.",
-      );
-    }
+    checkOnePayee(asked);
     checkDay(asked.date, today());
     return budget.edit(async (open) => {
       const accounts = await open.accounts();
@@ -184,18 +126,13 @@ export const createTransaction = defineChange({
       const format = await open.format();
       const categories = groups.flatMap((group) => group.categories);
       const account = pick(accounts, asked.account, "account");
-      const newName = asked.newPayee?.trim();
+      const payee = payeeAsked(asked, payees) ?? null;
       const wanted: NewTransaction = {
         id: idOfRequest(asked.requestKey),
         accountId: account.id,
         date: asked.date,
         amount: centsOf(asked.amount, asked.direction, format),
-        payee:
-          newName !== undefined
-            ? { newName }
-            : asked.payee === undefined
-              ? null
-              : { id: pick(payees, asked.payee, "payee").id },
+        payee,
         categoryId:
           asked.category === undefined
             ? null
@@ -219,20 +156,10 @@ export const createTransaction = defineChange({
       const { transaction, changed } = await open.createTransaction(wanted);
       // Nothing is read after the change: a failure then would look like
       // one of the change.
-      const made =
-        changed && newName !== undefined && transaction.payeeId !== null
-          ? [
-              {
-                id: transaction.payeeId,
-                name: newName,
-                transferAccountId: null,
-              },
-            ]
-          : [];
       const describe = describer({
         accounts,
         groups,
-        payees: [...payees, ...made],
+        payees: withMade(payees, payee, transaction.payeeId),
         format,
       });
       return {

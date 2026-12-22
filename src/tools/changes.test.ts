@@ -19,12 +19,9 @@ import { ACCOUNTS, GROUPS, PAYEES, USD } from "../testing/budget.js";
 import { fakeEditor } from "../testing/fake-reader.js";
 import { row } from "../testing/rows.js";
 import { budgetAccess, editAccess } from "./budget-access.js";
-import {
-  centsOf,
-  createTransaction,
-  idOfRequest,
-} from "./create-transaction.js";
+import { createTransaction, idOfRequest } from "./create-transaction.js";
 import { type ChangeTool, defineChange } from "./define-change.js";
+import { centsOf } from "./transaction-input.js";
 import { ToolFailure } from "./types.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
 
