@@ -16,6 +16,7 @@ import {
   type SigningKey,
   signingKey,
 } from "../../src/testing/oidc-provider.js";
+import { createCleanup } from "../harness/cleanup.js";
 import { rawCall } from "./http.js";
 import { logLines } from "./mcp.js";
 import {
@@ -31,6 +32,7 @@ let issuer: string;
 let up = false;
 let key: SigningKey;
 let oidc: OidcServer;
+const cleanup = createCleanup();
 
 beforeAll(async () => {
   key = await signingKey("one");
@@ -46,13 +48,15 @@ beforeAll(async () => {
   });
   await new Promise<void>((ready) => web.listen(0, "127.0.0.1", ready));
   issuer = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
-  oidc = await startOidcServer({ "user-a": "subject-a" }, async () => ({
-    [OIDC_ENV.oidcIssuer]: issuer,
-  }));
+  oidc = await cleanup.add(
+    startOidcServer({ "user-a": "subject-a" }, async () => ({
+      [OIDC_ENV.oidcIssuer]: issuer,
+    })),
+  );
 });
 
 afterAll(async () => {
-  await oidc?.stop();
+  await cleanup.stop();
   await new Promise((closed) => web.close(closed));
 });
 
@@ -74,15 +78,17 @@ const encoded = (value: unknown) =>
 
 describe("the provider", () => {
   it("may be down when the server starts: a warning, a 503, then it recovers", async () => {
-    await vi.waitFor(() =>
-      expect(logLines(oidc.server.stderr())).toContainEqual(
-        expect.objectContaining({
-          level: "warn",
-          event: "start",
-          code: "provider-unreachable",
-          message: expect.stringContaining(OIDC_ENV.oidcIssuer),
-        }),
-      ),
+    await vi.waitFor(
+      () =>
+        expect(logLines(oidc.server.stderr())).toContainEqual(
+          expect.objectContaining({
+            level: "warn",
+            event: "start",
+            code: "provider-unreachable",
+            message: expect.stringContaining(OIDC_ENV.oidcIssuer),
+          }),
+        ),
+      { timeout: 60_000 },
     );
     const good = await token();
     await untouched(oidc, async () => {

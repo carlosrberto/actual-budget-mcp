@@ -5,8 +5,10 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
+import { createCleanup } from "../harness/cleanup.js";
 import {
   CLIENT_ID,
+  CONTAINER_HOOK_MS,
   idOf,
   type OidcProvider,
   startDex,
@@ -23,24 +25,24 @@ import { claimsOf, signIn } from "./sign-in.js";
 
 let provider: OidcProvider;
 let oidc: OidcServer;
+const cleanup = createCleanup();
 
 beforeAll(async () => {
-  provider = await startDex(await freePort());
-  oidc = await startOidcServer(
-    { "user-a": idOf("user-a"), "user-b": idOf("user-b") },
-    async () => ({
-      [OIDC_ENV.oidcIssuer]: provider.issuer,
-      [OIDC_ENV.oidcAudience]: CLIENT_ID,
-      [OIDC_ENV.oidcClaim]: "/federated_claims/user_id",
-      [OIDC_ENV.oidcScopes]: "openid federated:id",
-    }),
+  provider = await cleanup.add(startDex(await freePort()));
+  oidc = await cleanup.add(
+    startOidcServer(
+      { "user-a": idOf("user-a"), "user-b": idOf("user-b") },
+      async () => ({
+        [OIDC_ENV.oidcIssuer]: provider.issuer,
+        [OIDC_ENV.oidcAudience]: CLIENT_ID,
+        [OIDC_ENV.oidcClaim]: "/federated_claims/user_id",
+        [OIDC_ENV.oidcScopes]: "openid federated:id",
+      }),
+    ),
   );
-});
+}, CONTAINER_HOOK_MS);
 
-afterAll(async () => {
-  await oidc?.stop();
-  await provider?.stop();
-});
+afterAll(() => cleanup.stop(), CONTAINER_HOOK_MS);
 
 describe("signed in at Dex", () => {
   itServesWhoSignsIn(() => ({ oidc, provider }));

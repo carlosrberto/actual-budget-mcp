@@ -17,6 +17,16 @@ const DEX_IMAGE =
 const KEYCLOAK_IMAGE =
   "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504";
 
+/**
+ * How long a provider may take to be ready. Keycloak takes about 20
+ * seconds on a quiet machine, and has taken over 3 minutes on a busy one.
+ * Past it Testcontainers removes the container and says what it waited for
+ * (11.14.0, build/wait-strategies/wait-for-container.js).
+ */
+const STARTUP_MS = 420_000;
+/** For the hooks that start and stop one: longer, so that one speaks first. */
+export const CONTAINER_HOOK_MS = STARTUP_MS + 120_000;
+
 /** Where a client is sent back to; nothing listens there, the test reads it. */
 export const CALLBACK_URL = "http://localhost:3118/callback";
 /** The client this server is configured for, and one it isn't. */
@@ -78,6 +88,7 @@ export async function startDex(port: number): Promise<OidcProvider> {
     .withWaitStrategy(
       Wait.forHttp("/dex/.well-known/openid-configuration", 5556),
     )
+    .withStartupTimeout(STARTUP_MS)
     .start();
   return {
     issuer,
@@ -140,7 +151,7 @@ export async function startKeycloak(audience: string): Promise<OidcProvider> {
     .withWaitStrategy(
       Wait.forHttp("/realms/people/.well-known/openid-configuration", 8080),
     )
-    .withStartupTimeout(170_000)
+    .withStartupTimeout(STARTUP_MS)
     .start();
   return {
     // Taken from the address it is asked at (start-dev has no hostname).

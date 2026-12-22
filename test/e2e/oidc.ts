@@ -41,24 +41,30 @@ export async function startOidcServer(
   settings: (publicUrl: string) => Promise<Record<string, string>>,
 ): Promise<OidcServer> {
   const proxy = await startHoldProxy(context().serverUrl);
-  const { env } = await deployment(proxy.url, identities);
-  const publicUrl = `http://127.0.0.1:${env[ENV.httpPort]}/mcp`;
-  const server = await startHttp({
-    // The tokens file it names doesn't exist: this mode doesn't read it.
-    ...env,
-    [ENV.authMode]: "oidc",
-    [OIDC_ENV.oidcPublicUrl]: publicUrl,
-    ...(await settings(publicUrl)),
-  });
-  return {
-    server,
-    proxy,
-    publicUrl,
-    stop: async () => {
-      await server.stop();
-      await proxy.close();
-    },
-  };
+  try {
+    const { env } = await deployment(proxy.url, identities);
+    const publicUrl = `http://127.0.0.1:${env[ENV.httpPort]}/mcp`;
+    const server = await startHttp({
+      // The tokens file it names doesn't exist: this mode doesn't read it.
+      ...env,
+      [ENV.authMode]: "oidc",
+      [OIDC_ENV.oidcPublicUrl]: publicUrl,
+      ...(await settings(publicUrl)),
+    });
+    return {
+      server,
+      proxy,
+      publicUrl,
+      stop: async () => {
+        await server.stop();
+        await proxy.close();
+      },
+    };
+  } catch (thrown) {
+    // Whoever asked gets no `stop` to call.
+    await proxy.close();
+    throw thrown;
+  }
 }
 
 export { freePort };

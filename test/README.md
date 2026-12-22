@@ -75,7 +75,10 @@ runs the unit tests only, without Docker.
   pinned by digest) people sign in as they would: the SDK's client is
   given only the server's address, and `e2e/sign-in.ts` plays the browser
   at the provider's form. `mcp-oidc-refused.test.ts` has a provider of its
-  own, to sign what a real one wouldn't.
+  own, to sign what a real one wouldn't. What these files start goes
+  through `harness/cleanup.ts`, which stops it even if the hook that was
+  starting it timed out: Testcontainers' reaper, shared by the whole
+  machine, may not.
 - `e2e/mcp-*.test.ts` run the compiled server as a child process and
   drive it with the MCP SDK's own client over its stdio (`e2e/mcp.ts`):
   configuration in its environment, its stderr kept to check the log,
