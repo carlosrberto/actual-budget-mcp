@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { today } from "../seed/apply.js";
 import { USER_H_DUE } from "../seed/user-h.js";
 import { context, tempRoot } from "./helpers.js";
-import { leakedSecrets, logLines } from "./mcp.js";
+import { leakedSecrets, loggedText, logLines } from "./mcp.js";
 import { type Changed, type Row, type Writer, writer } from "./writes.js";
 
 type Args = Record<string, unknown>;
@@ -698,6 +698,7 @@ it("logged each change once, with what it replaced as ids alone", () => {
     { before: { account: userH.accountIds.checking } },
     { before: { account: userH.accountIds.savings } },
   ]);
+  const said = loggedText(text);
   for (const word of [
     "Cinema",
     "Landlord",
@@ -705,9 +706,10 @@ it("logged each change once, with what it replaced as ids alone", () => {
     "weekly",
     "Rent",
     "43.21",
-    "-1800",
+    "4321",
+    "1800",
   ]) {
-    expect(text).not.toContain(word);
+    expect(said).not.toContain(word);
   }
   expect(leakedSecrets(text, [userH.apiKey])).toEqual([]);
   expect(h.server.stdoutProblems()).toEqual([]);

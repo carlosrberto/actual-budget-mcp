@@ -9,7 +9,13 @@ import type { SearchTransactionsOutput } from "../../src/tools/search-transactio
 import { today } from "../seed/apply.js";
 import { USER_F_DUE } from "../seed/user-f.js";
 import { context, tempRoot } from "./helpers.js";
-import { envFor, leakedSecrets, logLines, startServer } from "./mcp.js";
+import {
+  envFor,
+  leakedSecrets,
+  loggedText,
+  logLines,
+  startServer,
+} from "./mcp.js";
 import { type Row, type Writer, writer } from "./writes.js";
 
 const { userF, userA } = context();
@@ -434,15 +440,16 @@ it("logged each change once, with its ids, and nothing of what was asked", async
     account: "Checking",
   });
   expect(writes[0]?.ids).toEqual([made.id]);
+  const said = loggedText(text);
   for (const word of [
     "Corner",
     "Book Shop",
     "Food",
     "12.34",
-    "1234,",
+    "1234",
     "lines",
   ]) {
-    expect(text).not.toContain(word);
+    expect(said).not.toContain(word);
   }
   expect(leakedSecrets(text, [userF.apiKey])).toEqual([]);
   expect(f.server.stdoutProblems()).toEqual([]);

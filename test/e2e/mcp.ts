@@ -244,6 +244,23 @@ export function logLines(stderr: string): Record<string, unknown>[] {
     });
 }
 
+/** An id as the log has it: a UUID, or the hash of one that isn't. */
+const LOGGED_ID =
+  /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|sha256:[0-9a-f]{64}/g;
+
+/**
+ * A log's lines as one text to search for an amount or a name, without
+ * what has digits of its own that could spell one by chance: the time, how
+ * long a call took, and ids. Everything else a line has is there.
+ */
+export function loggedText(stderr: string): string {
+  return logLines(stderr)
+    .map(({ time: _time, durationMs: _durationMs, ...said }) =>
+      JSON.stringify(said).replace(LOGGED_ID, "(id)"),
+    )
+    .join("\n");
+}
+
 /** Whether any secret appears in a text, by index; never the secret itself. */
 export function leakedSecrets(
   text: string,
