@@ -10,12 +10,17 @@
 // Here a transfer is never spending, unless it has a category and its
 // other account is off budget: the budget page counts that one too.
 // What an account started with is not spending either.
+// Nor is money in with no category: it may be a salary just imported or
+// a refund, and only its category tells. The report counts it, so one
+// uncategorized salary would hide a month's spending.
 
 import type { Account, CategoryGroup, Transaction } from "../actual/index.js";
 
 export type Flow =
   | "spending"
   | "income"
+  /** Money in with no category yet, and not a transfer. */
+  | "uncategorized-income"
   | "starting-balance"
   | "off-budget"
   /** Between two accounts of the same side of the budget. */
@@ -47,6 +52,8 @@ export function flowIn(
       if (row.categoryId === null) return "uncategorized-transfer";
     }
     if (row.categoryId !== null && income.has(row.categoryId)) return "income";
+    if (row.categoryId === null && row.amount > 0)
+      return "uncategorized-income";
     return "spending";
   };
 }

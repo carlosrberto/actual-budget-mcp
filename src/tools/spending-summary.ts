@@ -38,7 +38,7 @@ const input = z.strictObject({
   limit: z
     .int()
     .min(1)
-    .max(500)
+    .max(200)
     .default(100)
     .describe("How many lines to list at most; the total covers all."),
 });
@@ -139,6 +139,11 @@ const NOT_SPENDING: readonly (readonly [
 ])[] = [
   ["income", "income", "Money in an income category is not spending."],
   [
+    "uncategorized-income",
+    "money in with no category",
+    "It may be income or a refund: it counts once it has a category in Actual.",
+  ],
+  [
     "transfer",
     "transfers between the person's own accounts",
     "Moving money between on-budget accounts is not spending.",
@@ -223,7 +228,7 @@ export const spendingSummary = defineTool({
   name: "spending_summary",
   title: "Summarize spending",
   description:
-    "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first. The current month unless given days. Splits count by their parts and refunds are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",
+    "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first. The current month unless given days. Splits count by their parts, and refunds with a category are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",
   input,
   output,
   hints: READS_ONLY,

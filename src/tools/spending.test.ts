@@ -32,7 +32,8 @@ const flowOf = flowIn(
 it.each([
   ["a purchase", { categoryId: "food" }, "spending"],
   ["a refund", { categoryId: "food", amount: 100 }, "spending"],
-  ["an uncategorized row", {}, "spending"],
+  ["an uncategorized purchase", {}, "spending"],
+  ["an uncategorized deposit", { amount: 100 }, "uncategorized-income"],
   ["income in a spending group", { categoryId: "cashback" }, "income"],
   ["a starting balance", { startingBalance: true }, "starting-balance"],
   ["an off-budget row", { accountId: "pension" }, "off-budget"],
