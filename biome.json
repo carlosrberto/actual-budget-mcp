@@ -6,6 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
+    "includes": ["**", "!!.claude"],
     "ignoreUnknown": false
   },
   "formatter": {
