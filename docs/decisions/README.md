@@ -66,3 +66,4 @@ revisit it.
 | [0024](0024-the-admin-view.md) | Admins see people, not budgets, and can only take access away or allow writes |
 | [0025](0025-the-file-and-the-database-together.md) | The file and the database serve side by side, and neither wins |
 | [0026](0026-the-page-needs-oidc.md) | The page needs the `oidc` mode; `tokens` stays with the command |
+| [0027](0027-connection-details-are-a-list.md) | What a client needs to connect is a list from a file, shown once enrolled |
