@@ -165,7 +165,20 @@ restart.
   which the answer names. A transaction added by mistake is deleted in
   Actual.
 - **Your rules in Actual aren't run** on what it adds: it saves what was
-  asked.
+  asked, and makes no new rule from it.
+
+`create_transaction` also refuses what looks like a mistake:
+
+- **A day more than ten years ago or one year ahead,** often a mistyped
+  year. Actual would add every month in between to your budget. A wrong
+  year within those limits isn't noticed.
+- **A likely duplicate:** the account already has a transaction with that
+  day, amount and payee. A split counts as one, by its whole amount. If it
+  really is another, say so, and the client can add it.
+- **A request key used for something else.** Your client gives each new
+  transaction a key, so that a call repeated after a lost answer finds the
+  first one. The same key with anything different is refused, also when
+  you changed the first one in Actual since.
 
 Try it first on a budget you can afford to get wrong. Why it is built
 this way:

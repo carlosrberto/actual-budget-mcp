@@ -47,11 +47,11 @@ left. So it never sends anything but that change.
 **Done means that Actual has it.** Only a success event of a sync that
 really ran counts. Anything else, a worker killed meanwhile included, is
 `write-unconfirmed`: it may be saved, and the same call repeated finds
-out.
+out. So is any failure after the change was sent, such as reading it back.
 
 **Once.** A transaction's id is made from the request's key. A repeat
 finds the row and changes nothing; a row deleted since stays deleted; a
-key reused for another account, day or amount is refused. The key is not
+key reused with any field different is refused. The key is not
 stored as `imported_id`: a later file import skips rows that have one
 when it looks for the payment already there, and would add it again.
 
@@ -71,14 +71,15 @@ the ids of what it touched, never an amount, a name or a note.
 
 Each is a small edit:
 
-| choice | to change it |
-| --- | --- |
-| the first two tools; nothing deletes, nothing changes several at once | a module in `src/tools/`, a change in `src/actual/changes.ts` |
-| on or off per person, by whoever runs the server | `writes` in `src/principals/map.ts` could become a list of tools |
-| no second call to confirm: the AI client asks the person, by the tool's hints | a tool that answers a preview |
-| no undo tool: an answer has what was there before; a transaction added by mistake is deleted in Actual | `delete_transaction` |
-| the ids of what changed are in the log | `audited` in `src/tools/define-change.ts` |
-| the person's rules are not run | `createTransaction` in `src/actual/changes.ts` |
+| # | choice | to change it |
+| --- | --- | --- |
+| 1 | **Tools:** `create_transaction` and `update_transaction_category` only; `update_transaction` and `delete_transaction` come later, if at all. | a module in `src/tools/`, a change in `src/actual/changes.ts` |
+| 2 | **Opt-in:** per person, on or off, set by whoever runs the server; off by default. | `writes` in `src/principals/map.ts` could become a list of tools |
+| 3 | **Confirmation:** none from the server; the AI client asks, by the tool's hints. A category is replaced only by naming the current one, which catches a stale read, not a model acting unasked. | a tool that answers a preview |
+| 4 | **Undo:** no tool. The answer names the previous category; a transaction added by mistake is deleted in Actual. | a `delete_transaction` tool |
+| 5 | **Log:** one `write` line per change, with the ids of the transaction and of a payee it made. | `audited` in `src/tools/define-change.ts` |
+| 6 | **Rules:** the person's rules in Actual are not run on what is added, and none is learned. | `createTransaction` in `src/actual/changes.ts` |
+| 7 | **Limits:** a day at most ten years back and one ahead (a mistyped year within that still adds its empty months to the budget); a likely duplicate (same account, day, amount and payee) refused until the call says it is another; a request key used again with anything different refused. | the constants and `checkDuplicate` in `src/tools/create-transaction.ts`, `checkRepeat` in `src/actual/write-rules.ts` |
 
 ## Alternatives
 

@@ -1,6 +1,6 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: built (#11), waiting for its review; the choices "To confirm" wait
+Status: built and reviewed (#11), its findings fixed; the choices "To confirm" wait
 for the user
 Updated: 2026-12-22
 
@@ -70,7 +70,9 @@ Each is a test, most against the real Actual:
 - **Names** that match nothing, or several, are refused. A payee that
   doesn't exist is made only when asked for as new.
 - **A likely duplicate** (same account, day, amount and payee) is refused
-  unless the call says that it isn't one.
+  unless the call says that it isn't one. A split counts as one, by its
+  whole.
+- **A request key** used again with any field different is refused.
 - **Rules.** The person's rules in Actual aren't run, and none is learned:
   what is written is what was asked.
 
@@ -105,8 +107,8 @@ Each is a test, most against the real Actual:
 
 Left out as the smallest useful set, each a module to add when asked for:
 
-- `update_transaction_cleared`; `update_transaction` (amount, date, account, payee,
-  notes) and `delete_transaction`, both with a preview first;
+- `update_transaction_cleared`; `update_transaction` (amount, date,
+  account, payee, notes) and `delete_transaction`, both with a preview first;
 - creating a split or a transfer; categorizing several at once;
 - the budget itself: a category's amount for a month, moving money
   between categories, holding for next month, rollover.
@@ -125,14 +127,26 @@ schedule's range needs a range, not a number.
 
 ## To confirm
 
-Taken without the user, each cheap to change; listed on #11:
+Taken without the user, each cheap to change. The same list is on #11 and
+in [decision 0019](../decisions/0019-writes-are-off-and-one-at-a-time.md),
+which says where to change each:
 
-- which tools are offered first;
-- the setting is per person, made by whoever runs the server;
-- no second call to confirm: the client asks, and a category is replaced
-  only by naming it;
-- no undo tool: an answer says what was there before, and a transaction is
-  deleted in Actual's app;
-- the log has the ids of what changed;
-- rules aren't run;
-- the wording of AGENTS.md ("Read-only first").
+1. **Tools:** `create_transaction` and `update_transaction_category`
+   only; `update_transaction` and `delete_transaction` come later, if at
+   all.
+2. **Opt-in:** per person, on or off, set by whoever runs the server;
+   off by default.
+3. **Confirmation:** none from the server; the AI client asks, by the
+   tool's hints. A category is replaced only by naming the current one,
+   which catches a stale read, not a model acting unasked.
+4. **Undo:** no tool. The answer names the previous category; a
+   transaction added by mistake is deleted in Actual.
+5. **Log:** one `write` line per change, with the ids of the transaction
+   and of a payee it made.
+6. **Rules:** the person's rules in Actual are not run on what is added,
+   and none is learned.
+7. **Limits:** a day at most ten years back and one ahead (a mistyped
+   year within that still adds its empty months to the budget); a likely
+   duplicate (same account, day, amount and payee) refused until the
+   call says it is another; a request key used again with anything
+   different refused.

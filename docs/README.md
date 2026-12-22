@@ -13,7 +13,7 @@ that page, then your client's.
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and what to do when it doesn't connect. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
 | [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, which needs people to sign in. |
-| [privacy.md](privacy.md) | Where your answers go, and who can read your budget. |
+| [privacy.md](privacy.md) | Where your answers go, who can read your budget, and what a write changes. |
 | [how-it-works.md](how-it-works.md) | What a question goes through, and who holds which secret. |
 
 The tools, the settings, the principals file and the container are in
