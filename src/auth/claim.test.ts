@@ -62,7 +62,9 @@ describe("personOf", () => {
     [["sub"], { sub: null }],
     [["sub"], { sub: 7 }],
     [["sub"], { sub: { value: "subject-a" } }],
-    [["sub"], { sub: ["subject-a", 7] }],
+    [["sub"], { sub: ["subject-a"] }],
+    [["email"], { email: ["a@example.com"], email_verified: true }],
+    [["groups"], { groups: ["subject-a", 7] }],
     [["up", "id"], { up: "subject-a" }],
     [["up", "id"], { up: null }],
     [["up", "0"], { up: ["subject-a"] }],
@@ -93,5 +95,13 @@ describe("personOf", () => {
         forbidden("email-not-verified"),
       );
     }
+  });
+
+  it("asks the same of an email inside another claim, of what is next to it", () => {
+    const email = "a@example.com";
+    const inside = (up: object, email_verified?: boolean) =>
+      by(["up", "email"], { up, email_verified });
+    expect(inside({ email, email_verified: true })).toEqual(person("user-a"));
+    expect(inside({ email }, true)).toEqual(forbidden("email-not-verified"));
   });
 });

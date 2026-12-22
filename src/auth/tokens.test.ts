@@ -72,7 +72,12 @@ describe("the tokens mode", () => {
       code: "no-token",
       challenge: CHALLENGES.noToken,
     });
-    expect(CHALLENGES.noToken).not.toContain("error");
+    // Written out: what clients are sent mustn't change unnoticed.
+    expect(CHALLENGES).toEqual({
+      noToken: 'Bearer realm="actual-budget-mcp"',
+      badToken:
+        'Bearer realm="actual-budget-mcp", error="invalid_token", error_description="The access token is malformed, unknown or revoked"',
+    });
     expect(reads()).toBe(0);
   });
 

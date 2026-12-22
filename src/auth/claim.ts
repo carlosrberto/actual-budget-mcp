@@ -42,12 +42,13 @@ export function personOf(
   path: ClaimPath,
   people: ReadonlyMap<string, string>,
 ): Identified {
-  const values = textsAt(claims, path);
+  const values = textsOf(claimAt(claims, path), path);
   if (values === null) return { kind: "forbidden", code: "claim-missing" };
   // At a provider where people sign up by themselves, anyone can type
-  // anyone's address; `email_verified` is its word that it checked
-  // (OpenID Connect Core 1.0, section 5.1).
-  if (isEmail(path) && claims.email_verified !== true) {
+  // anyone's address; `email_verified`, next to it, is its word that it
+  // checked (OpenID Connect Core 1.0, section 5.1).
+  const verified = [...path.slice(0, -1), "email_verified"];
+  if (path.at(-1) === "email" && claimAt(claims, verified) !== true) {
     return { kind: "forbidden", code: "email-not-verified" };
   }
   const found = new Set(
@@ -65,15 +66,11 @@ export function personOf(
   return { kind: "person", principalId };
 }
 
-function isEmail(path: ClaimPath): boolean {
-  return path.length === 1 && path[0] === "email";
-}
-
-/** A claim's text, or each of a list's; null when it is anything else, or not there. */
-function textsAt(
+/** What is at a path, or undefined. */
+function claimAt(
   claims: Readonly<Record<string, unknown>>,
   path: ClaimPath,
-): readonly string[] | null {
+): unknown {
   let value: unknown = claims;
   for (const name of path) {
     if (
@@ -82,10 +79,19 @@ function textsAt(
       Array.isArray(value) ||
       !Object.hasOwn(value, name)
     ) {
-      return null;
+      return undefined;
     }
     value = (value as Record<string, unknown>)[name];
   }
-  const values = Array.isArray(value) ? value : [value];
-  return values.every((text) => typeof text === "string") ? values : null;
+  return value;
+}
+
+/** One person's by definition (OpenID Connect Core 1.0, section 5.1): never a list. */
+const NEVER_A_LIST = new Set(["sub", "email"]);
+
+/** A claim's text, or each of a list's; null when it is anything else, or not there. */
+function textsOf(value: unknown, path: ClaimPath): readonly string[] | null {
+  if (typeof value === "string") return [value];
+  if (!Array.isArray(value) || NEVER_A_LIST.has(path.at(-1) ?? "")) return null;
+  return value.every((text) => typeof text === "string") ? value : null;
 }
