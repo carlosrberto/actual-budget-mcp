@@ -332,6 +332,38 @@ export interface CategoryChange {
   readonly to: string | null;
 }
 
+/**
+ * What a transaction is, in every field a change could lose: said by who
+ * asks for one, and compared with the budget (decision 0028).
+ */
+export type TransactionState = Pick<
+  Transaction,
+  "accountId" | "date" | "amount" | "payeeId" | "categoryId" | "notes"
+>;
+
+/** What a transaction should have; a field left out stays as it is. */
+export interface TransactionFields {
+  readonly accountId?: string;
+  readonly date?: string;
+  /** Integer cents, negative for money out; never 0. */
+  readonly amount?: number;
+  readonly payee?: NewTransaction["payee"];
+  readonly notes?: string | null;
+}
+
+export interface TransactionUpdate {
+  readonly transactionId: string;
+  /** Refused if the transaction isn't this by now. */
+  readonly current: TransactionState;
+  readonly to: TransactionFields;
+}
+
+export interface TransactionRemoval {
+  readonly transactionId: string;
+  /** Refused if the transaction isn't this by now. */
+  readonly current: TransactionState;
+}
+
 /** What a change left: the transaction as Actual's server has it now. */
 export interface Written {
   readonly transaction: Transaction;
@@ -339,14 +371,26 @@ export interface Written {
   readonly changed: boolean;
 }
 
+/** What an update left, and what was there before it. */
+export interface Updated extends Written {
+  readonly previous: Transaction;
+}
+
+/** What a removal removed: null when it was deleted already, and nothing was sent. */
+export interface Removed {
+  readonly previous: Transaction | null;
+}
+
 /**
- * The changes there are (decision 0019). Each checks what it is asked
+ * The changes there are (decisions 0019 and 0028). Each checks what it is asked
  * against the budget, sends one change, and answers only once Actual's
  * server has it (`write-unconfirmed` otherwise).
  */
 export interface BudgetChanges {
   createTransaction(asked: NewTransaction): Promise<Written>;
   setCategory(asked: CategoryChange): Promise<Written>;
+  updateTransaction(asked: TransactionUpdate): Promise<Updated>;
+  deleteTransaction(asked: TransactionRemoval): Promise<Removed>;
 }
 
 /** An open budget that takes one change, then only reads. */

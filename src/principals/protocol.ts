@@ -24,7 +24,11 @@ import type {
   CategoryChange,
   ListedBudget,
   NewTransaction,
+  TransactionFields,
   TransactionRange,
+  TransactionRemoval,
+  TransactionState,
+  TransactionUpdate,
 } from "../actual/types.js";
 import type { SecretRef } from "./map.js";
 
@@ -94,6 +98,8 @@ const CHANGE_ARGS: {
 } = {
   createTransaction: newTransactionOf,
   setCategory: categoryChangeOf,
+  updateTransaction: updateOf,
+  deleteTransaction: removalOf,
 };
 
 const CHANGE_METHODS = Object.keys(CHANGE_ARGS) as readonly ChangeMethod[];
@@ -303,6 +309,57 @@ function categoryChangeOf(value: unknown): CategoryChange | typeof MALFORMED {
     isTextOrNull(to)
     ? { transactionId, from, to }
     : MALFORMED;
+}
+
+function stateOf(value: unknown): TransactionState | typeof MALFORMED {
+  if (!isRecord(value)) return MALFORMED;
+  const { accountId, date, amount, payeeId, categoryId, notes } = value;
+  return typeof accountId === "string" &&
+    typeof date === "string" &&
+    typeof amount === "number" &&
+    isTextOrNull(payeeId) &&
+    isTextOrNull(categoryId) &&
+    isTextOrNull(notes)
+    ? { accountId, date, amount, payeeId, categoryId, notes }
+    : MALFORMED;
+}
+
+function fieldsOf(value: unknown): TransactionFields | typeof MALFORMED {
+  if (!isRecord(value)) return MALFORMED;
+  const { accountId, date, amount, notes } = value;
+  const payee = value.payee === undefined ? undefined : payeeOf(value.payee);
+  if (
+    !(accountId === undefined || typeof accountId === "string") ||
+    !(date === undefined || typeof date === "string") ||
+    !(amount === undefined || typeof amount === "number") ||
+    !(notes === undefined || isTextOrNull(notes)) ||
+    payee === MALFORMED
+  ) {
+    return MALFORMED;
+  }
+  return {
+    ...(accountId === undefined ? {} : { accountId }),
+    ...(date === undefined ? {} : { date }),
+    ...(amount === undefined ? {} : { amount }),
+    ...(payee === undefined ? {} : { payee }),
+    ...(notes === undefined ? {} : { notes }),
+  };
+}
+
+function removalOf(value: unknown): TransactionRemoval | typeof MALFORMED {
+  if (!isRecord(value)) return MALFORMED;
+  const { transactionId } = value;
+  const current = stateOf(value.current);
+  return typeof transactionId === "string" && current !== MALFORMED
+    ? { transactionId, current }
+    : MALFORMED;
+}
+
+function updateOf(value: unknown): TransactionUpdate | typeof MALFORMED {
+  const removal = removalOf(value);
+  if (removal === MALFORMED || !isRecord(value)) return MALFORMED;
+  const to = fieldsOf(value.to);
+  return to === MALFORMED ? MALFORMED : { ...removal, to };
 }
 
 function rangeOf(value: unknown): TransactionRange | typeof MALFORMED {

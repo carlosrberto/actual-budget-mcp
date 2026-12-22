@@ -9,12 +9,20 @@ import { ACCOUNTS, GROUPS, PAYEES } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
 import { createChanges } from "./changes.js";
 import { ActualError } from "./errors.js";
-import type { NewTransaction } from "./types.js";
+import type {
+  BudgetChanges,
+  NewTransaction,
+  TransactionUpdate,
+} from "./types.js";
 import type { StoredRow } from "./write-rules.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
-const { readTransaction } = vi.hoisted(() => ({ readTransaction: vi.fn() }));
+const { readTransaction, dead } = vi.hoisted(() => ({
+  readTransaction: vi.fn(),
+  /** What a query for deleted rows finds. */
+  dead: { rows: [] as unknown[] },
+}));
 vi.mock("./transactions.js", () => ({ readTransaction }));
 vi.mock("./categories.js", () => ({
   readCategoryGroups: async () => GROUPS,
@@ -29,7 +37,7 @@ vi.mock("@actual-app/api", () => {
   };
   return {
     q: () => query,
-    aqlQuery: async () => ({ data: [] }),
+    aqlQuery: async () => ({ data: dead.rows }),
     getAccounts: async () =>
       ACCOUNTS.map(({ id, offBudget, closed }) => ({
         id,
@@ -76,7 +84,10 @@ function finding(...rows: (StoredRow | null | Error)[]) {
   }
 }
 
-beforeEach(() => finding());
+beforeEach(() => {
+  finding();
+  dead.rows = [];
+});
 
 describe("what is asked of Actual's library", () => {
   // Whole messages: `learnCategories` would make rules, and `runTransfers`
@@ -150,6 +161,163 @@ describe("what is asked of Actual's library", () => {
   });
 });
 
+/** A stored row, and a call that says exactly what it is. */
+const THERE = stored({ ...NEW, payeeId: "p1" });
+const CURRENT = {
+  accountId: NEW.accountId,
+  date: NEW.date,
+  amount: NEW.amount,
+  payeeId: "p1",
+  categoryId: NEW.categoryId,
+  notes: NEW.notes,
+};
+const update = (to: TransactionUpdate["to"]): TransactionUpdate => ({
+  transactionId: ID,
+  current: CURRENT,
+  to,
+});
+const REMOVAL = { transactionId: ID, current: CURRENT };
+
+describe("an update", () => {
+  it("writes only what differs, of that row alone", async () => {
+    const after = stored({ ...THERE.transaction, notes: null });
+    finding(THERE, after);
+    const { changes, sent } = setup();
+    // The amount is so already: a part of a split must never be sent one.
+    expect(
+      await changes.updateTransaction(
+        update({ amount: NEW.amount, notes: null }),
+      ),
+    ).toEqual({
+      changed: true,
+      previous: THERE.transaction,
+      transaction: after.transaction,
+    });
+    expect(sent).toEqual([
+      [
+        "transactions-batch-update",
+        { updated: [{ id: ID, notes: null }], runTransfers: false },
+      ],
+    ]);
+  });
+
+  it("writes every field by Actual's names, a new payee made first", async () => {
+    finding(stored({ ...THERE.transaction, categoryId: null }), THERE);
+    const { changes, sent } = setup();
+    await changes.updateTransaction({
+      transactionId: ID,
+      current: { ...CURRENT, categoryId: null },
+      to: {
+        accountId: "card",
+        date: "2026-12-02",
+        amount: 5,
+        payee: { newName: "Book Shop" },
+        notes: "milk",
+      },
+    });
+    expect(sent).toEqual([
+      ["payee-create", { name: "Book Shop" }],
+      [
+        "transactions-batch-update",
+        {
+          updated: [
+            {
+              id: ID,
+              account: "card",
+              date: "2026-12-02",
+              amount: 5,
+              payee: "made-payee",
+              notes: "milk",
+            },
+          ],
+          runTransfers: false,
+        },
+      ],
+    ]);
+  });
+
+  it("sends nothing when it is so already, whatever `current` says", async () => {
+    finding(THERE);
+    const { changes, sent } = setup();
+    const asked = update({ notes: "bread" });
+    expect(
+      await changes.updateTransaction({
+        ...asked,
+        current: { ...CURRENT, notes: "older" },
+      }),
+    ).toMatchObject({ changed: false, previous: THERE.transaction });
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing when it is refused, or isn't there", async () => {
+    const { changes, sent } = setup();
+    finding(THERE, null);
+    const stale = { ...update({ notes: "x" }) };
+    await expect(
+      changes.updateTransaction({
+        ...stale,
+        current: { ...CURRENT, amount: 1 },
+      }),
+    ).rejects.toMatchObject({ code: "changed-since" });
+    await expect(changes.updateTransaction(stale)).rejects.toMatchObject({
+      code: "not-found",
+    });
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("a delete", () => {
+  it("deletes that row alone, and answers what it was", async () => {
+    finding(THERE, null);
+    const { changes, sent } = setup();
+    expect(await changes.deleteTransaction(REMOVAL)).toEqual({
+      previous: THERE.transaction,
+    });
+    expect(sent).toEqual([
+      [
+        "transactions-batch-update",
+        { deleted: [{ id: ID }], runTransfers: false },
+      ],
+    ]);
+  });
+
+  it("sends nothing for one deleted already, and says so", async () => {
+    finding(null);
+    dead.rows = [{ id: ID, tombstone: true }];
+    const { changes, sent } = setup();
+    expect(await changes.deleteTransaction(REMOVAL)).toEqual({
+      previous: null,
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing when it is refused, or was never there", async () => {
+    const { changes, sent } = setup();
+    finding(THERE, null);
+    await expect(
+      changes.deleteTransaction({
+        ...REMOVAL,
+        current: { ...CURRENT, notes: null },
+      }),
+    ).rejects.toMatchObject({ code: "changed-since" });
+    await expect(changes.deleteTransaction(REMOVAL)).rejects.toMatchObject({
+      code: "not-found",
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it.each<[string, StoredRow | Error]>([
+    ["is still there", THERE],
+    ["can't be read back", new Error("https://secret.example.test")],
+  ])("is write-unconfirmed when the row %s", async (_, readBack) => {
+    finding(THERE, readBack);
+    const { changes } = setup();
+    await expect(changes.deleteTransaction(REMOVAL)).rejects.toMatchObject({
+      code: "write-unconfirmed",
+    });
+  });
+});
+
 describe("a request key used before", () => {
   it("answers a repeat with the first one, and refuses anything else", async () => {
     const { changes, sent } = setup();
@@ -182,13 +350,18 @@ describe("a failure once the change was sent", () => {
     ["the read-back throws anything", new Error("https://secret.example.test")],
     ["the row is gone", null],
   ])("is write-unconfirmed when %s", async (_, readBack) => {
-    for (const change of ["create", "category"]) {
+    const cases = [
+      [null, (c: BudgetChanges) => c.createTransaction(NEW)],
+      [stored(), (c: BudgetChanges) => c.setCategory(ASKED)],
+      [
+        THERE,
+        (c: BudgetChanges) => c.updateTransaction(update({ notes: "milk" })),
+      ],
+    ] as const;
+    for (const [there, change] of cases) {
       const { changes } = setup();
-      finding(change === "create" ? null : stored(), readBack);
-      const thrown = await (change === "create"
-        ? changes.createTransaction(NEW)
-        : changes.setCategory(ASKED)
-      ).catch((error) => error);
+      finding(there, readBack);
+      const thrown = await change(changes).catch((error) => error);
       expect(thrown).toMatchObject({ code: "write-unconfirmed" });
       expect(thrown.message).not.toContain("secret");
     }

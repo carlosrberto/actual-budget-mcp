@@ -11,8 +11,13 @@
 import { createHash } from "node:crypto";
 import type * as z from "zod";
 import { isUuid } from "../actual/ids.js";
-import type { BudgetChanges, Written } from "../actual/index.js";
-import type { Log } from "../log/index.js";
+import type {
+  BudgetChanges,
+  NewTransaction,
+  Transaction,
+  Written,
+} from "../actual/index.js";
+import type { Log, LogEntry } from "../log/index.js";
 import { defineTool, toToolFailure } from "./define-tool.js";
 import type { BudgetEdit, EditAccess, Tool, ToolSpec } from "./types.js";
 
@@ -60,27 +65,61 @@ function loggableUnchecked(id: string): string {
   return isUuid(id) ? id : "not-a-uuid";
 }
 
+type Before = NonNullable<LogEntry["before"]>;
+
+/** What a change made touched, for the log; null when it changed nothing. */
+interface Touched {
+  readonly ids: readonly string[];
+  readonly before?: Before;
+}
+
+/** The ids of what a transaction had, those `now` has too left out. */
+function beforeOf(was: Transaction, now?: Transaction): Before {
+  const lost = (field: "accountId" | "payeeId" | "categoryId") => {
+    const id = was[field];
+    return id === null || id === now?.[field] ? undefined : loggable(id);
+  };
+  const account = lost("accountId");
+  const payee = lost("payeeId");
+  const category = lost("categoryId");
+  return {
+    ...(account === undefined ? {} : { account }),
+    ...(payee === undefined ? {} : { payee }),
+    ...(category === undefined ? {} : { category }),
+  };
+}
+
+const makesPayee = (payee: NewTransaction["payee"] | undefined): boolean =>
+  payee !== undefined && payee !== null && "newName" in payee;
+
+/** The row written, and the payee made for it if one was. */
+function idsOf({ transaction }: Written, madePayee: boolean): string[] {
+  const { id, payeeId } = transaction;
+  return madePayee && payeeId !== null ? [id, payeeId] : [id];
+}
+
 /** The same changes, each leaving its line in the log. */
 function audited(changes: BudgetChanges, tool: string, log: Log) {
-  const audit = async (
+  const audit = async <Result>(
     transactionId: string,
-    change: Promise<Written>,
-    madePayee: boolean,
-  ): Promise<Written> => {
+    change: Promise<Result>,
+    touchedBy: (result: Result) => Touched | null,
+  ): Promise<Result> => {
     try {
-      const written = await change;
-      const { id, payeeId } = written.transaction;
-      if (written.changed) {
-        const ids = madePayee && payeeId !== null ? [id, payeeId] : [id];
+      const result = await change;
+      const touched = touchedBy(result);
+      if (touched !== null) {
+        const { ids, before = {} } = touched;
         log.write({
           level: "info",
           event: "write",
           tool,
           outcome: "ok",
           ids: ids.map(loggable),
+          ...(Object.keys(before).length === 0 ? {} : { before }),
         });
       }
-      return written;
+      return result;
     } catch (thrown) {
       const { code } = toToolFailure(thrown);
       if (code === "write-unconfirmed") {
@@ -98,13 +137,33 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
   };
   const all: BudgetChanges = {
     createTransaction: (asked) =>
-      audit(
-        asked.id,
-        changes.createTransaction(asked),
-        asked.payee !== null && "newName" in asked.payee,
+      audit(asked.id, changes.createTransaction(asked), (written) =>
+        written.changed
+          ? { ids: idsOf(written, makesPayee(asked.payee)) }
+          : null,
       ),
     setCategory: (asked) =>
-      audit(asked.transactionId, changes.setCategory(asked), false),
+      audit(asked.transactionId, changes.setCategory(asked), (written) =>
+        written.changed ? { ids: idsOf(written, false) } : null,
+      ),
+    updateTransaction: (asked) =>
+      audit(asked.transactionId, changes.updateTransaction(asked), (written) =>
+        written.changed
+          ? {
+              ids: idsOf(written, makesPayee(asked.to.payee)),
+              before: beforeOf(written.previous, written.transaction),
+            }
+          : null,
+      ),
+    deleteTransaction: (asked) =>
+      audit(
+        asked.transactionId,
+        changes.deleteTransaction(asked),
+        ({ previous }) =>
+          previous === null
+            ? null
+            : { ids: [previous.id], before: beforeOf(previous) },
+      ),
   };
   return all;
 }

@@ -180,8 +180,81 @@ describe("parseToWorker, for a change", () => {
     );
   });
 
+  const CURRENT = {
+    accountId: "a",
+    date: "2026-12-01",
+    amount: -1250,
+    payeeId: null,
+    categoryId: "c",
+    notes: null,
+  };
+  const REMOVAL = { transactionId: "t", current: CURRENT };
+
+  it.each([
+    {},
+    { notes: null, payee: null },
+    {
+      accountId: "b",
+      date: "2026-12-02",
+      amount: 5,
+      payee: { newName: "Book Shop" },
+      notes: "x",
+    },
+  ])("takes an update to %j, and no field it doesn't know", (to) => {
+    const arg = { ...REMOVAL, to };
+    expect(
+      parseToWorker(
+        call("updateTransaction", { ...arg, to: { ...to, reconciled: true } }),
+      ),
+    ).toEqual(call("updateTransaction", arg));
+  });
+
+  it("takes a delete", () => {
+    expect(parseToWorker(call("deleteTransaction", REMOVAL))).toEqual(
+      call("deleteTransaction", REMOVAL),
+    );
+  });
+
+  it.each(Object.keys(CURRENT))(
+    "drops an update or a delete that doesn't say its current %s",
+    (field) => {
+      const current = { ...CURRENT, [field]: undefined };
+      for (const method of ["updateTransaction", "deleteTransaction"]) {
+        const arg = { ...REMOVAL, current, to: {} };
+        expect(parseToWorker(call(method, arg))).toBeNull();
+      }
+    },
+  );
+
   it.each([
     ["nothing", "createTransaction", undefined],
+    ["nothing to change to", "updateTransaction", REMOVAL],
+    [
+      "an amount as text to change to",
+      "updateTransaction",
+      { ...REMOVAL, to: { amount: "5" } },
+    ],
+    [
+      "a payee of no kind to change to",
+      "updateTransaction",
+      { ...REMOVAL, to: { payee: {} } },
+    ],
+    [
+      "notes of another type to change to",
+      "updateTransaction",
+      { ...REMOVAL, to: { notes: 5 } },
+    ],
+    [
+      "an account of another type to change to",
+      "updateTransaction",
+      { ...REMOVAL, to: { accountId: null } },
+    ],
+    [
+      "a day of another type to change to",
+      "updateTransaction",
+      { ...REMOVAL, to: { date: 20261201 } },
+    ],
+    ["no id", "deleteTransaction", { current: CURRENT }],
     ["an amount as text", "createTransaction", { ...NEW, amount: "12" }],
     [
       "no category said",

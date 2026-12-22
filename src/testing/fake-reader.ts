@@ -27,6 +27,8 @@ export function fakeEditor(given: Partial<BudgetEditor> = {}): BudgetEditor {
     ...fakeReader(),
     createTransaction: unused,
     setCategory: unused,
+    updateTransaction: unused,
+    deleteTransaction: unused,
     ...given,
   };
 }

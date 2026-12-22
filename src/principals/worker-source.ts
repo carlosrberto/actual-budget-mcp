@@ -384,6 +384,8 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
     return {
       createTransaction: (asked) => change("createTransaction", asked),
       setCategory: (asked) => change("setCategory", asked),
+      updateTransaction: (asked) => change("updateTransaction", asked),
+      deleteTransaction: (asked) => change("deleteTransaction", asked),
     };
   };
 

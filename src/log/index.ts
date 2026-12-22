@@ -55,6 +55,16 @@ export interface LogEntry {
    * of enrolled people.
    */
   readonly ids?: readonly string[];
+  /**
+   * What a `write` replaced or removed that has an id, as in `ids`: the
+   * account, payee and category the transaction had. What has none (an
+   * amount, a day, notes) is only in the answer.
+   */
+  readonly before?: {
+    readonly account?: string;
+    readonly payee?: string;
+    readonly category?: string;
+  };
   /** How many, for an event about several things (`sweep`). */
   readonly count?: number;
   /**

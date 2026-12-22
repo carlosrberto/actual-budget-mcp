@@ -106,9 +106,13 @@ import type {
   EditableSource,
   NewTransaction,
   Payee,
+  Removed,
   Schedule,
   Transaction,
   TransactionRange,
+  TransactionRemoval,
+  TransactionUpdate,
+  Updated,
   Written,
 } from "./types.js";
 
@@ -428,5 +432,15 @@ class LocalBudgetEditor extends LocalBudgetReader implements BudgetEditor {
   async setCategory(asked: CategoryChange): Promise<Written> {
     this.checkOpen();
     return this.#changes.setCategory(asked);
+  }
+
+  async updateTransaction(asked: TransactionUpdate): Promise<Updated> {
+    this.checkOpen();
+    return this.#changes.updateTransaction(asked);
+  }
+
+  async deleteTransaction(asked: TransactionRemoval): Promise<Removed> {
+    this.checkOpen();
+    return this.#changes.deleteTransaction(asked);
   }
 }

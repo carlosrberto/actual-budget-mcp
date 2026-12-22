@@ -3,7 +3,7 @@
 The server's log: JSON lines on stderr (stdout is MCP over stdio).
 An entry has typed fields only (level, an event from a fixed union,
 the principal's id, tool, outcome, code, duration, a count, the ids a
-change touched, a fixed message), so there is no field for a tool's
+change touched and the ones it replaced, a fixed message), so there is no field for a tool's
 arguments, its answer, a token or an Actual credential. The log is
 passed in to the code that writes it (`Log`), never imported as a
 singleton; tests hand in their own.

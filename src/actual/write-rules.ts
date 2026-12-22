@@ -38,7 +38,7 @@ const MAX_CENTS = 1_000_000_000_000;
 /** One line of printable text. */
 const ONE_LINE = /^[^\p{Cc}\p{Zl}\p{Zp}]*$/u;
 
-function invalid(reason: string): ActualError {
+export function invalid(reason: string): ActualError {
   return new ActualError("invalid-request", { reason });
 }
 
@@ -46,7 +46,7 @@ function notFound(reason: string): ActualError {
   return new ActualError("not-found", { reason });
 }
 
-function accountOf(id: string, { accounts }: BudgetParts) {
+export function accountOf(id: string, { accounts }: BudgetParts) {
   const account = accounts.find((item) => item.id === id);
   if (account === undefined) throw notFound("No account has that id.");
   return account;
@@ -56,7 +56,7 @@ function checkCategoryExists(id: string, { categoryIds }: BudgetParts): void {
   if (!categoryIds.has(id)) throw notFound("No category has that id.");
 }
 
-const OFF_BUDGET =
+export const OFF_BUDGET =
   "That account is off budget, and its transactions can't have a category.";
 
 /** Whether two names are the same payee's, upper or lower case. */
@@ -65,7 +65,10 @@ function sameName(one: string, other: string): boolean {
   return fold(one) === fold(other);
 }
 
-function checkPayee(payee: NewTransaction["payee"], parts: BudgetParts): void {
+export function checkPayee(
+  payee: NewTransaction["payee"],
+  parts: BudgetParts,
+): void {
   if (payee === null) return;
   if ("id" in payee) {
     const found = parts.payees.find((item) => item.id === payee.id);
@@ -91,6 +94,40 @@ function checkPayee(payee: NewTransaction["payee"], parts: BudgetParts): void {
   }
 }
 
+export function checkDate(date: string): void {
+  if (!isDay(date)) {
+    throw invalid("Dates must be real days, written YYYY-MM-DD.");
+  }
+}
+
+export function checkAmount(amount: number): void {
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount === 0 ||
+    Math.abs(amount) > MAX_CENTS
+  ) {
+    throw invalid("The amount must be a whole number of cents, and not 0.");
+  }
+}
+
+export function checkNotes(notes: string | null): void {
+  if (notes !== null && notes.length > MAX_NOTES) {
+    throw invalid(`Notes can have at most ${MAX_NOTES} characters.`);
+  }
+}
+
+/** Whether a stored payee is the one asked for, one made since included. */
+export function isPayee(
+  payeeId: string | null,
+  asked: NewTransaction["payee"],
+  payees: readonly Payee[],
+): boolean {
+  if (asked === null || "id" in asked) return payeeId === (asked?.id ?? null);
+  return payees.some(
+    (item) => item.id === payeeId && sameName(item.name, asked.newName),
+  );
+}
+
 /** Throws unless the transaction can be stored as it is asked. */
 export function checkNewTransaction(
   asked: NewTransaction,
@@ -99,24 +136,14 @@ export function checkNewTransaction(
   if (!isUuid(asked.id)) throw invalid("The transaction's id must be a UUID.");
   const account = accountOf(asked.accountId, parts);
   if (account.closed) throw invalid("That account is closed.");
-  if (!isDay(asked.date)) {
-    throw invalid("Dates must be real days, written YYYY-MM-DD.");
-  }
-  if (
-    !Number.isSafeInteger(asked.amount) ||
-    asked.amount === 0 ||
-    Math.abs(asked.amount) > MAX_CENTS
-  ) {
-    throw invalid("The amount must be a whole number of cents, and not 0.");
-  }
+  checkDate(asked.date);
+  checkAmount(asked.amount);
   if (asked.categoryId !== null) {
     checkCategoryExists(asked.categoryId, parts);
     if (account.offBudget) throw invalid(OFF_BUDGET);
   }
   checkPayee(asked.payee, parts);
-  if (asked.notes !== null && asked.notes.length > MAX_NOTES) {
-    throw invalid(`Notes can have at most ${MAX_NOTES} characters.`);
-  }
+  checkNotes(asked.notes);
 }
 
 /**
@@ -129,19 +156,11 @@ export function checkRepeat(
   asked: NewTransaction,
   payees: readonly Payee[],
 ): void {
-  const { payee } = asked;
-  const samePayee =
-    payee !== null && "newName" in payee
-      ? payees.some(
-          (item) =>
-            item.id === found.payeeId && sameName(item.name, payee.newName),
-        )
-      : found.payeeId === (payee?.id ?? null);
   if (
     found.accountId !== asked.accountId ||
     found.date !== asked.date ||
     found.amount !== asked.amount ||
-    !samePayee ||
+    !isPayee(found.payeeId, asked.payee, payees) ||
     found.categoryId !== asked.categoryId ||
     found.notes !== asked.notes ||
     found.cleared !== asked.cleared
