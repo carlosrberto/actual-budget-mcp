@@ -182,8 +182,16 @@ out, and why.
 | `list_payees` | Payees, or those whose name contains some text. |
 
 A transfer between your accounts is not spending, except one with a
-category into an off-budget account. "Today" and "this month" are the
-server's, in its time zone.
+category into an off-budget account. Money in with no category is not
+taken off spending either: the answer says how much there is.
+
+**"Today" and "this month" are the server's, not yours.** Run from
+Claude Code, the server uses your machine's time zone. In a container it
+is UTC unless you set `TZ` (see "Running it as a container"). If it
+isn't yours, then for some hours a day the server is a day ahead or
+behind: a payment due today can read as missed or still to come, and on
+a month's last evening or first morning a question without dates is
+answered for the wrong month. Over HTTP one time zone serves everyone.
 
 ### What the configuration is
 
@@ -465,6 +473,9 @@ services:
     # Who owns config/ and data/: `id -u` and `id -g` say.
     user: "1000:1000"
     environment:
+      # Whose "today" the answers use: a name like Europe/Lisbon. UTC
+      # without it.
+      TZ: Etc/UTC
       # The name people reach it by, through your reverse proxy.
       ACTUAL_HTTP_ALLOWED_HOSTS: mcp.example.com
     volumes:
@@ -511,7 +522,8 @@ image=ghcr.io/carlosrberto/actual-budget-mcp:0.1
 
 abm --rm "$image" token create user-a --name "User A's laptop"
 abm -d --name actual-budget-mcp --restart unless-stopped \
-  -p 127.0.0.1:8080:8080 -e ACTUAL_HTTP_ALLOWED_HOSTS=mcp.example.com "$image"
+  -p 127.0.0.1:8080:8080 -e TZ=Etc/UTC \
+  -e ACTUAL_HTTP_ALLOWED_HOSTS=mcp.example.com "$image"
 docker exec actual-budget-mcp node dist/index.js token list
 ```
 
@@ -521,6 +533,9 @@ docker exec actual-budget-mcp node dist/index.js token list
 - The variables in "What the configuration is" work here too, with `-e`
   or `environment`. The image already sets the port, the address and the
   two files' paths.
+- **Set `TZ` to where the people are** (`Europe/Lisbon`,
+  `America/New_York`), as the server's day is what "today" and "this
+  month" mean in the answers. A name it doesn't know is read as UTC.
 - **To update,** change the tag if the minor version changed (the
   [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
   say what is new), then `docker compose pull && docker compose up -d`.

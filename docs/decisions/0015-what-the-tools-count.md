@@ -19,17 +19,25 @@ rows their own way (read at 26.12.0; the places are cited in the code).
 they add nothing up from rows. `net_worth` follows Actual's net worth
 report: every account, off-budget and closed too; a month counts
 everything dated in it, later days too; a transfer whose sides have
-different dates counts on the later one.
+different dates counts on the later one. Its `change` is over all the
+months listed, the first one's own change in it, so it differs from the
+report's headline, which is the last month less the first.
 
 **Spending is defined once** (`src/tools/spending.ts`): the rows of
 on-budget accounts, splits as their parts, refunds taken off, that are
-not in an income category, not a starting balance and not a transfer. A
-transfer counts only when it has a category and its other account is off
-budget, as on the budget page. This differs from Actual's spending
-report in two cases: there, a transfer between on-budget accounts shows
-up when its two sides fall in different periods, and an uncategorized
-transfer off budget counts. Here both are in `leftOut`, with their
-amounts.
+not in an income category, not a starting balance, not money in with no
+category, and not a transfer. A transfer counts only when it has a
+category and its other account is off budget, as on the budget page.
+This differs from Actual's spending report in three cases: there, a
+transfer between on-budget accounts shows up when its two sides fall in
+different periods, and an uncategorized transfer off budget counts, and
+so does an uncategorized deposit, so a salary just imported would hide a
+month's spending. Here all three are in `leftOut`, with their amounts.
+
+**An average says what it is the average of.** `category_trend` averages
+from the month of the category's first transaction to the last month
+that is over. Actual's budget starts three months before the first
+transaction, and those empty months would lower it.
 
 **Amounts keep Actual's sign**: money out is negative, everywhere.
 
@@ -43,7 +51,11 @@ doesn't repeat it; never a guess, never an empty answer.
 
 **Long lists are cut, totals are not.** `limit` and `offset`, with
 `nextOffset` in the answer. Not a cursor: every call reads the budget
-afresh, so there is nothing for one to hold on to.
+afresh, so there is nothing for one to hold on to. The largest page
+stays under 30,000 characters on the test budgets: clients cut or refuse
+large answers, and MCP asks for each to be sent as text and as
+structured content. So a transaction names its account, payee and
+category without their ids, which the list tools give.
 
 **Ranges have defaults a question implies**: the current month, whole, for
 spending; twelve months up to this one for anything by month, sixty at
@@ -52,7 +64,8 @@ most. `search_transactions` has none, so it finds what is there.
 **A schedule is reported, never acted on.** Its status is what the app
 would show after moving paid ones on, worked out in the answer only
 (0004). Missed payments are apart from the totals: a payment made but
-never linked to its schedule looks missed.
+never linked to its schedule looks missed. Transfers, schedules of
+closed accounts and those with no amount are in no total either.
 
 ## Alternatives
 
