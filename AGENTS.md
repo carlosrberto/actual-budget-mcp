@@ -9,7 +9,8 @@ An [MCP](https://modelcontextprotocol.io) server for
 [Actual Budget](https://actualbudget.org), built for **several people
 on one deployment**. Each person reaches only their own budgets, with
 their own Actual credentials, whichever AI client they use (Claude,
-Claude Code, ChatGPT first). Read-only first.
+Claude Code, ChatGPT first). Read-only unless a person's writes are
+turned on.
 
 The repo is public (since 2026-12-21) and in its first phases. Start with
 [docs/plans/](docs/plans/README.md): the v1 plan says what is being
@@ -23,7 +24,9 @@ decision record first:
 
 - **A person reaches only their own credential and budgets.** Each
   person's Actual credential is used only for that person's requests,
-  and never shared between people in the same process state.
+  and never shared between people in the same process state. The one
+  exception is a deployment that gives a budget to a group (decision
+  0016): the group is then one person here.
 - **Fail closed.** Anyone not listed is refused. An empty or invalid
   configuration refuses to start; it never means "everyone".
 - **Never guess who someone is.** A request matching no person, or more
