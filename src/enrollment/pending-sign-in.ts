@@ -1,7 +1,8 @@
 // What is remembered while someone is away signing in, kept in their own
 // cookie and not here, so that nobody who hasn't signed in can fill this
 // server's memory (decision 0022). It is sealed with a key made at start:
-// the browser can neither read it nor make one up.
+// the browser can neither read it nor make one up. Each is used once (RFC
+// 9700, section 4.2.4): what is kept here is only which were.
 
 import { createCipheriv, createDecipheriv } from "node:crypto";
 import type { Pending } from "../auth/oidc-sign-in.js";
@@ -9,10 +10,13 @@ import type { RandomBytes } from "./key-file.js";
 
 export const PENDING_MS = 10 * 60_000;
 
+/** How many are remembered as used; past it, the oldest is forgotten. */
+const MAX_USED = 10_000;
+
 export interface PendingSeal {
   seal(pending: Pending): string;
-  /** Null when it isn't one of this run's, or is too old. */
-  open(text: string): Pending | null;
+  /** Null when it isn't one of this run's, is too old, or was taken before. */
+  take(text: string): Pending | null;
 }
 
 const ALGORITHM = "aes-256-gcm";
@@ -25,6 +29,19 @@ export function createPendingSeal(deps: {
 }): PendingSeal {
   const key = deps.random(32);
   const options = { authTagLength: TAG_BYTES };
+  /** By `state`, when each was taken, the oldest first. */
+  const used = new Map<string, number>();
+
+  const useOnce = (state: string, now: number): boolean => {
+    if (used.has(state)) return false;
+    for (const [other, at] of used) {
+      if (now - at < PENDING_MS && used.size < MAX_USED) break;
+      used.delete(other);
+    }
+    used.set(state, now);
+    return true;
+  };
+
   return {
     seal({ state, nonce, verifier }) {
       const iv = deps.random(NONCE_BYTES);
@@ -38,7 +55,7 @@ export function createPendingSeal(deps: {
         cipher.getAuthTag(),
       ]).toString("base64url");
     },
-    open(text) {
+    take(text) {
       const bytes = Buffer.from(text, "base64url");
       const tagAt = bytes.length - TAG_BYTES;
       if (tagAt < NONCE_BYTES) return null;
@@ -61,8 +78,10 @@ export function createPendingSeal(deps: {
         string,
         string,
       ];
-      const age = deps.now().getTime() - at;
-      return age >= 0 && age < PENDING_MS ? { state, nonce, verifier } : null;
+      const now = deps.now().getTime();
+      const age = now - at;
+      if (age < 0 || age >= PENDING_MS || !useOnce(state, now)) return null;
+      return { state, nonce, verifier };
     },
   };
 }
