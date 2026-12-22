@@ -1,8 +1,11 @@
 # 0019. Writes are off, per person, and each is one change by one worker
 
 Date: 2026-12-22
-Status: accepted; the choices under "To confirm" were taken with the user
-away, and wait for them
+Status: accepted; the choices under "To confirm" were confirmed by the
+user on 2026-12-22, but for 6 (rules), which moved to #20: there the user
+decided that rules filling in what is empty is on by default, to be built
+after #17. Until then, [0030](0030-a-new-transaction-is-linked-to-its-schedule.md)
+says what is taken from them
 
 ## Context
 

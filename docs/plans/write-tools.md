@@ -2,8 +2,7 @@
 
 Status: built and reviewed: the first two tools (#11), and updating,
 deleting, splits, transfers and the link to a schedule (#17). The user
-confirmed the choices of #17; those of #11, under "To confirm", wait for
-them
+confirmed the choices of both; what rules may fill in is #20, after #17
 Updated: 2026-12-22
 
 ## Why a phase of its own
@@ -224,8 +223,9 @@ needs a range, not a number.
 
 ## To confirm
 
-Taken without the user, each cheap to change. The same list is on #11 and
-in [decision 0019](../decisions/0019-writes-are-off-and-one-at-a-time.md),
+Confirmed by the user on 2026-12-22, but for 6: what the person's rules may
+fill in is #20, where the user decided that it is on by default. Each is
+cheap to change. The same list is on #11 and in [decision 0019](../decisions/0019-writes-are-off-and-one-at-a-time.md),
 which says where to change each:
 
 1. **Tools:** `create_transaction` and `update_transaction_category`, and
