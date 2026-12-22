@@ -60,3 +60,4 @@ revisit it.
 | [0018](0018-a-tool-is-named-verb-first.md) | A tool is named verb first, and its verb says what it may do |
 | [0019](0019-writes-are-off-and-one-at-a-time.md) | Writes are off, per person, and each is one change by one worker |
 | [0020](0020-enrolled-people-in-node-sqlite.md) | People who enroll themselves are rows in SQLite, through `node:sqlite` |
+| [0021](0021-keys-at-rest-are-sealed.md) | A stored key is sealed to its row, with a key kept in another file |
