@@ -3,6 +3,7 @@
 // neighbours, MCP or auth.
 
 import { budgetMonths } from "./budget-months.js";
+import { categoryTrend } from "./category-trend.js";
 import { getBudgetMonth } from "./get-budget-month.js";
 import { listAccounts } from "./list-accounts.js";
 import { listCategories } from "./list-categories.js";
@@ -17,6 +18,7 @@ export const TOOLS: readonly Tool[] = [
   getBudgetMonth,
   spendingSummary,
   searchTransactions,
+  categoryTrend,
   netWorth,
   listCategories,
   budgetMonths,
