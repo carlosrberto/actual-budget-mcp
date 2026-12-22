@@ -27,6 +27,6 @@ first.
 
 | plan | status |
 | --- | --- |
-| [v1-server.md](v1-server.md) | in progress; phases 0 to 6, 8 and 9 done, phase 7 (`oidc`) built, waiting for its review |
+| [v1-server.md](v1-server.md) | in progress; phases 0 to 6, 8 and 9 done, phase 7 (`oidc`) built and reviewed; its choices are confirmed |
 | [write-tools.md](write-tools.md) | phase 10, and updating, deleting, splits and transfers (#17), built and reviewed; their choices are confirmed; what rules may fill in is #20 |
-| [self-service.md](self-service.md) | phase 11, a page where people enroll themselves (#21): built, waiting for its review |
+| [self-service.md](self-service.md) | phase 11, a page where people enroll themselves (#21): built and reviewed; its choices are confirmed |
