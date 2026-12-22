@@ -41,11 +41,13 @@ export async function freePort(): Promise<number> {
 
 /**
  * A principals file for user A and user B, their secrets, and no tokens
- * yet; with who each is at an OIDC provider, when given.
+ * yet; with who each is at an OIDC provider, when given, and writes on
+ * for whoever is in `writers`.
  */
 export async function deployment(
   actualUrl: string,
   identities: Readonly<Record<string, string>> = {},
+  writers: readonly string[] = [],
 ): Promise<Deployment> {
   const { userA, userB, serverEntry } = context();
   const dir = await mkdtemp(join(tmpdir(), "e2e-http-"));
@@ -60,6 +62,7 @@ export async function deployment(
     syncId,
     apiKeyFile: `${id}-key`,
     ...(identities[id] === undefined ? {} : { oidcIdentity: identities[id] }),
+    ...(writers.includes(id) ? { writes: true } : {}),
   });
   await write(
     "principals.json",

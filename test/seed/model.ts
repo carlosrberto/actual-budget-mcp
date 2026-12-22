@@ -123,6 +123,11 @@ export interface SeedBudget {
   readonly dueSchedules?: readonly SeedDueSchedule[];
   readonly schedules?: readonly SeedSchedule[];
   readonly budgeted?: readonly SeedBudgeted[];
+  /** Rules, as Actual makes them: the category a payee's rows get. */
+  readonly payeeRules?: readonly {
+    readonly payee: string;
+    readonly category: string;
+  }[];
   /** Overspending stays with the category, from `month` on. */
   readonly rollsOver?: readonly {
     readonly month: string;

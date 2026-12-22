@@ -1,0 +1,81 @@
+// Two people on one server over HTTP, writes on for one of them only: the
+// other has no tool that changes anything, and a call to one that a
+// client makes up is refused before anything is asked of Actual. Nothing
+// is changed here: these budgets are other tests' too.
+
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { CHANGE_TOOLS, TOOLS } from "../../src/tools/index.js";
+import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
+import { context, refusal } from "./helpers.js";
+import { connect, deployment, type HttpServer, startHttp } from "./http.js";
+import { logLines } from "./mcp.js";
+
+let proxy: HoldProxy;
+let server: HttpServer;
+let tokens: { readonly a: string; readonly b: string };
+
+beforeAll(async () => {
+  proxy = await startHoldProxy(context().serverUrl);
+  const place = await deployment(proxy.url, {}, ["user-b"]);
+  tokens = {
+    a: await place.tokenFor("user-a"),
+    b: await place.tokenFor("user-b"),
+  };
+  server = await startHttp(place.env);
+});
+afterAll(async () => {
+  await server?.stop();
+  await proxy?.close();
+});
+
+const CALLS = [
+  {
+    name: "create_transaction",
+    arguments: {
+      account: "Everyday Checking",
+      date: "2026-12-01",
+      amount: "1",
+      direction: "out",
+      requestKey: "writes-off-1",
+    },
+  },
+  {
+    name: "update_transaction_category",
+    arguments: { transactionId: "t", category: null, currentCategory: null },
+  },
+];
+
+it("offers the tools that change a budget to whoever has writes on, and no one else", async () => {
+  const names = async (token: string) => {
+    const client = await connect(server.url, token);
+    const { tools } = await client.listTools();
+    await client.close();
+    return tools;
+  };
+  const readOnly = await names(tokens.a);
+  expect(readOnly.map(({ name }) => name)).toEqual(
+    TOOLS.map(({ name }) => name),
+  );
+  expect(readOnly.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
+  const all = await names(tokens.b);
+  expect(all).toHaveLength(TOOLS.length + CHANGE_TOOLS.length);
+  const writing = all.filter((tool) => !tool.annotations?.readOnlyHint);
+  expect(writing.map(({ name }) => name)).toEqual(
+    CALLS.map(({ name }) => name),
+  );
+});
+
+it.each(CALLS)(
+  "refuses a made-up call to $name, starting no worker and asking Actual nothing",
+  async (call) => {
+    const client = await connect(server.url, tokens.a);
+    const asked = proxy.requests.length;
+    const thrown = await refusal(() => client.callTool(call));
+    expect((thrown as Error).message).toMatch(/not found|unknown/i);
+    expect(proxy.requests).toHaveLength(asked);
+    expect(
+      logLines(server.stderr()).filter(({ event }) => event === "worker"),
+    ).toEqual([]);
+    await client.close();
+  },
+);

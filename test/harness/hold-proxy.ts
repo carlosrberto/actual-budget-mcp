@@ -18,6 +18,8 @@ import {
 } from "node:http";
 
 export const DOWNLOAD_PATH = "/sync/download-user-file";
+/** Every sync: the one that ends an open, then the one a change is sent by. */
+export const SYNC_PATH = "/sync/sync";
 
 export interface HoldProxy {
   /** The proxy's base URL, to give the server as ACTUAL_SERVER_URL. */
@@ -28,6 +30,13 @@ export interface HoldProxy {
   readonly requests: readonly string[];
   /** Forwards the held request, if any. */
   release(): void;
+  /**
+   * Forwards the held request, and cuts the connection when Actual has
+   * answered it: done there, unknown here.
+   */
+  releaseLosingAnswer(): void;
+  /** Cuts the held request's connection: it never reaches Actual. */
+  refuse(): void;
   close(): Promise<void>;
 }
 
@@ -42,10 +51,14 @@ export async function startHoldProxy(
 ): Promise<HoldProxy> {
   const targetUrl = new URL(target);
   let holding: { path: string; arrived: () => void } | undefined;
-  let waiting: (() => void) | undefined;
+  let waiting: ((ending: "answer" | "lose" | "refuse") => void) | undefined;
   const requests: string[] = [];
 
-  const forward = (incoming: IncomingMessage, outgoing: ServerResponse) => {
+  const forward = (
+    incoming: IncomingMessage,
+    outgoing: ServerResponse,
+    loseAnswer = false,
+  ) => {
     const upstream = request(
       {
         protocol: targetUrl.protocol,
@@ -62,6 +75,11 @@ export async function startHoldProxy(
         },
       },
       (answer) => {
+        if (loseAnswer) {
+          answer.resume();
+          answer.on("end", () => outgoing.destroy());
+          return;
+        }
         outgoing.writeHead(answer.statusCode ?? 502, answer.headers);
         answer.pipe(outgoing);
       },
@@ -76,7 +94,10 @@ export async function startHoldProxy(
     if (holding !== undefined && path === holding.path) {
       const { arrived } = holding;
       holding = undefined;
-      waiting = () => forward(incoming, outgoing);
+      waiting = (ending) => {
+        if (ending === "refuse") outgoing.destroy();
+        else forward(incoming, outgoing, ending === "lose");
+      };
       arrived();
       return;
     }
@@ -88,6 +109,12 @@ export async function startHoldProxy(
     throw new Error("The hold proxy has no port");
   }
 
+  const end = (ending: "answer" | "lose" | "refuse") => {
+    const go = waiting;
+    waiting = undefined;
+    go?.(ending);
+  };
+
   return {
     url: `http://127.0.0.1:${address.port}`,
     requests,
@@ -97,11 +124,9 @@ export async function startHoldProxy(
       });
       return { held };
     },
-    release() {
-      const go = waiting;
-      waiting = undefined;
-      go?.();
-    },
+    release: () => end("answer"),
+    releaseLosingAnswer: () => end("lose"),
+    refuse: () => end("refuse"),
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

@@ -245,6 +245,24 @@ async function fill(budget: SeedBudget, actual: Library): Promise<Ids> {
 
   await addSchedules(budget, ids, actual);
 
+  // After the rows, which it would change: `addTransactions` runs rules.
+  for (const rule of budget.payeeRules ?? []) {
+    await api.createRule({
+      stage: null,
+      conditionsOp: "and",
+      conditions: [
+        { field: "payee", op: "is", value: await payeeNamed(rule.payee) },
+      ],
+      actions: [
+        {
+          field: "category",
+          op: "set",
+          value: lookup(categoryIds, rule.category, "category"),
+        },
+      ],
+    });
+  }
+
   for (const account of budget.accounts) {
     if (account.deleteAtEnd)
       await api.deleteAccount(lookup(accountIds, account.key, "account"));
