@@ -109,7 +109,7 @@ Files hold what is true; GitHub issues hold the work.
   issue links to its plan section instead of copying it, and has a
   `## Done means` checklist and, when something waits on the user (an
   Actual credential, connecting a client), a `## For the user`
-  checklist with the `waiting-on-user` label.
+  checklist with the `waiting-on-maintainer` label.
 - A commit or PR that finishes one ends its subject with `(#N)`.
 - **Agents open issues only when the user asks.** An idea that comes up
   mid-task goes in a comment on the current issue.
@@ -118,7 +118,7 @@ Files hold what is true; GitHub issues hold the work.
   `docs/plans/write-tools.md`.
   A new phase's issue goes in its plan's milestone.
 - **Labels** say what kind of issue it is: `bug`, `idea`,
-  `waiting-on-user`.
+  `waiting-on-maintainer`.
 
 ## Reviews
 
