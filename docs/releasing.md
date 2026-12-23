@@ -50,6 +50,8 @@ flowchart TD
    tag that already has its image, or whose commit isn't on `main` or
    is of another version. If the code is at fault, fix it and release the next version; no tag
    names the failed image.
+5. On a new minor version, change the image's minor tag in
+   `docs/container.md` and `docs/enrolling.md`.
 
 After the first one:
 
@@ -62,7 +64,7 @@ After the first one:
 - **The image:**
 
 ```sh
-gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.1.0 \
+gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.3.0 \
   --repo carlosrberto/actual-budget-mcp \
   --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
   --source-ref refs/heads/main

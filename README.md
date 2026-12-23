@@ -3,7 +3,7 @@
 > [!WARNING]
 > **Early, and not finished.** It works from Claude Code, over stdio or
 > with a token, and from claude.ai, signing in with OAuth. ChatGPT is
-> untried, and so is Claude Code signing in by itself. Until 1.0, the
+> untried, and so is signing in from Claude Code directly. Until 1.0, the
 > tools, the configuration and the files may change in any minor release,
 > without a migration path; the
 > [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
@@ -39,10 +39,10 @@ Five more change the budget, one transaction or transfer at a time:
 | you are | start here |
 | --- | --- |
 | one person, with Claude Code on your machine | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
-| setting it up for several people | [`tokens`](docs/auth/tokens.md), or [`oidc`](docs/auth/oidc.md) for them to sign in; then [the container](docs/container.md) if you like |
+| setting it up for several people | [`tokens`](docs/auth/tokens.md), or [`oidc`](docs/auth/oidc.md) for them to sign in; run it from [the container](docs/container.md) or [the source](docs/install.md) |
 | tired of adding people by hand | with `oidc`, [a page where they enroll themselves](docs/enrolling.md#set-it-up) |
 | someone who was told to enroll on a page | [Enrolling](docs/enrolling.md#enrolling) |
-| someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md) (not tried with a token yet) |
+| someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md#with-a-token-on-a-personal-plan) (not tried with a token yet) |
 | someone who was told to sign in | your client's page: [Claude Code](docs/clients/claude-code.md#over-http-signing-in), [claude.ai and the Claude apps](docs/clients/claude.md#signing-in-with-oauth), [ChatGPT](docs/clients/chatgpt.md) |
 | not sure which | [How the server knows who is asking](docs/auth/README.md) |
 

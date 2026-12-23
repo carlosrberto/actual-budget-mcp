@@ -531,7 +531,7 @@ can show that.
 
 ### Phase 7: signing in with OAuth
 
-Status: built and reviewed (#8); connected from claude.ai, not yet from ChatGPT or by Claude Code signing in itself
+Status: built and reviewed (#8); connected from claude.ai, not yet from ChatGPT, nor from Claude Code directly
 
 The second auth mode for HTTP, `oidc`: each person signs in at an OIDC
 provider that the deployment already has, and their client sends the
