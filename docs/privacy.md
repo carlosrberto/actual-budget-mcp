@@ -36,7 +36,7 @@ changes.
   encrypted with a key kept in another file;
 - **who you are at the provider** you sign in at: its address, your id there,
   and the name it gives (your name, username or email address);
-- your budget's Sync ID, whether changes are allowed, and when you enrolled
+- your budget's Sync ID, whether your write tools are on, and when you enrolled
   and last changed something.
 
 | who has | gets |
@@ -44,7 +44,7 @@ changes.
 | the database, or a backup of it | who enrolled, and their Sync IDs; no Actual key |
 | the encryption key alone | nothing |
 | both, as whoever runs the server does | everyone's Actual key, and so their budgets |
-| an admin, on the page | your name and id, whether you are disabled, whether changes are allowed, and since when. Not your key, your budget's name or its Sync ID; but they can allow changes, and stop you |
+| an admin, on the page | your name and id, whether you are disabled, whether your write tools are on, and since when. Not your key, your budget's name or its Sync ID; but they can turn your write tools on or off, and stop you |
 
 **Removing your key on the page deletes all of it,** at once, unless an admin
 disabled you: then only the key and the Sync ID go. A backup made before still

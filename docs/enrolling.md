@@ -222,7 +222,7 @@ Why it is built this way: decisions
 
 Admins have a **People** link on the page. It lists who enrolled: the name the
 provider gives, their id (the one in the server's log), whether they are
-disabled, whether they may change their budget, and since when. It never shows
+disabled, whether their write tools are on, and since when. It never shows
 a key, a budget's name or a Sync ID. People of the principals file are listed
 by id, and changed there.
 
@@ -230,7 +230,7 @@ by id, and changed there.
 | --- | --- |
 | Disable | stops the person at once, their AI client included. They can't enroll again until enabled, though they can remove their key |
 | Enable | lets them back in, with the key they had. If they removed it, they enroll again |
-| Allow changes, Stop changes | turns [writes](writes.md) on or off for them |
+| Enable write tools, Disable write tools | turns [writes](writes.md) on or off for them |
 | Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
 
 A question being answered is cut short. A change being made may be saved or

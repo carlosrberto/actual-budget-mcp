@@ -77,7 +77,7 @@ describe("the list", () => {
     expect(heads.map(([, text]) => text)).toEqual([
       "Person",
       "State",
-      "May change their budget",
+      "Write tools",
       "Enrolled",
       "Last changed",
       "Actions",
@@ -90,6 +90,17 @@ describe("the list", () => {
       heads.slice(1, -1).map(([, text]) => text),
     );
     expect(row.match(/<td/g)).toHaveLength(heads.length - 1);
+    expect(row).toContain('<td data-label="Write tools">Off</td>');
+    expect(row).toContain("Enable write tools");
+  });
+
+  it("shows write tools on, and the button to turn them off", async () => {
+    const { list, people } = await administered();
+    people.setWrites(ID_A, true);
+    const body = await list();
+    expect(body).toContain('<td data-label="Write tools">On</td>');
+    expect(body).toContain("Disable write tools");
+    expect(body).not.toContain("Enable write tools");
   });
 
   it("shows a name as text", async () => {
@@ -115,7 +126,7 @@ describe("the list", () => {
     people.leave(ID_A);
     const body = await list();
     expect(body).toContain("they removed their key");
-    expect(body).not.toContain("Allow changes");
+    expect(body).not.toContain("Enable write tools");
     people.enroll(whoIs("subject-b"), {
       label: "",
       serverUrl: "https://old.example.test",

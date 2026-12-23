@@ -164,7 +164,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "nothing-to-allow": {
     status: 409,
     title: "They have no key here",
-    text: "They removed it, so there is no budget to allow changes to.",
+    text: "They removed it, so there is no budget to turn write tools on for.",
   },
   "person-damaged": {
     status: 409,

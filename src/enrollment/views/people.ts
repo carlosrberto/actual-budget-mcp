@@ -37,7 +37,7 @@ const STATES: Readonly<Record<Listed["state"], string>> = {
 
 // A column's name, and the same beside its value where the table has no room.
 const STATE = "State";
-const WRITES = "May change their budget";
+const WRITES = "Write tools";
 const ENROLLED = "Enrolled";
 const CHANGED = "Last changed";
 
@@ -92,7 +92,7 @@ function entry(links: Links, token: string, person: Listed): Html {
   return html`<tr>
 <th scope="row">${label === "" ? "(no name)" : label}<br><code>${id}</code></th>
 <td data-label="${STATE}">${STATES[state]}${hasKey ? null : ", and they removed their key"}</td>
-<td data-label="${WRITES}">${writes ? "Yes" : "No"}</td>
+<td data-label="${WRITES}">${writes ? "On" : "Off"}</td>
 <td class="when" data-label="${ENROLLED}">${when(person.createdAt)}</td>
 <td class="when" data-label="${CHANGED}">${when(person.changedAt)}</td>
 <td><div class="actions">
@@ -104,8 +104,8 @@ ${
 ${
   hasKey
     ? writes
-      ? button(links.writesOff, "Stop changes")
-      : button(links.writesOn, "Allow changes")
+      ? button(links.writesOff, "Disable write tools")
+      : button(links.writesOn, "Enable write tools")
     : null
 }
 </div>
