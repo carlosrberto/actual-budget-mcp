@@ -92,7 +92,7 @@ configuration file, then enroll.`
           );
     case "disabled":
       return problem(
-        "An admin of this server stopped your access. Ask the server admin to start it again.",
+        "An admin of this server stopped your access. Ask an admin to start it again.",
       );
     case "server-changed":
       return problem(

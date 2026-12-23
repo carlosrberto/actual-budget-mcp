@@ -229,6 +229,9 @@ describe("who it isn't for", () => {
     const home = await visitor.get("/enroll");
     expect(home.status).toBe(403);
     expect(home.body).not.toContain("api_key");
+    expect(textOf(home.body)).toContain(
+      "You can't enroll here with the account you signed in with. Ask the server admin to let you in, or sign out and sign in as someone else.",
+    );
     expect(await forge(visitor)).toEqual([403, 403]);
     expect(logged.map(({ code }) => code)).toEqual([
       "not-allowed",
@@ -307,7 +310,11 @@ describe("who it isn't for", () => {
     const before = stored();
     await paste(visitor, "key-both");
     people.disable(ID_A);
-    expect((await visitor.get("/enroll")).body).not.toContain("api_key");
+    const { body } = await visitor.get("/enroll");
+    expect(body).not.toContain("api_key");
+    expect(body).toContain(
+      "An admin of this server stopped your access. Ask an admin to start it again.",
+    );
     expect(await forge(visitor)).toEqual([403, 403]);
     expect(codes()).toEqual(["person-disabled", "person-disabled"]);
     expect(stored()).toEqual(before);

@@ -46,6 +46,8 @@ export interface Refusal {
 }
 
 const AGAIN = "Go back to the start of this page and try again.";
+// "The server admin" is who has its configuration and its log; "an admin of
+// this server" is anyone who has the page's list of people.
 const ASK = "Ask the server admin for help.";
 
 const FORGED: Refusal = {
@@ -141,12 +143,12 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "person-disabled": {
     status: 403,
     title: "Your access was stopped",
-    text: "An admin of this server stopped it. Ask the server admin to start it again.",
+    text: "An admin of this server stopped it. Ask an admin to start it again.",
   },
   "row-broken": {
     status: 409,
     title: "This can't be changed here",
-    text: "What this server has about you was damaged. Ask the server admin to remove you; then you can enroll again.",
+    text: "What this server has about you was damaged. Ask an admin of this server to remove you; then you can enroll again.",
   },
 
   "admins-only": {

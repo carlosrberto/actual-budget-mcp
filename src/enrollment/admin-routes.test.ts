@@ -76,6 +76,13 @@ describe("the list", () => {
     expect(body).not.toContain("<script");
   });
 
+  it("says who changes the file's people, and where", async () => {
+    const { list } = await administered();
+    expect((await list()).replace(/\s+/g, " ")).toContain(
+      "Their access is set in that file, by the server admin. It can't be changed on this page.",
+    );
+  });
+
   it("says who is refused, and why", async () => {
     const { list, people, file, act } = await administered();
     file.answers.set("subject-a", found(fakePerson("user-a")));
