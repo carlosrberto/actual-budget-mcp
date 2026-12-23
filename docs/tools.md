@@ -33,8 +33,9 @@ taken off spending either: the answer says how much there is.
 
 **"Today" and "this month" are the server's, not yours.** Run from
 Claude Code, the server uses your machine's time zone. In a container it
-is UTC unless you set `TZ` (see [Running it as a container](container.md)). If it
-isn't yours, then for some hours a day the server is a day ahead or
-behind: a payment due today can read as missed or still to come, and on
-a month's last evening or first morning a question without dates is
-answered for the wrong month. Over HTTP one time zone serves everyone.
+is UTC unless you set `TZ` (see
+[Running it as a container](container.md)). If it isn't yours, then for
+some hours a day the server is a day ahead or behind: a payment due today
+can read as missed or still to come, and on a month's last evening or
+first morning a question without dates is answered for the wrong month.
+Over HTTP one time zone serves everyone.

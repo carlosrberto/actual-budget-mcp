@@ -3,11 +3,11 @@
 Instead of the one person's variables, the server can take a
 **principals file**: a list of people, each with their own Actual
 server, budget and key. Over HTTP it serves all of them (see
-[`tokens`](auth/tokens.md) and [`oidc`](auth/oidc.md)); over [stdio](auth/stdio.md), one:
-the one `ACTUAL_PRINCIPAL` names. The file holds no secret: each person's
-[API key](actual-key.md) and encryption password are in files of
-their own, named by path, and only the process that reads that person's
-budget reads them.
+[`tokens`](auth/tokens.md) and [`oidc`](auth/oidc.md)); over
+[stdio](auth/stdio.md), one: the one `ACTUAL_PRINCIPAL` names. The file
+holds no secret: each person's [API key](actual-key.md) and encryption
+password are in files of their own, named by path, and only the process
+that reads that person's budget reads them.
 
 ```json
 {

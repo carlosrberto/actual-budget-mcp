@@ -1,6 +1,6 @@
 # Running it as a container
 
-The image is the HTTP form, on port 8080: several people, a token
+The image runs the server over HTTP, on port 8080: several people, a token
 each, or [signing in](auth/oidc.md#set-it-up). For stdio,
 [build it from the source](install.md).
 
@@ -30,10 +30,10 @@ printf "User A's Actual API key: "; IFS= read -rs key; echo
 unset key
 ```
 
-Then write `config/principals.json` (see [Several people](principals.md)), with paths
-relative to it, such as `"apiKeyFile": "secrets/user-a-actual-key"`. Its
-`serverUrl` is Actual's address *from the container*, where `localhost`
-is the container itself.
+Then write `config/principals.json` (see
+[Several people](principals.md)), with paths relative to it, such as
+`"apiKeyFile": "secrets/user-a-actual-key"`. Its `serverUrl` is Actual's
+address *from the container*, where `localhost` is the container itself.
 
 **2. Write `compose.yaml`** next to them:
 
