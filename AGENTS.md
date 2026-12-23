@@ -12,9 +12,10 @@ their own Actual credentials, whichever AI client they use (Claude,
 Claude Code, ChatGPT first). Read-only unless a person's writes are
 turned on.
 
-The repo is public (since 2026-12-21) and in its first phases. Start with
-[docs/plans/](docs/plans/README.md): the v1 plan says what is being
-built and in what order. Decisions already taken are in
+The repo is public (since 2026-12-21) and before 1.0: the tools, the
+configuration and the files may still change. Start with
+[docs/plans/](docs/plans/README.md): what is left, and what was built in
+what order. Decisions already taken are in
 [docs/decisions/](docs/decisions/README.md).
 
 ## The invariants
