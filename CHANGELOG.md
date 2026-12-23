@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **enrollment:** give the page a design ([d4edf5d](https://github.com/carlosrberto/actual-budget-mcp/commit/d4edf5d4ea9f230c39ac7991f668902fe2b1353e))
+
+
+### Bug Fixes
+
+* **enrollment:** call connected only a person the file has once ([561622c](https://github.com/carlosrberto/actual-budget-mcp/commit/561622c34045d64c32461cff0662816960c6b311))
+* **enrollment:** make the steps true, and readable without seeing them ([93f2755](https://github.com/carlosrberto/actual-budget-mcp/commit/93f275553ddefb979c30de968373cb0a3516f0df))
+* **enrollment:** name the server admin as who to ask ([0e08ac8](https://github.com/carlosrberto/actual-budget-mcp/commit/0e08ac8353e9cda6ff99c5d12a2cb9a766047d5d))
+* **enrollment:** say plainly where a file person's access is set ([6912745](https://github.com/carlosrberto/actual-budget-mcp/commit/69127451604fa5f22f1feded796d36baf5ce85d7))
+* **enrollment:** send an admin to the server admin to leave the file ([c667c0b](https://github.com/carlosrberto/actual-budget-mcp/commit/c667c0bc398058a7bc1a3319a0b307eb9a5b24e0))
+* **enrollment:** tell an admin of the page from the server admin ([f35883a](https://github.com/carlosrberto/actual-budget-mcp/commit/f35883a2b27336449a6e8c86ba0ec1475476c4f3))
+
 ## [0.3.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
