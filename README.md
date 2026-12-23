@@ -1,13 +1,13 @@
 # actual-budget-mcp
 
 > [!WARNING]
-> **Early, and not finished.** It works from Claude Code, over stdio or
-> with a token, and from claude.ai, signing in with OAuth. ChatGPT is
-> untried, and so is signing in from Claude Code directly. Until 1.0, the
-> tools, the configuration and the files may change in any minor release,
-> without a migration path; the
+> **Early, and not finished.** Tested with Claude Code (over stdio, or
+> over HTTP with a token), claude.ai (signing in with OAuth) and ChatGPT
+> (signing in, read tools only so far). Signing in from Claude Code
+> directly hasn't been tried. Until 1.0, the tools, the configuration and
+> the files may change in any minor release, with no migration path; the
 > [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
-> say what did. This warning goes with 1.0.
+> say what changed.
 
 An [MCP](https://modelcontextprotocol.io) server for
 [Actual Budget](https://actualbudget.org) that several people can share.
@@ -18,38 +18,51 @@ reads, unless whoever runs it turns writes on for a person.
 
 ## What it can do
 
-Everyone gets the tools that read:
+**Read tools**, for everyone:
 
-- accounts and net worth: `list_accounts`, `get_net_worth`;
-- the budget: `get_budget_month`, `list_budget_months`,
-  `get_category_trend`, `list_categories`;
-- spending: `get_spending_summary`, `search_transactions`, `list_payees`;
-- scheduled payments: `list_schedules`.
+| tool | returns |
+| --- | --- |
+| `list_accounts` | accounts and their balances |
+| `get_net_worth` | assets, debts and net worth, month by month |
+| `get_budget_month` | one budget month: what's left to budget, and each category's budgeted, spent and balance |
+| `list_budget_months` | the months in the budget, with their totals |
+| `get_category_trend` | one category over time, with its monthly average |
+| `list_categories` | category groups and their categories |
+| `get_spending_summary` | spending over a period, by category, group, payee or account |
+| `search_transactions` | transactions, filtered by date, account, category, payee, text or amount, or the uncategorized ones |
+| `list_payees` | payees, optionally filtered by name |
+| `list_schedules` | scheduled payments: what's due, missed or coming up |
 
-Five more change the budget, one transaction or transfer at a time:
-`create_transaction` (splits too), `create_transfer`,
-`update_transaction`, `update_transaction_category` and
-`delete_transaction`. They are off until someone
-[turns them on](docs/writes.md) for a person.
+**Write tools**, off by default. Whoever runs the server
+[turns them on](docs/writes.md) per person. Each call makes one
+change:
 
-[The tools](docs/tools.md) says what each one answers.
+| tool | does |
+| --- | --- |
+| `create_transaction` | adds a transaction, splits included |
+| `create_transfer` | moves money between two of your accounts |
+| `update_transaction` | changes a transaction's account, date, amount, payee or notes |
+| `update_transaction_category` | sets or clears the category of a transaction, or of one line of a split |
+| `delete_transaction` | deletes a transaction; there's no undo |
+
+[docs/tools.md](docs/tools.md) has the details: arguments, signs,
+what each answer leaves out.
 
 ## Where to start
 
-| you are | start here |
+| I want to | read |
 | --- | --- |
-| one person, with Claude Code on your machine | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
-| setting it up for several people | [`tokens`](docs/auth/tokens.md), or [`oidc`](docs/auth/oidc.md) for them to sign in; run it from [the container](docs/container.md) or [the source](docs/install.md) |
-| tired of adding people by hand | with `oidc`, [a page where they enroll themselves](docs/enrolling.md#set-it-up) |
-| someone who was told to enroll on a page | [Enrolling](docs/enrolling.md#enrolling) |
-| someone who was given a token | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md#with-a-token-on-a-personal-plan) (not tried with a token yet) |
-| someone who was told to sign in | your client's page: [Claude Code](docs/clients/claude-code.md#over-http-signing-in), [claude.ai and the Claude apps](docs/clients/claude.md#signing-in-with-oauth), [ChatGPT](docs/clients/chatgpt.md) |
-| not sure which | [How the server knows who is asking](docs/auth/README.md) |
+| use it myself, with Claude Code | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
+| run it for several people | pick how they get in: [`tokens`](docs/auth/tokens.md) you hand out, or [`oidc`](docs/auth/oidc.md) sign-in. Then run [the container](docs/container.md) or [from source](docs/install.md) |
+| let people add themselves | [the enrollment page](docs/enrolling.md#set-it-up) (needs `oidc`) |
+| enroll on a page someone sent me | [Enrolling](docs/enrolling.md#enrolling) |
+| connect with a token I was given | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md#with-a-token-on-a-personal-plan) (untested with a token) |
+| connect by signing in | [Claude Code](docs/clients/claude-code.md#over-http-signing-in), [claude.ai and the Claude apps](docs/clients/claude.md#signing-in-with-oauth), [ChatGPT](docs/clients/chatgpt.md) |
+| work out which auth mode I need | [How the server knows who's asking](docs/auth/README.md) |
 
-To run it, use [the published image](docs/container.md) or
-[build it from the source](docs/install.md); its variables are in
-[Settings](docs/settings.md). [docs/](docs/README.md) lists every page,
-and [the plans](docs/plans/README.md) say what is still being built.
+Every setting is in [Settings](docs/settings.md).
+[docs/](docs/README.md) indexes every page, and
+[the plans](docs/plans/README.md) cover what's still being built.
 
 ## Privacy
 

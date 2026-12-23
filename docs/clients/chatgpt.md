@@ -7,8 +7,10 @@ sign in at a provider that whoever runs the server chose. (Or
 [an OAuth proxy](../auth/README.md#an-oauth-proxy-in-front) signs you in,
 in front of the `tokens` mode.)
 
-> **Not tried yet** with ChatGPT. What follows comes from OpenAI's docs,
-> read on 2026-12-22.
+> **Tried on 2026-12-23:** signed in through `oidc`, and the read tools
+> answered. Not checked yet: the write tools, and a session that outlives
+> the first access token. The rest comes from OpenAI's docs, read on
+> 2026-12-22.
 
 ## What ChatGPT supports
 
