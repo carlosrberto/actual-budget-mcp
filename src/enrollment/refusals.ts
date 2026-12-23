@@ -45,7 +45,7 @@ export interface Refusal {
   readonly text: string;
 }
 
-const AGAIN = "Go back to the start of this page and try again.";
+const AGAIN = "Go back to the start and try again.";
 // "The server admin" is who has its configuration and its log; "an admin of
 // this server" is anyone who has the page's list of people.
 const ASK = "Ask the server admin for help.";
@@ -53,7 +53,7 @@ const ASK = "Ask the server admin for help.";
 const FORGED: Refusal = {
   status: 403,
   title: "That request was refused",
-  text: `It didn't come from this page as it should have. ${AGAIN}`,
+  text: `It didn't come from this page. ${AGAIN}`,
 };
 const NOT_SIGNED_IN: Refusal = {
   status: 403,
@@ -63,12 +63,12 @@ const NOT_SIGNED_IN: Refusal = {
 const PROVIDER_AWAY: Refusal = {
   status: 503,
   title: "Signing in isn't possible now",
-  text: `The service that signs people in didn't answer as it should. Try again in a while; if it goes on, ${ASK.toLowerCase()}`,
+  text: `The sign-in service didn't answer properly. Try again in a while; if it keeps happening, ${ASK.toLowerCase()}`,
 };
 const NOT_SET_UP: Refusal = {
   status: 403,
   title: "Signing in didn't work",
-  text: `The service that signs people in doesn't say what this server needs to know who you are. ${ASK}`,
+  text: `The sign-in service didn't send what this server needs to know who you are. ${ASK}`,
 };
 
 const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
@@ -84,12 +84,12 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "bad-form-token": FORGED,
   "body-too-large": {
     status: 413,
-    title: "That was too much",
-    text: `What was sent is larger than anything this page asks for. ${AGAIN}`,
+    title: "Too much was sent",
+    text: `That's more than this page ever asks for. ${AGAIN}`,
   },
   "method-not-allowed": {
     status: 405,
-    title: "Not like this",
+    title: "That request isn't supported",
     text: AGAIN,
   },
 
@@ -100,12 +100,12 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "sign-in-declined": {
     status: 403,
     title: "You weren't signed in",
-    text: "The service that signs people in said no, or you did. You can start again, or sign in as someone else.",
+    text: "The sign-in service said no, or you cancelled. Start again, or sign in as someone else.",
   },
   "too-many-sign-ins": {
     status: 503,
     title: "Too many people at once",
-    text: "Many are signing in at this moment. Start again in a few seconds.",
+    text: "A lot of people are signing in right now. Try again in a few seconds.",
   },
   "client-refused": PROVIDER_AWAY,
   "provider-unreachable": PROVIDER_AWAY,
@@ -127,7 +127,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "email-not-verified": {
     status: 403,
     title: "Your email address isn't verified",
-    text: "This server knows people by their address, and the service that signs them in says yours isn't verified. Verify it there, then sign in again.",
+    text: "This server identifies people by email address, and the sign-in service says yours isn't verified. Verify it there, then sign in again.",
   },
 
   "not-allowed": {
@@ -148,89 +148,89 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "row-broken": {
     status: 409,
     title: "This can't be changed here",
-    text: "What this server has about you was damaged. Ask an admin of this server to remove you; then you can enroll again.",
+    text: "Your record on this server is damaged. Ask an admin of this server to remove you; then you can enroll again.",
   },
 
   "admins-only": {
     status: 403,
     title: "Only for admins",
-    text: "You aren't an admin of this server. If you were just made one, sign out and in again.",
+    text: "You aren't an admin of this server. If you were just made one, sign out and sign in again.",
   },
   "no-such-person": {
     status: 409,
     title: "That person isn't here",
-    text: "They left, or were removed, since you opened the list. Open it again.",
+    text: "They left or were removed after you opened the list. Reload the list.",
   },
   "nothing-to-allow": {
     status: 409,
     title: "They have no key here",
-    text: "They removed it, so there is no budget to turn write tools on for.",
+    text: "They removed their key, so there's no budget to turn write tools on for.",
   },
   "person-damaged": {
     status: 409,
     title: "That can't be changed",
-    text: "What this server has about them was changed or damaged outside of it. Remove them; then they can enroll again.",
+    text: "Their record was changed or damaged outside this server. Remove them; then they can enroll again.",
   },
 
   "too-many-keys": {
     status: 429,
     title: "Too many keys",
-    text: "You had several keys checked in a short time. Wait ten minutes, then try again.",
+    text: "You checked several keys in a short time. Wait ten minutes, then try again.",
   },
   "check-under-way": {
     status: 429,
     title: "One at a time",
-    text: "Something you sent is still being checked. Wait for it to end.",
+    text: "Something you sent is still being checked. Wait for it to finish.",
   },
   "too-many-checks": {
     status: 503,
     title: "Too many people at once",
-    text: "This server is checking other people's keys. Try again in a minute.",
+    text: "This server is busy checking other people's keys. Try again in a minute.",
   },
   "no-key-checked": {
     status: 409,
     title: "Paste your key again",
-    text: "The key you pasted is kept for ten minutes and a few tries only, and it is gone.",
+    text: "A pasted key is kept for only ten minutes and a few tries, and yours has expired.",
   },
   "not-an-api-key": {
     status: 422,
     title: "That isn't an API key",
-    text: "An Actual API key is actual_ and 43 letters and digits after it. Don't type your Actual password here. You make a key in Actual: Settings, General, Security, API keys.",
+    text: "An Actual API key starts with actual_, followed by 43 letters and digits. Don't type your Actual password here. To make a key, open Actual's Settings, General, Security, API keys.",
   },
   "key-refused": {
     status: 422,
     title: "Actual refused that key",
-    text: "It may be mistyped, deleted, or made on another Actual server. Make another in Actual: Settings, General, Security, API keys.",
+    text: "It may be mistyped, deleted, or from another Actual server. Make a new one in Actual's Settings, General, Security, API keys.",
   },
   "key-opens-nothing": {
     status: 422,
     title: "That key opens no budget",
-    text: "The budgets it was made for are gone. Make another key in Actual, and choose your budget for it.",
+    text: "The budgets it was made for no longer exist. Make a new key in Actual and choose your budget for it.",
   },
   "budget-not-there": {
     status: 422,
     title: "That budget can't be opened with this key",
-    text: "It may have been deleted a moment ago. Check your key again, and pick from what it opens.",
+    text: "It may have just been deleted. Check your key again and pick one of the budgets it opens.",
   },
   "needs-encryption-password": {
     status: 422,
     title: "This budget needs its password",
-    text: "It has end-to-end encryption. Pick it again, and type the encryption password that Actual asks for on a new device.",
+    text: "It has end-to-end encryption. Pick it again and type the encryption password Actual asks for on a new device.",
   },
   "wrong-encryption-password": {
     status: 422,
     title: "That password doesn't open the budget",
-    text: "It must be the budget's encryption password, which Actual asks for on a new device; not the one you sign in to Actual with.",
+    text: "Use the budget's encryption password, the one Actual asks for on a new device, not the password you sign in to Actual with.",
   },
   "actual-unreachable": {
     status: 503,
     title: "Actual didn't answer",
-    text: `This server couldn't reach the Actual server. Nothing was changed. Try again in a while; if it goes on, ${ASK.toLowerCase()}`,
+    text: `This server couldn't reach the Actual server. Nothing was changed. Try again in a while; if it keeps happening, ${ASK.toLowerCase()}`,
   },
   "actual-too-slow": {
     status: 503,
     title: "Actual took too long",
-    text: `The Actual server didn't answer in time. Nothing was changed. Try again in a while; if it goes on, ${ASK.toLowerCase()}`,
+    text: `The Actual server didn't answer in time. Nothing was changed. Try again in a while; if it keeps happening, ${ASK.toLowerCase()}`,
   },
   "actual-rate-limited": {
     status: 503,
@@ -240,13 +240,13 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "check-failed": {
     status: 503,
     title: "The check didn't work",
-    text: `Something failed while checking with Actual. Nothing was changed. Try again; if it goes on, ${ASK.toLowerCase()}`,
+    text: `Something failed while checking with Actual. Nothing was changed. Try again; if it keeps happening, ${ASK.toLowerCase()}`,
   },
 
   "enrollment-unreadable": {
     status: 503,
     title: "This doesn't work now",
-    text: `The server can't read or write who is enrolled. Nothing was changed. ${ASK}`,
+    text: `This server can't read or save its list of enrolled people. Nothing was changed. ${ASK}`,
   },
   "page-failed": {
     status: 500,

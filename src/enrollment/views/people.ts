@@ -30,7 +30,7 @@ const STATES: Readonly<Record<Listed["state"], string>> = {
   enrolled: "Enrolled",
   "person-disabled": "Disabled",
   "server-changed":
-    "Refused: their key is for another Actual server; they must give one again",
+    "Refused: their key is for a different Actual server; they need to paste a new one",
   "in-the-file-too":
     "Refused: they are in the principals file too; remove them from one of the two",
 };
@@ -49,10 +49,10 @@ export function peoplePage(
   return page(
     layout,
     "People",
-    html`<p>Disabling stops someone at once, and they can't enroll again until you
-enable them. Removing deletes their key too, but if they are still allowed to
-enroll, they may come back. The name is what the provider calls them; the id
-is the one in this server's log.</p>`,
+    html`<p>Disabling someone cuts them off at once, and they can't enroll again until
+you enable them. Removing someone also deletes their key, but if they're still
+allowed to enroll, they can come back. The name comes from the sign-in service;
+the id is the one in this server's log.</p>`,
     people.length === 0
       ? html`<p class="note">Nobody has enrolled yet.</p>`
       : html`<div class="people"><table>

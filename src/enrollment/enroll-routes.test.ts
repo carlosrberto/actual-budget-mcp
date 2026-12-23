@@ -283,9 +283,9 @@ describe("who it isn't for", () => {
   });
 
   it.each<[Found, string]>([
-    [{ kind: "several" }, "has you more than once"],
-    [{ kind: "refused", code: "x" }, "has you, but this server refuses you"],
-    [{ kind: "unavailable", code: "x" }, "can't tell now whether"],
+    [{ kind: "several" }, "lists you more than once"],
+    [{ kind: "refused", code: "x" }, "lists you, but this server refuses you"],
+    [{ kind: "unavailable", code: "x" }, "can't tell right now whether"],
   ])(
     "doesn't call someone connected when the file says %j",
     async (answer, why) => {
@@ -442,7 +442,7 @@ describe("someone enrolled", () => {
       credential: { apiKey: "old" },
     });
     const { body } = await visitor.get("/enroll");
-    expect(body).toContain("Actual at another address");
+    expect(body).toContain("an Actual server at a different address");
     expect(body).toContain("api_key");
     await paste(visitor, "key-home");
     await pick(visitor, HOME.syncId);

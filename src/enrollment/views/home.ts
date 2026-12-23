@@ -62,11 +62,11 @@ const problem = (text: string) => html`<p class="note problem">${text}</p>`;
 /** What is wrong when the file has no one person for them. */
 const FILE_PROBLEMS: Readonly<Record<Exclude<InFile, "person">, string>> = {
   several:
-    "The server's configuration has you more than once, so this server refuses you. Ask the server admin to leave you there only once.",
+    "The server's configuration lists you more than once, so this server refuses you. Ask the server admin to list you only once.",
   refused:
-    "The server's configuration has you, but this server refuses you. Ask the server admin for help.",
+    "The server's configuration lists you, but this server refuses you. Ask the server admin for help.",
   unavailable:
-    "This server can't tell now whether its configuration gives you access. Try again in a while; if it goes on, ask the server admin for help.",
+    "This server can't tell right now whether its configuration gives you access. Try again in a while; if it keeps happening, ask the server admin for help.",
 };
 
 /** `canMove`: whether they could leave the file and enroll by themselves. */
@@ -86,7 +86,7 @@ out of the server's configuration, then enroll.`
               : null
           }</p>`
         : problem(
-            "You have access twice, so this server refuses you: the server admin gave it to you in the server's configuration, and you enrolled here too. Remove your key below, or ask the server admin to take you out of the configuration.",
+            "You have access twice, so this server refuses you: once in the server's configuration, and once because you enrolled here. Remove your key below, or ask the server admin to take you out of the configuration.",
           );
     case "not-enrolled":
       return mayEnroll
@@ -100,7 +100,7 @@ out of the server's configuration, then enroll.`
       );
     case "server-changed":
       return problem(
-        "This server now uses Actual at another address, so your key isn't used any more. Give it a key again.",
+        "This server now uses an Actual server at a different address, so your key no longer works here. Paste a key from that server below.",
       );
     case "enrolled": {
       const { stored, writes, createdAt } = standing.row;
@@ -111,10 +111,10 @@ out of the server's configuration, then enroll.`
       }.</p>
 <dl>
 <dt>Budget</dt><dd>Sync ID <code>${stored?.syncId ?? ""}</code></dd>
-<dt>What your AI client may do</dt><dd>${
+<dt>What your AI client can do</dt><dd>${
         writes
-          ? "Read this budget, and change it."
-          : "Read this budget. Only an admin of this server can let it change anything."
+          ? "Read this budget, and change it with the write tools."
+          : "Read this budget. Write tools are off; only an admin of this server can turn them on."
       }</dd>
 <dt>Since</dt><dd>${createdAt.slice(0, 10)}</dd>
 </dl>`;
@@ -142,7 +142,7 @@ function keyForm(
 <p>In Actual, signed in as yourself, open Settings, General, Security, API keys.
 Make a key and choose only the budget you want your AI client to read.${
     again
-      ? " The new key takes the place of the one here; delete the old one in Actual afterwards."
+      ? " The new key replaces the one here; delete the old one in Actual afterwards."
       : null
   }</p>
 ${form(
@@ -165,7 +165,7 @@ ${form(
   links.budget,
   token,
   html`<fieldset>
-<legend>The key opens</legend>
+<legend>Budgets this key opens</legend>
 ${budgets.map(
   (
     budget,
@@ -182,8 +182,8 @@ ${
 }
 <button>Use this budget</button>`,
 )}
-<p>It is opened once to see that it works, which may take a moment. Your key and
-password are then kept encrypted, and used for nobody but you.</p>`;
+<p>This server opens the budget once to check that it works, which can take a
+moment. Then it keeps your key and password encrypted, and uses them only for you.</p>`;
 }
 
 function connect({ address, details }: Home): Html {

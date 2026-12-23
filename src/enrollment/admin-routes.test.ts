@@ -133,7 +133,7 @@ describe("the list", () => {
       syncId: "s",
       credential: { apiKey: "k" },
     });
-    expect(await list()).toContain("another Actual server");
+    expect(await list()).toContain("a different Actual server");
   });
 });
 

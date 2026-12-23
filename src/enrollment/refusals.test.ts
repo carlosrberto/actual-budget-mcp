@@ -19,7 +19,7 @@ describe("who a refusal says to ask", () => {
     ],
     [
       "row-broken",
-      "What this server has about you was damaged. Ask an admin of this server to remove you; then you can enroll again.",
+      "Your record on this server is damaged. Ask an admin of this server to remove you; then you can enroll again.",
     ],
   ] as const)("%s", (code, text) => {
     expect(refusalFor(code).text).toBe(text);

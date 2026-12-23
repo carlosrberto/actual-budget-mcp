@@ -13,9 +13,9 @@ export function signedOutPage(layout: Layout): Html {
     layout,
     TITLE,
     steps("sign-in"),
-    html`<p>Here you give this server access to your Actual budget, so that your
-AI client can answer from it. You sign in, paste an API key you make in
-Actual, and pick the budget.</p>
+    html`<p>Here you give this server access to your Actual budget, so your AI client
+can answer questions from it. Sign in, paste an API key you made in Actual,
+and pick the budget.</p>
 <p><a class="button" href="${layout.links.signIn}">Sign in</a></p>`,
   );
 }
