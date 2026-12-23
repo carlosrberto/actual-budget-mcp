@@ -15,7 +15,7 @@ Which one your client can use:
 | client | `stdio` | `tokens` | `oidc` |
 | --- | --- | --- | --- |
 | [Claude Code](../clients/claude-code.md) | yes | yes | yes, by its docs |
-| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan, by its docs | yes, by its docs |
+| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan, by its docs | yes |
 | [ChatGPT](../clients/chatgpt.md) | no | no | yes, by its docs |
 
 "By its docs" is what hasn't been tried with this server yet.
@@ -34,8 +34,8 @@ keys. The other modes have no such page.
 The other way to sign in with OAuth is a proxy that does it in front of a
 server in the `tokens` mode. It is worth it when your provider can't do
 what [`oidc`](oidc.md#what-the-provider-has-to-do) needs. The proxy is
-yours to choose and run; none is part of this project or of its tests.
-claude.ai has been used through one; ChatGPT hasn't. It has to:
+yours to choose and run; none is part of this project or of its tests. It
+has to:
 
 - sign each person in, and speak the OAuth that the client expects (its
   page here says which);

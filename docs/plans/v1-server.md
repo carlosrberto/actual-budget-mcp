@@ -1,6 +1,6 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 6, 8 and 9 done, phase 7 built and waiting for its review
+Status: in progress; phases 0 to 6, 8 and 9 done, phase 7 built and reviewed; ChatGPT not connected yet
 Updated: 2026-12-22
 
 ## Why another Actual MCP
@@ -531,7 +531,7 @@ can show that.
 
 ### Phase 7: signing in with OAuth
 
-Status: built (#8), waiting for its review; not yet connected from claude.ai, Claude Code or ChatGPT
+Status: built and reviewed (#8); connected from claude.ai, not yet from ChatGPT or by Claude Code signing in itself
 
 The second auth mode for HTTP, `oidc`: each person signs in at an OIDC
 provider that the deployment already has, and their client sends the
@@ -658,8 +658,9 @@ What it builds:
   worker's life for one read, and who holds which secret, as diagrams.
 - **`docs/privacy.md`**: where the answers go and stay for each client,
   and what whoever runs the server can read.
-- **The README** keeps what the server is, the tools, the settings, the
-  principals file and the container, and points to the rest. Its
+- **The README** says what the server is and where to start, and points to
+  the rest; the tools, the settings, writes, the principals file and the
+  container have a page each. Its
   warning says what works now, what doesn't, and that it goes with 1.0.
 
 Found while reading the clients' docs: claude.ai doesn't need OAuth on a

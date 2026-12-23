@@ -167,7 +167,7 @@ export const VARIABLES: readonly Variable[] = [
     name: ENV.principalsFile,
     required: "principals file",
     secret: false,
-    what: 'Instead of the five above: the path of a principals file, which lists several people and where each one\'s secrets are (see "Several people"). Not with any of the five.',
+    what: "Instead of the five above: the path of a principals file, which lists several people and where each one's secrets are (see docs/principals.md). Not with any of the five.",
   },
   {
     name: ENV.principal,

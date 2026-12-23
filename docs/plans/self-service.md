@@ -246,7 +246,7 @@ and leaves the server as it was for whoever doesn't turn the page on.
    it (setting it up, each provider's client, backup and rotation, stopping
    someone, moving from the file), `privacy.md` (what the database holds and
    who can read it), `how-it-works.md` (both diagrams, who holds which secret),
-   `docs/auth/oidc.md`, the README's table, the folder READMEs and the layout
+   `docs/auth/oidc.md`, `docs/settings.md`, the folder READMEs and the layout
    in AGENTS.md.
 9. **Review** by a separate session, then the user's own enrollment.
 

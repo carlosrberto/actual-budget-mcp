@@ -12,7 +12,7 @@ own.
 | `ACTUAL_SYNC_ID` | one person | The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID. |
 | `ACTUAL_ENCRYPTION_PASSWORD` | no | Only for a budget with end-to-end encryption: its encryption password. Leave it out otherwise; set but empty is refused. A secret. |
 | `ACTUAL_WRITES` | no | `true` offers the tools that change your budget too; off by default (`false`). With a principals file, each person's entry says it instead. |
-| `ACTUAL_PRINCIPALS_FILE` | principals file | Instead of the five above: the path of a principals file, which lists several people and where each one's secrets are (see "Several people"). Not with any of the five. |
+| `ACTUAL_PRINCIPALS_FILE` | principals file | Instead of the five above: the path of a principals file, which lists several people and where each one's secrets are (see docs/principals.md). Not with any of the five. |
 | `ACTUAL_PRINCIPAL` | principals file | With ACTUAL_PRINCIPALS_FILE, over stdio: the id of the person this server is for. Not over HTTP, where the request says who is asking. |
 | `ACTUAL_START_TIMEOUT_SECONDS` | no | Over stdio: how many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
 | `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |

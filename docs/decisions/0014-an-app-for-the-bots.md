@@ -102,8 +102,7 @@ manifest and in `package.json`, at that commit.
 
 **The two can't run side by side.** They use the same branch names, and
 neither sees the other's pull requests, so each would push over the
-other. Removing Mend's app is part of the move
-([docs/releasing.md](../releasing.md#moving-from-mends-renovate)).
+other. Removing Mend's app is part of the move.
 
 Vulnerability alerts are off in this repository, and the app can't read
 them. To have Renovate act on them, turn them on and give the app

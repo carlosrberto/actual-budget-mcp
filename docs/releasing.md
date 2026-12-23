@@ -118,17 +118,3 @@ The `renovate` workflow runs every day, and on Mondays a few times, when
 the weekly groups are due. What it may update is in `renovate.json`; a
 person merges each PR. Its Dependency Dashboard is an issue: tick a box
 there, then wait for the next run or start the workflow by hand.
-
-### Moving from Mend's Renovate
-
-Once, when `renovate.yml` first reaches `main`:
-
-1. **Before the push,** uninstall Mend's Renovate app from the repository
-   (your account's Settings, Applications, Installed GitHub Apps). Two
-   Renovates use the same branches and push over each other, and ours
-   starts by itself at the next 01:17 UTC.
-2. Before the push too, put the app's key in the environment `bot`, and
-   delete the repository secret of the same name.
-3. Close Mend's Dependency Dashboard (#14). The app opens its own.
-4. After the push, start `renovate` by hand with the dry run `full`, and
-   then without one.

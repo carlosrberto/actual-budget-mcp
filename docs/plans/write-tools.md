@@ -184,7 +184,7 @@ The order of the work:
 4. Splits and transfers: the adapter, then `splits` and `create_transfer`.
 5. The link to a schedule (`src/actual/schedule-link.ts`).
 6. End to end against the seeded budgets, then mutations of each guard.
-7. The docs: the README's tools and limits, privacy.md, how-it-works.md.
+7. The docs: `tools.md`, `writes.md`, privacy.md, how-it-works.md.
 
 Done means:
 

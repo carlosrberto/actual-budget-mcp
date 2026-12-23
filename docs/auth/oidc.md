@@ -14,9 +14,10 @@ people already have accounts at a provider. If neither is so,
 
 > **What was tried:** the whole sign-in, with the MCP SDK's own client
 > against [Dex](https://dexidp.io) 2.46.1 and
-> [Keycloak](https://www.keycloak.org) 26.8.4, in this project's tests.
-> **Not tried yet:** claude.ai, Claude Code and ChatGPT signing in this
-> way; what is said of them comes from their docs, read on 2026-12-22.
+> [Keycloak](https://www.keycloak.org) 26.8.4, in this project's tests;
+> and claude.ai signing in at Dex. **Not tried yet:** ChatGPT, and Claude
+> Code signing in by itself; what is said of them comes from their docs,
+> read on 2026-12-22.
 
 ## What the provider has to do
 

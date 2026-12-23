@@ -7,7 +7,7 @@ serves.
 
 **Use it when** you are the only one, and your client runs on the machine
 the server runs on, as Claude Code does. For several people, for
-claude.ai or for a phone, use [`tokens`](tokens.md).
+claude.ai or for a phone, use [`tokens`](tokens.md) or [`oidc`](oidc.md).
 
 ## Set it up
 
@@ -92,7 +92,7 @@ sequenceDiagram
 - **Putting it behind a bridge or a tunnel to reach it from elsewhere.**
   The server has no idea who is on the other side: whoever reaches the
   bridge is you, and reads your budget. To reach it from elsewhere, use
-  [`tokens`](tokens.md).
+  [`tokens`](tokens.md) or [`oidc`](oidc.md).
 - **Sharing the configuration,** with a colleague or in a repository. It
   holds your key. In Claude Code, that is what `--scope project` does.
 - **Recording `node` instead of its full path.** Your client may start it
