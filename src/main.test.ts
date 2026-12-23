@@ -493,4 +493,28 @@ describe("createSweep", () => {
     ]);
     expect(JSON.stringify(logged)).not.toMatch(/main-test-|Invented/);
   });
+
+  it("logs each copy that stays, not only the first", () => {
+    const root = mkdtempSync(join(tmpdir(), "main-test-"));
+    const budgets = [999_999_98, 999_999_99].map((pid) => {
+      const budget = join(makeCopyDir(root, pid), "Invented-Budget");
+      mkdirSync(budget);
+      writeFileSync(join(budget, "db.sqlite"), "copy");
+      chmodSync(budget, 0o500);
+      return budget;
+    });
+    const logged: LogEntry[] = [];
+    try {
+      const sweep = createSweep(root, { write: (e) => logged.push(e) });
+      sweep();
+      sweep();
+    } finally {
+      for (const budget of budgets) chmodSync(budget, 0o700);
+      rmSync(root, { recursive: true });
+    }
+    expect(logged).toHaveLength(2);
+    expect(
+      logged.every((e) => e.event === "sweep" && e.outcome === "failed"),
+    ).toBe(true);
+  });
 });
