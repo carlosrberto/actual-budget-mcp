@@ -59,6 +59,8 @@ export function notToEnroll(
   { mayEnroll }: Visitor,
   { kind }: Standing,
 ): "in-the-file" | "person-disabled" | "not-allowed" | null {
+  // The file answers only person, none or several today: a source that can
+  // answer refused or unavailable needs this refusal's text looked at again.
   if (kind === "in-file") return "in-the-file";
   if (kind === "disabled") return "person-disabled";
   return mayEnroll ? null : "not-allowed";

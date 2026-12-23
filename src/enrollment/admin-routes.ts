@@ -56,6 +56,8 @@ export function adminRoutes(deps: AdminRoutesDeps): Map<string, Route> {
     return {
       id: person.id,
       label: person.label,
+      // The file answers only person, none or several today: a source that can
+      // answer refused or unavailable needs this state's text looked at again.
       state:
         refusalOf(person, deps.serverUrl) ??
         (inFile.kind === "none" ? "enrolled" : "in-the-file-too"),

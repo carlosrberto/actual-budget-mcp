@@ -81,8 +81,8 @@ function how(standing: Standing, mayEnroll: boolean, canMove: boolean): Html {
 the server's configuration, not on this page, so there's nothing to do here. To
 change them, ask the server admin.${
             canMove
-              ? html` To manage your access here instead, take yourself out of the server's
-configuration file, then enroll.`
+              ? html` To manage your access here instead, ask the server admin to take you
+out of the server's configuration, then enroll.`
               : null
           }</p>`
         : problem(

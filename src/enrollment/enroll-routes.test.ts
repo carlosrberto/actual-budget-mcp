@@ -278,7 +278,7 @@ describe("who it isn't for", () => {
     // Out of the file, this one couldn't enroll, and would have no access.
     expect(await seenBy(admin)).toContain(`${everyone}</p>`);
     expect(await seenBy(both)).toContain(
-      `${everyone} To manage your access here instead, take yourself out of the server's configuration file, then enroll.</p>`,
+      `${everyone} To manage your access here instead, ask the server admin to take you out of the server's configuration, then enroll.</p>`,
     );
   });
 
