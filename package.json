@@ -1,6 +1,6 @@
 {
   "name": "actual-budget-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "A multi-person MCP server for Actual Budget, read-only by default",
   "license": "MIT",
