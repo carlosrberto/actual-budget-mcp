@@ -27,9 +27,9 @@ enforces that.
 ## Save it in a file
 
 Only if the server reads it from one, with a
-[principals file](../README.md#several-people-a-principals-file). If you were
+[principals file](principals.md). If you were
 told to [enroll on a page](enrolling.md#enrolling), paste it there instead. For
-[the container](../README.md#running-it-as-a-container), use the commands
+[the container](container.md), use the commands
 there. These make a folder that only you can open, and ask for the key
 without showing it or leaving it in your shell's history (zsh or bash):
 
@@ -59,7 +59,7 @@ on a new device.
 
 - **Keep it like a password.** Actual has no read-only keys: the key can
   read and change the budget it was made for. This server only reads
-  with it unless [writes are on](../README.md#letting-it-change-a-budget)
+  with it unless [writes are on](writes.md)
   for you, but anyone holding the key could do more.
 - **Don't share one.** Two people with one key are one person to Actual.
 - **Changing the Actual server's password deletes keys.** On a server

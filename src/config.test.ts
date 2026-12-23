@@ -203,12 +203,12 @@ describe("VARIABLES", () => {
     });
   });
 
-  it("is the README's configuration table, row for row: name, required, what, and the secret mark", () => {
-    const readme = readFileSync(
-      new URL("../README.md", import.meta.url),
+  it("is the table in docs/settings.md, row for row: name, required, what, and the secret mark", () => {
+    const page = readFileSync(
+      new URL("../docs/settings.md", import.meta.url),
       "utf8",
     );
-    const rows = readme
+    const rows = page
       .split("\n")
       .filter((line) => /^\| `ACTUAL_[A-Z_]+` \|/.test(line));
     expect(rows).toEqual(

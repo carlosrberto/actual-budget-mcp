@@ -109,9 +109,9 @@ sign-in settings can't be edited.
   [ask before it uses a tool](https://claude.com/docs/connectors/getting-started.md):
   **Allow once**, or **Always allow** for that tool from then on. Every
   tool here only reads, unless
-  [writes are on](../../README.md#letting-it-change-a-budget) for you:
+  [writes are on](../writes.md) for you:
   then keep **Allow once** for the
-  [tools that change it](../../README.md#the-tools), above all
+  [tools that change it](../tools.md), above all
   `delete_transaction`.
 - The connector carries a **Custom** label: Anthropic hasn't reviewed it.
 - **If you also use Claude Code** with the same account, the connector

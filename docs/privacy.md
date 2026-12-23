@@ -55,7 +55,7 @@ provider.
 ## What a write changes
 
 Nothing, unless whoever runs the server
-[turned writes on](../README.md#letting-it-change-a-budget) for you: they
+[turned writes on](writes.md) for you: they
 are off for everyone by default. With them on, through this server:
 
 - **Your AI client can,** one at a time, add a transaction or a transfer

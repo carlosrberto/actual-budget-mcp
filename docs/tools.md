@@ -1,0 +1,40 @@
+# The tools
+
+These only read. Amounts are written in the budget's currency,
+with Actual's sign: money out is negative. Each answer says what it left
+out, and why.
+
+| tool | what it answers |
+| --- | --- |
+| `list_accounts` | Your accounts, their balances and the totals Actual shows. |
+| `get_budget_month` | A month as Actual's budget page shows it: what is left to budget, and each category's budgeted amount, activity and balance. |
+| `get_spending_summary` | What was spent in a period, by category, category group, payee or account. |
+| `search_transactions` | Transactions by date, account, category, payee, text, size or direction, or those with no category. |
+| `list_schedules` | Scheduled payments: when, how much, what is due or missed, and what the next days add up to. |
+| `get_category_trend` | One category month by month, with its monthly average. |
+| `get_net_worth` | Assets, debts and net worth at the end of each month. |
+| `list_categories` | Category groups and their categories. |
+| `list_budget_months` | The months the budget has, with each one's totals. |
+| `list_payees` | Payees, or those whose name contains some text. |
+
+With [writes on](writes.md), and only then:
+
+| tool | what it changes |
+| --- | --- |
+| `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. One payment can be divided among categories (a split). |
+| `create_transfer` | Moves money between two of your accounts: both sides, linked. |
+| `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
+| `update_transaction` | Changes the account, day, amount, payee or notes of one transaction. |
+| `delete_transaction` | Deletes one transaction. It can't be brought back. |
+
+A transfer between your accounts is not spending, except one with a
+category into an off-budget account. Money in with no category is not
+taken off spending either: the answer says how much there is.
+
+**"Today" and "this month" are the server's, not yours.** Run from
+Claude Code, the server uses your machine's time zone. In a container it
+is UTC unless you set `TZ` (see [Running it as a container](container.md)). If it
+isn't yours, then for some hours a day the server is a day ahead or
+behind: a payment due today can read as missed or still to come, and on
+a month's last evening or first morning a question without dates is
+answered for the wrong month. Over HTTP one time zone serves everyone.

@@ -61,7 +61,7 @@ From OpenAI's
   whether it does, which
   [ChatGPT respects](https://developers.openai.com/api/docs/guides/custom-mcp-server.md);
   none does unless
-  [writes are on](../../README.md#letting-it-change-a-budget) for you.
+  [writes are on](../writes.md) for you.
 - After an update of this server that changes its tools, ChatGPT may need
   to read them again: in a workspace, an admin does it with **Refresh**.
 

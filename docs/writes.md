@@ -1,0 +1,77 @@
+# Letting it change a budget
+
+Off by default, and per person. Turn it on for yourself with
+`ACTUAL_WRITES=true`, or for a person of a principals file with
+`"writes": true` in their entry, then restart the server. For someone who
+[enrolled themselves](enrolling.md), an admin does it on the page, with
+no restart. Your client may
+need to read the tools again. To turn it off, take the setting out and
+restart.
+
+- **For anyone else the tools aren't there,** and a call to one is
+  refused.
+- **Your AI client should ask you before each change.** The tools say
+  that they write; whether the client asks is its setting, so don't choose
+  "always allow" for them. A model can be misled, by a note in your budget
+  too.
+- **Each call changes one thing,** and answers only once Actual has it.
+  When it can't tell, it says `write-unconfirmed`: asking for the same
+  again never adds a second one.
+- **There is no undo.** An update's answer says what was there before, so
+  you can ask for that again. A deleted transaction can only be added again,
+  as a new one: Actual has no way to bring it back. The answer says all of
+  what it was.
+- **A payment that a schedule expects is linked to it,** as in Actual's
+  app, so that a schedule that posts by itself doesn't add it again. The
+  answer names the schedule.
+- **Your other rules in Actual change nothing** of what it adds: it saves
+  what was asked, and makes no new rule from it.
+
+`create_transaction` also refuses what looks like a mistake:
+
+- **A day more than ten years ago or one year ahead,** often a mistyped
+  year. Actual would add every month in between to your budget. A wrong
+  year within those limits isn't noticed.
+- **A likely duplicate:** the account already has a transaction with that
+  day, amount and payee. A split counts as one, by its whole amount. If it
+  really is another, say so, and the client can add it.
+- **A request key used for something else.** Your client gives each new
+  transaction a key, so that a call repeated after a lost answer finds the
+  first one. The same key with anything different is refused, also when
+  you changed the first one in Actual since.
+- **A split whose parts don't add up** to the amount, exactly.
+
+`create_transfer` does the same, and looks for a likely duplicate on both
+accounts, by day and amount: one side may have come with a bank import. To
+link two transactions that are there already, use Actual.
+
+`update_transaction` and `delete_transaction` change one row, and only if
+it is what the call says it is now: if anything of it changed since, they
+refuse (`changed-since`). They also refuse:
+
+- **a transfer,** whose two sides go together, and **a split,** whose parts
+  must add up. A part's payee and notes can be changed;
+- **a reconciled transaction or a starting balance,** except its notes (its
+  category has a tool of its own);
+- **anything in a closed account.**
+
+Do those in Actual. A payment whose day, amount or account you change keeps
+the schedule it is linked to, or none.
+
+A schedule that posts by itself can still add a payment twice:
+
+- **when it is paid before its day:** Actual looks for a payment only from
+  that day on;
+- **when one of your rules may make a payee, splits the payment, or
+  fails:** the schedule may not be found. The answer says so
+  (`scheduleNotChecked`), and you can link it in Actual.
+
+Try it first on a budget you can afford to get wrong. Why it is built
+this way: decisions
+[0019](decisions/0019-writes-are-off-and-one-at-a-time.md) (writes),
+[0028](decisions/0028-update-and-delete-one-plain-transaction.md)
+(updates and deletes),
+[0029](decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md)
+(splits and transfers) and
+[0030](decisions/0030-a-new-transaction-is-linked-to-its-schedule.md)
+(schedules).

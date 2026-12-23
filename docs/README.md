@@ -5,6 +5,12 @@ that page, then your client's.
 
 | page | what it answers |
 | --- | --- |
+| [tools.md](tools.md) | What you can ask, and what each tool answers or changes. |
+| [install.md](install.md) | Building the server from its source, and updating it. |
+| [container.md](container.md) | Running the published image, with or without compose. |
+| [settings.md](settings.md) | Every environment variable the server reads. |
+| [principals.md](principals.md) | The file that lists several people, and how the server runs for each. |
+| [writes.md](writes.md) | Letting a person change their budget, and what is refused even then. |
 | [auth/](auth/README.md) | How does the server know who is asking, and which mode is for me? |
 | [auth/stdio.md](auth/stdio.md) | One person, on their own machine. |
 | [auth/tokens.md](auth/tokens.md) | Several people on one server, each with a token. |
@@ -16,9 +22,6 @@ that page, then your client's.
 | [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, which needs people to sign in. |
 | [privacy.md](privacy.md) | Where your answers go, who can read your budget, and what a write changes. |
 | [how-it-works.md](how-it-works.md) | What a question goes through, and who holds which secret. |
-
-The tools, the settings, the principals file and the container are in
-the [README](../README.md).
 
 For whoever works on the server: [decisions/](decisions/README.md) (what
 was chosen, and why), [plans/](plans/README.md) (what isn't built yet),

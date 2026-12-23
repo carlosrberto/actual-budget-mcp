@@ -11,7 +11,7 @@ claude.ai or for a phone, use [`tokens`](tokens.md).
 
 ## Set it up
 
-1. [Build the server](../../README.md#building-it-from-the-source), on
+1. [Build the server](../install.md), on
    the machine your client runs on.
 2. [Make an Actual API key, and find the Sync ID](../actual-key.md).
 3. Have your client start it. For Claude Code, that is one command:
@@ -26,13 +26,13 @@ the program and its settings are:
 | argument | the full path of `dist/index.js` |
 | environment | `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD` |
 
-[The settings](../../README.md#settings) lists them all.
+[The settings](../settings.md) lists them all.
 
 ### Keeping the key out of the client's configuration
 
 With those variables, your key is in your client's configuration, in
 plain text. To keep it in a file only you can read, use a
-[principals file](../../README.md#several-people-a-principals-file) with
+[principals file](../principals.md) with
 one person in it, and
 [save the key in a file](../actual-key.md#save-it-in-a-file) with the
 commands there, which don't show it or leave it in your shell's history.

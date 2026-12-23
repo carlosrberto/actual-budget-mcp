@@ -7,7 +7,7 @@ say who may, and never see their key on its way.
 
 Without it, whoever runs the server collects each person's key and writes
 their entry in the
-[principals file](../README.md#several-people-a-principals-file). The two work
+[principals file](principals.md). The two work
 side by side.
 
 - [If you were told to enroll](#enrolling)
@@ -117,7 +117,7 @@ export ACTUAL_ENROLL_ADMINS=admins
 
 The database is made at the first start. Its folder must exist, on a disk of
 this machine rather than a network share, and writable by the server alone.
-All the variables are in the [README](../README.md#settings).
+All the variables are in [Settings](settings.md).
 
 - **Everyone who enrolls uses one Actual server,** the one you name. If its
   address changes, they are refused until they paste a key again: a key is
@@ -155,7 +155,7 @@ for `/enroll/callback`: the server sees only the proxy's.
 
 ### In the container
 
-With the [compose file](../README.md#running-it-as-a-container), and
+With the [compose file](container.md), and
 `config/` and `data/` as there:
 
 ```sh
@@ -230,7 +230,7 @@ by id, and changed there.
 | --- | --- |
 | Disable | stops the person at once, their AI client included. They can't enroll again until enabled, though they can remove their key |
 | Enable | lets them back in, with the key they had. If they removed it, they enroll again |
-| Allow changes, Stop changes | turns [writes](../README.md#letting-it-change-a-budget) on or off for them |
+| Allow changes, Stop changes | turns [writes](writes.md) on or off for them |
 | Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
 
 A question being answered is cut short. A change being made may be saved or

@@ -21,7 +21,8 @@
 // file is then optional.
 //
 // `VARIABLES` is the one list of what is read, each auth mode's own
-// included; the README's table follows it, and a test checks that it does.
+// included; the table in docs/settings.md follows it, and a test
+// checks that it does.
 //
 // A missing, empty or malformed variable refuses to start (fail
 // closed). A refusal names the variable and says what to do, never its
@@ -62,7 +63,7 @@ export { ConfigError, ENV } from "./variables.js";
 
 export interface Variable {
   readonly name: string;
-  /** "yes", "no", or the form it belongs to, as the README's table says. */
+  /** "yes", "no", or the form it belongs to, as docs/settings.md says. */
   readonly required:
     | "yes"
     | "no"

@@ -1,4 +1,4 @@
-// The built image, run as the README says to, against the seeded Actual:
+// The built image, run as docs/container.md says to, against the seeded Actual:
 // what only the image can get wrong. What the server answers, refuses
 // and cleans up is tested in test/e2e/ without a container.
 

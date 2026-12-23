@@ -18,7 +18,7 @@ to read a configuration from stdin.
 
 ## Over stdio, for yourself
 
-First [build the server](../../README.md#building-it-from-the-source) and
+First [build the server](../install.md) and
 get [your API key and the Sync ID](../actual-key.md). When to choose this
 is in [`stdio`](../auth/stdio.md).
 
@@ -68,7 +68,7 @@ Now [check that it works](#check-that-it-works).
 To keep the key out of Claude Code's configuration,
 [save it in a file](../actual-key.md#save-it-in-a-file), and name that
 file in a
-[principals file](../../README.md#several-people-a-principals-file) with
+[principals file](../principals.md) with
 you in it. This command then holds no secret; put your own path and id in
 it, and run it in the `actual-budget-mcp` folder. If the server is there
 already, [remove it](#changing-or-removing-it) first.
@@ -167,14 +167,14 @@ Then start Claude Code and ask, for example:
 
 Claude Code asks before it runs a tool
 (`mcp__actual-budget-mcp__list_accounts`) the first time. If
-[writes are on](../../README.md#letting-it-change-a-budget) for you, don't
+[writes are on](../writes.md) for you, don't
 let it stop asking for the tools that change your budget. The balances
 should be the ones Actual shows next to each account, and the totals its
 **All accounts**, **On budget** and **Off budget** figures. Closed
 accounts are left out unless you ask for them. Each question downloads
 the budget again, so answers include every change synced to Actual.
 
-[The tools](../../README.md#the-tools) says what else you can ask, and
+[The tools](../tools.md) says what else you can ask, and
 [Privacy](../privacy.md) where the answers go.
 
 ## Changing or removing it

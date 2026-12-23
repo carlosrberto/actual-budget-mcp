@@ -167,7 +167,7 @@ src/
                   and `health`, the image's health check
   log/            the log: JSON lines on stderr, typed fields only
   config.ts       configuration from the environment, read once; the
-                  one list of variables, which the README's table follows
+                  one list of variables, which docs/settings.md follows
   startup-check.ts  opens the budget once before serving; hints per error
   http-access.ts  an HTTP request's person, then the handler over their budget
   main.ts         wires the server; the only place that picks implementations;
@@ -179,6 +179,12 @@ test/image/       the smoke test of the built container image
 scripts/          what a workflow runs that is worth testing
 Dockerfile        the image: HTTP, not root (decision 0013)
 docs/README.md    the index of the pages below, for whoever uses the server
+docs/tools.md, docs/writes.md
+                  what the tools answer; turning on those that change a budget
+docs/install.md, docs/container.md
+                  running it from the source, or from the image
+docs/settings.md, docs/principals.md
+                  every variable; the file that lists several people
 docs/auth/        a page per auth mode, and how to choose one
 docs/enrolling.md the page where people enroll: using it, setting it up,
                   stopping someone, backups, changing the sealing key

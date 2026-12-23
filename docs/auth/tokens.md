@@ -13,8 +13,8 @@ Claude on a Team or Enterprise plan, need people to sign in:
 
 ## Set it up
 
-You need [the server built](../../README.md#building-it-from-the-source),
-or [its container](../../README.md#running-it-as-a-container), which has
+You need [the server built](../install.md),
+or [its container](../container.md), which has
 its own commands for steps 1 to 4.
 
 Run these as the user the server will run as, in the folder where you
@@ -28,7 +28,7 @@ the commands there make the folder for the server's files too.
 Then write `principals.json` in that folder: who they are, which budget,
 and where their key's file is, such as
 `"apiKeyFile": "secrets/user-a-actual-key"`. Its fields are in
-[Several people: a principals file](../../README.md#several-people-a-principals-file).
+[Several people: a principals file](../principals.md).
 
 **2. Name the files.** The server and the `token` command read the same
 variables:
@@ -80,7 +80,7 @@ isn't in the principals file.
 - **`listen-failed` in its log** means that something else has the port,
   often the server you meant to stop.
 - It stops with the terminal. To keep it running, use a service manager,
-  or [the container](../../README.md#running-it-as-a-container).
+  or [the container](../container.md).
 
 **5. Let people reach it.** Put a reverse proxy with TLS in front: the
 server speaks plain HTTP, and a token sent over it can be read on the

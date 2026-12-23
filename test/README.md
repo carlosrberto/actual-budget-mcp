@@ -126,7 +126,8 @@ docker build -t actual-budget-mcp:dev .
 IMAGE=actual-budget-mcp:dev pnpm test:image
 ```
 
-It tests what only the image can get wrong, run as the README says to:
+It tests what only the image can get wrong, run as
+[docs/container.md](../docs/container.md) says to:
 its user, what is in it, its health check, the mounted files, the
 `token` command inside it, the page where people enroll (served, not signed
 in to), a stop during a read. The container reaches

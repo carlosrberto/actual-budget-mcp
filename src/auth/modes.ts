@@ -1,6 +1,6 @@
 // The auth modes for HTTP: the one place where they are listed. A new
 // mode is a module like `tokens-mode.ts` and an entry here; the settings,
-// their table in the README and what is refused with which follow.
+// their table in docs/settings.md and what is refused with which follow.
 
 import type { AuthDeps, AuthMode } from "./mode.js";
 import { OIDC_MODE } from "./oidc-mode.js";

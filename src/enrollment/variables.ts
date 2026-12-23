@@ -1,5 +1,5 @@
 // The page's own environment variables: their names, and what each is, as
-// the README's table says it.
+// docs/settings.md says it.
 
 import type { ModeVariable } from "../auth/mode.js";
 import { ENV } from "../variables.js";

@@ -15,9 +15,9 @@ matching no one, or more than one, is refused.
   name, its own variables, how it is configured and how it is made.
 - `modes.ts`: the list of them, the one place that names them all. A new
   mode is a module like `tokens-mode.ts` and an entry there: the settings,
-  the README's table and what is refused with which mode follow from it.
-  `main.ts` changes only if the mode needs more of the outside world than
-  `AuthDeps` has (a file to read, a fetch, a clock).
+  the table in docs/settings.md and what is refused with which mode follow
+  from it. `main.ts` changes only if the mode needs more of the outside
+  world than `AuthDeps` has (a file to read, a fetch, a clock).
 - `tokens-mode.ts`, `oidc-mode.ts`: the two there are, each with its
   variables.
 - `tokens-config.ts`: what the `tokens` mode is configured with, and

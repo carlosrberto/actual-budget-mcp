@@ -1,6 +1,6 @@
-// Runs the built image with the Docker CLI, as the README says to:
+// Runs the built image with the Docker CLI, as docs/container.md says to:
 // User A's and user B's configuration in a folder, tokens made by the image's
-// own `token` command, and the hardening the README recommends.
+// own `token` command, and the hardening that page recommends.
 //
 // The image under test is named by IMAGE. The container reaches Actual
 // by its address on Docker's default bridge network, which both are on:

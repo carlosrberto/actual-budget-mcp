@@ -1,5 +1,5 @@
 # The server as a container, over HTTP (docs/decisions/0013). How to run
-# it: README.md, "Running it as a container".
+# it: docs/container.md.
 #
 # The base image is pinned by version and digest, twice: Renovate moves
 # both in one pull request, and src/node-version.test.ts checks that they

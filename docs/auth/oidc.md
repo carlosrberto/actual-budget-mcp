@@ -40,8 +40,8 @@ Any OpenID Connect provider will do if it:
 
 ## Set it up
 
-You need [the server built](../../README.md#building-it-from-the-source),
-or [its container](../../README.md#running-it-as-a-container).
+You need [the server built](../install.md),
+or [its container](../container.md).
 
 **1. Choose the server's address,** the one people will give their
 client, such as `https://mcp.example.com/mcp`. It has to be exactly that
@@ -107,7 +107,7 @@ takes user A's name reads user A's budget.
 
 **4. List the people,** or [let them enroll themselves](../enrolling.md) on a
 page of the server's. To list them, put each in the
-[principals file](../../README.md#several-people-a-principals-file), as for
+[principals file](../principals.md), as for
 any mode, with that claim's value as `oidcIdentity`:
 
 ```json
