@@ -69,6 +69,29 @@ describe("the list", () => {
     expect([...sent].map(([, id]) => id)).toEqual([ID_A, ID_A, ID_A]);
   });
 
+  it("is a table that says what each cell is, also without its head", async () => {
+    const { list } = await administered();
+    const body = await list();
+    const [, head = ""] = /<thead>(.*?)<\/thead>/s.exec(body) ?? [];
+    const heads = [...head.matchAll(/<th scope="col">([^<]*)<\/th>/g)];
+    expect(heads.map(([, text]) => text)).toEqual([
+      "Person",
+      "State",
+      "May change their budget",
+      "Enrolled",
+      "Last changed",
+      "Actions",
+    ]);
+    const [, row = ""] = /<tbody>(.*?)<\/tbody>/s.exec(body) ?? [];
+    expect(row).toMatch(/<th scope="row">User A</);
+    // The person and the buttons say what they are by themselves.
+    const labels = [...row.matchAll(/<td[^>]* data-label="([^"]*)"/g)];
+    expect(labels.map(([, text]) => text)).toEqual(
+      heads.slice(1, -1).map(([, text]) => text),
+    );
+    expect(row.match(/<td/g)).toHaveLength(heads.length - 1);
+  });
+
   it("shows a name as text", async () => {
     const { list } = await administered(`<script>"&`);
     const body = await list();
