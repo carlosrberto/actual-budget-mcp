@@ -108,6 +108,25 @@ describe("removeCopyDir", () => {
     expect(readdirSync(root)).toEqual([]);
   });
 
+  it("puts the marker back when only the directory can't be removed", () => {
+    const dir = makeCopyDir(root, DEAD);
+    const codes: string[] = [];
+    const onLeft = (code: string) => codes.push(code);
+    // The marker can go, as `dir` is writable; `dir` can't, as `root` isn't.
+    chmodSync(root, 0o500);
+    try {
+      expect(removeCopyDir(dir)).toBe("EACCES");
+      expect(readdirSync(dir)).toEqual([OWNER_MARKER]);
+      expect(sweepStaleCopies(root, { runs: gone, onLeft })).toBe(0);
+      expect(readdirSync(dir)).toEqual([OWNER_MARKER]);
+    } finally {
+      chmodSync(root, 0o700);
+    }
+    expect(codes).toEqual(["EACCES"]);
+    expect(sweepStaleCopies(root, { runs: gone })).toBe(1);
+    expect(readdirSync(root)).toEqual([]);
+  });
+
   it("has nothing to do for one that is gone", () => {
     expect(removeCopyDir(join(root, "missing"))).toBeNull();
   });
