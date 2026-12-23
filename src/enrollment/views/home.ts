@@ -40,11 +40,15 @@ export function homePage(layout: Layout, home: Home): Html {
   );
 }
 
-/** None for whoever the steps aren't for: the file's people, or the refused. */
+/**
+ * None for whoever the steps aren't for: the file's people, or the refused.
+ * Someone enrolled stays connected while they pick a budget for another key:
+ * the one they have serves them until then.
+ */
 function stepOf({ standing, mayEnroll, budgets }: Home): Step | null {
-  if (mayEnroll && budgets !== null) return "budget";
   if (standing.kind === "enrolled") return "connected";
-  return mayEnroll ? "key" : null;
+  if (!mayEnroll) return null;
+  return budgets === null ? "key" : "budget";
 }
 
 const isServed = (standing: Standing) =>

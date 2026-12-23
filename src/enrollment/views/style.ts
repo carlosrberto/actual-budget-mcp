@@ -3,12 +3,14 @@
 //
 // Colors: a dark band behind the top of a card, and one accent for what can
 // be pressed. Text has a contrast of 4.5:1 with what is behind it, and the
-// edge of a field or a mark 3:1, in both schemes.
+// edge of a field or a mark 3:1, in both schemes. Each is a light-dark(),
+// even one that is the same in both: a browser without it drops them all,
+// and shows its own colors, never ours on its own.
 
 export const STYLE = `:root {
   color-scheme: light dark;
   --band: light-dark(#1b3048, #16283c);
-  --on-band: #f2f6fa;
+  --on-band: light-dark(#f2f6fa, #f2f6fa);
   --ground: light-dark(#e9eef3, #0e161f);
   --card: light-dark(#fff, #1a2632);
   --soft: light-dark(#f1f5f8, #223140);
@@ -89,6 +91,7 @@ header :focus-visible { outline-color: var(--on-band); }
 .steps li { position: relative; counter-increment: step; }
 .steps li::before {
   content: counter(step);
+  content: counter(step) / "";
   position: relative;
   z-index: 1;
   display: grid;
@@ -111,8 +114,19 @@ header :focus-visible { outline-color: var(--on-band); }
 }
 .steps [aria-current] { color: var(--text); font-weight: 650; }
 .steps [aria-current]::before { border-color: var(--accent); color: var(--accent); }
-.steps .done::before { content: "✓"; color: var(--card); background: var(--good); border-color: var(--good); }
+.steps .done::before { content: "✓"; content: "✓" / ""; color: var(--card); background: var(--good); border-color: var(--good); }
 .steps .done + li::after { border-color: var(--good); }
+
+/* Read aloud, and not seen. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* How someone stands, or why they were refused. */
 .note {

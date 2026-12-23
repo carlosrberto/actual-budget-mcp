@@ -465,6 +465,14 @@ describe("the steps", () => {
     expect(await at()).toBe("Connected");
   });
 
+  it("stay at the last for someone connected who pastes another key", async () => {
+    const { visitor } = await enrolled();
+    await paste(visitor, "key-both");
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("Pick your budget");
+    expect(now(body)).toBe("Connected");
+  });
+
   it("aren't there for someone who can't enroll", async () => {
     const { visitor, people, file } = await enrolled();
     const at = async () => now((await visitor.get("/enroll")).body);
