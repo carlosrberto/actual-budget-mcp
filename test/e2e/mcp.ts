@@ -248,15 +248,24 @@ export function logLines(stderr: string): Record<string, unknown>[] {
 const LOGGED_ID =
   /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|sha256:[0-9a-f]{64}/g;
 
+/** A time as the log has it: `toISOString`'s. */
+const LOGGED_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+
 /**
  * A log's lines as one text to search for an amount or a name, without
  * what has digits of its own that could spell one by chance: the time, how
- * long a call took, and ids. Everything else a line has is there.
+ * long a call took, and ids. Everything else a line has is there, and so are
+ * a `time` that isn't one and a `durationMs` that isn't a number.
  */
 export function loggedText(stderr: string): string {
   return logLines(stderr)
-    .map(({ time: _time, durationMs: _durationMs, ...said }) =>
-      JSON.stringify(said).replace(LOGGED_ID, "(id)"),
+    .map((line) =>
+      JSON.stringify(line, (key, value) =>
+        (key === "time" && LOGGED_TIME.test(value)) ||
+        (key === "durationMs" && typeof value === "number")
+          ? undefined
+          : value,
+      ).replace(LOGGED_ID, "(id)"),
     )
     .join("\n");
 }
