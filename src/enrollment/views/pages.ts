@@ -4,6 +4,7 @@ import type { Html } from "../html.js";
 import { html } from "../html.js";
 import type { Refusal } from "../refusals.js";
 import { type Layout, page } from "./layout.js";
+import { steps } from "./steps.js";
 
 export const TITLE = "Connect your budget";
 
@@ -11,6 +12,7 @@ export function signedOutPage(layout: Layout): Html {
   return page(
     layout,
     TITLE,
+    steps("sign-in"),
     html`<p>Here you give this server access to your Actual budget, so that your
 AI client can answer from it. You sign in, paste an API key you make in
 Actual, and pick the budget.</p>

@@ -4,6 +4,9 @@
 import { type Content, type Html, html } from "../html.js";
 import type { Links } from "../links.js";
 
+/** What this server calls itself, on every page. */
+const SERVER = "actual-budget-mcp";
+
 export interface Layout {
   readonly links: Links;
   /** Who is signed in, when someone is. */
@@ -27,7 +30,10 @@ export function page(layout: Layout, title: string, ...body: Content[]): Html {
 <link rel="stylesheet" href="${links.style}">
 </head>
 <body>
+<header>
+<p class="server">${SERVER}</p>
 ${signedIn === undefined ? null : bar(links, signedIn)}
+</header>
 <main>
 <h1>${title}</h1>
 ${body}
@@ -38,13 +44,11 @@ ${body}
 }
 
 function bar(links: Links, { label, formToken, isAdmin }: SignedIn): Html {
-  return html`<header>
-<span>Signed in${label === "" ? null : html` as <strong>${label}</strong>`}</span>
+  return html`<span>Signed in${label === "" ? null : html` as <strong>${label}</strong>`}</span>
 <nav><a href="${links.home}">Your access</a>${
-    isAdmin ? html` · <a href="${links.admin}">People</a>` : null
+    isAdmin ? html` <a href="${links.admin}">People</a>` : null
   }</nav>
-${form(links.signOut, formToken, html`<button class="quiet">Sign out</button>`)}
-</header>`;
+${form(links.signOut, formToken, html`<button class="quiet">Sign out</button>`)}`;
 }
 
 /** Every form of the page: a POST, with the session's token. */

@@ -7,6 +7,7 @@ import type { Links } from "../links.js";
 import type { Standing } from "../standing.js";
 import { form, type Layout, page } from "./layout.js";
 import { TITLE } from "./pages.js";
+import { type Step, steps } from "./steps.js";
 
 export interface Home {
   readonly standing: Standing;
@@ -23,15 +24,24 @@ export interface Home {
 export function homePage(layout: Layout, home: Home): Html {
   const { links } = layout;
   const { standing, mayEnroll, budgets, formToken } = home;
+  const step = stepOf(home);
   return page(
     layout,
     TITLE,
+    step === null ? null : steps(step),
     how(standing, mayEnroll, layout.signedIn?.isAdmin === true),
     mayEnroll && budgets !== null ? pick(links, formToken, budgets) : null,
     isServed(standing) ? connect(home) : null,
     mayEnroll ? keyForm(links, formToken, standing, budgets !== null) : null,
     standing.row === null ? null : leave(links, formToken, standing),
   );
+}
+
+/** None for whoever the steps aren't for: the file's people, or the refused. */
+function stepOf({ standing, mayEnroll, budgets }: Home): Step | null {
+  if (mayEnroll && budgets !== null) return "budget";
+  if (standing.kind === "enrolled") return "connected";
+  return mayEnroll ? "key" : null;
 }
 
 const isServed = ({ kind, row }: Standing) =>
@@ -43,7 +53,7 @@ function how(standing: Standing, mayEnroll: boolean, isAdmin: boolean): Html {
   switch (standing.kind) {
     case "in-file":
       return standing.row === null
-        ? html`<p class="note">You're already connected. Your key and budget are set in
+        ? html`<p class="note good">You're already connected. Your key and budget are set in
 the server's configuration, not on this page, so there's nothing to do here. To
 change them, ask the server admin.${
             isAdmin
@@ -70,7 +80,7 @@ configuration file, then enroll.`
       );
     case "enrolled": {
       const { stored, writes, createdAt } = standing.row;
-      return html`<p class="note">You are connected${
+      return html`<p class="note good">You are connected${
         mayEnroll
           ? null
           : ", though you couldn't enroll again with the account you signed in with"
@@ -116,7 +126,7 @@ ${form(
   token,
   html`<label for="api_key">API key</label>
 <input id="api_key" name="api_key" type="password" required autocomplete="new-password" spellcheck="false" placeholder="actual_…">
-<button>Check the key</button>`,
+<button${waiting || again ? html` class="quiet"` : null}>Check the key</button>`,
 )}`;
 }
 
@@ -155,7 +165,7 @@ password are then kept encrypted, and used for nobody but you.</p>`;
 function connect({ address, details }: Home): Html {
   return html`<h2>Connect your AI client</h2>
 <p>Add this server to it as a remote MCP server, then sign in as you did here.</p>
-<dl>
+<dl class="copy">
 <dt>Address</dt><dd><code>${address}</code></dd>
 ${details.map(
   ({ label, value, secret }) => html`<dt>${label}</dt><dd>${

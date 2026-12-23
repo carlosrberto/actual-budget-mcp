@@ -410,6 +410,32 @@ describe("someone enrolled", () => {
   });
 });
 
+describe("the steps", () => {
+  const now = (body: string) =>
+    /<li[^>]* aria-current="step">([^<]*)</.exec(body)?.[1] ?? null;
+
+  it("follow someone who enrolls", async () => {
+    const { visitor, browser } = await visiting();
+    const at = async () => now((await visitor.get("/enroll")).body);
+    expect(now((await browser().get("/enroll")).body)).toBe("Sign in");
+    expect(await at()).toBe("API key");
+    await paste(visitor, "key-home");
+    expect(await at()).toBe("Budget");
+    await pick(visitor, HOME.syncId);
+    expect(await at()).toBe("Connected");
+  });
+
+  it("aren't there for someone who can't enroll", async () => {
+    const { visitor, people, file } = await enrolled();
+    const at = async () => now((await visitor.get("/enroll")).body);
+    people.disable(ID_A);
+    expect(await at()).toBeNull();
+    people.remove(ID_A);
+    file.answers.set("subject-a", found(fakePerson("user-a")));
+    expect(await at()).toBeNull();
+  });
+});
+
 describe("the connection details", () => {
   const details = [
     { label: "Client ID", value: "an-id", secret: false },

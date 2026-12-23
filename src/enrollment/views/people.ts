@@ -35,6 +35,12 @@ const STATES: Readonly<Record<Listed["state"], string>> = {
     "Refused: they are in the principals file too; remove them from one of the two",
 };
 
+// A column's name, and the same beside its value where the table has no room.
+const STATE = "State";
+const WRITES = "May change their budget";
+const ENROLLED = "Enrolled";
+const CHANGED = "Last changed";
+
 export function peoplePage(
   layout: Layout,
   { formToken, people, fileIds }: PeopleView,
@@ -49,7 +55,18 @@ enroll, they may come back. The name is what the provider calls them; the id
 is the one in this server's log.</p>`,
     people.length === 0
       ? html`<p class="note">Nobody has enrolled yet.</p>`
-      : people.map((person) => entry(links, formToken, person)),
+      : html`<div class="people"><table>
+<thead><tr>
+<th scope="col">Person</th>
+<th scope="col">${STATE}</th>
+<th scope="col">${WRITES}</th>
+<th scope="col">${ENROLLED}</th>
+<th scope="col">${CHANGED}</th>
+<th scope="col">Actions</th>
+</tr></thead>
+<tbody>
+${people.map((person) => entry(links, formToken, person))}</tbody>
+</table></div>`,
     fileIds.length === 0
       ? null
       : html`<h2>In the principals file</h2>
@@ -71,16 +88,13 @@ function entry(links: Links, token: string, person: Listed): Html {
       html`<input type="hidden" name="id" value="${id}">
 <button class="${kind}">${text}</button>`,
     );
-  return html`<section class="person">
-<h2>${label === "" ? "(no name)" : label}</h2>
-<p><code>${id}</code></p>
-<dl>
-<dt>State</dt><dd>${STATES[state]}${hasKey ? null : ", and they removed their key"}</dd>
-<dt>May change their budget</dt><dd>${writes ? "Yes" : "No"}</dd>
-<dt>Enrolled</dt><dd>${when(person.createdAt)}</dd>
-<dt>Last changed</dt><dd>${when(person.changedAt)}</dd>
-</dl>
-<div class="actions">
+  return html`<tr>
+<th scope="row">${label === "" ? "(no name)" : label}<br><code>${id}</code></th>
+<td data-label="${STATE}">${STATES[state]}${hasKey ? null : ", and they removed their key"}</td>
+<td data-label="${WRITES}">${writes ? "Yes" : "No"}</td>
+<td class="when" data-label="${ENROLLED}">${when(person.createdAt)}</td>
+<td class="when" data-label="${CHANGED}">${when(person.changedAt)}</td>
+<td><div class="actions">
 ${
   state === "person-disabled"
     ? button(links.enable, "Enable")
@@ -96,7 +110,7 @@ ${
 </div>
 <details><summary>Remove</summary>
 ${button(links.adminRemove, "Remove this person", "danger")}
-</details>
-</section>
+</details></td>
+</tr>
 `;
 }
