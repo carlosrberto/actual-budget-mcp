@@ -62,17 +62,17 @@ configuration file, then enroll.`
               : null
           }</p>`
         : problem(
-            "You have access twice, so this server refuses you: whoever runs it set it up themselves, and you enrolled here too. Remove your key below, or ask them to take you off their list.",
+            "You have access twice, so this server refuses you: the server admin gave it to you in the server's configuration, and you enrolled here too. Remove your key below, or ask the server admin to take you out of the configuration.",
           );
     case "not-enrolled":
       return mayEnroll
         ? html`<p>You aren't connected yet. It takes a key from Actual, and a budget.</p>`
         : problem(
-            "You can't enroll here with the account you signed in with. Ask whoever runs this server, or sign out and sign in as someone else.",
+            "You can't enroll here with the account you signed in with. Ask the server admin to let you in, or sign out and sign in as someone else.",
           );
     case "disabled":
       return problem(
-        "An admin of this server stopped your access, and can start it again. Ask whoever runs this server.",
+        "An admin of this server stopped your access. Ask the server admin to start it again.",
       );
     case "server-changed":
       return problem(

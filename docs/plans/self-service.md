@@ -137,8 +137,8 @@ A page that isn't for someone is a 403 that says so; without a session, 303 to
 `/enroll`; another method, 405. After a change that worked, 303 to the page it
 came from, so that a reload repeats nothing. With the page off, all are 404.
 
-What the page says to someone it refuses is what they can do: ask whoever runs
-the server, sign in as someone else, make another key.
+What the page says to someone it refuses is what they can do: ask the server
+admin, sign in as someone else, make another key.
 
 ## The settings
 

@@ -46,7 +46,7 @@ export interface Refusal {
 }
 
 const AGAIN = "Go back to the start of this page and try again.";
-const ASK = "Ask whoever runs this server.";
+const ASK = "Ask the server admin for help.";
 
 const FORGED: Refusal = {
   status: 403,
@@ -131,7 +131,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "not-allowed": {
     status: 403,
     title: "You can't enroll here",
-    text: `This server doesn't let you in with the account you signed in with. ${ASK} Or sign out, and sign in as someone else.`,
+    text: "This server doesn't let you in with the account you signed in with. Ask the server admin to let you in, or sign out and sign in as someone else.",
   },
   "in-the-file": {
     status: 403,
@@ -141,12 +141,12 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "person-disabled": {
     status: 403,
     title: "Your access was stopped",
-    text: `An admin of this server stopped it, and can start it again. ${ASK}`,
+    text: "An admin of this server stopped it. Ask the server admin to start it again.",
   },
   "row-broken": {
     status: 409,
     title: "This can't be changed here",
-    text: `What this server has about you was damaged. An admin must remove you first; then you can enroll again. ${ASK}`,
+    text: "What this server has about you was damaged. Ask the server admin to remove you; then you can enroll again.",
   },
 
   "admins-only": {

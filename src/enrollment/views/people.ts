@@ -70,7 +70,7 @@ ${people.map((person) => entry(links, formToken, person))}</tbody>
     fileIds.length === 0
       ? null
       : html`<h2>In the principals file</h2>
-<p>Whoever runs the server changes these there.</p>
+<p>The server admin changes these in that file, not on this page.</p>
 <ul>
 ${fileIds.map((id) => html`<li><code>${id}</code></li>\n`)}</ul>`,
   );

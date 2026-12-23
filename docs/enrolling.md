@@ -21,7 +21,7 @@ You need the address you were given, ending in `/enroll`, and an account at
 the provider it signs you in at.
 
 1. **Open it and sign in.** If it says you can't enroll with that account,
-   ask whoever runs the server, or sign out and use another.
+   ask the server admin to let you in, or sign out and use another.
 2. **Make an API key** in Actual, signed in as yourself, for the one budget
    you want your AI client to read
    ([how](actual-key.md#make-an-api-key-as-yourself)). Paste it.
