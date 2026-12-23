@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.4.0...v0.4.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **enrollment:** name the write switch on the People page ([19b6b4b](https://github.com/carlosrberto/actual-budget-mcp/commit/19b6b4b330ace23bd1d4c623dcc595effce19b0a))
+* **enrollment:** say the page's messages in plain English ([9e276a0](https://github.com/carlosrberto/actual-budget-mcp/commit/9e276a09fa9b749078f1fde765d956b493060b4b))
+
 ## [0.4.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 
