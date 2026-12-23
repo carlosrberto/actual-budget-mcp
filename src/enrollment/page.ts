@@ -91,6 +91,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
                 standing,
                 formToken,
                 mayEnroll: notToEnroll(visitor, standing) === null,
+                isAllowed: visitor.mayEnroll,
                 budgets: sessions.budgetsOf(session),
                 address: publicUrl,
                 details: deps.details,

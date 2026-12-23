@@ -2,18 +2,26 @@
 // what the page has for them. Asked anew at each request, as an admin may
 // have changed it since.
 
-import type { PeopleList } from "../principals/directory.js";
+import type { Found, PeopleList } from "../principals/directory.js";
 import { refusalOf } from "./list.js";
 import type { EnrolledPerson, People } from "./people.js";
 import type { Visitor } from "./rule.js";
 
+/** What the principals file says of someone it doesn't call "nobody". */
+export type InFile = Exclude<Found["kind"], "none">;
+
 export type Standing =
   /**
-   * Whoever runs the server gave them access in the principals file.
-   * `row` is there when they enrolled as well: then they are refused until
-   * one of the two goes (decision 0025).
+   * The principals file has them, or can't tell. Only a `person` is given
+   * access there: any other answer is a refusal. `row` is there when they
+   * enrolled as well: then they are refused until one of the two goes
+   * (decision 0025).
    */
-  | { readonly kind: "in-file"; readonly row: EnrolledPerson | null }
+  | {
+      readonly kind: "in-file";
+      readonly file: InFile;
+      readonly row: EnrolledPerson | null;
+    }
   | { readonly kind: "not-enrolled"; readonly row: null }
   | { readonly kind: "disabled"; readonly row: EnrolledPerson }
   /** Their key was for the Actual server configured before. */
@@ -32,7 +40,9 @@ export function standingOf({ who }: Visitor, deps: StandingDeps): Standing {
   const { issuer, claim, identity } = who;
   const inFile = deps.file.find({ issuer, claim, value: identity });
   // Whatever it says of them but "nobody", they aren't to enroll.
-  if (inFile.kind !== "none") return { kind: "in-file", row };
+  if (inFile.kind !== "none") {
+    return { kind: "in-file", file: inFile.kind, row };
+  }
   if (row === null) return { kind: "not-enrolled", row };
   switch (refusalOf(row, deps.serverUrl)) {
     case "person-disabled":

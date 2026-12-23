@@ -4,7 +4,7 @@ import type { ListedBudget } from "../../actual/types.js";
 import type { Detail } from "../details.js";
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
-import type { Standing } from "../standing.js";
+import type { InFile, Standing } from "../standing.js";
 import { form, type Layout, page } from "./layout.js";
 import { TITLE } from "./pages.js";
 import { type Step, steps } from "./steps.js";
@@ -14,6 +14,8 @@ export interface Home {
   readonly formToken: string;
   /** Whether they may give a key now. */
   readonly mayEnroll: boolean;
+  /** Whether the server's rule lets them enroll, were nothing else against it. */
+  readonly isAllowed: boolean;
   /** What the key they just pasted opens, when one is waiting. */
   readonly budgets: readonly ListedBudget[] | null;
   /** This server's, for their AI client. */
@@ -23,13 +25,14 @@ export interface Home {
 
 export function homePage(layout: Layout, home: Home): Html {
   const { links } = layout;
-  const { standing, mayEnroll, budgets, formToken } = home;
+  const { standing, mayEnroll, isAllowed, budgets, formToken } = home;
+  const isAdmin = layout.signedIn?.isAdmin === true;
   const step = stepOf(home);
   return page(
     layout,
     TITLE,
     step === null ? null : steps(step),
-    how(standing, mayEnroll, layout.signedIn?.isAdmin === true),
+    how(standing, mayEnroll, isAdmin && isAllowed),
     mayEnroll && budgets !== null ? pick(links, formToken, budgets) : null,
     isServed(standing) ? connect(home) : null,
     mayEnroll ? keyForm(links, formToken, standing, budgets !== null) : null,
@@ -44,19 +47,36 @@ function stepOf({ standing, mayEnroll, budgets }: Home): Step | null {
   return mayEnroll ? "key" : null;
 }
 
-const isServed = ({ kind, row }: Standing) =>
-  kind === "enrolled" || (kind === "in-file" && row === null);
+const isServed = (standing: Standing) =>
+  standing.kind === "enrolled" ||
+  (standing.kind === "in-file" &&
+    standing.file === "person" &&
+    standing.row === null);
 
 const problem = (text: string) => html`<p class="note problem">${text}</p>`;
 
-function how(standing: Standing, mayEnroll: boolean, isAdmin: boolean): Html {
+/** What is wrong when the file has no one person for them. */
+const FILE_PROBLEMS: Readonly<Record<Exclude<InFile, "person">, string>> = {
+  several:
+    "The server's configuration has you more than once, so this server refuses you. Ask the server admin to leave you there only once.",
+  refused:
+    "The server's configuration has you, but this server refuses you. Ask the server admin for help.",
+  unavailable:
+    "This server can't tell now whether its configuration gives you access. Try again in a while; if it goes on, ask the server admin for help.",
+};
+
+/** `canMove`: whether they could leave the file and enroll by themselves. */
+function how(standing: Standing, mayEnroll: boolean, canMove: boolean): Html {
   switch (standing.kind) {
     case "in-file":
+      if (standing.file !== "person") {
+        return problem(FILE_PROBLEMS[standing.file]);
+      }
       return standing.row === null
         ? html`<p class="note good">You're already connected. Your key and budget are set in
 the server's configuration, not on this page, so there's nothing to do here. To
 change them, ask the server admin.${
-            isAdmin
+            canMove
               ? html` To manage your access here instead, take yourself out of the server's
 configuration file, then enroll.`
               : null

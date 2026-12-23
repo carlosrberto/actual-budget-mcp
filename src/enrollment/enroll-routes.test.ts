@@ -3,6 +3,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { ActualError, type ActualErrorCode } from "../actual/errors.js";
+import type { Found } from "../principals/directory.js";
 import { fakePerson, found } from "../testing/fake-people.js";
 import {
   ISSUER,
@@ -43,6 +44,9 @@ const pick = (browser: PageBrowser, syncId: string, password = "") =>
     sync_id: syncId,
     encryption_password: password,
   });
+
+/** What is read on a page: an apostrophe is escaped where it is a value. */
+const textOf = (body: string) => body.replaceAll("&#39;", "'");
 
 async function visiting(
   claims: Record<string, unknown> = ALLOWED,
@@ -253,10 +257,14 @@ describe("who it isn't for", () => {
     },
   );
 
-  it("tells someone in the file where their access is set, and an admin how to move it", async () => {
+  it("tells someone in the file where their access is set, and an admin who may enroll how to move it", async () => {
     const { visitor, file, signIn } = await visiting();
     const { browser: admin } = await signIn({ sub: "admin", ...ADMIN });
-    for (const identity of ["subject-a", "admin"]) {
+    const { browser: both } = await signIn({
+      sub: "both",
+      groups: [...ADMIN.groups, ...ALLOWED.groups],
+    });
+    for (const identity of ["subject-a", "admin", "both"]) {
       file.answers.set(identity, found(fakePerson(identity)));
     }
     const seenBy = async (browser: PageBrowser) =>
@@ -264,10 +272,35 @@ describe("who it isn't for", () => {
     const everyone =
       "You're already connected. Your key and budget are set in the server's configuration, not on this page, so there's nothing to do here. To change them, ask the server admin.";
     expect(await seenBy(visitor)).toContain(`${everyone}</p>`);
-    expect(await seenBy(admin)).toContain(
+    // Out of the file, this one couldn't enroll, and would have no access.
+    expect(await seenBy(admin)).toContain(`${everyone}</p>`);
+    expect(await seenBy(both)).toContain(
       `${everyone} To manage your access here instead, take yourself out of the server's configuration file, then enroll.</p>`,
     );
   });
+
+  it.each<[Found, string]>([
+    [{ kind: "several" }, "has you more than once"],
+    [{ kind: "refused", code: "x" }, "has you, but this server refuses you"],
+    [{ kind: "unavailable", code: "x" }, "can't tell now whether"],
+  ])(
+    "doesn't call someone connected when the file says %j",
+    async (answer, why) => {
+      const { visitor, file, people } = await enrolled();
+      file.answers.set("subject-a", answer);
+      for (const hasRow of [true, false]) {
+        if (!hasRow) people.remove(ID_A);
+        const { body } = await visitor.get("/enroll");
+        expect(textOf(body)).toContain(why);
+        expect(textOf(body)).toMatch(/[Aa]sk the server admin/);
+        expect(body).toContain('class="note problem"');
+        expect(body).not.toContain("already connected");
+        expect(body).not.toContain("access twice");
+        expect(body).not.toContain("Connect your AI client");
+        expect(body.includes("Remove my key")).toBe(hasRow);
+      }
+    },
+  );
 
   it("is someone an admin disabled, even with a key just checked", async () => {
     const { visitor, people, codes, stored } = await enrolled();
