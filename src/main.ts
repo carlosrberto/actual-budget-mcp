@@ -387,19 +387,25 @@ async function pagesOf(
   });
 }
 
-/** Removes dead workers' copies; says in the log when one stays, never which. */
-export function sweepCopies(tempRoot: string, log: Log): number {
-  return sweepStaleCopies(tempRoot, {
-    onLeft: (code) =>
-      log.write({
-        level: "error",
-        event: "sweep",
-        outcome: "failed",
-        code,
-        message:
-          "Could not remove a budget copy a stopped worker left behind; the next sweep tries again.",
-      }),
-  });
+/**
+ * A sweep that removes dead workers' copies, and says in the log when one
+ * stays, never which. It runs after every worker, so it says so once per copy.
+ */
+export function createSweep(tempRoot: string, log: Log): () => number {
+  const told = new Set<string>();
+  const onLeft = (code: string, dir: string) => {
+    if (told.has(dir)) return;
+    told.add(dir);
+    log.write({
+      level: "error",
+      event: "sweep",
+      outcome: "failed",
+      code,
+      message:
+        "Could not remove a budget copy a stopped worker left behind; each sweep tries again, and this is logged once.",
+    });
+  };
+  return () => sweepStaleCopies(tempRoot, { onLeft });
 }
 
 export async function main(): Promise<void> {
@@ -407,8 +413,7 @@ export async function main(): Promise<void> {
   const tempRoot = tmpdir();
   let { log, flush } = servingLog("stdio", startLog);
   // Not `log` as it is now: it is another once serving.
-  const sweep = () =>
-    sweepCopies(tempRoot, { write: (entry) => log.write(entry) });
+  const sweep = createSweep(tempRoot, { write: (entry) => log.write(entry) });
   const spawn = () => forkWorker(WORKER_ENTRY, process.env);
   const swept = sweep();
   if (swept > 0) {

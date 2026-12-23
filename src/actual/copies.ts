@@ -13,10 +13,16 @@
 // not this process and no longer runs. Another server still running
 // (a second client session, say) keeps its copy. A directory without
 // a marker is left alone: nothing proves it is this server's. So a
-// removal takes the marker last: one that fails, or is killed on the way,
-// leaves a directory the next sweep still knows.
+// removal takes the marker last, and puts it back if the directory stays:
+// the next sweep still knows a copy whose removal failed or was killed.
+// Two cases escape it: a kill in the few system calls between taking the
+// marker and removing the directory, and a marker that can't be written
+// back (a full disk). Such a directory stays, unmarked; the budget is gone
+// from it by then, and only what a late write left can be in it.
 
 import {
+  accessSync,
+  constants,
   lstatSync,
   mkdtempSync,
   readdirSync,
@@ -44,24 +50,29 @@ export function makeCopyDir(root: string, pid: number = process.pid): string {
  * meanwhile: worth another try. Any other failure would only repeat.
  */
 const RACED = new Set(["ENOTEMPTY", "EEXIST", "ENOENT", "EBUSY"]);
-/** Shorter than a worker asked to end gets before SIGKILL (2 s). */
+/**
+ * Shorter than the 2 s a worker asked to end gets before SIGKILL, by
+ * default (`stopGraceMs` in principals/worker-source.ts).
+ */
 const REMOVE_WITHIN_MS = 1000;
 const REMOVE_PAUSE_MS = 5;
 
 /**
  * Removes a copy's directory, synchronously; returns null once it is gone,
- * or the system's code (`ENOTEMPTY`) for why it isn't. On a signal, a crash or
- * the end of a read, worker.ts removes it and exits in the same tick, so
- * Actual's library can't start another write into it before the process is
- * gone.
+ * or the system's code (`ENOTEMPTY`) for why it isn't. A source's `dispose`
+ * calls it for a process that exits in the same tick. A failed open, a
+ * reader's own close and a list of budgets call it and then answer, so there
+ * a removal that has to try again holds up the answer.
  *
- * A write it had started already does go on, in Node's thread pool:
+ * A write Actual's library had started already goes on, in Node's thread pool:
  * `_applyMessages` calls `savePrefs` without awaiting it, and
  * `atomicWriteFile` makes a temporary file beside `metadata.json` and
  * renames it (@actual-app/api 26.12.0, dist/index.js). One that lands after
  * `rmSync` listed the directory fails it with ENOTEMPTY. Each step of such
  * a write needs a turn of the event loop to start the next, and this gives
- * none, so only what was under way can land, and trying again ends it.
+ * none, so only what was under way can land, and trying again ends it. Once the
+ * directory is gone, nothing in the library makes it again. A failure that
+ * trying again can't mend, as a missing permission, is returned at once.
  */
 export function removeCopyDir(dir: string): string | null {
   const deadline = performance.now() + REMOVE_WITHIN_MS;
@@ -99,11 +110,37 @@ function tryRemove(dir: string): string | null {
     return null;
   } catch (error) {
     if (owner !== undefined) putBack(marker, owner);
-    return codeOf(error);
+    const code = codeOf(error);
+    return code === "ENOTEMPTY" ? (refusalIn(dir) ?? code) : code;
   }
 }
 
-/** Marks again a directory that stayed, so that a sweep still knows it. */
+/**
+ * The code (`EACCES`) of a directory at or under `dir` that this process may
+ * not list or take entries out of, or null. On macOS `rmSync` fails with
+ * ENOTEMPTY for one, as it does when a write lands; only the second is worth
+ * another try.
+ */
+function refusalIn(dir: string): string | null {
+  try {
+    accessSync(dir, constants.R_OK | constants.W_OK | constants.X_OK);
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const code = refusalIn(join(dir, entry.name));
+      if (code !== null) return code;
+    }
+    return null;
+  } catch (error) {
+    const code = codeOf(error);
+    // Gone meanwhile: nothing refused it.
+    return code === "ENOENT" ? null : code;
+  }
+}
+
+/**
+ * Marks again a directory that stayed, so that a sweep still knows it. If
+ * this fails too, no sweep will: see the top of this file.
+ */
 function putBack(marker: string, owner: Buffer): void {
   try {
     writeFileSync(marker, owner, { mode: 0o600 });
@@ -138,8 +175,11 @@ export interface SweepOptions {
   readonly runs?: (pid: number) => boolean;
   readonly uid?: number;
   readonly selfPid?: number;
-  /** Told the system's code for each stale copy that could not be removed. */
-  readonly onLeft?: (code: string) => void;
+  /**
+   * Told of each stale copy that could not be removed: the system's code,
+   * and its directory, to tell copies apart. A path is never logged.
+   */
+  readonly onLeft?: (code: string, dir: string) => void;
 }
 
 /** Removes the copies dead runs of this server left under `root`; returns how many went. */
@@ -166,7 +206,8 @@ export function sweepStaleCopies(
     // hold up everyone the main process serves.
     const code = tryRemove(dir);
     if (code === null) removed += 1;
-    else options.onLeft?.(code);
+    // ENOENT: another server's sweep is removing the same one.
+    else if (code !== "ENOENT") options.onLeft?.(code, dir);
   }
   return removed;
 }

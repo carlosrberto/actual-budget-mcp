@@ -26,11 +26,11 @@ import type { LogEntry } from "./log/index.js";
 import {
   type ConfigureDeps,
   configure,
+  createSweep,
   type LaunchDeps,
   type LaunchHttpDeps,
   launch,
   launchHttp,
-  sweepCopies,
 } from "./main.js";
 import type { PeopleList } from "./principals/directory.js";
 import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
@@ -466,8 +466,8 @@ describe("launchHttp", () => {
   });
 });
 
-describe("sweepCopies", () => {
-  it("logs a copy that stays, with a code and no path", () => {
+describe("createSweep", () => {
+  it("logs a copy that stays once, with a code and no path", () => {
     const root = mkdtempSync(join(tmpdir(), "main-test-"));
     const budget = join(makeCopyDir(root, 999_999_99), "Invented-Budget");
     mkdirSync(budget);
@@ -475,7 +475,9 @@ describe("sweepCopies", () => {
     chmodSync(budget, 0o500);
     const logged: LogEntry[] = [];
     try {
-      expect(sweepCopies(root, { write: (e) => logged.push(e) })).toBe(0);
+      const sweep = createSweep(root, { write: (e) => logged.push(e) });
+      expect(sweep()).toBe(0);
+      expect(sweep()).toBe(0);
     } finally {
       chmodSync(budget, 0o700);
       rmSync(root, { recursive: true });

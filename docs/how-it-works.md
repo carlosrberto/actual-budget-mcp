@@ -111,8 +111,12 @@ sequenceDiagram
 - **A copy goes with its worker.** A write Actual's library still had under
   way can hold up the removal: the worker tries again, for up to a second,
   and what it can't remove the main process sweeps once the worker is gone.
-  One that stays even so is an error in the log, with the system's code, and
-  is tried again at each sweep.
+  One that stays even so is an error in the log, once, with the system's
+  code, and is tried again at each sweep. A sweep knows a copy by a marker
+  file, which goes last and is put back if the folder stays. A worker killed
+  just after the marker went, or a marker that can't be written back (a full
+  disk), leaves a folder no sweep removes: the budget is gone from it by
+  then, but a late write's `metadata.json` can be there.
 - **A read writes nothing to your budget.** Opening one with Actual's
   library normally can (it posts scheduled payments that are due); the
   adapter prevents it

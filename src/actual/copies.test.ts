@@ -36,8 +36,6 @@ afterEach(() => {
 
 const DEAD = 999_999_99;
 const gone = () => false;
-/** Which one differs: macOS's `rmSync` says ENOTEMPTY for what it may not remove. */
-const SYSTEM_CODE = /^E[A-Z]+$/;
 
 describe("makeCopyDir", () => {
   it("makes an owner-only directory with the prefix, marked with the pid", () => {
@@ -70,7 +68,7 @@ async function writingInto(dir: string): Promise<Worker> {
   return writer;
 }
 
-/** A copy, of a dead process, with a file nobody may remove. */
+/** A copy, of a dead process, with a file this user may not remove. */
 function stuckCopy(): { dir: string; free: () => void } {
   const dir = makeCopyDir(root, DEAD);
   const budget = join(dir, "budget");
@@ -99,7 +97,8 @@ describe("removeCopyDir", () => {
   it("says why it could not, and leaves the marker for a sweep", () => {
     const { dir, free } = stuckCopy();
     try {
-      expect(removeCopyDir(dir)).toMatch(SYSTEM_CODE);
+      // Not macOS's ENOTEMPTY, which would be tried again for a second.
+      expect(removeCopyDir(dir)).toBe("EACCES");
       expect(readdirSync(dir)).toContain(OWNER_MARKER);
     } finally {
       free();
@@ -133,16 +132,16 @@ describe("removeCopyDir", () => {
 });
 
 describe("sweepStaleCopies", () => {
-  it("tells the code of a copy it could not remove, and doesn't count it", () => {
-    const { free } = stuckCopy();
-    const codes: string[] = [];
+  it("tells of a copy it could not remove, and doesn't count it", () => {
+    const { dir, free } = stuckCopy();
+    const left: string[][] = [];
     try {
-      const onLeft = (code: string) => codes.push(code);
+      const onLeft = (...told: string[]) => left.push(told);
       expect(sweepStaleCopies(root, { runs: gone, onLeft })).toBe(0);
     } finally {
       free();
     }
-    expect(codes).toEqual([expect.stringMatching(SYSTEM_CODE)]);
+    expect(left).toEqual([["EACCES", dir]]);
   });
 
   it("removes a copy whose maker is gone, with what is inside it", () => {

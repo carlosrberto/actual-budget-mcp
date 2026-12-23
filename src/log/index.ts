@@ -45,7 +45,10 @@ export interface LogEntry {
   readonly by?: string;
   readonly tool?: string;
   readonly outcome?: "ok" | "failed";
-  /** A failure's short code: as the client sees it, or the startup check's. */
+  /**
+   * A failure's short code: as the client sees it, the startup check's, or
+   * the system's (`EACCES`) for a copy that a `sweep` could not remove.
+   */
   readonly code?: string;
   readonly durationMs?: number;
   /**
