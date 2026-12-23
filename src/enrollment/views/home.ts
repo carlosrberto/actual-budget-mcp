@@ -26,7 +26,7 @@ export function homePage(layout: Layout, home: Home): Html {
   return page(
     layout,
     TITLE,
-    how(standing, mayEnroll),
+    how(standing, mayEnroll, layout.signedIn?.isAdmin === true),
     mayEnroll && budgets !== null ? pick(links, formToken, budgets) : null,
     isServed(standing) ? connect(home) : null,
     mayEnroll ? keyForm(links, formToken, standing, budgets !== null) : null,
@@ -39,12 +39,18 @@ const isServed = ({ kind, row }: Standing) =>
 
 const problem = (text: string) => html`<p class="note problem">${text}</p>`;
 
-function how(standing: Standing, mayEnroll: boolean): Html {
+function how(standing: Standing, mayEnroll: boolean, isAdmin: boolean): Html {
   switch (standing.kind) {
     case "in-file":
       return standing.row === null
-        ? html`<p class="note">You have access. Whoever runs this server set it up
-themselves, so there is nothing to give here; ask them to change it.</p>`
+        ? html`<p class="note">You're already connected. Your key and budget are set in
+the server's configuration, not on this page, so there's nothing to do here. To
+change them, ask the server admin.${
+            isAdmin
+              ? html` To manage your access here instead, take yourself out of the server's
+configuration file, then enroll.`
+              : null
+          }</p>`
         : problem(
             "You have access twice, so this server refuses you: whoever runs it set it up themselves, and you enrolled here too. Remove your key below, or ask them to take you off their list.",
           );

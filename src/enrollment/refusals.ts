@@ -135,8 +135,8 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   },
   "in-the-file": {
     status: 403,
-    title: "Your access is set elsewhere",
-    text: "Whoever runs this server set your access themselves, so there is nothing to give here. Ask them to change it.",
+    title: "Your access is set in the server's configuration",
+    text: "Your key and budget are set in the server's configuration, not on this page. Ask the server admin to change them.",
   },
   "person-disabled": {
     status: 403,

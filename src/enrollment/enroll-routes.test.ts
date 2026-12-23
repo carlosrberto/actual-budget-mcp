@@ -253,6 +253,22 @@ describe("who it isn't for", () => {
     },
   );
 
+  it("tells someone in the file where their access is set, and an admin how to move it", async () => {
+    const { visitor, file, signIn } = await visiting();
+    const { browser: admin } = await signIn({ sub: "admin", ...ADMIN });
+    for (const identity of ["subject-a", "admin"]) {
+      file.answers.set(identity, found(fakePerson(identity)));
+    }
+    const seenBy = async (browser: PageBrowser) =>
+      (await browser.get("/enroll")).body.replace(/\s+/g, " ");
+    const everyone =
+      "You're already connected. Your key and budget are set in the server's configuration, not on this page, so there's nothing to do here. To change them, ask the server admin.";
+    expect(await seenBy(visitor)).toContain(`${everyone}</p>`);
+    expect(await seenBy(admin)).toContain(
+      `${everyone} To manage your access here instead, take yourself out of the server's configuration file, then enroll.</p>`,
+    );
+  });
+
   it("is someone an admin disabled, even with a key just checked", async () => {
     const { visitor, people, codes, stored } = await enrolled();
     const before = stored();

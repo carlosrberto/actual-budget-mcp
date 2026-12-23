@@ -283,7 +283,7 @@ export function itEnrollsPeople(
     it("someone in the file can't enroll, and is refused when in both", async () => {
       const { files, pageUrl, proxy } = running();
       const admin = await enter("admin-d");
-      expect(admin.page.html).toContain("set it up");
+      expect(admin.page.html).toContain("already connected");
       expect(admin.page.html).not.toContain("api_key");
       const client = await connect("admin-d");
       expect(isOnlyOf(await accountsOf(client), userD, userA, userB)).toBe(
