@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.3.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **actual:** ask which budgets a key opens ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([48fb37d](https://github.com/carlosrberto/actual-budget-mcp/commit/48fb37ddf2d0732e37dbe0f27640e6a222570f95))
+* **actual:** update or delete one plain transaction ([#17](https://github.com/carlosrberto/actual-budget-mcp/issues/17)) ([92bcac4](https://github.com/carlosrberto/actual-budget-mcp/commit/92bcac4b72d66dfbc03de494dd29645c0606d88e))
+* **auth:** sign a person in at the provider ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([74a14b3](https://github.com/carlosrberto/actual-budget-mcp/commit/74a14b33dece0750c1e45fad0fa5f5fd4a0ace97))
+* **cli:** enrollment new-key and enrollment backup ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([22f4dc5](https://github.com/carlosrberto/actual-budget-mcp/commit/22f4dc57dab9621c0ad13ecaa2a11ae89da413d2))
+* **enrollment:** a database for enrolled people ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([33b3804](https://github.com/carlosrberto/actual-budget-mcp/commit/33b38048a1a027aa2c3e2034031dc6f9a72a2902))
+* **enrollment:** an admin's view of the people ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([a402fda](https://github.com/carlosrberto/actual-budget-mcp/commit/a402fdaa3068de8c257e07f049d39a915bf2a904))
+* **enrollment:** enroll, replace and remove a key ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([ed65e1e](https://github.com/carlosrberto/actual-budget-mcp/commit/ed65e1ea60a14647355482742a6b4daf27da34d1))
+* **enrollment:** seal a credential to its row ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([0c7d354](https://github.com/carlosrberto/actual-budget-mcp/commit/0c7d35415638068bc46d32f3e3c52386794b2271))
+* **enrollment:** serve who enrolled beside the principals file ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([417054a](https://github.com/carlosrberto/actual-budget-mcp/commit/417054a989c74da9bcedc0349ae398215bd95d03))
+* **enrollment:** sign in to the page ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([86483ea](https://github.com/carlosrberto/actual-budget-mcp/commit/86483eaa124700759703ad867e7c228091ce259d))
+* **enrollment:** the enrolled people's rows ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([dbf1ee3](https://github.com/carlosrberto/actual-budget-mcp/commit/dbf1ee359ecb051b2e646b293b39a478776653b4))
+* **principals:** a directory answers over several lists of people ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([c5397d7](https://github.com/carlosrberto/actual-budget-mcp/commit/c5397d723c0b0fbc36f35354f2b156a38bd20b66))
+* **principals:** try a credential that is nobody's yet ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([de27e39](https://github.com/carlosrberto/actual-budget-mcp/commit/de27e391bb192333b7fcebffed917741a2e74fe1))
+* **tools:** create a split or a transfer between accounts ([#17](https://github.com/carlosrberto/actual-budget-mcp/issues/17)) ([b7673c6](https://github.com/carlosrberto/actual-budget-mcp/commit/b7673c6d7ed9a8b01bbaaa8effce51a291a5c8d8))
+* **tools:** update_transaction and delete_transaction, and a guide ([#17](https://github.com/carlosrberto/actual-budget-mcp/issues/17)) ([ea8b4c0](https://github.com/carlosrberto/actual-budget-mcp/commit/ea8b4c03ef50618176d576c96eef58bb1751135b))
+* **transport:** pages for a browser under a path ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([cda6883](https://github.com/carlosrberto/actual-budget-mcp/commit/cda6883b2e2c73019abc8e6091f58ba82fb8f276))
+
+
+### Bug Fixes
+
+* **actual:** add a split that a rule would split too ([#17](https://github.com/carlosrberto/actual-budget-mcp/issues/17)) ([47dcb23](https://github.com/carlosrberto/actual-budget-mcp/commit/47dcb230e93470a9ab3d5cb43a89e7a68f2c206f))
+* **actual:** don't wait to remove a copy that a retry can't ([001b488](https://github.com/carlosrberto/actual-budget-mcp/commit/001b4886f390f4851143c65e964dabdc6be1fd80))
+* **actual:** leave no copy behind when a write lands as it is removed ([bcc945e](https://github.com/carlosrberto/actual-budget-mcp/commit/bcc945efdc0e572487bb3f1011c8ae7caf013f8c))
+* **actual:** link a new transaction to the schedule it pays ([#17](https://github.com/carlosrberto/actual-budget-mcp/issues/17)) ([ff31db0](https://github.com/carlosrberto/actual-budget-mcp/commit/ff31db0f4378a9e9c1c61144e6c655ae17a74fe3))
+* **actual:** say why no schedule was looked for, and only when it matters ([#17](https://github.com/carlosrberto/actual-budget-mcp/issues/17)) ([ab1044d](https://github.com/carlosrberto/actual-budget-mcp/commit/ab1044ddb47dd1e89ece2e324aa2dbf1375c7065))
+* **enrollment:** check who sent a form again once it is read ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([79fea69](https://github.com/carlosrberto/actual-budget-mcp/commit/79fea69b24887349ada2a33e199ddfca6bacdd57))
+* **enrollment:** hold an enrolled identity to the file's rule ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([32ef4d2](https://github.com/carlosrberto/actual-budget-mcp/commit/32ef4d2902c615e1e6161531863443f710dd756b))
+* **enrollment:** know a folder named with two dots as inside ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([0b8c9bf](https://github.com/carlosrberto/actual-budget-mcp/commit/0b8c9bfb4a7a51eaef316903699afabfe089f127))
+* **enrollment:** refuse a backup that came out damaged ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([535a3c5](https://github.com/carlosrberto/actual-budget-mcp/commit/535a3c5bd54ae3bede70e7bf6ed4280fbca922a4))
+* **enrollment:** take each sign-in's state once ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([51d5407](https://github.com/carlosrberto/actual-budget-mcp/commit/51d54073f8911c945966047eb7c7197815a59a88))
+* **enrollment:** write a backup without holding the database ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([46dcb47](https://github.com/carlosrberto/actual-budget-mcp/commit/46dcb472c1da23308d3b76b0f96981bbab30b737))
+* **log:** both sides of an unconfirmed transfer, and no payee not made ([#17](https://github.com/carlosrberto/actual-budget-mcp/issues/17)) ([0ed2296](https://github.com/carlosrberto/actual-budget-mcp/commit/0ed2296f8f67193450a4ffe8e398022b6e31f394))
+* **principals:** never serve a changed row from a kept source ([#21](https://github.com/carlosrberto/actual-budget-mcp/issues/21)) ([914f062](https://github.com/carlosrberto/actual-budget-mcp/commit/914f062cc2bb0ab5802cab548d1baebfc907d5d0))
+
 ## [0.2.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
