@@ -1,11 +1,8 @@
 # actual-budget-mcp
 
-> [!WARNING]
-> **Early, and not finished.** Tested with Claude Code (over stdio, or
-> over HTTP with a token), claude.ai (signing in with OAuth) and ChatGPT
-> (signing in, read tools only so far). Signing in from Claude Code
-> directly hasn't been tried. Until 1.0, the tools, the configuration and
-> the files may change in any minor release, with no migration path; the
+> [!NOTE]
+> **Under active development.** Until 1.0, the tools, the configuration and
+> the files may change in any minor release. The
 > [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
 > say what changed.
 
