@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // The entry point: with no argument, the server; with `token`, the
 // command that administers tokens; with `enrollment`, the one that makes a
 // sealing key and backs up the enrolled people; with `health`, the one that
