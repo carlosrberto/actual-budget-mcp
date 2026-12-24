@@ -159,6 +159,8 @@ over stdio with nothing but MCP on stdout, installed with npm and run with
   seeding is the end-to-end tests' (`setupWith` in `global-setup.ts`).
 - **npm is never yours.** `npm.ts` runs the npm that comes with this Node,
   with a home, a configuration and a cache of its own.
+- **`OLDER_NODE`,** the path of a Node before 26, adds the test that a real
+  one is refused. CI sets it; without it, that is only simulated.
 - **`registry.ts`** is a registry that has only this package, so that `npx`
   finds it by name before it is on npm. The dependencies come from npm,
   so the test needs the network.

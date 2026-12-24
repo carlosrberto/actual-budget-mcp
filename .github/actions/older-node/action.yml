@@ -1,0 +1,13 @@
+name: older Node
+description: An older Node, as OLDER_NODE, for the test that the server refuses it; use it before `setup`, whose Node then comes first
+
+runs:
+  using: composite
+  steps:
+    # Pinned by commit; the comment names the release it was taken from.
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        # The oldest line still maintained: what parses there parses on 24.
+        node-version: 22
+    - run: echo "OLDER_NODE=$(node -p process.execPath)" >> "$GITHUB_ENV"
+      shell: bash

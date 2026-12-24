@@ -64,6 +64,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/older-node
       - uses: ./.github/actions/setup
       # Published nowhere: only the release workflow stages it on npm.
       - run: pnpm build && pnpm pack --out package.tgz

@@ -5,7 +5,7 @@
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ENV } from "../../src/config.js";
@@ -169,6 +169,27 @@ describe("installed with npm", () => {
     );
   });
 });
+
+// The Node most people without 26 have parses and runs it, if only to refuse.
+// OLDER_NODE is that Node's path; CI must have one, a laptop may not.
+describe.skipIf(!process.env.OLDER_NODE && !process.env.CI)(
+  "installed with npm, on a real older Node",
+  () => {
+    it("refuses, saying why and where to read more", () => {
+      const older = process.env.OLDER_NODE ?? "";
+      const version = execFileSync(older, ["--version"], { encoding: "utf8" });
+      expect(Number.parseInt(version.slice(1), 10)).toBeLessThan(26);
+      // By its first line, which takes the first Node in PATH.
+      const { status, stdout, stderr } = spawnSync(command, [], {
+        env: { PATH: `${dirname(older)}:/usr/bin:/bin` },
+        encoding: "utf8",
+      });
+      expect([status, stdout]).toEqual([1, ""]);
+      expect(stderr).toContain(`this is Node ${version.slice(1).trim()}.`);
+      expect(stderr).toContain("docs/install.md");
+    });
+  },
+);
 
 describe("run with npx, by its name", () => {
   const npx = join(NODE_DIR, "npx");

@@ -119,6 +119,13 @@
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "The older Node that the npm package's test is refused on: a line picked by hand, never the newest.",
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/actions/older-node/action.yml"],
+      "matchDepTypes": ["uses-with"],
+      "enabled": false
     }
   ]
 }
