@@ -13,10 +13,12 @@ Claude Code, ChatGPT first). Read-only unless a person's writes are
 turned on.
 
 The repo is public (since 2026-12-21) and before 1.0: the tools, the
-configuration and the files may still change. Start with
-[docs/plans/](docs/plans/README.md): what is left, and what was built in
-what order. Decisions already taken are in
-[docs/decisions/](docs/decisions/README.md).
+configuration and the files may still change. Start with the [open
+issues](https://github.com/carlosrberto/actual-budget-mcp/issues) (`gh
+issue list`), which are the work to do (see [Tracking
+work](#tracking-work)), and [docs/plans/](docs/plans/README.md), the
+design behind them and what was built in what order. Decisions already
+taken are in [docs/decisions/](docs/decisions/README.md).
 
 ## The invariants
 
@@ -95,6 +97,15 @@ decision record first:
   by design.
 - **Never print a secret** while working: not an env file, not a
   credential, not a token. Check one with a length or a hash.
+- **Never ask for or handle the maintainer's own Actual key or
+  budget.** Tests and checks use the seeded test budgets; trying
+  something against a real budget is the maintainer's step, in the
+  issue's `## For the user`.
+- **Nothing about a particular deployment.** The repo is public and
+  generic: no hostnames, addresses, provider instances or people of any
+  real deployment, in code, docs, examples, tests, issues or commits.
+  Use invented ones (`auth.example.com`). Don't name other Actual MCP
+  projects either.
 - **Plans and decisions.** Work that is designed but not built is a
   file in `docs/plans/`, with its status kept current while working on
   it; a finished plan is deleted. A choice that is costly to reverse
@@ -108,7 +119,15 @@ decision record first:
   breaking change gets a `!` and a `BREAKING CHANGE:` line.
 - **Linear history on `main`.** Branches are rebased onto `main` and
   merged with a fast-forward; no merge commits.
-- **Commit or push only when asked.**
+- **No AI attribution in commits:** no `Co-Authored-By` or
+  "generated with" lines.
+- **A branch per piece of work, in a git worktree**, so `main` stays
+  checked out. The branch is `<type>/<a-few-words>`, its type one of
+  the commit types above (`feat/details-by-client`), and the worktree
+  folder the same with `-` for `/`; install dependencies fresh there (`pnpm install`), never
+  a symlinked `node_modules`.
+- **Commit or push only when asked.** The maintainer pushes, and merges
+  release PRs.
 
 ## Tracking work
 
@@ -122,6 +141,20 @@ Files hold what is true; GitHub issues hold the work.
   `## Done means` checklist and, when something waits on the user (an
   Actual credential, connecting a client), a `## For the user`
   checklist with the `waiting-on-maintainer` label.
+- **The board,** [actual-budget-mcp](https://github.com/users/carlosrberto/projects/2)
+  (public), shows each open issue's state:
+  - **Proposals:** an `idea`, not agreed on yet; accepted, it moves to
+    Todo, and turned down, it is closed with the reason;
+  - **Todo:** agreed, not started; a new issue lands here by itself;
+  - **In Progress:** moved by hand when a session starts on it;
+  - **Waiting on maintainer:** the next step is the maintainer's alone
+    (a decision, an approval, a credential, a step in a UI). The
+    issue's `## For the user` says exactly what, and it has the
+    `waiting-on-maintainer` label. When that is done, it goes back to
+    In Progress;
+  - **Done:** closed, by itself.
+  An agent that starts, blocks or finishes an issue moves its card in
+  the same session (`gh project item-edit`).
 - A commit or PR that finishes one ends its subject with `(#N)`.
 - **Agents open issues only when the user asks.** An idea that comes up
   mid-task goes in a comment on the current issue.
@@ -129,8 +162,12 @@ Files hold what is true; GitHub issues hold the work.
   of `docs/plans/v1-server.md`, "Write tools" for
   `docs/plans/write-tools.md`.
   A new phase's issue goes in its plan's milestone.
-- **Labels** say what kind of issue it is: `bug`, `idea`,
-  `waiting-on-maintainer`.
+- **Labels** say what kind of issue it is: `enhancement` (work agreed
+  on), `bug`, `idea` (not agreed on yet), `waiting-on-maintainer`.
+- **Releases** are release-please's: the Conventional Commit types since
+  the last release pick the version (`feat` a minor, `fix` a patch,
+  before 1.0), and merging its release PR builds and publishes the
+  image ([docs/releasing.md](docs/releasing.md)).
 
 ## Reviews
 
@@ -221,10 +258,15 @@ installed pnpm can't switch to it, run it as `npx pnpm@<version>`.
 pnpm install     install, from the lockfile
 pnpm lint        Biome: lint and format check; warnings fail too
 pnpm typecheck   tsc, strict, no emit
-pnpm test        Vitest, once
+pnpm test        Vitest, once: unit and end-to-end; needs Docker
+pnpm test:unit   the unit tests only, no Docker
 pnpm test:image  the smoke test of the image named by IMAGE
 pnpm build       clean dist/, compile src/ to it; no output on a type error
 ```
+
+The end-to-end tests start a real Actual in a container
+(Testcontainers), which removes it afterwards; anything a session
+starts by hand in Docker, it removes before it ends.
 
 `pnpm format` fixes what it can. Biome doesn't format Markdown here:
 the docs are wrapped by hand.
