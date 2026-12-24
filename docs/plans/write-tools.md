@@ -1,9 +1,10 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: built and reviewed: the first two tools (#11), and updating,
-deleting, splits, transfers and the link to a schedule (#17). The user
-confirmed the choices of both; what rules may fill in is #20, after #17
-Updated: 2026-12-22
+Status: in progress. Built, reviewed and tried from a real client: the
+first two tools (#11), and updating, deleting, splits, transfers and the
+link to a schedule (#17). Next: the cleared state (#28) and reconciling
+an account (#29); what rules may fill in is #20
+Updated: 2026-12-24
 
 ## Why a phase of its own
 

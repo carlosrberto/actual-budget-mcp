@@ -1,7 +1,7 @@
 # v1: a multi-person, read-only Actual MCP server
 
-Status: in progress; phases 0 to 6, 8 and 9 done, phase 7 built and reviewed; ChatGPT not connected yet
-Updated: 2026-12-22
+Status: done. Every phase is built and released (0.1.0 to 0.5.0), and the three clients in scope answer from a real deployment: claude.ai, ChatGPT and Claude Code (2026-12-24). Kept for "The seed budget", which the tests follow, and for the auth modes marked next and later
+Updated: 2026-12-24
 
 ## Why another Actual MCP
 
@@ -458,7 +458,7 @@ stateless HTTP in phase 7, with `oidc`.
 
 ### Phase 6: packaging and releases
 
-Status: built (#7), review findings fixed; the release itself unproven until the first one
+Status: done (#7); every release since 0.1.0 went out this way
 
 A container image anyone can run, and releases made by merging a pull
 request, never from a laptop. The choices are
@@ -531,7 +531,7 @@ can show that.
 
 ### Phase 7: signing in with OAuth
 
-Status: built and reviewed (#8); connected from claude.ai, not yet from ChatGPT, nor from Claude Code directly
+Status: done (#8); connected from claude.ai, ChatGPT and Claude Code, each through its own client at the provider
 
 The second auth mode for HTTP, `oidc`: each person signs in at an OIDC
 provider that the deployment already has, and their client sends the

@@ -27,6 +27,5 @@ first.
 
 | plan | status |
 | --- | --- |
-| [v1-server.md](v1-server.md) | in progress; phases 0 to 6, 8 and 9 done, phase 7 (`oidc`) built and reviewed, its choices confirmed; ChatGPT not connected yet |
-| [write-tools.md](write-tools.md) | phase 10, and updating, deleting, splits and transfers (#17), built and reviewed; their choices are confirmed; what rules may fill in is #20 |
-| [self-service.md](self-service.md) | phase 11, a page where people enroll themselves (#21): built and reviewed; its choices are confirmed |
+| [v1-server.md](v1-server.md) | done: every phase released, the three clients answer; kept for the seed budget and the auth modes still to come |
+| [write-tools.md](write-tools.md) | in progress: #11 and #17 built and tried; next the cleared state (#28) and reconciling (#29); rules, #20 |
