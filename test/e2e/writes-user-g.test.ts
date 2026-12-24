@@ -112,11 +112,12 @@ const LOST = [
 ] as const;
 
 /** Adds one to change, and says what it is as the tools take it. */
-async function added(date: string, requestKey: string) {
+async function added(date: string, requestKey: string, allowDuplicate = false) {
   const { transaction } = await g.call("create_transaction", {
     ...NEW,
     date,
     requestKey,
+    allowDuplicate,
   });
   return {
     transactionId: transaction.id,
@@ -163,6 +164,35 @@ it.each(LOST)(
   },
 );
 
+it.each(LOST)(
+  "says that marking several that %s may be saved, and a repeat finds out",
+  async (_, end, changedByRepeat) => {
+    const date = changedByRepeat ? "2026-12-14" : "2026-12-15";
+    const rows = [
+      await added(date, `g-clear-1-${date}`),
+      await added(date, `g-clear-2-${date}`, true),
+    ];
+    const args = {
+      cleared: true,
+      transactions: rows.map(({ transactionId }) => ({
+        transactionId,
+        date,
+        amountCents: -100000,
+      })),
+    };
+    const said = await cutShort("update_transactions_cleared", args, end);
+    expect(said).toContain("write-unconfirmed");
+    const { changedCount } = await g.call<{ changedCount: number }>(
+      "update_transactions_cleared",
+      args,
+    );
+    // All of them or none, whichever it was.
+    expect(changedCount).toBe(changedByRepeat ? 2 : 0);
+    const now = await g.rows({ start: date, end: date });
+    expect(now.map(({ cleared }) => cleared)).toEqual([true, true]);
+  },
+);
+
 it("in the adapter: one change per open, and no session left after it", async () => {
   const source = createLocalBudgetSource(connectionFor(userG), {
     tempRoot: await tempRoot(),
@@ -191,16 +221,15 @@ it("in the adapter: one change per open, and no session left after it", async ()
   expect(await g.messages()).toBe(saved);
 });
 
-it("logged each unconfirmed change as a warning, with its id", () => {
+it("logged each unconfirmed change as a warning, with its ids", () => {
   const writes = logLines(g.server.stderr()).filter(
     (line) => line.event === "write" && line.outcome === "failed",
   );
-  expect(writes).toHaveLength(6);
+  expect(writes).toHaveLength(8);
   for (const line of writes) {
-    expect(line).toMatchObject({
-      level: "warn",
-      code: "write-unconfirmed",
-      ids: [expect.any(String)],
-    });
+    expect(line).toMatchObject({ level: "warn", code: "write-unconfirmed" });
+    expect(line.ids).toHaveLength(
+      line.tool === "update_transactions_cleared" ? 2 : 1,
+    );
   }
 });

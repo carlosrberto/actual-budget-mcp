@@ -63,6 +63,15 @@ const CALLS = [
     arguments: { transactionId: "t", category: null, currentCategory: null },
   },
   {
+    name: "update_transactions_cleared",
+    arguments: {
+      cleared: true,
+      transactions: [
+        { transactionId: "t", date: "2026-12-01", amountCents: -100 },
+      ],
+    },
+  },
+  {
     name: "update_transaction",
     arguments: {
       transactionId: "t",

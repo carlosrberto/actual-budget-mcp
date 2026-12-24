@@ -20,6 +20,7 @@ import { searchTransactions } from "./search-transactions.js";
 import type { Tool } from "./types.js";
 import { updateTransaction } from "./update-transaction.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
+import { updateTransactionsCleared } from "./update-transactions-cleared.js";
 
 export const TOOLS: readonly Tool[] = [
   listAccounts,
@@ -39,6 +40,7 @@ export const CHANGE_TOOLS: readonly ChangeTool[] = [
   createTransaction,
   createTransfer,
   updateTransactionCategory,
+  updateTransactionsCleared,
   updateTransaction,
   deleteTransaction,
 ];

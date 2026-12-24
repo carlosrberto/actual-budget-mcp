@@ -33,7 +33,7 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
 - `EditableSource` (`editable.ts`): a `BudgetSource` that also has `openToEdit()`, refused
   (`writes-off`) unless it was made with `writes`. It returns a
   `BudgetEditor`: the reads, and the `BudgetChanges` (`change-kinds/`:
-  `createTransaction`, `createTransfer`, `setCategory`,
+  `createTransaction`, `createTransfer`, `setCategory`, `setCleared`,
   `updateTransaction`, `deleteTransaction`), of which one open takes one
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
   A new change is a module and one line there ([below](#adding-a-change)).
@@ -67,7 +67,8 @@ A change is made in three steps, the first plain functions over plain data:
 
 - **What the budget can't hold is refused:** `write-rules.ts` for a new
   transaction and a category, `transfer-rules.ts` for a new transfer,
-  `edit-rules.ts` for an update or a delete. `new-rows.ts` says which rows
+  `edit-rules.ts` for an update or a delete, `cleared-rules.ts` for marking
+  several cleared. `new-rows.ts` says which rows
   a new one becomes.
 - **Its kind makes it** (a module in `change-kinds/`), over the
   `ChangeCopy` that `changes.ts` gives it: reading the copy, writing one

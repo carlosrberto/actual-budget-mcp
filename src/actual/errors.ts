@@ -76,6 +76,13 @@ export function isActualErrorCode(value: unknown): value is ActualErrorCode {
   return typeof value === "string" && Object.hasOwn(MESSAGES, value);
 }
 
+/**
+ * The longest `reason`: a longer one is dropped on its way from a worker, as
+ * it can't be text this code chose. Room for a refusal that says which of
+ * many transactions it is about (cleared-rules.ts).
+ */
+export const MAX_REASON = 1500;
+
 export class ActualError extends Error {
   override readonly name = "ActualError";
   readonly code: ActualErrorCode;

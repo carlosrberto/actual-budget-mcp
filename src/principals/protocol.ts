@@ -22,6 +22,7 @@ import {
   ActualError,
   actualCodeOf,
   isActualErrorCode,
+  MAX_REASON,
 } from "../actual/errors.js";
 import { isRecord, MALFORMED } from "../actual/plain-data.js";
 import type {
@@ -129,7 +130,7 @@ export function fromWire(error: WireError): ActualError {
   const actualCode = actualCodeOf({ code: error.actualCode });
   // A reason is the adapter's fixed text; bounded in case it isn't.
   const reason =
-    typeof error.reason === "string" && error.reason.length <= 300
+    typeof error.reason === "string" && error.reason.length <= MAX_REASON
       ? error.reason
       : undefined;
   return new ActualError(error.code, {

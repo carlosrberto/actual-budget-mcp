@@ -51,6 +51,7 @@ export interface RowChange {
   readonly date?: string;
   readonly amount?: number;
   readonly notes?: string | null;
+  readonly cleared?: boolean;
 }
 
 /** What can be written in the copy, only while a change is being made. */
@@ -60,7 +61,8 @@ export interface ChangeWriter {
    * couldn't be looked for, if so.
    */
   add(rows: readonly NewRow[]): Promise<ScheduleNotChecked | null>;
-  update(row: RowChange): Promise<void>;
+  /** Changes the rows given, all in one message: all of them, or none. */
+  update(...rows: readonly RowChange[]): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */

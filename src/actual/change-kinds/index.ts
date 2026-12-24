@@ -1,5 +1,5 @@
-// The changes there are (decisions 0019, 0028 and 0029): the one place a
-// new one is added. Its name here is its method on BudgetChanges and on
+// The changes there are (decisions 0019, 0028, 0029 and 0033): the one
+// place a new one is added. Its name here is its method on BudgetChanges and on
 // the wire; the worker, the copy, a tool's access, the log and the fakes
 // are all built from this list. None of it loads Actual's library.
 
@@ -8,12 +8,14 @@ import { createTransfer } from "./create-transfer.js";
 import { deleteTransaction } from "./delete-transaction.js";
 import type { ChangeKind } from "./kind.js";
 import { setCategory } from "./set-category.js";
+import { setCleared } from "./set-cleared.js";
 import { updateTransaction } from "./update-transaction.js";
 
 const CHANGE_KINDS = {
   createTransaction,
   createTransfer,
   setCategory,
+  setCleared,
   updateTransaction,
   deleteTransaction,
   // Each one whole: what a kind left out would only fail once the change

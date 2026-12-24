@@ -6,6 +6,7 @@ import { expect } from "vitest";
 import type {
   BudgetEditor,
   CategoryChange,
+  ClearedChange,
   NewTransaction,
   NewTransfer,
   TransactionRemoval,
@@ -29,6 +30,7 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
   const logged: LogEntry[] = [];
   const created: NewTransaction[] = [];
   const categorized: CategoryChange[] = [];
+  const marked: ClearedChange[] = [];
   const transferred: NewTransfer[] = [];
   const updated: TransactionUpdate[] = [];
   const deleted: TransactionRemoval[] = [];
@@ -58,6 +60,14 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
         transaction: row({ id: asked.transactionId, categoryId: asked.to }),
         changed: true,
       };
+    },
+    setCleared: async (asked) => {
+      marked.push(asked);
+      const { cleared } = asked;
+      return asked.transactions.map(({ transactionId, date, amount }) => ({
+        transaction: row({ id: transactionId, date, amount, cleared }),
+        changed: true,
+      }));
     },
     createTransfer: async (asked) => {
       transferred.push(asked);
@@ -143,6 +153,7 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
     logged,
     created,
     categorized,
+    marked,
     transferred,
     updated,
     deleted,

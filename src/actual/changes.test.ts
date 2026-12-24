@@ -606,6 +606,95 @@ describe("a delete", () => {
   });
 });
 
+describe("marking several", () => {
+  const OTHER = ID.replace("7c", "8c");
+  const plain = (id: string, cleared: boolean) => ({
+    transaction: row({ id, cleared }),
+    isSplit: false,
+  });
+  const target = (id: string) => ({
+    transactionId: id,
+    date: "2026-10-10",
+    amount: -100,
+  });
+  const MARK = { transactions: [target(ID), target(OTHER)], cleared: true };
+
+  it("sends one message with the rows that aren't so, a split's parts too", async () => {
+    const whole = { ...plain(ID, false), isSplit: true };
+    const parts = ["p1", "p2"].map((id) =>
+      row({ id, parentId: ID, cleared: false }),
+    );
+    readParts.mockResolvedValue(parts);
+    finding(whole, plain(OTHER, false), plain(ID, true), plain(OTHER, true));
+    const deliver = vi.fn(async () => undefined);
+    const { changes, sent } = setup(deliver);
+    expect(await changes.setCleared(MARK)).toMatchObject([
+      { transaction: { id: ID, cleared: true }, changed: true },
+      { transaction: { id: OTHER, cleared: true }, changed: true },
+    ]);
+    expect(sent).toEqual([
+      [
+        "transactions-batch-update",
+        {
+          updated: [ID, "p1", "p2", OTHER].map((id) => ({ id, cleared: true })),
+          runTransfers: false,
+        },
+      ],
+    ]);
+    expect(deliver).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out one that is so, and sends nothing when all are", async () => {
+    finding(
+      plain(ID, true),
+      plain(OTHER, false),
+      plain(ID, true),
+      plain(OTHER, true),
+    );
+    const { changes, sent } = setup();
+    const some = await changes.setCleared(MARK);
+    expect(some.map(({ changed }) => changed)).toEqual([false, true]);
+    expect(sent).toMatchObject([
+      [expect.any(String), { updated: [{ id: OTHER, cleared: true }] }],
+    ]);
+
+    const deliver = vi.fn(async () => undefined);
+    const repeat = setup(deliver);
+    finding(plain(ID, true), plain(OTHER, true));
+    const none = await repeat.changes.setCleared(MARK);
+    expect(none.map(({ changed }) => changed)).toEqual([false, false]);
+    expect(repeat.sent).toEqual([]);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when one of them is refused", async () => {
+    const { changes, sent } = setup();
+    finding(plain(ID, false), null);
+    await expect(changes.setCleared(MARK)).rejects.toThrow(
+      /\[1\]: no transaction has that id/,
+    );
+    finding(plain(ID, false), null);
+    dead.rows = [{ id: OTHER, tombstone: true }];
+    dead.id = OTHER;
+    await expect(changes.setCleared(MARK)).rejects.toThrow(
+      /\[1\]: it was deleted/,
+    );
+    const twice = { ...MARK, transactions: [target(ID), target(ID)] };
+    await expect(changes.setCleared(twice)).rejects.toThrow(/earlier one/);
+    expect(sent).toEqual([]);
+  });
+
+  it.each<[string, StoredRow | null | Error]>([
+    ["is gone", null],
+    ["can't be read back", new Error("https://secret.example.test")],
+  ])("is write-unconfirmed when one of them %s", async (_, second) => {
+    finding(plain(ID, false), plain(OTHER, false), plain(ID, true), second);
+    await expect(setup().changes.setCleared(MARK)).rejects.toMatchObject({
+      code: "write-unconfirmed",
+    });
+  });
+});
+
 describe("a request key used before", () => {
   it("answers a repeat with the first one, and refuses anything else", async () => {
     const { changes, sent } = setup();

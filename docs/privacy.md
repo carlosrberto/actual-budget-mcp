@@ -17,7 +17,8 @@ changes.
   them when they [enrolled](#if-you-enrolled-on-the-servers-page), or
   `default`), the tool, the outcome and how long it took; never a key, a token or a
   password. A change has a line of its own (`write`), with the ids of the
-  transaction (of a transfer, both sides), of the payee if it made one, and
+  transaction (of a transfer it made, both sides; of several marked cleared or
+  uncleared, each one that changed), of the payee if it made one, and
   of the account, payee and category that an update or a delete took away:
   random-looking codes that say nothing by themselves, but find the row for
   whoever has the budget. What an amount, a day or a note was before is only

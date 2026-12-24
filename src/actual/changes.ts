@@ -14,6 +14,11 @@
 //   `learnCategories` left out, it learns no rule either; with
 //   `runTransfers: false` it touches no other row. `deleted` marks the
 //   row, and the parts of a split.
+// - All the rows of one such message are written in the copy in one database
+//   transaction (`batchMessages`, `applyMessages`), and leave in one request
+//   while they are under 4 MB (`splitIntoSyncBatches`), which Actual's server
+//   stores in one transaction too (sync-server's src/sync-simple.js, at the
+//   tag v26.12.0). So they land together or not at all.
 // - A row's id is what a repeat is found by, not `imported_id`: a file
 //   imported later, whose rows have ids of their own, skips rows with an
 //   `imported_id` when it looks for the ones already there
@@ -93,11 +98,11 @@ function writerOf(library: Library): ChangeWriter {
       });
       return notChecked;
     },
-    async update(row) {
+    async update(...rows) {
       await library.send("transactions-batch-update", {
         // Its types leave null out; it is how none is stored
         // (`convertInputType`), and what the app sends.
-        updated: [row as { id: string }],
+        updated: rows as { id: string }[],
         runTransfers: false,
       });
     },

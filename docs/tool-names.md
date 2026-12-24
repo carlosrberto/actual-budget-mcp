@@ -6,6 +6,9 @@ For whoever adds a tool. The rule is
 
 A name is snake_case, verb first: `<verb>_<noun>`. The noun is plural for
 a collection and singular for one thing.
+Several things are updated together only by one field
+([decision 0033](decisions/0033-several-are-marked-cleared-in-one-call.md)):
+there is no `update_<things>`.
 
 | name | what it does | hints |
 | --- | --- | --- |
@@ -15,6 +18,7 @@ a collection and singular for one thing.
 | `create_<thing>` | adds one | writes, not destructive |
 | `update_<thing>` | changes several fields of one | writes, destructive |
 | `update_<thing>_<field>` | changes that field only | writes, destructive |
+| `update_<things>_<field>` | sets that field to one value on several, all or none | writes, destructive |
 | `delete_<thing>` | removes one | writes, destructive |
 
 - **No other verb** without a new decision.

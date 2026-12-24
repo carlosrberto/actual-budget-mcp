@@ -21,6 +21,7 @@ import { deleteTransaction } from "./delete-transaction.js";
 import { centsOf } from "./transaction-input.js";
 import { updateTransaction } from "./update-transaction.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
+import { updateTransactionsCleared } from "./update-transactions-cleared.js";
 
 describe("the hints of a change", () => {
   const hintsOf = (tool: ChangeTool) =>
@@ -40,6 +41,7 @@ describe("the hints of a change", () => {
     });
     for (const tool of [
       updateTransactionCategory,
+      updateTransactionsCleared,
       updateTransaction,
       deleteTransaction,
     ]) {

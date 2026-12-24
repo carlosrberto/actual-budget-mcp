@@ -14,7 +14,7 @@ restart.
   that they write; whether the client asks is its setting, so don't choose
   "always allow" for them. A model can be misled, by a note in your budget
   too.
-- **Each call changes one thing,** and answers only once Actual has it.
+- **Each call makes one change,** and answers only once Actual has it.
   When it can't tell, it says `write-unconfirmed`: asking for the same
   again never adds a second one.
 - **There is no undo.** An update's answer says what was there before, so
@@ -55,8 +55,24 @@ refuse (`changed-since`). They also refuse:
   category has a tool of its own);
 - **anything in a closed account.**
 
-Do those in Actual. A payment whose day, amount or account you change keeps
+Do those in Actual, except marking one cleared, below. A payment whose day, amount or account you change keeps
 the schedule it is linked to, or none.
+
+`update_transactions_cleared` marks up to 100 transactions cleared, or
+uncleared, in one call, as when you check a bank statement. It is all of
+them or none: if one can't be marked, nothing changes, and the answer says
+which ones and why. The call says each one's day and amount, and is refused
+(`changed-since`) if any has another by now.
+
+- **One that is so already** is left as it is, and the answer says so.
+- **A split** is marked as a whole, with its parts, as in Actual's app. A
+  part alone is refused.
+- **Each side of a transfer** has its own state: marking one leaves the
+  other.
+- **A reconciled transaction** can't be marked uncleared: unlock it in Actual
+  first. One in a **closed account**, or **deleted**, is refused too.
+
+To undo it, ask for the opposite for those that it changed.
 
 A schedule that posts by itself can still add a payment twice:
 
@@ -72,6 +88,8 @@ this way: decisions
 [0028](decisions/0028-update-and-delete-one-plain-transaction.md)
 (updates and deletes),
 [0029](decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md)
-(splits and transfers) and
+(splits and transfers),
 [0030](decisions/0030-a-new-transaction-is-linked-to-its-schedule.md)
-(schedules).
+(schedules) and
+[0033](decisions/0033-several-are-marked-cleared-in-one-call.md)
+(cleared).

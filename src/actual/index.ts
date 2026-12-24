@@ -34,6 +34,8 @@ export type {
   Category,
   CategoryChange,
   CategoryGroup,
+  ClearedChange,
+  ClearedTarget,
   Created,
   EnvelopeMonth,
   KeyConnection,

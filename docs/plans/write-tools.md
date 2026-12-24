@@ -2,8 +2,8 @@
 
 Status: in progress. Built, reviewed and tried from a real client: the
 first two tools (#11), and updating, deleting, splits, transfers and the
-link to a schedule (#17). Next: the cleared state (#28) and reconciling
-an account (#29); what rules may fill in is #20
+link to a schedule (#17). Built, not reviewed yet: the cleared state (#28).
+Next: reconciling an account (#29); what rules may fill in is #20
 Updated: 2026-12-24
 
 ## Why a phase of its own
@@ -29,8 +29,9 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Five tools,** each changing one thing: the two below, and those of
-  [#17](#updating-and-deleting-a-transaction).
+- **Six tools,** each making one change: the two below, those of
+  [#17](#updating-and-deleting-a-transaction), and that of
+  [#28](#marking-transactions-cleared).
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -174,6 +175,28 @@ flowchart TB
     K --> S
 ```
 
+### Marking transactions cleared
+
+Issue #28. The choices, and what Actual does to a split, a transfer and a
+reconciled transaction, are
+[decision 0033](../decisions/0033-several-are-marked-cleared-in-one-call.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `update_transactions_cleared` | marks 1 to 100 transactions cleared, or uncleared | destructive, idempotent |
+
+```mermaid
+flowchart TD
+    A["the call: cleared or not, and<br/>each one's id, day and amount"] --> B{"can every one<br/>be marked?"}
+    B -- no --> R["refused: which ones, and why<br/>nothing sent"]
+    B -- yes --> C{"are all<br/>so already?"}
+    C -- yes --> D[answer: nothing changed]
+    C -- no --> E["the others, and their splits' parts:<br/>one message, one sync"]
+    E --> F{"can every one<br/>be read back?"}
+    F -- yes --> G["answer: each as it is,<br/>and whether it changed"]
+    F -- no --> U[write-unconfirmed]
+```
+
 ### Order and done
 
 The order of the work:
@@ -208,7 +231,6 @@ Done means:
 
 Left out as the smallest useful set, each a module to add when asked for:
 
-- `update_transaction_cleared`;
 - categorizing several at once; linking two transactions into a transfer;
 - the budget itself: a category's amount for a month, moving money
   between categories, holding for next month, rollover.
@@ -234,6 +256,9 @@ which says where to change each:
    decisions [0028](../decisions/0028-update-and-delete-one-plain-transaction.md),
    [0029](../decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md)
    and [0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md).
+   The choices of #28 are in
+   [0033](../decisions/0033-several-are-marked-cleared-in-one-call.md), and
+   not confirmed yet.
 2. **Opt-in:** per person, on or off, set by whoever runs the server;
    off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the

@@ -40,8 +40,10 @@ function problems({ name, hints }: Pick<Tool, "name" | "hints">): string[] {
   if (rule === undefined) return [`no such verb: ${verb}`];
   // The thing an update changes comes before the field, which may be plural.
   const thing = (verb === "update" ? noun[0] : noun.at(-1)) ?? "";
+  // One field of several things at once (decision 0033): only with the field.
+  const several = verb === "update" && noun.length > 1;
   return [
-    ...(isPlural(thing) === rule.plural
+    ...(several || isPlural(thing) === rule.plural
       ? []
       : [rule.plural ? "a collection is plural" : "one thing is singular"]),
     ...(["readOnlyHint", "destructiveHint"] as const)
@@ -77,6 +79,7 @@ describe("the rule", () => {
     ["list_people", READS],
     ["update_transaction", REPLACES],
     ["update_transaction_notes", REPLACES],
+    ["update_transactions_cleared", REPLACES],
     ["delete_transaction", REPLACES],
     ["create_transaction", ADDS],
   ])("takes %s", (name, hints) => {
@@ -93,7 +96,8 @@ describe("the rule", () => {
     ["list_account", READS],
     ["get_accounts", READS],
     ["delete_transactions", REPLACES],
-    ["update_transactions_category", REPLACES],
+    ["update_transactions", REPLACES],
+    ["update_transactions_cleared", ADDS],
     ["delete_transaction", ADDS],
     ["delete_transaction", READS],
     ["update_transaction", ADDS],

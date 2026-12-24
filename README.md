@@ -40,6 +40,7 @@ change:
 | `create_transfer` | moves money between two of your accounts |
 | `update_transaction` | changes a transaction's account, date, amount, payee or notes |
 | `update_transaction_category` | sets or clears the category of a transaction, or of one line of a split |
+| `update_transactions_cleared` | marks transactions cleared or uncleared, a whole statement's in one call |
 | `delete_transaction` | deletes a transaction; there's no undo |
 
 [docs/tools.md](docs/tools.md) has the details: arguments, signs,

@@ -41,7 +41,7 @@ runs the unit tests only, without Docker.
   refusal through MCP and counts the sync messages Actual's server has;
   `writes-user-g.test.ts` does it in yen, encrypted, and loses a change's
   request or its answer with the hold proxy; `writes-user-h.test.ts` has
-  splits, transfers, updates and deletes, and pays schedules due today,
+  splits, transfers, updates, deletes and marking several cleared, and pays schedules due today,
   then lets Actual run them. `writes-off.test.ts` has writes on for one of two people over HTTP. No other test may use these
   budgets, and no other budget may be changed.
 - `e2e/tools-user-*.test.ts` run the tools over real workers on those

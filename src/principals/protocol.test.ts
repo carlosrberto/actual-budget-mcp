@@ -3,7 +3,7 @@
 // dropped on either side.
 
 import { describe, expect, it } from "vitest";
-import { ActualError } from "../actual/errors.js";
+import { ActualError, MAX_REASON } from "../actual/errors.js";
 import {
   fromWire,
   parseFromWorker,
@@ -44,7 +44,7 @@ describe("errors on the wire", () => {
     const back = fromWire({
       code: "auth-failed",
       actualCode: "Not A Code",
-      reason: "x".repeat(301),
+      reason: "x".repeat(MAX_REASON + 1),
     });
     expect(back.message).toBe(new ActualError("auth-failed").message);
     expect(back.actualCode).toBeUndefined();
@@ -226,6 +226,23 @@ describe("parseToWorker, for a change", () => {
     );
   });
 
+  it("takes several to mark, and nothing it doesn't know of them", () => {
+    const target = { transactionId: "t", date: "2026-12-01", amount: -5 };
+    const arg = { transactions: [target, target], cleared: false };
+    const more = { ...target, reconciled: true };
+    expect(
+      parseToWorker(
+        call("setCleared", { ...arg, transactions: [target, more] }),
+      ),
+    ).toEqual(call("setCleared", arg));
+    for (const field of Object.keys(target)) {
+      const transactions = [target, { ...target, [field]: undefined }];
+      expect(
+        parseToWorker(call("setCleared", { ...arg, transactions })),
+      ).toBeNull();
+    }
+  });
+
   const CURRENT = {
     accountId: "a",
     date: "2026-12-01",
@@ -311,6 +328,13 @@ describe("parseToWorker, for a change", () => {
     ["cleared as text", "createTransaction", { ...NEW, cleared: "false" }],
     ["no transaction", "setCategory", { from: null, to: null }],
     ["no `from`", "setCategory", { transactionId: "t", to: "c" }],
+    ["no list to mark", "setCleared", { cleared: true }],
+    [
+      "one to mark that is no object",
+      "setCleared",
+      { cleared: true, transactions: ["t"] },
+    ],
+    ["no state to mark them with", "setCleared", { transactions: [] }],
     ["no `to`", "setCategory", { transactionId: "t", from: "c" }],
   ])("drops one with %s", (_, method, arg) => {
     expect(parseToWorker(call(method, arg))).toBeNull();

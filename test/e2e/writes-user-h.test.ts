@@ -639,6 +639,203 @@ describe("delete_transaction", () => {
   });
 });
 
+describe("update_transactions_cleared", () => {
+  interface Marked {
+    readonly changedCount: number;
+    readonly transactions: readonly Changed[];
+  }
+  const target = (row: Row, wrong: Args = {}) => ({
+    transactionId: row.id,
+    date: row.date,
+    amountCents: row.amount.cents,
+    ...wrong,
+  });
+  const mark = (cleared: boolean, ...transactions: Args[]) =>
+    h.call<Marked>("update_transactions_cleared", { cleared, transactions });
+  const refusal = (cleared: boolean, ...transactions: Args[]) =>
+    leavingNoTrace(() =>
+      h.refused("update_transactions_cleared", { cleared, transactions }),
+    );
+
+  const DAY = "2026-10-20";
+  /** Three payments of the day, the first two uncleared. */
+  let rows: readonly Row[];
+  beforeAll(async () => {
+    const made: Row[] = [];
+    for (const [index, amount] of ["1", "2", "3"].entries()) {
+      const { transaction } = await h.call("create_transaction", {
+        account: "Checking",
+        date: DAY,
+        amount,
+        direction: "out",
+        payee: "Cinema",
+        category: "Fun",
+        cleared: index === 2,
+        requestKey: `h-clear-${index}`,
+      });
+      made.push(transaction);
+    }
+    rows = made;
+  });
+  const states = async () => {
+    const now = await on(DAY);
+    return rows.map(({ id }) => now.find((row) => row.id === id)?.cleared);
+  };
+
+  it("marks those that aren't so, in one change, and a repeat sends nothing", async () => {
+    const stored = await h.messages();
+    const answer = await mark(true, ...rows.map((row) => target(row)));
+    // One field of two rows, and nothing else.
+    expect(await h.messages()).toBe(stored + 2);
+    expect(answer.changedCount).toBe(2);
+    expect(answer.transactions).toEqual(
+      rows.map((row, index) => ({
+        changed: index !== 2,
+        transaction: { ...row, cleared: true },
+      })),
+    );
+    expect(await on(DAY)).toEqual(
+      expect.arrayContaining(answer.transactions.map((t) => t.transaction)),
+    );
+    const again = await leavingNoTrace(() =>
+      mark(true, ...rows.map((row) => target(row))),
+    );
+    expect(again).toEqual({
+      ...answer,
+      changedCount: 0,
+      transactions: answer.transactions.map((t) => ({ ...t, changed: false })),
+    });
+  });
+
+  it("marks them uncleared", async () => {
+    const [first, second] = rows as [Row, Row];
+    const answer = await mark(false, target(first), target(second));
+    expect(answer.changedCount).toBe(2);
+    expect(await states()).toEqual([false, false, true]);
+  });
+
+  it("marks a split and its parts together, as Actual's app does", async () => {
+    const parts = await on("2026-11-07");
+    const id = parts[0]?.split?.id as string;
+    const whole = { transactionId: id, date: "2026-11-07", amountCents: -3000 };
+    for (const cleared of [false, true]) {
+      const stored = await h.messages();
+      const answer = await mark(cleared, whole);
+      expect(answer).toMatchObject({
+        changedCount: 1,
+        transactions: [
+          { changed: true, transaction: { id, cleared, category: null } },
+        ],
+      });
+      expect(await h.messages()).toBe(stored + 3);
+      expect(await on("2026-11-07")).toEqual(
+        parts.map((part) => ({ ...part, cleared })),
+      );
+    }
+  });
+
+  it("marks one side of a transfer, and leaves the other", async () => {
+    const [from, to] = [
+      await only("2026-11-05"),
+      await only("2026-11-05", "Savings"),
+    ];
+    const { transactions } = await mark(!from.cleared, target(from));
+    const [marked] = transactions;
+    expect(marked?.transaction).toEqual({ ...from, cleared: !from.cleared });
+    expect(await only("2026-11-05", "Savings")).toEqual(to);
+    // Still a transfer to Actual, which keeps the two sides' states apart.
+    await inActual(() =>
+      api.updateTransaction(to.id, { cleared: !to.cleared }),
+    );
+    expect(await only("2026-11-05")).toEqual(marked?.transaction);
+  });
+
+  it("marks a starting balance, as Actual's app does", async () => {
+    const row = await only("2026-10-01");
+    const { transactions } = await mark(!row.cleared, target(row));
+    expect(transactions[0]?.transaction.cleared).toBe(!row.cleared);
+    await mark(row.cleared, target(row));
+    expect(await only("2026-10-01")).toEqual(row);
+  });
+
+  it("leaves a reconciled one that is cleared already, and marks the rest", async () => {
+    const [first] = rows as [Row];
+    const locked = await only("2026-11-09");
+    const answer = await mark(true, target(locked), target(first));
+    expect(answer.transactions.map(({ changed }) => changed)).toEqual([
+      false,
+      true,
+    ]);
+    expect(await only("2026-11-09")).toEqual(locked);
+    await mark(false, target(first));
+  });
+
+  it("refuses all of them for one that can't be, and says which and why", async () => {
+    const [first, second] = rows as [Row, Row];
+    const [part] = (await on("2026-11-07")) as [Row];
+    const gone = await h.call("create_transaction", {
+      account: "Checking",
+      date: "2026-10-22",
+      amount: "4",
+      direction: "out",
+      requestKey: "h-clear-gone",
+    });
+    await h.call("delete_transaction", {
+      transactionId: gone.transaction.id,
+      current: currentOf(gone.transaction),
+    });
+    const nobody = "00000000-0000-4000-8000-000000000000";
+    // To uncleared: these are cleared, so that each would be changed.
+    await mark(true, target(first), target(second));
+    const cases: [Args, RegExp][] = [
+      [target(await only("2026-11-09")), /\[1\]: it is reconciled/],
+      [target(part), /\[1\]: a part of a split/],
+      [target(first, { transactionId: nobody }), /not-found.*\[1\]: no trans/],
+      [target(gone.transaction), /\[1\]: it was deleted/],
+      [target(await only("2026-10-02", "Old Account")), /\[1\]: its account/],
+      [target(second, { amountCents: 200 }), /changed-since.*\[1\]: its day/],
+      [target(second, { date: "2026-10-19" }), /changed-since.*\[1\]: its/],
+      [target(first), /\[1\] has the id of an earlier/],
+    ];
+    for (const [wrong, said] of cases) {
+      expect(await refusal(false, target(first), wrong)).toMatch(said);
+    }
+    expect(await states()).toEqual([true, true, true]);
+
+    const all = await refusal(
+      false,
+      ...cases.slice(0, 4).map(([wrong]) => wrong),
+      target(first),
+    );
+    for (const place of [0, 1, 2, 3]) expect(all).toContain(`[${place}]:`);
+    expect(all).not.toContain("[4]");
+  });
+
+  it("marks as many as it takes in one call", async () => {
+    const day = "2026-10-21";
+    await inActual(() =>
+      api.addTransactions(
+        userH.accountIds.checking ?? "",
+        Array.from({ length: 100 }, (_, index) => ({
+          date: day,
+          amount: -100 - index,
+          cleared: false,
+        })) as never,
+      ),
+    );
+    const many = await h.rows({ start: day, end: day, limit: 100 });
+    expect(many).toHaveLength(100);
+    const stored = await h.messages();
+    const answer = await mark(true, ...many.map((row) => target(row)));
+    expect(answer.changedCount).toBe(100);
+    expect(await h.messages()).toBe(stored + 100);
+    expect(
+      (await h.rows({ start: day, end: day, limit: 100, cleared: true }))
+        .length,
+    ).toBe(100);
+  });
+});
+
 it("runs none of the person's rules when one would make a payee, and says so", async () => {
   await inActual(() =>
     api.createRule({
@@ -681,7 +878,9 @@ it("logged each change once, with what it replaced as ids alone", () => {
   expect(
     writes.flatMap(({ scheduleNotChecked: why }) => (why ? [why] : [])),
   ).toEqual(["split", "may-make-payee"]);
-  expect(by("delete_transaction")).toMatchObject([
+  // The other was made only to be deleted, with nothing in it.
+  expect(by("delete_transaction")).toHaveLength(2);
+  expect(by("delete_transaction").slice(0, 1)).toMatchObject([
     {
       outcome: "ok",
       before: {
@@ -698,6 +897,16 @@ it("logged each change once, with what it replaced as ids alone", () => {
     { before: { account: userH.accountIds.checking } },
     { before: { account: userH.accountIds.savings } },
   ]);
+  // The ids of those it changed, in one line, and nothing of what they are.
+  const marked = by("update_transactions_cleared");
+  expect(marked.map(({ ids }) => (ids as string[]).length)).toEqual([
+    2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 100,
+  ]);
+  for (const line of marked) {
+    expect(line).toMatchObject({ outcome: "ok" });
+    expect(line).not.toHaveProperty("before");
+    expect(line).not.toHaveProperty("cleared");
+  }
   const said = loggedText(text);
   for (const word of [
     "Cinema",

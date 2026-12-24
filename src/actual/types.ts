@@ -393,6 +393,21 @@ export interface TransactionRemoval {
   readonly current: TransactionState;
 }
 
+/** A transaction to mark, and what the asker believes it is (decision 0033). */
+export interface ClearedTarget {
+  /** The whole of a split, never a part. */
+  readonly transactionId: string;
+  /** Refused if the transaction hasn't this day and amount by now. */
+  readonly date: string;
+  readonly amount: number;
+}
+
+/** Transactions to mark cleared, or uncleared: all of them, or none. */
+export interface ClearedChange {
+  readonly transactions: readonly ClearedTarget[];
+  readonly cleared: boolean;
+}
+
 /** What a change left: the transaction as Actual's server has it now. */
 export interface Written {
   readonly transaction: Transaction;
