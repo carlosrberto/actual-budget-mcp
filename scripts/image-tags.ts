@@ -13,36 +13,7 @@
 // `choose` prints one tag a line. Both fail on what isn't a release's tag.
 
 import { readFileSync } from "node:fs";
-
-interface Version {
-  readonly major: number;
-  readonly minor: number;
-  readonly patch: number;
-  readonly pre: string | undefined;
-}
-
-// No build metadata (`+…`): an image tag can't hold it.
-const RELEASE_TAG =
-  /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
-
-function parse(tag: string): Version | null {
-  const match = RELEASE_TAG.exec(tag);
-  if (match === null) return null;
-  return {
-    major: Number(match[1]),
-    minor: Number(match[2]),
-    patch: Number(match[3]),
-    pre: match[4],
-  };
-}
-
-function parseRelease(tag: string): Version & { readonly exact: string } {
-  const version = parse(tag);
-  if (version === null) {
-    throw new Error("Not a release's tag: it must look like v1.2.3.");
-  }
-  return { ...version, exact: tag.slice(1) };
-}
+import { parse, parseRelease, tagsIn } from "./release-tag.ts";
 
 /** Throws unless the release `tag` has no image yet among those published. */
 export function checkUnpublished(
@@ -71,13 +42,6 @@ export function imageTags(tag: string, gitTags: readonly string[]): string[] {
     );
   });
   return pre !== undefined || newer ? [exact] : [exact, `${major}.${minor}`];
-}
-
-/** The tag names in what `git ls-remote --tags` prints. */
-export function tagsIn(lsRemote: string): string[] {
-  return lsRemote
-    .split("\n")
-    .flatMap((line) => /\trefs\/tags\/(.+)$/.exec(line)?.[1] ?? []);
 }
 
 /** Runs a command over its standard input; returns what to print. */

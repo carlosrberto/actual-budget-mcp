@@ -19,6 +19,8 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "noUncheckedSideEffectImports": true,
+    // scripts/ import each other as `.ts`: Node runs them as they are.
+    "rewriteRelativeImportExtensions": true,
     "moduleDetection": "force",
     "skipLibCheck": true
   },

@@ -1,11 +1,13 @@
 # Releases (docs/releasing.md, decision 0013). On every push to main,
 # release-please opens or updates the release PR; when the push is that
 # PR's merge, it makes the tag and the GitHub Release, and image.yml then
-# makes the image, called from here so that one run is one release.
+# makes the image, and package.yml then stages the npm package, called from
+# here so that one run is one release.
 #
 # release-please acts as this repository's app (decision 0014), so its
-# pull request's CI starts by itself. The image doesn't: its jobs use the
-# workflow's own token, and the app's key is never passed to them.
+# pull request's CI starts by itself. The image and the package don't: their
+# jobs use the workflow's own identity, and the app's key is never passed
+# to them.
 name: release
 
 on:
@@ -69,3 +71,22 @@ jobs:
     uses: ./.github/workflows/image.yml
     with:
       tag: ${{ needs.release-please.outputs.tag }}
+
+  # After the image, so a release whose image fails ships nothing (decision
+  # 0032). npm knows this workflow by its own file's name, release.yml, and
+  # not by the one called.
+  package:
+    name: package
+    needs: [release-please, image]
+    if: needs.release-please.outputs.created == 'true'
+    # What package.yml's jobs ask for, each for itself.
+    permissions:
+      contents: read # the code at the tag
+      id-token: write # to sign in to npm, and the provenance
+    uses: ./.github/workflows/package.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+    secrets:
+      # The environment's, which only package.yml's job can read: here it
+      # is only named. Empty but for the first version.
+      NPM_STAGE_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}

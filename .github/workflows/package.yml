@@ -1,0 +1,198 @@
+# Makes a release's npm package from its git tag, and stages it on npm:
+# called by release.yml, or started by hand for a tag whose package is
+# missing. Nobody can install a staged version until a maintainer approves
+# it on npmjs.com, with 2FA (docs/releasing.md, decision 0032).
+#
+# What is staged is the file that was tested: packed once, installed by the
+# smoke test on each platform, and compared by its SHA-256 before it goes.
+#
+# Read on 2026-12-24: npm's docs on staged publishing and trusted
+# publishers, and npm 11.21.3's lib/commands/publish.js (which `npm stage
+# publish` is) and lib/utils/oidc.js. The pinned Node comes with that npm;
+# staging needs 11.15.0.
+name: package
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release's git tag, such as v0.1.0
+        type: string
+        required: true
+    secrets:
+      # The environment's, for a first version only. The caller has to name
+      # it, or it is empty here without an error (GitHub's docs, "Reuse
+      # workflows").
+      NPM_STAGE_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's git tag, such as v0.1.0
+        type: string
+        required: true
+
+# Not the caller's group, which would wait for itself.
+concurrency:
+  group: package-${{ inputs.tag }}
+  cancel-in-progress: false
+
+# Each job asks for what it needs.
+permissions: {}
+
+env:
+  TAG: ${{ inputs.tag }}
+
+defaults:
+  run:
+    # With pipefail, unlike the default.
+    shell: bash
+
+jobs:
+  check:
+    name: check the tag
+    # Not in a fork, nor from a branch; no other job then runs either.
+    if: github.repository == 'carlosrberto/actual-budget-mcp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # the scripts, and main's history
+    outputs:
+      revision: ${{ steps.commit.outputs.revision }}
+    steps:
+      # Pinned by commit; the comment names the release it was taken from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # This is main, not the tag, which mustn't bring its own checks.
+        with:
+          fetch-depth: 0 # every branch and tag, for the commit's check
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      # E404 is a package that isn't there, before the first version. Any
+      # other failure stops here: it can't tell, so it doesn't go on. A
+      # version that waits for approval isn't seen; npm refuses to stage
+      # its number again.
+      - run: |
+          name=$(node -p 'require("./package.json").name')
+          if ! published=$(npm view "$name" versions --json 2>"$RUNNER_TEMP/error"); then
+            cat "$RUNNER_TEMP/error" >&2
+            grep -q 'code E404' "$RUNNER_TEMP/error"
+            published='[]'
+          fi
+          node scripts/package-tag.ts check "$TAG" <<< "$published"
+      # A commit of main, of the version the tag says. From here on, that
+      # commit is what is packed and tested, wherever the tag moves.
+      - id: commit
+        run: |
+          revision=$(node scripts/release-commit.ts "$TAG")
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+  pack:
+    name: pack
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # the release's code
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.revision }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - id: pack
+        run: |
+          pnpm pack --out package.tgz
+          sha256=$(shasum -a 256 package.tgz | cut -d ' ' -f 1)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: package.tgz
+          if-no-files-found: error
+          overwrite: true # by a job run again
+
+  smoke:
+    name: smoke test (${{ matrix.runner }})
+    needs: [check, pack]
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    # It runs what npm resolves today, which no lockfile pins, so it gets
+    # nothing to steal.
+    permissions:
+      contents: read # the test, at the commit packed
+    env:
+      SHA256: ${{ needs.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.revision }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - run: echo "$SHA256  package.tgz" | shasum -a 256 --check
+      - run: pnpm test:package
+        env:
+          PACKAGE: package.tgz
+
+  stage:
+    name: stage on npm
+    needs: [pack, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only main may use it. npm checks its name too: a trusted publisher
+    # names the environment.
+    environment: npm
+    # No dependency is installed in this job, the only one npm trusts.
+    permissions:
+      contents: read # the script that chooses the dist-tag
+      id-token: write # an identity from GitHub: to sign in to npm, and for the provenance
+    env:
+      SHA256: ${{ needs.pack.outputs.sha256 }}
+    steps:
+      # main's own scripts, as in `check`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}
+      - run: echo "$SHA256  $RUNNER_TEMP/package.tgz" | shasum -a 256 --check
+      # npm asks GitHub for an identity first, and signs in with it if the
+      # package has a trusted publisher for it. If not, it uses the token in
+      # its configuration, which is there only when the environment has one:
+      # for the first version, as a trusted publisher needs a package that
+      # exists. The file has the variable's name, and npm reads its value.
+      #
+      # Provenance is asked for: npm adds it by itself only when it signed in
+      # with the identity.
+      - run: |
+          if [ -n "$NPM_STAGE_TOKEN" ]; then
+            echo '::warning::The environment npm has the secret NPM_STAGE_TOKEN. Once the package has a trusted publisher, delete it (docs/releasing.md).'
+            # shellcheck disable=SC2016 # npm puts the value in, not the shell
+            echo '//registry.npmjs.org/:_authToken=${NPM_STAGE_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          fi
+          tag=$(git ls-remote --tags origin | node scripts/package-tag.ts choose "$TAG")
+          npm stage publish "$RUNNER_TEMP/package.tgz" --provenance --tag "$tag"
+          {
+            echo "**${TAG#v} is staged on npm, not published.** A maintainer approves it on npmjs.com, with 2FA (docs/releasing.md)."
+            echo
+            echo "- dist-tag: \`$tag\`"
+            echo "- SHASUM, as npmjs.com shows it: \`$(shasum "$RUNNER_TEMP/package.tgz" | cut -d ' ' -f 1)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          NPM_STAGE_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc

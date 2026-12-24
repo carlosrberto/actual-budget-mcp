@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkUnpublished, imageTags, run, tagsIn } from "./image-tags.js";
+import { checkUnpublished, imageTags, run } from "./image-tags.js";
 
 describe("imageTags", () => {
   it("gives a release its exact and its minor version", () => {
@@ -62,14 +62,5 @@ describe("run", () => {
   it("chooses from git's list, and knows no other command", () => {
     expect(run(["choose", "v0.1.0"], "a\trefs/tags/v0.1.1\n")).toBe("0.1.0\n");
     expect(() => run(["v0.1.0"], "")).toThrow("Unknown command");
-  });
-});
-
-describe("tagsIn", () => {
-  it("reads the names git prints, and nothing from no tags", () => {
-    expect(tagsIn("abc\trefs/tags/v0.1.0\ndef\trefs/tags/v0.1.0^{}\n")).toEqual(
-      ["v0.1.0", "v0.1.0^{}"],
-    );
-    expect(tagsIn("")).toEqual([]);
   });
 });
