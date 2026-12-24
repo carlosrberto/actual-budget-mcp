@@ -66,7 +66,8 @@ revisit it.
 | [0024](0024-the-admin-view.md) | Admins see people, not budgets, and can only take access away or allow writes |
 | [0025](0025-the-file-and-the-database-together.md) | The file and the database serve side by side, and neither wins |
 | [0026](0026-the-page-needs-oidc.md) | The page needs the `oidc` mode; `tokens` stays with the command |
-| [0027](0027-connection-details-are-a-list.md) | What a client needs to connect is a list from a file, shown once enrolled |
+| [0027](0027-connection-details-are-a-list.md) | What a client needs to connect is a list from a file, shown once enrolled (its shape superseded by 0031) |
 | [0028](0028-update-and-delete-one-plain-transaction.md) | A transaction is updated or deleted only when plain, and only as the call says it is |
 | [0029](0029-a-split-is-a-transaction-a-transfer-is-a-tool.md) | A split is made with `create_transaction`, a transfer with a tool of its own |
 | [0030](0030-a-new-transaction-is-linked-to-its-schedule.md) | A new transaction is linked to the schedule it pays, and takes nothing else from the rules |
+| [0031](0031-connection-details-by-client-and-from-files.md) | The connection details are grouped by AI client, and a value may be in a file of its own (supersedes part of 0027) |

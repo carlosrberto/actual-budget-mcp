@@ -2,6 +2,9 @@
 
 Date: 2026-12-22
 Status: accepted; taken by default, and confirmed by the user on #21
+The list's shape and its secrecy as a whole superseded by
+[0031](0031-connection-details-by-client-and-from-files.md): grouped by AI
+client, and a value may be in a file of its own.
 
 ## Context
 

@@ -623,6 +623,7 @@ function enrollmentFromEnv(
     env,
     auth,
     readFileOf: (name) => readFileOf(env, name, files),
+    readText: (path) => files.readText(path),
     realPath: files.realPath,
   });
 }

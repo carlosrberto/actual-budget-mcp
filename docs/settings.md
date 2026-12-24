@@ -36,7 +36,7 @@ own.
 | `ACTUAL_ENROLL_CLAIM` | no | The claim of a sign-in that the two lists below are about: `groups` by default, or a JSON Pointer to one inside another. `email` counts only when the provider says it is verified. |
 | `ACTUAL_ENROLL_ALLOWED` | the page | Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone. |
 | `ACTUAL_ENROLL_ADMINS` | the page | Who may see the people enrolled, stop them, and turn their writes on: values of the same claim, separated by commas. |
-| `ACTUAL_ENROLL_DETAILS_FILE` | no | The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled. |
+| `ACTUAL_ENROLL_DETAILS_FILE` | no | The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled, in a box per client if it names them (see docs/enrolling.md). |
 | `TZ` | no | The time zone whose day is "today" in the answers, such as Europe/Lisbon. The machine's by default, which in a container is UTC; a name it doesn't know is read as UTC. |
 
 The server never takes Actual's server password: in Actual, that

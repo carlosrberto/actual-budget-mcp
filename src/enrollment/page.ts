@@ -9,7 +9,7 @@ import type { PeopleList } from "../principals/directory.js";
 import type { Pages } from "../transport/pages.js";
 import { adminRoutes } from "./admin-routes.js";
 import type { RuleConfig } from "./config.js";
-import type { Detail } from "./details.js";
+import type { Details } from "./details.js";
 import { enrollRoutes } from "./enroll-routes.js";
 import type { RandomBytes } from "./key-file.js";
 import { createCheckLimits, createGate, createQuota } from "./limits.js";
@@ -49,7 +49,7 @@ export interface PageDeps {
   /** The Actual server of everyone who enrolls. */
   readonly serverUrl: string;
   /** What to type in an AI client, besides this server's address. */
-  readonly details: readonly Detail[];
+  readonly details: Details;
   readonly checks: Pick<BudgetChecks, "list" | "open">;
   /** Stops what a person has running, and waits for it. */
   readonly drop: (id: string) => Promise<void>;

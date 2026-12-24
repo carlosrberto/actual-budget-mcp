@@ -9,7 +9,12 @@ import { serverUrlProblem } from "../actual/connection.js";
 import { type ClaimPath, claimPath } from "../auth/claim.js";
 import { isScope, type OidcAuthConfig } from "../auth/oidc-config.js";
 import { ConfigError, type Env } from "../variables.js";
-import { type Detail, DetailsError, detailsFrom } from "./details.js";
+import {
+  type Details,
+  DetailsError,
+  detailsFrom,
+  valuesRead,
+} from "./details.js";
 import { KeyFileError, type RandomBytes, sealingKeysFrom } from "./key-file.js";
 import { inRealFolder, isInside, type RealPath } from "./place.js";
 import { createSealer, type Sealer } from "./seal.js";
@@ -35,7 +40,7 @@ export interface EnrollConfig {
   };
   readonly scopes: readonly string[];
   readonly rule: RuleConfig;
-  readonly details: readonly Detail[];
+  readonly details: Details;
 }
 
 export interface EnrollContext {
@@ -47,6 +52,8 @@ export interface EnrollContext {
     readonly path: string;
     readonly text: string;
   };
+  /** A file by its path, such as a value the details file names. */
+  readonly readText: (path: string) => string;
   readonly realPath: RealPath;
 }
 
@@ -215,11 +222,12 @@ function valuesFrom(env: Env, name: string): readonly string[] {
   return values;
 }
 
-function detailsOf(context: EnrollContext): readonly Detail[] {
+function detailsOf(context: EnrollContext): Details {
   const name = ENROLL_ENV.detailsFile;
   if (context.env[name] === undefined) return [];
+  const { path, text } = context.readFileOf(name);
   try {
-    return detailsFrom(context.readFileOf(name).text);
+    return valuesRead(detailsFrom(text, dirname(path)), context.readText);
   } catch (thrown) {
     if (thrown instanceof DetailsError) throw wrong(name, thrown.message);
     throw thrown;

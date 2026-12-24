@@ -1,10 +1,11 @@
 // What someone signed in sees: how they stand, and the forms for it.
 
 import type { ListedBudget } from "../../actual/types.js";
-import type { Detail } from "../details.js";
+import type { Details } from "../details.js";
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
 import type { InFile, Standing } from "../standing.js";
+import { connect } from "./connect.js";
 import { form, type Layout, page } from "./layout.js";
 import { TITLE } from "./pages.js";
 import { type Step, steps } from "./steps.js";
@@ -20,7 +21,7 @@ export interface Home {
   readonly budgets: readonly ListedBudget[] | null;
   /** This server's, for their AI client. */
   readonly address: string;
-  readonly details: readonly Detail[];
+  readonly details: Details;
 }
 
 export function homePage(layout: Layout, home: Home): Html {
@@ -34,7 +35,7 @@ export function homePage(layout: Layout, home: Home): Html {
     step === null ? null : steps(step),
     how(standing, mayEnroll, isAdmin && isAllowed),
     mayEnroll && budgets !== null ? pick(links, formToken, budgets) : null,
-    isServed(standing) ? connect(home) : null,
+    isServed(standing) ? connect(home.address, home.details) : null,
     mayEnroll ? keyForm(links, formToken, standing, budgets !== null) : null,
     standing.row === null ? null : leave(links, formToken, standing),
   );
@@ -184,21 +185,6 @@ ${
 )}
 <p>This server opens the budget once to check that it works, which can take a
 moment. Then it keeps your key and password encrypted, and uses them only for you.</p>`;
-}
-
-function connect({ address, details }: Home): Html {
-  return html`<h2>Connect your AI client</h2>
-<p>Add this server to it as a remote MCP server, then sign in as you did here.</p>
-<dl class="copy">
-<dt>Address</dt><dd><code>${address}</code></dd>
-${details.map(
-  ({ label, value, secret }) => html`<dt>${label}</dt><dd>${
-    secret
-      ? html`<details><summary>Show</summary><code>${value}</code></details>`
-      : html`<code>${value}</code>`
-  }</dd>
-`,
-)}</dl>`;
 }
 
 function leave(links: Links, token: string, standing: Standing): Html | null {

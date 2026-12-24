@@ -129,18 +129,37 @@ All the variables are in [Settings](settings.md).
 **5. Say what people must type in their AI client,** if they must: a client ID
 and secret, when the provider doesn't register clients by itself. Put them in
 a file, and name it in `ACTUAL_ENROLL_DETAILS_FILE`. The page shows them, in
-this order, to whoever is enrolled or in the principals file; one marked
-`secret` only when asked for.
+this order, to whoever is enrolled or in the principals file, under the
+server's address, which every client needs.
 
 ```json
 [
-  { "label": "Client ID", "value": "ai-clients" },
-  { "label": "Client secret", "value": "the secret", "secret": true }
+  { "client": "Claude", "label": "Client ID", "value": "claude-web" },
+  { "client": "Claude", "label": "Then", "value": "In a new chat, turn on actual in the connectors menu, then sign in.", "note": true },
+  { "client": "ChatGPT", "label": "Client ID", "value": "chatgpt" },
+  { "client": "ChatGPT", "label": "Client secret", "valueFile": "/etc/actual-mcp/secrets/chatgpt-client-secret", "secret": true }
 ]
 ```
 
-These are the AI clients', never the page's own. The file is as secret as what
-is in it. It is read at start.
+Each entry has a `label`, and its text in `value` or, for a secret, in a file
+of its own named by `valueFile`:
+
+- **`client`** puts the entry in that AI client's box on the page, under the
+  client's name. Either every entry has one, or none has: without, the page
+  shows one list. A client's entries go one after another; a client named
+  again after another refuses to start.
+- **`secret`** shows the value only when asked for.
+- **`note`** shows the value as text to read, such as what to do next in the
+  client, rather than something to copy. A note can't be a secret.
+- **`valueFile`**, instead of `value`: the path of a file that holds the value,
+  relative to the details file's folder unless it starts with `/`. It is read
+  at start, without its final line break; a file that is missing, can't be
+  read or is empty refuses to start.
+
+These are the AI clients', never the page's own. With every secret in a
+`valueFile`, the details file holds no secret itself and can be kept with the
+rest of your configuration; otherwise it is as secret as what is in it. All of
+it is read at start.
 
 **6. Have the reverse proxy pass `/enroll`,** and all under it, to the server,
 with the original `Host`. If your address has more before `/mcp`, the proxy
@@ -216,7 +235,8 @@ sequenceDiagram
 
 Why it is built this way: decisions
 [0020](decisions/0020-enrolled-people-in-node-sqlite.md) to
-[0027](decisions/0027-connection-details-are-a-list.md).
+[0027](decisions/0027-connection-details-are-a-list.md), and
+[0031](decisions/0031-connection-details-by-client-and-from-files.md).
 
 ## What an admin does
 

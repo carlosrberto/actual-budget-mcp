@@ -486,8 +486,18 @@ describe("the steps", () => {
 
 describe("the connection details", () => {
   const details = [
-    { label: "Client ID", value: "an-id", secret: false },
-    { label: "Client secret", value: "a <secret>", secret: true },
+    {
+      client: null,
+      details: [
+        { label: "Client ID", value: "an-id", secret: false, note: false },
+        {
+          label: "Client secret",
+          value: "a <secret>",
+          secret: true,
+          note: false,
+        },
+      ],
+    },
   ];
 
   it("are for whoever is enrolled, or in the file, and nobody else", async () => {
@@ -510,6 +520,21 @@ describe("the connection details", () => {
     expect(await shown()).toBe(false);
     file.answers.set("subject-a", found(fakePerson("user-a")));
     expect(await shown()).toBe(true);
+  });
+  it("are a box per client when the file names them", async () => {
+    const box = (client: string, value: string) => ({
+      client,
+      details: [{ label: "Client ID", value, secret: false, note: false }],
+    });
+    const { visitor } = await enrolled({
+      details: [box("Claude", "id-1"), box("ChatGPT", "id-2")],
+    });
+    const { body } = await visitor.get("/enroll");
+    const names = [...body.matchAll(/<h3>([^<]*)<\/h3>/g)].map(([, n]) => n);
+    expect(names).toEqual(["Claude", "ChatGPT"]);
+    expect(body.indexOf("https://mcp.example.com/mcp")).toBeLessThan(
+      body.indexOf("<h3>"),
+    );
   });
 });
 

@@ -28,7 +28,7 @@ database. The choices are decisions:
 | what an admin sees and does | [0024](../decisions/0024-the-admin-view.md) |
 | the principals file beside it, moving, stdio | [0025](../decisions/0025-the-file-and-the-database-together.md) |
 | the `tokens` mode has no page | [0026](../decisions/0026-the-page-needs-oidc.md) |
-| what the page says to type in an AI client | [0027](../decisions/0027-connection-details-are-a-list.md) |
+| what the page says to type in an AI client | [0027](../decisions/0027-connection-details-are-a-list.md), [0031](../decisions/0031-connection-details-by-client-and-from-files.md) |
 
 **Out of scope:** issuing tokens, registering clients at the provider,
 several Actual servers or several budgets for one enrolled person, enrolling a
@@ -154,7 +154,7 @@ again; sign in as someone else; make another key.
 | `ACTUAL_ENROLL_CLAIM` | no | the claim the two lists below are about, `groups` by default |
 | `ACTUAL_ENROLL_ALLOWED` | yes | who may enroll: values separated by commas |
 | `ACTUAL_ENROLL_ADMINS` | yes | who is an admin: the same |
-| `ACTUAL_ENROLL_DETAILS_FILE` | no | what to type in an AI client (0027) |
+| `ACTUAL_ENROLL_DETAILS_FILE` | no | what to type in an AI client (0027, 0031) |
 
 Any of them without the first, with `tokens`, or over stdio, refuses to start.
 The redirect URI to register at the provider is the public address with

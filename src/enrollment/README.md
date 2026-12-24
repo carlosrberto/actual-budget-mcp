@@ -54,5 +54,7 @@ arguments.
   - `html.ts`, `views/`: the one place text becomes markup, and each page as
     a function from data to it.
 - `config.ts`, `variables.ts`: the settings, and what refuses to start.
-  `details.ts` is one of their files: what to type in an AI client
-  ([decision 0027](../../docs/decisions/0027-connection-details-are-a-list.md)).
+  `details.ts` is one of their files: what to type in an AI client, by
+  client, with values from files of their own
+  ([decisions 0027](../../docs/decisions/0027-connection-details-are-a-list.md)
+  and [0031](../../docs/decisions/0031-connection-details-by-client-and-from-files.md)).

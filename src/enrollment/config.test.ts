@@ -19,6 +19,13 @@ const FILES: Record<string, string> = {
   "/keys/two-lines": "one\ntwo\n",
   "/keys/details.json": '[{"label":"Client ID","value":"an-id"}]',
   "/keys/bad-details.json": '[{"label":"Client ID"}]',
+  "/keys/secret-details.json":
+    '[{"label":"Client secret","valueFile":"details-secret","secret":true}]',
+  "/keys/details-secret": "the details' secret\n",
+  "/keys/empty-details.json":
+    '[{"label":"Client secret","valueFile":"/keys/empty","secret":true}]',
+  "/keys/missing-details.json":
+    '[{"label":"Client secret","valueFile":"/keys/none","secret":true}]',
   "/data/sealing": `${KEY_LINE}\n`,
   "/data/deep/sealing": `${KEY_LINE}\n`,
   "/elsewhere/link": `${KEY_LINE}\n`,
@@ -131,8 +138,34 @@ describe("the page's settings", () => {
       client: { id: "the-page", secret: "client secret" },
       scopes: ["groups", "openid"],
       rule: { claim: ["realm_access", "roles"] },
-      details: [{ label: "Client ID", value: "an-id", secret: false }],
+      details: [
+        {
+          client: null,
+          details: [
+            { label: "Client ID", value: "an-id", secret: false, note: false },
+          ],
+        },
+      ],
     });
+  });
+
+  it("read a detail's value from the file it names, by the list's folder", () => {
+    expect(
+      enrollmentOf({ [ENROLL_ENV.detailsFile]: "/keys/secret-details.json" })
+        ?.details,
+    ).toEqual([
+      {
+        client: null,
+        details: [
+          {
+            label: "Client secret",
+            value: "the details' secret",
+            secret: true,
+            note: false,
+          },
+        ],
+      },
+    ]);
   });
 
   it.each([
@@ -171,6 +204,8 @@ describe("the page's settings", () => {
     [ENROLL_ENV.admins, "admins,*", /no "\*"/],
     [ENROLL_ENV.detailsFile, "/keys/none", /could not be read/],
     [ENROLL_ENV.detailsFile, "/keys/bad-details.json", /entry 1 must/],
+    [ENROLL_ENV.detailsFile, "/keys/missing-details.json", /could not be read/],
+    [ENROLL_ENV.detailsFile, "/keys/empty-details.json", /must hold the value/],
   ])("refuse %s as %j, by its name", (name, value, why) => {
     const message = refusalOf({ [name]: value });
     expect(message).toMatch(new RegExp(`^${name} `));

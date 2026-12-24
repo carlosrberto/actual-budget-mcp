@@ -220,6 +220,17 @@ dd code { user-select: all; }
   border: 1px solid var(--line);
   border-radius: .4rem;
 }
+/* Each AI client's details in a box of its own, so that several clients
+   don't read as one long list. */
+.client {
+  margin: 1rem 0 0;
+  padding: 1rem clamp(.75rem, 4vw, 1.25rem);
+  border: 1px solid var(--edge);
+  border-radius: .5rem;
+}
+.client h3 { margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.client dl { margin-bottom: 0; }
+.client dt:first-child { margin-top: .75rem; }
 
 /* The people: a table, or a block each where there is no room for one. */
 .people { container-type: inline-size; margin-top: 1.5rem; }

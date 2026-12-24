@@ -67,6 +67,6 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.detailsFile,
     required: false,
-    what: "The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled.",
+    what: "The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled, in a box per client if it names them (see docs/enrolling.md).",
   },
 ];
