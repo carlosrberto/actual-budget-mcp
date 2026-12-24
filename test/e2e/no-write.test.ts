@@ -15,6 +15,7 @@ import {
   readStoredBudget,
   type StoredBudget,
 } from "../harness/actual-server.js";
+import { actualContainer } from "../harness/container.js";
 import { today } from "../seed/apply.js";
 import { USER_A_EXPECTED } from "../seed/budgets.js";
 import {
@@ -26,9 +27,9 @@ import {
   tempRoot,
 } from "./helpers.js";
 
-const { userA, containerId } = context();
+const { userA } = context();
 const stored = () =>
-  readStoredBudget(containerId, userA.syncId, userA.cloudFileId);
+  readStoredBudget(actualContainer(), userA.syncId, userA.cloudFileId);
 
 let before: StoredBudget;
 let root: string;

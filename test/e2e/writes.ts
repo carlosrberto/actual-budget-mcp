@@ -6,7 +6,7 @@ import { ENV } from "../../src/config.js";
 import type { SearchTransactionsOutput } from "../../src/tools/search-transactions.js";
 import type { SeededPerson } from "../global-setup.js";
 import { readStoredBudget } from "../harness/actual-server.js";
-import { context } from "./helpers.js";
+import { actualContainer } from "../harness/container.js";
 import { envFor, type RunningServer, startServer } from "./mcp.js";
 
 export type Row = SearchTransactionsOutput["transactions"][number];
@@ -63,7 +63,7 @@ export async function writer(
     messages: async () =>
       (
         await readStoredBudget(
-          context().containerId,
+          actualContainer(),
           person.syncId,
           person.cloudFileId,
         )

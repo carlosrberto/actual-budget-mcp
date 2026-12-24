@@ -90,7 +90,7 @@ export async function startActualFromNpm(): Promise<RunningActual> {
       }
       await sleep(100);
     }
-    return { url, containerId: "", stop };
+    return { url, containerId: undefined, stop };
   } catch (thrown) {
     await stop();
     throw thrown;

@@ -11,6 +11,7 @@ import { ENV } from "../../src/config.js";
 import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 import { connect, rawCall } from "../e2e/http.js";
 import { leakedSecrets, logLines } from "../e2e/mcp.js";
+import { actualContainer } from "../harness/container.js";
 import {
   type Container,
   copiesIn,
@@ -27,7 +28,8 @@ import {
   until,
 } from "./docker.js";
 
-const { userA, userB, containerId: actual } = inject("e2e");
+const { userA, userB } = inject("e2e");
+const actual = actualContainer();
 const run = `abm-image-${randomBytes(4).toString("hex")}`;
 const names = {
   server: `${run}-server`,

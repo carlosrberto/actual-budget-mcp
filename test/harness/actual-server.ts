@@ -35,7 +35,8 @@ const PORT = 5006;
 
 export interface RunningActual {
   readonly url: string;
-  readonly containerId: string;
+  /** Undefined where it runs without a container (test/package/). */
+  readonly containerId: string | undefined;
   stop(): Promise<void>;
 }
 

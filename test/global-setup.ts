@@ -48,8 +48,8 @@ export interface E2eContext {
   /** The built server's entry point, to run as a child process over stdio. */
   readonly serverEntry: string;
   readonly serverUrl: string;
-  /** Actual's container; empty where it runs without one (test/package/). */
-  readonly containerId: string;
+  /** Read it with `actualContainer()` (harness/container.ts). */
+  readonly containerId: string | undefined;
   /**
    * A session of the server's own, to make and revoke API keys with. The
    * server lives as long as the run.

@@ -15,6 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { inject } from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
+import { actualContainer } from "../harness/container.js";
 
 const run = promisify(execFile);
 
@@ -61,9 +62,9 @@ export interface Place {
 
 /** The configuration folder and an empty data folder, this user's alone. */
 export async function makePlace(): Promise<Place> {
-  const { userA, userB, containerId } = inject("e2e");
+  const { userA, userB } = inject("e2e");
   const address = await inspect(
-    containerId,
+    actualContainer(),
     "{{.NetworkSettings.Networks.bridge.IPAddress}}",
   );
   const dir = await mkdtemp(join(tmpdir(), "e2e-image-"));

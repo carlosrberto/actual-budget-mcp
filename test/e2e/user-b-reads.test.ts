@@ -6,13 +6,14 @@
 import { expect, it } from "vitest";
 import { createLocalBudgetSource } from "../../src/actual/index.js";
 import { readStoredBudget } from "../harness/actual-server.js";
+import { actualContainer } from "../harness/container.js";
 import { USER_A, USER_B_EXPECTED } from "../seed/budgets.js";
 import { byName, connectionFor, context } from "./helpers.js";
 
 it("has user B's after-upload change on the server as sync messages, not in the file", async () => {
-  const { userB, containerId } = context();
+  const { userB } = context();
   const stored = await readStoredBudget(
-    containerId,
+    actualContainer(),
     userB.syncId,
     userB.cloudFileId,
   );

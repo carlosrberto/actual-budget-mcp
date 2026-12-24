@@ -19,12 +19,12 @@ import {
   readStoredBudget,
   revokeApiKey,
 } from "../harness/actual-server.js";
+import { actualContainer } from "../harness/container.js";
 import { startHoldProxy } from "../harness/hold-proxy.js";
 import { context, heldDuring, tempRoot } from "./helpers.js";
 import { freePort } from "./http.js";
 
-const { userA, userB, serverUrl, serverEntry, session, containerId } =
-  context();
+const { userA, userB, serverUrl, serverEntry, session } = context();
 
 let root: string;
 let lister: BudgetLister;
@@ -58,7 +58,7 @@ const keyFor = (name: string, ...people: SeededPerson[]) =>
 
 it("lists the one budget of a key, with its name, and writes nothing", async () => {
   const stored = () =>
-    readStoredBudget(containerId, userA.syncId, userA.cloudFileId);
+    readStoredBudget(actualContainer(), userA.syncId, userA.cloudFileId);
   const before = await stored();
   expect(await list(userA.apiKey)).toEqual([
     { syncId: userA.syncId, name: expect.any(String), encrypted: false },
