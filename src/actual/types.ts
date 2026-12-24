@@ -4,6 +4,8 @@
 //
 // Nothing here imports @actual-app/api.
 
+import type { BudgetChanges } from "./change-kinds/index.js";
+
 /**
  * One person's Actual credential: an Actual server API key (`actual_`
  * followed by 43 base64url characters), made while signed in as that
@@ -440,19 +442,6 @@ export interface Updated extends Written {
 /** What a removal removed: null when it was deleted already, and nothing was sent. */
 export interface Removed {
   readonly previous: Transaction | null;
-}
-
-/**
- * The changes there are (decisions 0019, 0028 and 0029). Each checks what it is asked
- * against the budget, sends one change, and answers only once Actual's
- * server has it (`write-unconfirmed` otherwise).
- */
-export interface BudgetChanges {
-  createTransaction(asked: NewTransaction): Promise<Created>;
-  createTransfer(asked: NewTransfer): Promise<Transferred>;
-  setCategory(asked: CategoryChange): Promise<Written>;
-  updateTransaction(asked: TransactionUpdate): Promise<Updated>;
-  deleteTransaction(asked: TransactionRemoval): Promise<Removed>;
 }
 
 /** An open budget that takes one change, then only reads. */

@@ -7,10 +7,10 @@ import type * as api from "@actual-app/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNTS, GROUPS, PAYEES } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
+import type { BudgetChanges } from "./change-kinds/index.js";
 import { createChanges } from "./changes.js";
 import { ActualError } from "./errors.js";
 import type {
-  BudgetChanges,
   NewTransaction,
   NewTransfer,
   Payee,

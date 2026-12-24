@@ -1,0 +1,73 @@
+// The changes there are (decisions 0019, 0028 and 0029): the one place a
+// new one is added. Its name here is its method on BudgetChanges and on
+// the wire; the worker, the copy, a tool's access, the log and the fakes
+// are all built from this list. None of it loads Actual's library.
+
+import { createTransaction } from "./create-transaction.js";
+import { createTransfer } from "./create-transfer.js";
+import { deleteTransaction } from "./delete-transaction.js";
+import type { ChangeKind } from "./kind.js";
+import { setCategory } from "./set-category.js";
+import { updateTransaction } from "./update-transaction.js";
+
+const CHANGE_KINDS = {
+  createTransaction,
+  createTransfer,
+  setCategory,
+  updateTransaction,
+  deleteTransaction,
+};
+
+type Kinds = typeof CHANGE_KINDS;
+
+export type ChangeMethod = keyof Kinds;
+
+type Args = { [M in ChangeMethod]: Parameters<Kinds[M]["make"]>[0] };
+type Results = { [M in ChangeMethod]: Awaited<ReturnType<Kinds[M]["make"]>> };
+
+export type ChangeArg<M extends ChangeMethod> = Args[M];
+export type ChangeResult<M extends ChangeMethod> = Results[M];
+
+/**
+ * Every change, as a method. Each checks what it is asked against the
+ * budget, sends one change, and answers only once Actual's server has it
+ * (`write-unconfirmed` otherwise).
+ */
+export type BudgetChanges = {
+  readonly [M in ChangeMethod]: (
+    asked: ChangeArg<M>,
+  ) => Promise<ChangeResult<M>>;
+};
+
+const CHANGE_METHODS = Object.keys(CHANGE_KINDS) as readonly ChangeMethod[];
+
+/** Whether that is a change's name: `toString` and its like are not. */
+export function isChangeMethod(name: unknown): name is ChangeMethod {
+  return typeof name === "string" && Object.hasOwn(CHANGE_KINDS, name);
+}
+
+/** A change by its name, its argument and result typed by it. */
+export function changeKind<M extends ChangeMethod>(
+  method: M,
+): ChangeKind<ChangeArg<M>, ChangeResult<M>> {
+  // The compiler can't follow a name it doesn't know to its own types.
+  return CHANGE_KINDS[method] as unknown as ChangeKind<
+    ChangeArg<M>,
+    ChangeResult<M>
+  >;
+}
+
+/** Every change, each made by `run`, which is told which one it is. */
+export function changesThrough(
+  run: <M extends ChangeMethod>(
+    method: M,
+    asked: ChangeArg<M>,
+  ) => Promise<ChangeResult<M>>,
+): BudgetChanges {
+  return Object.fromEntries(
+    CHANGE_METHODS.map((method) => [
+      method,
+      (asked: ChangeArg<typeof method>) => run(method, asked),
+    ]),
+  ) as unknown as BudgetChanges;
+}

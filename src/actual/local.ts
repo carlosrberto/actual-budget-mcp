@@ -80,6 +80,7 @@ import { tmpdir } from "node:os";
 import * as api from "@actual-app/api";
 import { readBudgetMonth, readBudgetMonths } from "./budget-months.js";
 import { readCategoryGroups, readPayees } from "./categories.js";
+import { type BudgetChanges, changesThrough } from "./change-kinds/index.js";
 import { createChanges } from "./changes.js";
 import { connectionProblem, normalizedServerUrl } from "./connection.js";
 import { makeCopyDir, removeCopyDir } from "./copies.js";
@@ -96,27 +97,16 @@ import type {
   Account,
   AccountTotals,
   ActualConnection,
-  BudgetChanges,
   BudgetEditor,
   BudgetFormat,
   BudgetMonth,
   BudgetReader,
-  CategoryChange,
   CategoryGroup,
-  Created,
   EditableSource,
-  NewTransaction,
-  NewTransfer,
   Payee,
-  Removed,
   Schedule,
   Transaction,
   TransactionRange,
-  TransactionRemoval,
-  TransactionUpdate,
-  Transferred,
-  Updated,
-  Written,
 } from "./types.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
@@ -202,8 +192,8 @@ class LocalBudgetSource implements EditableSource {
     if (!this.#mayWrite) throw new ActualError("writes-off");
     const copy = await this.#openCopy();
     const { key } = this.#connection.credential;
-    return new LocalBudgetEditor(
-      copy,
+    return editorOver(
+      new LocalBudgetReader(copy),
       createChanges(copy.library, () => deliverChange(copy.library, key)),
     );
   }
@@ -413,42 +403,21 @@ class LocalBudgetReader implements BudgetReader {
     this.#onClosed();
   }
 
-  protected checkOpen(): void {
+  checkOpen(): void {
     if (this.#closed) throw new ActualError("closed");
   }
 }
 
 /** A reader that also takes a change: only `openToEdit` makes one. */
-class LocalBudgetEditor extends LocalBudgetReader implements BudgetEditor {
-  readonly #changes: BudgetChanges;
-
-  constructor(copy: OpenCopy, changes: BudgetChanges) {
-    super(copy);
-    this.#changes = changes;
-  }
-
-  async createTransaction(asked: NewTransaction): Promise<Created> {
-    this.checkOpen();
-    return this.#changes.createTransaction(asked);
-  }
-
-  async createTransfer(asked: NewTransfer): Promise<Transferred> {
-    this.checkOpen();
-    return this.#changes.createTransfer(asked);
-  }
-
-  async setCategory(asked: CategoryChange): Promise<Written> {
-    this.checkOpen();
-    return this.#changes.setCategory(asked);
-  }
-
-  async updateTransaction(asked: TransactionUpdate): Promise<Updated> {
-    this.checkOpen();
-    return this.#changes.updateTransaction(asked);
-  }
-
-  async deleteTransaction(asked: TransactionRemoval): Promise<Removed> {
-    this.checkOpen();
-    return this.#changes.deleteTransaction(asked);
-  }
+function editorOver(
+  reader: LocalBudgetReader,
+  changes: BudgetChanges,
+): BudgetEditor {
+  return Object.assign(
+    reader,
+    changesThrough(async (method, asked) => {
+      reader.checkOpen();
+      return changes[method](asked);
+    }),
+  );
 }

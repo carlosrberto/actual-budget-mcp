@@ -1,8 +1,8 @@
 // The messages between the main process and a person's worker, over
 // Node's IPC channel (JSON). Plain data both ways, and checked on
 // arrival: each side parses what it gets and drops what doesn't fit.
-// A new read is one line in `READ_ARGS`, and a new change one in
-// `CHANGE_ARGS`: its name, and how its argument is parsed.
+// A new read is one line in `READ_ARGS`: its name, and how its argument is
+// parsed. A change says that itself (src/actual/change-kinds/).
 //
 // main → worker: `init` once, with the person's spec, then `call`s, one
 // at a time. worker → main: `ready` or `init-failed`, then one `result`
@@ -14,23 +14,20 @@
 // URL, a path or a credential.
 
 import {
+  type ChangeMethod,
+  changeKind,
+  isChangeMethod,
+} from "../actual/change-kinds/index.js";
+import {
   ActualError,
   actualCodeOf,
   isActualErrorCode,
 } from "../actual/errors.js";
+import { isRecord, MALFORMED } from "../actual/plain-data.js";
 import type {
-  BudgetChanges,
   BudgetReader,
-  CategoryChange,
   ListedBudget,
-  NewPart,
-  NewTransaction,
-  NewTransfer,
-  TransactionFields,
   TransactionRange,
-  TransactionRemoval,
-  TransactionState,
-  TransactionUpdate,
 } from "../actual/types.js";
 import type { SecretRef } from "./map.js";
 
@@ -58,9 +55,6 @@ export type ReadMethod = Exclude<keyof BudgetReader, "close">;
 /** What a read is asked with: its one argument, if it takes one. */
 export type ReadArg<M extends ReadMethod> = Parameters<BudgetReader[M]>[0];
 
-/** An argument that didn't parse: the call is dropped. */
-const MALFORMED = Symbol("malformed");
-
 const nothing = (value: unknown) =>
   value === undefined ? undefined : MALFORMED;
 
@@ -86,30 +80,8 @@ const READ_ARGS: {
   schedules: text,
 };
 
-export const READ_METHODS = Object.keys(READ_ARGS) as readonly ReadMethod[];
-
-export type ChangeMethod = keyof BudgetChanges;
-
-export type ChangeArg<M extends ChangeMethod> = Parameters<BudgetChanges[M]>[0];
-
-/** Every change a worker started for one takes, checked in the same way. */
-const CHANGE_ARGS: {
-  readonly [M in ChangeMethod]: (
-    value: unknown,
-  ) => ChangeArg<M> | typeof MALFORMED;
-} = {
-  createTransaction: newTransactionOf,
-  createTransfer: newTransferOf,
-  setCategory: categoryChangeOf,
-  updateTransaction: updateOf,
-  deleteTransaction: removalOf,
-};
-
-const CHANGE_METHODS = Object.keys(CHANGE_ARGS) as readonly ChangeMethod[];
-
-export function isChangeMethod(method: Method): method is ChangeMethod {
-  return Object.hasOwn(CHANGE_ARGS, method);
-}
+const isReadMethod = (name: unknown): name is ReadMethod =>
+  typeof name === "string" && Object.hasOwn(READ_ARGS, name);
 
 /** What a worker answers: `open`, the reads, a change, then `close`. */
 export type Method = "open" | "close" | ReadMethod | ChangeMethod;
@@ -164,10 +136,6 @@ export function fromWire(error: WireError): ActualError {
     actualCode,
     ...(reason === undefined ? {} : { reason }),
   });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 function isId(value: unknown): value is number {
@@ -274,154 +242,6 @@ function specOf(value: unknown): WorkerSpec | null {
   };
 }
 
-const isTextOrNull = (value: unknown): value is string | null =>
-  value === null || typeof value === "string";
-
-function payeeOf(value: unknown): NewTransaction["payee"] | typeof MALFORMED {
-  if (value === null) return null;
-  if (!isRecord(value)) return MALFORMED;
-  if (typeof value.id === "string") return { id: value.id };
-  if (typeof value.newName === "string") return { newName: value.newName };
-  return MALFORMED;
-}
-
-function newTransactionOf(value: unknown): NewTransaction | typeof MALFORMED {
-  if (!isRecord(value)) return MALFORMED;
-  const { id, accountId, date, amount, categoryId, notes, cleared } = value;
-  const payee = payeeOf(value.payee);
-  const parts = value.parts === undefined ? undefined : partsOf(value.parts);
-  if (
-    typeof id !== "string" ||
-    typeof accountId !== "string" ||
-    typeof date !== "string" ||
-    typeof amount !== "number" ||
-    typeof cleared !== "boolean" ||
-    !isTextOrNull(categoryId) ||
-    !isTextOrNull(notes) ||
-    payee === MALFORMED ||
-    parts === MALFORMED
-  ) {
-    return MALFORMED;
-  }
-  return {
-    id,
-    accountId,
-    date,
-    amount,
-    payee,
-    categoryId,
-    notes,
-    cleared,
-    ...(parts === undefined ? {} : { parts }),
-  };
-}
-
-function partOf(value: unknown): NewPart | null {
-  if (!isRecord(value)) return null;
-  const { id, amount, categoryId, notes } = value;
-  return typeof id === "string" &&
-    typeof amount === "number" &&
-    typeof categoryId === "string" &&
-    isTextOrNull(notes)
-    ? { id, amount, categoryId, notes }
-    : null;
-}
-
-/** All of the parts, or none: a split short of one would be another split. */
-function partsOf(value: unknown): readonly NewPart[] | typeof MALFORMED {
-  if (!Array.isArray(value)) return MALFORMED;
-  const parts = value.map(partOf).filter((part) => part !== null);
-  return parts.length === value.length ? parts : MALFORMED;
-}
-
-function newTransferOf(value: unknown): NewTransfer | typeof MALFORMED {
-  if (!isRecord(value)) return MALFORMED;
-  const { fromId, toId, fromAccountId, toAccountId, date, amount } = value;
-  const { categoryId, notes, cleared } = value;
-  return typeof fromId === "string" &&
-    typeof toId === "string" &&
-    typeof fromAccountId === "string" &&
-    typeof toAccountId === "string" &&
-    typeof date === "string" &&
-    typeof amount === "number" &&
-    typeof cleared === "boolean" &&
-    isTextOrNull(categoryId) &&
-    isTextOrNull(notes)
-    ? {
-        fromId,
-        toId,
-        fromAccountId,
-        toAccountId,
-        date,
-        amount,
-        categoryId,
-        notes,
-        cleared,
-      }
-    : MALFORMED;
-}
-
-function categoryChangeOf(value: unknown): CategoryChange | typeof MALFORMED {
-  if (!isRecord(value)) return MALFORMED;
-  const { transactionId, from, to } = value;
-  return typeof transactionId === "string" &&
-    isTextOrNull(from) &&
-    isTextOrNull(to)
-    ? { transactionId, from, to }
-    : MALFORMED;
-}
-
-function stateOf(value: unknown): TransactionState | typeof MALFORMED {
-  if (!isRecord(value)) return MALFORMED;
-  const { accountId, date, amount, payeeId, categoryId, notes } = value;
-  return typeof accountId === "string" &&
-    typeof date === "string" &&
-    typeof amount === "number" &&
-    isTextOrNull(payeeId) &&
-    isTextOrNull(categoryId) &&
-    isTextOrNull(notes)
-    ? { accountId, date, amount, payeeId, categoryId, notes }
-    : MALFORMED;
-}
-
-function fieldsOf(value: unknown): TransactionFields | typeof MALFORMED {
-  if (!isRecord(value)) return MALFORMED;
-  const { accountId, date, amount, notes } = value;
-  const payee = value.payee === undefined ? undefined : payeeOf(value.payee);
-  if (
-    !(accountId === undefined || typeof accountId === "string") ||
-    !(date === undefined || typeof date === "string") ||
-    !(amount === undefined || typeof amount === "number") ||
-    !(notes === undefined || isTextOrNull(notes)) ||
-    payee === MALFORMED
-  ) {
-    return MALFORMED;
-  }
-  return {
-    ...(accountId === undefined ? {} : { accountId }),
-    ...(date === undefined ? {} : { date }),
-    ...(amount === undefined ? {} : { amount }),
-    ...(payee === undefined ? {} : { payee }),
-    ...(notes === undefined ? {} : { notes }),
-  };
-}
-
-function removalOf(value: unknown): TransactionRemoval | typeof MALFORMED {
-  if (!isRecord(value)) return MALFORMED;
-  const { transactionId } = value;
-  const current = stateOf(value.current);
-  return typeof transactionId === "string" && current !== MALFORMED
-    ? { transactionId, current }
-    : MALFORMED;
-}
-
-function updateOf(value: unknown): TransactionUpdate | typeof MALFORMED {
-  const removal = removalOf(value);
-  if (removal === MALFORMED || !isRecord(value)) return MALFORMED;
-  const to = fieldsOf(value.to);
-  return to === MALFORMED ? MALFORMED : { ...removal, to };
-}
-
 function rangeOf(value: unknown): TransactionRange | typeof MALFORMED {
   if (
     !isRecord(value) ||
@@ -461,16 +281,15 @@ export function parseToWorker(message: unknown): ToWorker | null {
   if (method === "open" || method === "close") {
     return { type: "call", id, method };
   }
-  const known = [...READ_METHODS, ...CHANGE_METHODS].find(
-    (name) => name === method,
-  );
-  if (known === undefined) return null;
-  const arg = { ...READ_ARGS, ...CHANGE_ARGS }[known](message.arg);
+  if (!isReadMethod(method) && !isChangeMethod(method)) return null;
+  const arg = isChangeMethod(method)
+    ? changeKind(method).parse(message.arg)
+    : READ_ARGS[method](message.arg);
   if (arg === MALFORMED) return null;
   return {
     type: "call",
     id,
-    method: known,
+    method,
     ...(arg === undefined ? {} : { arg }),
   };
 }

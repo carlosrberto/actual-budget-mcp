@@ -1,0 +1,95 @@
+// What a kind of change is, and what it is given to be made with. Plain
+// code and types: the main process loads the kinds too (to check what it
+// sends, and to log what was changed), and it never loads Actual's
+// library. What calls the library is behind `ChangeCopy` (changes.ts).
+
+import type { NewRow } from "../new-rows.js";
+import type { MALFORMED } from "../plain-data.js";
+import type {
+  Linked,
+  NewTransaction,
+  Payee,
+  ScheduleNotChecked,
+  ScheduleRef,
+  Transaction,
+  Written,
+} from "../types.js";
+import type { BudgetParts, StoredRow } from "../write-rules.js";
+
+/** One kind of change, whole: all that the rest of the server asks of it. */
+export interface ChangeKind<Asked, Result> {
+  /** What was asked, as it came from another process, checked. */
+  parse(value: unknown): Asked | typeof MALFORMED;
+  /** The rows asked for, should nobody know whether it was saved. */
+  idsAsked(asked: Asked): readonly string[];
+  /** What it touched, for the log; null when it changed nothing. */
+  touched(result: Result, asked: Asked): Touched | null;
+  /** Checks it against the budget, and makes it unless it is done already. */
+  make(asked: Asked, copy: ChangeCopy): Promise<Result>;
+}
+
+/** What a change made touched: ids as the budget has them. */
+export interface Touched {
+  readonly ids: readonly string[];
+  /** The ids of what a transaction had and has no more. */
+  readonly before?: TouchedBefore;
+  readonly scheduleNotChecked?: ScheduleNotChecked | null;
+}
+
+export interface TouchedBefore {
+  readonly account?: string;
+  readonly payee?: string;
+  readonly category?: string;
+}
+
+/** Fields of a row to replace; one left out stays, and null is none. */
+export interface RowChange {
+  readonly id: string;
+  readonly account?: string;
+  readonly category?: string | null;
+  readonly payee?: string | null;
+  readonly date?: string;
+  readonly amount?: number;
+  readonly notes?: string | null;
+}
+
+/** What can be written in the copy, only while a change is being made. */
+export interface ChangeWriter {
+  /**
+   * Adds the rows, linked to the schedule they pay. Resolves to why it
+   * couldn't be looked for, if so.
+   */
+  add(rows: readonly NewRow[]): Promise<ScheduleNotChecked | null>;
+  update(row: RowChange): Promise<void>;
+  /** Deletes a transaction, and the parts of a split. */
+  remove(id: string): Promise<void>;
+  /** The id of a payee, made first if it is a new one. */
+  payeeIdOf(payee: NewTransaction["payee"]): Promise<string | null>;
+}
+
+/** An open copy of the budget, which takes one change. */
+export interface ChangeCopy {
+  transaction(id: string): Promise<StoredRow | null>;
+  /** The parts of a split, in their order. */
+  parts(id: string): Promise<readonly Transaction[]>;
+  /** Whether a row with that id was there and was deleted. */
+  wasDeleted(id: string): Promise<boolean>;
+  budget(): Promise<BudgetParts>;
+  payees(): Promise<readonly Payee[]>;
+  scheduleOf(id: string): Promise<ScheduleRef | null>;
+  /**
+   * What a repeat says of the schedule: the one stored. With none, whether
+   * it could be looked for, as the answer that said so may have been lost;
+   * one found only now isn't linked. `rowsOf` gives the rows as first added.
+   */
+  linkOf(id: string, rowsOf: () => Promise<readonly NewRow[]>): Promise<Linked>;
+  /** Makes the one change, sends it, and resolves once the server has it. */
+  commit(make: (write: ChangeWriter) => Promise<unknown>): Promise<void>;
+  /** `commit` for one transaction, read back. */
+  change(
+    id: string,
+    make: (write: ChangeWriter) => Promise<unknown>,
+  ): Promise<Written>;
+  /** Reads what a sent change left: a failure then is no failure of it. */
+  readBack<T>(use: () => Promise<T>): Promise<T>;
+}

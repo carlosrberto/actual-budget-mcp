@@ -5,6 +5,10 @@
 // job, not this one's: the server's source queues all of a person's
 // reads, however many accesses ask (src/principals/worker-source.ts).
 
+import {
+  type BudgetChanges,
+  changesThrough,
+} from "../actual/change-kinds/index.js";
 import type {
   BudgetReader,
   BudgetSource,
@@ -50,14 +54,11 @@ export function editAccess(source: EditableSource): EditAccess {
   return {
     async edit<T>(use: (budget: BudgetEdit) => Promise<T>): Promise<T> {
       const editor = await source.openToEdit();
+      const changes: BudgetChanges = editor;
       try {
         return await use({
           ...viewOf(editor),
-          createTransaction: (asked) => editor.createTransaction(asked),
-          createTransfer: (asked) => editor.createTransfer(asked),
-          setCategory: (asked) => editor.setCategory(asked),
-          updateTransaction: (asked) => editor.updateTransaction(asked),
-          deleteTransaction: (asked) => editor.deleteTransaction(asked),
+          ...changesThrough((method, asked) => changes[method](asked)),
         });
       } finally {
         await editor.close();

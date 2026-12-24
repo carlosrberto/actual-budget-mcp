@@ -21,6 +21,7 @@
 // decision 0019). Any other opens the budget for reading, and refuses a
 // change.
 
+import { isChangeMethod } from "../actual/change-kinds/index.js";
 import { ActualError } from "../actual/errors.js";
 import type {
   ActualConnection,
@@ -33,7 +34,6 @@ import type {
 import type { SecretRef } from "./map.js";
 import {
   type FromWorker,
-  isChangeMethod,
   type ListSpec,
   parseToWorker,
   type ToWorker,

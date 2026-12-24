@@ -1,7 +1,9 @@
 // A BudgetReader, and a BudgetEditor, for unit tests: whatever a test doesn't give fails
 // when read, so a test says what it relies on, and a read added to the
-// interface is added here once, not in every test. Only tests import it.
+// interface is added here once, not in every test; the changes follow
+// from their list. Only tests import it.
 
+import { changesThrough } from "../actual/change-kinds/index.js";
 import type { BudgetEditor, BudgetReader } from "../actual/types.js";
 
 export function fakeReader(reads: Partial<BudgetReader> = {}): BudgetReader {
@@ -22,14 +24,11 @@ export function fakeReader(reads: Partial<BudgetReader> = {}): BudgetReader {
 }
 
 export function fakeEditor(given: Partial<BudgetEditor> = {}): BudgetEditor {
-  const unused = () => Promise.reject(new Error("not changed by this test"));
   return {
     ...fakeReader(),
-    createTransaction: unused,
-    createTransfer: unused,
-    setCategory: unused,
-    updateTransaction: unused,
-    deleteTransaction: unused,
+    ...changesThrough(() =>
+      Promise.reject(new Error("not changed by this test")),
+    ),
     ...given,
   };
 }

@@ -10,7 +10,9 @@ returns plain data. It knows nothing about MCP, auth or people.
   in `index.ts`: nothing else changes. Its name follows
   [the rule](../../docs/tool-names.md), which a test holds it to.
 - A tool that changes the budget is built with `defineChange`
-  (`define-change.ts`) and added to `CHANGE_TOOLS`. It alone gets an
+  (`define-change.ts`) and added to `CHANGE_TOOLS`; what it asks of the
+  budget is a change of the adapter's
+  ([adding one](../actual/README.md#adding-a-change)). It alone gets an
   `EditAccess`; `toolsFor` leaves it out for a person without writes. Each
   change it makes is a `write` line in the log. It reads what it needs
   before the change, and nothing after: a read that failed then would

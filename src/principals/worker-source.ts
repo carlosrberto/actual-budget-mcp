@@ -29,9 +29,15 @@
 // answers or ends, so the process still exits once its client is gone
 // and nothing is being read, as in phase 3.
 
+import {
+  type BudgetChanges,
+  type ChangeArg,
+  type ChangeMethod,
+  type ChangeResult,
+  changesThrough,
+} from "../actual/change-kinds/index.js";
 import { ActualError } from "../actual/errors.js";
 import type {
-  BudgetChanges,
   BudgetEditor,
   BudgetReader,
   EditableSource,
@@ -39,8 +45,6 @@ import type {
 import type { Log } from "../log/index.js";
 import type { WorkerHandle } from "./fork.js";
 import {
-  type ChangeArg,
-  type ChangeMethod,
   fromWire,
   type Method,
   parseFromWorker,
@@ -363,32 +367,21 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
   };
 
   /** The changes, over a worker started for one. */
-  const changesOver = (running: Running): BudgetChanges => {
-    const change = async <M extends ChangeMethod>(
-      method: M,
-      arg: ChangeArg<M>,
-    ): Promise<Awaited<ReturnType<BudgetChanges[M]>>> => {
-      try {
-        return (await call(running, method, arg)) as Awaited<
-          ReturnType<BudgetChanges[M]>
-        >;
-      } catch (thrown) {
-        // The worker ended before it answered: what it had sent, nobody
-        // here knows.
-        if (running.gone || running.endedFor !== undefined) {
-          throw new ActualError("write-unconfirmed");
+  const changesOver = (running: Running): BudgetChanges =>
+    changesThrough(
+      async <M extends ChangeMethod>(method: M, asked: ChangeArg<M>) => {
+        try {
+          return (await call(running, method, asked)) as ChangeResult<M>;
+        } catch (thrown) {
+          // The worker ended before it answered: what it had sent, nobody
+          // here knows.
+          if (running.gone || running.endedFor !== undefined) {
+            throw new ActualError("write-unconfirmed");
+          }
+          throw thrown;
         }
-        throw thrown;
-      }
-    };
-    return {
-      createTransaction: (asked) => change("createTransaction", asked),
-      createTransfer: (asked) => change("createTransfer", asked),
-      setCategory: (asked) => change("setCategory", asked),
-      updateTransaction: (asked) => change("updateTransaction", asked),
-      deleteTransaction: (asked) => change("deleteTransaction", asked),
-    };
-  };
+      },
+    );
 
   /** Waits its turn, and opens the budget in a worker of its own. */
   const openWith = async <T>(

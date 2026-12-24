@@ -35,8 +35,9 @@ const ALLOWED: Readonly<
     calls: ["init"],
     messages: ["get-remote-files", "subscribe-set-token"],
   },
-  // The two modules of a change (decision 0019): one makes it in the
-  // copy, the other lets it leave. Reached only through `openToEdit`.
+  // The two modules of a change (decision 0019): one writes it in the
+  // copy, for whichever kind it is, the other lets it leave. Reached only
+  // through `openToEdit`.
   "changes.ts": {
     calls: [],
     messages: ["payee-create", "transactions-batch-update"],
@@ -75,7 +76,9 @@ function leftOver(name: string, source: string): string[] {
     .map((line) => line.trim());
 }
 
-const modules = readdirSync(new URL(".", import.meta.url))
+/** Every module of the adapter, the ones in its folders too. */
+const modules = readdirSync(new URL(".", import.meta.url), { recursive: true })
+  .map(String)
   .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
   .map((name) => ({
     name,
@@ -142,19 +145,30 @@ it("allows a change, and sending it, each in its own module only", () => {
   }
 });
 
+it("has no kind of change call the library itself", () => {
+  const kinds = modules.filter(({ name }) => name.startsWith("change-kinds/"));
+  expect(kinds.map(({ name }) => name)).toContain(
+    "change-kinds/set-category.ts",
+  );
+  for (const { source } of kinds) {
+    expect(source).not.toContain("@actual-app/api");
+    expect(source).not.toMatch(/\bsend\b\s*\(/);
+  }
+});
+
 it("has the rules run by changes.ts alone", () => {
   const run = 'await lib.send("rules-run", { transaction });';
   expect(leftOver("schedule-link.ts", run)).toEqual([]);
   expect(leftOver("transactions.ts", run)).toEqual([run]);
   const using = modules.filter(({ source }) =>
-    source.includes('from "./schedule-link.js"'),
+    /from "[./]+\/schedule-link\.js"/.test(source),
   );
   expect(using.map(({ name }) => name)).toEqual(["changes.ts"]);
 });
 
 it("has the changes made and sent by local.ts alone, for openToEdit", () => {
   const using = modules.filter(({ source }) =>
-    /from "\.\/(changes|deliver-change)\.js"/.test(source),
+    /from "[./]+\/(changes|deliver-change)\.js"/.test(source),
   );
   expect(using.map(({ name }) => name)).toEqual(["local.ts"]);
   const uses = using[0]?.source.match(/\b(createChanges|deliverChange)\(/g);

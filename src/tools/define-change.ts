@@ -10,14 +10,13 @@
 
 import { createHash } from "node:crypto";
 import type * as z from "zod";
+import {
+  type BudgetChanges,
+  changeKind,
+  changesThrough,
+} from "../actual/change-kinds/index.js";
+import type { TouchedBefore } from "../actual/change-kinds/kind.js";
 import { isUuid } from "../actual/ids.js";
-import type {
-  BudgetChanges,
-  Linked,
-  NewTransaction,
-  Transaction,
-  Written,
-} from "../actual/index.js";
 import type { Log, LogEntry } from "../log/index.js";
 import { defineTool, toToolFailure } from "./define-tool.js";
 import type { BudgetEdit, EditAccess, Tool, ToolSpec } from "./types.js";
@@ -68,49 +67,23 @@ function loggableUnchecked(id: string): string {
 
 type Before = NonNullable<LogEntry["before"]>;
 
-/** What a change made touched, for the log; null when it changed nothing. */
-interface Touched {
-  readonly ids: readonly string[];
-  readonly before?: Before;
-  readonly scheduleNotChecked?: Linked["scheduleNotChecked"];
-}
-
-/** The ids of what a transaction had, those `now` has too left out. */
-function beforeOf(was: Transaction, now?: Transaction): Before {
-  const lost = (field: "accountId" | "payeeId" | "categoryId") => {
-    const id = was[field];
-    return id === null || id === now?.[field] ? undefined : loggable(id);
-  };
-  const account = lost("accountId");
-  const payee = lost("payeeId");
-  const category = lost("categoryId");
-  return {
-    ...(account === undefined ? {} : { account }),
-    ...(payee === undefined ? {} : { payee }),
-    ...(category === undefined ? {} : { category }),
-  };
-}
-
-const makesPayee = (payee: NewTransaction["payee"] | undefined): boolean =>
-  payee !== undefined && payee !== null && "newName" in payee;
-
-/** The row written, and the payee made for it if one was. */
-function idsOf({ transaction }: Written, madePayee: boolean): string[] {
-  const { id, payeeId } = transaction;
-  return madePayee && payeeId !== null ? [id, payeeId] : [id];
+function loggableBefore(before: TouchedBefore): Before {
+  return Object.fromEntries(
+    Object.entries(before).map(([what, id]) => [what, loggable(id)]),
+  );
 }
 
 /** The same changes, each leaving its line in the log. */
-function audited(changes: BudgetChanges, tool: string, log: Log) {
-  const audit = async <Result>(
-    /** The rows asked for, should nobody know whether it was saved. */
-    asked: readonly string[],
-    change: Promise<Result>,
-    touchedBy: (result: Result) => Touched | null,
-  ): Promise<Result> => {
+function audited(
+  changes: BudgetChanges,
+  tool: string,
+  log: Log,
+): BudgetChanges {
+  return changesThrough(async (method, asked) => {
+    const kind = changeKind(method);
     try {
-      const result = await change;
-      const touched = touchedBy(result);
+      const result = await changes[method](asked);
+      const touched = kind.touched(result, asked);
       if (touched !== null) {
         const { ids, before = {}, scheduleNotChecked = null } = touched;
         log.write({
@@ -119,7 +92,9 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
           tool,
           outcome: "ok",
           ids: ids.map(loggable),
-          ...(Object.keys(before).length === 0 ? {} : { before }),
+          ...(Object.keys(before).length === 0
+            ? {}
+            : { before: loggableBefore(before) }),
           ...(scheduleNotChecked === null ? {} : { scheduleNotChecked }),
         });
       }
@@ -133,66 +108,12 @@ function audited(changes: BudgetChanges, tool: string, log: Log) {
           tool,
           outcome: "failed",
           code,
-          ids: asked.map(loggableUnchecked),
+          ids: kind.idsAsked(asked).map(loggableUnchecked),
         });
       }
       throw thrown;
     }
-  };
-  const all: BudgetChanges = {
-    createTransaction: (asked) =>
-      audit([asked.id], changes.createTransaction(asked), (written) =>
-        written.changed
-          ? {
-              ids: idsOf(written, makesPayee(asked.payee)),
-              scheduleNotChecked: written.scheduleNotChecked,
-            }
-          : null,
-      ),
-    createTransfer: (asked) =>
-      audit(
-        [asked.fromId, asked.toId],
-        changes.createTransfer(asked),
-        (made) =>
-          made.changed
-            ? {
-                ids: [made.from.id, made.to.id],
-                scheduleNotChecked: made.scheduleNotChecked,
-              }
-            : null,
-      ),
-    setCategory: (asked) =>
-      audit([asked.transactionId], changes.setCategory(asked), (written) =>
-        written.changed ? { ids: idsOf(written, false) } : null,
-      ),
-    updateTransaction: (asked) =>
-      audit(
-        [asked.transactionId],
-        changes.updateTransaction(asked),
-        (written) =>
-          written.changed
-            ? {
-                // One of that name already there was no change, and made none.
-                ids: idsOf(
-                  written,
-                  makesPayee(asked.to.payee) &&
-                    written.previous.payeeId !== written.transaction.payeeId,
-                ),
-                before: beforeOf(written.previous, written.transaction),
-              }
-            : null,
-      ),
-    deleteTransaction: (asked) =>
-      audit(
-        [asked.transactionId],
-        changes.deleteTransaction(asked),
-        ({ previous }) =>
-          previous === null
-            ? null
-            : { ids: [previous.id], before: beforeOf(previous) },
-      ),
-  };
-  return all;
+  });
 }
 
 export function defineChange<Input extends z.ZodType, Output extends z.ZodType>(

@@ -9,8 +9,8 @@ a new Actual release lands here and nowhere else.
 `types.ts` is all the rest of the server knows: plain data, so a
 worker process sits behind the same interface (`src/principals/`,
 decision 0007). Only a worker loads this adapter's `local.ts`; the
-main process imports `errors.ts`, `copies.ts`, `connection.ts` and the
-types, none of which loads the library.
+main process imports `errors.ts`, `copies.ts`, `connection.ts`,
+`change-kinds/` and the types, none of which loads the library.
 
 - `BudgetSource`: one person's budget, bound to their connection
   (server URL, API key, sync id, encryption password if any). `open()`
@@ -32,12 +32,11 @@ types, none of which loads the library.
   line in the wire's table (`src/principals/protocol.ts`).
 - `EditableSource`: a `BudgetSource` that also has `openToEdit()`, refused
   (`writes-off`) unless it was made with `writes`. It returns a
-  `BudgetEditor`: the reads, and the `BudgetChanges` (`types.ts`:
+  `BudgetEditor`: the reads, and the `BudgetChanges` (`change-kinds/`:
   `createTransaction`, `createTransfer`, `setCategory`,
   `updateTransaction`, `deleteTransaction`), of which one open takes one
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
-  A new change is a method there, its checks in a rules module, and one
-  line in the wire's table.
+  A new change is a module and one line there ([below](#adding-a-change)).
 - `BudgetList`: the budgets one API key opens, before any is chosen
   (`list-budgets.ts`): their sync ids, names, and which are encrypted. A key
   the server refuses is a failure, never an empty list.
@@ -70,14 +69,34 @@ A change is made in three steps, the first plain functions over plain data:
   transaction and a category, `transfer-rules.ts` for a new transfer,
   `edit-rules.ts` for an update or a delete. `new-rows.ts` says which rows
   a new one becomes.
-- **`changes.ts` makes the change** in the copy and reads it back. For a new
-  one, `schedule-link.ts` finds the schedule it pays.
+- **Its kind makes it** (a module in `change-kinds/`), over the
+  `ChangeCopy` that `changes.ts` gives it: reading the copy, writing one
+  change in it, and reading it back. For a new transaction,
+  `schedule-link.ts` finds the schedule it pays.
 - **`deliver-change.ts` sends it,** and resolves only once Actual's server
   has it.
 
 `library-calls.test.ts` keeps the library's calls that write to `changes.ts`
 and `deliver-change.ts`, and running the rules to `schedule-link.ts`, for
 `changes.ts` alone.
+
+### Adding a change
+
+Write a module in `change-kinds/`, a `ChangeKind` (`kind.ts`), and add it
+to the list in `change-kinds/index.ts`. The module says:
+
+- `parse`: how what was asked is checked when it reaches the worker;
+- `idsAsked` and `touched`: the ids its `write` line in the log has;
+- `make`: its checks, then the change, over the `ChangeCopy`.
+
+The method on `BudgetChanges`, the worker's side, a tool's access, the log
+and the tests' fake all follow from the list. The tool that asks for it is
+a module of its own ([src/tools/](../tools/README.md)).
+
+A kind never calls Actual's library: the main process loads it too. One
+that must write what `ChangeWriter` can't yet needs a method there, and one
+that sends another message to the library is allowed on purpose, in
+`library-calls.test.ts`.
 
 `connection.ts` says whether a connection is well formed (the server
 URL, the API key's and the sync id's shapes, as Actual's server checks

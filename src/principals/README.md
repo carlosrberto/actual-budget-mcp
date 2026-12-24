@@ -45,7 +45,8 @@ Knows nothing of MCP or auth; never loads Actual's library.
   holder (`timeout`); a full line refuses at once (`busy`).
 - `protocol.ts`: the IPC messages, checked on arrival on both sides.
   An error crosses as `ActualError`'s parts, never as text. A new read is
-  a line in `READ_ARGS`, a new change one in `CHANGE_ARGS`.
+  a line in `READ_ARGS`; a change brings its own check, from
+  `src/actual/change-kinds/`.
 - `worker-loop.ts`: what a worker does with its messages, over what it
   is given (send, finish, read a file, make the source): one open,
   then, on close, the answer and `finish`. Tested with fakes.

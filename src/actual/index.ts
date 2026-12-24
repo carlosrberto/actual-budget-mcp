@@ -6,6 +6,7 @@
 // that don't directly: format.ts, errors.ts and connection.ts; and
 // types from here. Lint keeps src/tools/ off local.ts and copies.ts.
 
+export type { BudgetChanges } from "./change-kinds/index.js";
 export {
   type ConnectionField,
   type ConnectionProblem,
@@ -21,7 +22,6 @@ export type {
   AccountTotals,
   ActualConnection,
   ActualCredential,
-  BudgetChanges,
   BudgetEditor,
   BudgetFormat,
   BudgetList,
