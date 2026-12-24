@@ -32,9 +32,22 @@ in version control.
   relative to the details file's folder, as the principals file's
   `apiKeyFile` is. Exactly one of the two. It is read once at start, without
   one final line break (`\n` or `\r\n`, as `ACTUAL_ENROLL_CLIENT_SECRET_FILE`
-  is read), and must then be a value as the list's own are: not empty, at most
-  2000 characters. A file missing, unreadable, empty or too long refuses to
-  start.
+  is read), and must then be a value as the list's own are. A file missing,
+  unreadable, or whose value isn't one refuses to start.
+- **A value, a label and a client are one line** of at most 2000 characters,
+  not blank, with no control character, whether in the list or in a file. The
+  page shows a value in a box that doesn't keep line breaks, so a value of two
+  lines would be shown joined and copied wrong, without anyone noticing. JSON
+  can carry a `\n` in a `value` too, so the list's own values are held to the
+  same rule; a list that 0027 took with a line break in a value now refuses to
+  start, rather than show it wrong.
+- **A value file can't be one of the server's own secrets:** the enrollment
+  database (and SQLite's files beside it), the sealing key file, or the page's
+  client secret file. They are compared by the name given, with every link
+  followed, and in the folder's real place, so a link doesn't get around it.
+  0027 already says the details are never the page's own; with a path in the
+  list, a slip would otherwise show the sealing key to everyone enrolled. The
+  file is refused before it is read.
 - **An error names the entry's place,** never a value, a file's content, or a
   file's path; the principals file says no path either, as it may say more
   about the host than whoever reads the error needs.
@@ -43,7 +56,7 @@ in version control.
 
 - **A list of clients, each with its own list,** `[{ "client", "details": [...] }]`.
   Clearer as JSON, but a second shape for the same file; a `client` on each
-  entry keeps every file that works under 0027 working, unchanged.
+  entry keeps the files written for 0027 working.
 - **Entries without a client among those with one, shown to every client.**
   That needs a rule for where they go on the page; refusing the mix is simpler,
   and the address is already what every client shares.

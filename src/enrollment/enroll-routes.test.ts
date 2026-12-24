@@ -530,10 +530,12 @@ describe("the connection details", () => {
       details: [box("Claude", "id-1"), box("ChatGPT", "id-2")],
     });
     const { body } = await visitor.get("/enroll");
-    const names = [...body.matchAll(/<h3>([^<]*)<\/h3>/g)].map(([, n]) => n);
+    const names = [...body.matchAll(/<h3 id="[^"]*">([^<]*)<\/h3>/g)].map(
+      ([, n]) => n,
+    );
     expect(names).toEqual(["Claude", "ChatGPT"]);
     expect(body.indexOf("https://mcp.example.com/mcp")).toBeLessThan(
-      body.indexOf("<h3>"),
+      body.indexOf("<h3"),
     );
   });
 });

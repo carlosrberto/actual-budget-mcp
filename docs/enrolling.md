@@ -142,7 +142,9 @@ server's address, which every client needs.
 ```
 
 Each entry has a `label`, and its text in `value` or, for a secret, in a file
-of its own named by `valueFile`:
+of its own named by `valueFile`. A label, a value and a client's name are each
+one line, of at most 2000 characters, with no control character: the page
+doesn't keep line breaks, so a value of two lines would be copied wrong.
 
 - **`client`** puts the entry in that AI client's box on the page, under the
   client's name. Either every entry has one, or none has: without, the page
@@ -153,8 +155,10 @@ of its own named by `valueFile`:
   client, rather than something to copy. A note can't be a secret.
 - **`valueFile`**, instead of `value`: the path of a file that holds the value,
   relative to the details file's folder unless it starts with `/`. It is read
-  at start, without its final line break; a file that is missing, can't be
-  read or is empty refuses to start.
+  at start, without its final line break. A file that is missing, can't be
+  read, is empty, has more than one line or is too long refuses to start, as
+  does one of the server's own secrets: the database, the sealing key, or the
+  page's client secret.
 
 These are the AI clients', never the page's own. With every secret in a
 `valueFile`, the details file holds no secret itself and can be kept with the

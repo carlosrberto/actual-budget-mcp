@@ -16,7 +16,7 @@ import {
   valuesRead,
 } from "./details.js";
 import { KeyFileError, type RandomBytes, sealingKeysFrom } from "./key-file.js";
-import { inRealFolder, isInside, type RealPath } from "./place.js";
+import { inRealFolder, isInside, namesOf, type RealPath } from "./place.js";
 import { createSealer, type Sealer } from "./seal.js";
 import { ENROLL_ENV, ENROLL_VARIABLES } from "./variables.js";
 
@@ -81,10 +81,19 @@ export function strayVariables(env: Env): readonly string[] {
 export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
   const { env, auth } = context;
   const databasePath = databasePathFrom(context);
-  const secret = clientSecretFrom(context);
+  const clientSecret = clientSecretFrom(context);
+  const secret = clientSecret?.secret;
+  const sealing = sealerOf(context, databasePath);
+  const own = ownFiles(context, [
+    databasePath,
+    // SQLite's own files beside it, with what the database holds.
+    ...["-journal", "-wal", "-shm"].map((end) => databasePath + end),
+    sealing.path,
+    ...(clientSecret === undefined ? [] : [clientSecret.path]),
+  ]);
   return {
     databasePath,
-    sealerWith: sealerOf(context, databasePath),
+    sealerWith: sealing.sealerWith,
     serverUrl: serverUrlFrom(env),
     client: {
       id: clientIdFrom(env, auth),
@@ -96,7 +105,7 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
       allowed: valuesFrom(env, ENROLL_ENV.allowed),
       admins: valuesFrom(env, ENROLL_ENV.admins),
     },
-    details: detailsOf(context),
+    details: detailsOf(context, own),
   };
 }
 
@@ -123,7 +132,7 @@ function databasePathFrom({ env, realPath }: EnrollContext): string {
 function sealerOf(
   { env, readFileOf, realPath }: EnrollContext,
   databasePath: string,
-): EnrollConfig["sealerWith"] {
+): { sealerWith: EnrollConfig["sealerWith"]; path: string } {
   const name = ENROLL_ENV.keyFile;
   required(env, name);
   const { path, text } = readFileOf(name);
@@ -139,7 +148,7 @@ function sealerOf(
   }
   try {
     const keys = sealingKeysFrom(text);
-    return (random) => createSealer(keys, random);
+    return { sealerWith: (random) => createSealer(keys, random), path };
   } catch (thrown) {
     if (thrown instanceof KeyFileError) throw wrong(name, thrown.message);
     throw thrown;
@@ -173,14 +182,17 @@ function clientIdFrom(env: Env, { audiences }: OidcAuthConfig): string {
   return id;
 }
 
-function clientSecretFrom(context: EnrollContext): string | undefined {
+function clientSecretFrom(
+  context: EnrollContext,
+): { secret: string; path: string } | undefined {
   const name = ENROLL_ENV.clientSecretFile;
   if (context.env[name] === undefined) return undefined;
-  const secret = context.readFileOf(name).text.replace(/\r?\n$/, "");
+  const { path, text } = context.readFileOf(name);
+  const secret = text.replace(/\r?\n$/, "");
   if (!isLine(secret)) {
     throw wrong(name, "The file must have the secret, alone on one line.");
   }
-  return secret;
+  return { secret, path };
 }
 
 function scopesFrom(value = DEFAULT_SCOPES): readonly string[] {
@@ -222,12 +234,28 @@ function valuesFrom(env: Env, name: string): readonly string[] {
   return values;
 }
 
-function detailsOf(context: EnrollContext): Details {
+/**
+ * The server's own secret files, by the name given and by every link
+ * followed, so that no value file can name one (decision 0031).
+ */
+function ownFiles(
+  { realPath }: EnrollContext,
+  paths: readonly string[],
+): readonly string[] {
+  return paths.flatMap((path) => namesOf(path, realPath));
+}
+
+function detailsOf(context: EnrollContext, own: readonly string[]): Details {
   const name = ENROLL_ENV.detailsFile;
   if (context.env[name] === undefined) return [];
   const { path, text } = context.readFileOf(name);
+  const { readText, realPath } = context;
   try {
-    return valuesRead(detailsFrom(text, dirname(path)), context.readText);
+    return valuesRead(detailsFrom(text, dirname(path)), {
+      readText,
+      realPath,
+      own,
+    });
   } catch (thrown) {
     if (thrown instanceof DetailsError) throw wrong(name, thrown.message);
     throw thrown;

@@ -3,31 +3,49 @@
 // refused by its place in the list, as one of them may be a secret.
 
 import { describe, expect, it } from "vitest";
-import { DetailsError, detailsFrom, valuesRead } from "./details.js";
+import {
+  DetailsError,
+  detailsFrom,
+  type ValueFiles,
+  valuesRead,
+} from "./details.js";
 
 const SECRET = "s3cret-value";
 
+/** The server's own secret files, and a link to one. */
+const OWN = ["/keys/sealing", "/data/people.sqlite"];
+const LINKS: Record<string, string> = { "/run/link": "/keys/sealing" };
+
 /** The files a list may name, and the paths that were read. */
-function filesOf(files: Record<string, string>) {
+function filesOf(files: Record<string, string>): ValueFiles & {
+  read: string[];
+} {
   const read: string[] = [];
-  const readText = (path: string) => {
-    read.push(path);
-    const text = files[path];
-    if (text === undefined) throw new Error(`ENOENT: ${path}`);
-    return text;
+  const there = (path: string) => {
+    const real = LINKS[path] ?? path;
+    if (files[real] === undefined) throw new Error(`ENOENT: ${path}`);
+    return real;
   };
-  return { read, readText };
+  return {
+    read,
+    readText: (path) => {
+      read.push(path);
+      return files[there(path)] ?? "";
+    },
+    realPath: there,
+    own: OWN,
+  };
 }
 
-const NO_FILES = filesOf({}).readText;
+const NO_FILES = filesOf({});
 
-const detailsOf = (given: unknown, readText = NO_FILES) =>
+const detailsOf = (given: unknown, files: ValueFiles = NO_FILES) =>
   valuesRead(
     detailsFrom(
       typeof given === "string" ? given : JSON.stringify(given),
       "/etc/mcp",
     ),
-    readText,
+    files,
   );
 
 const plain = { secret: false, note: false };
@@ -74,9 +92,9 @@ describe("the connection details", () => {
   });
 
   it("take a value from its file once, without its last line break", () => {
-    const { read, readText } = filesOf({
+    const files = filesOf({
       "/etc/mcp/secrets/client": `${SECRET}\r\n`,
-      "/run/other": "two\nlines\n\n",
+      "/run/other": "other",
     });
     expect(
       detailsOf(
@@ -84,18 +102,18 @@ describe("the connection details", () => {
           { label: "Secret", valueFile: "secrets/client", secret: true },
           { label: "Other", valueFile: "/run/other" },
         ],
-        readText,
+        files,
       ),
     ).toEqual([
       {
         client: null,
         details: [
           { label: "Secret", value: SECRET, ...plain, secret: true },
-          { label: "Other", value: "two\nlines\n", ...plain },
+          { label: "Other", value: "other", ...plain },
         ],
       },
     ]);
-    expect(read).toEqual(["/etc/mcp/secrets/client", "/run/other"]);
+    expect(files.read).toEqual(["/etc/mcp/secrets/client", "/run/other"]);
   });
 
   it.each([
@@ -116,6 +134,21 @@ describe("the connection details", () => {
     ["a file that is no path", [{ label: "a", valueFile: 1 }], /entry 1 must/],
     ["an empty label", [{ label: " ", value: SECRET }], /entry 1 must/],
     ["a number", [{ label: SECRET, value: 1 }], /entry 1 must/],
+    [
+      "a value of two lines",
+      [{ label: "a", value: `${SECRET}\n${SECRET}` }],
+      /entry 1 must have its "value" as one line/,
+    ],
+    [
+      "a control character",
+      [{ label: "a", value: `${SECRET}\u0007` }],
+      /entry 1 must have its "value" as one line/,
+    ],
+    [
+      "a label of two lines",
+      [{ label: `${SECRET}\r\nb`, value: "b" }],
+      /entry 1 must have a "label"/,
+    ],
     [
       "too long a value",
       [{ label: "a", value: SECRET.repeat(200) }],
@@ -168,24 +201,44 @@ describe("the connection details", () => {
     expect(() => detailsOf(given)).not.toThrow(SECRET);
   });
 
+  const MUST_HOLD = /entry 3 has a "valueFile" that must hold/;
   it.each([
-    ["missing", "/run/none", /entry 2 has a "valueFile" that could not/],
-    ["empty", "/run/empty", /entry 2 has a "valueFile" that must hold/],
-    ["only a line break", "/run/break", /entry 2 has a "valueFile" that must/],
-    ["too long", "/run/long", /entry 2 has a "valueFile" that must hold/],
+    ["missing", "/run/none", /entry 3 has a "valueFile" that could not/],
+    ["empty", "/run/empty", MUST_HOLD],
+    ["only a line break", "/run/break", MUST_HOLD],
+    ["two lines", "/run/two-lines", MUST_HOLD],
+    ["with a control character", "/run/tab", MUST_HOLD],
+    ["too long", "/run/long", MUST_HOLD],
+    ["the sealing key", "/keys/sealing", /entry 3 .* this server's own/],
+    ["the database", "/data/people.sqlite", /entry 3 .* this server's own/],
+    ["a link to the key", "/run/link", /entry 3 .* this server's own/],
   ])("refuse a value's file that is %s, quoting nothing", (_, path, why) => {
-    const { readText } = filesOf({
+    const files = filesOf({
       "/run/empty": "",
       "/run/break": "\n",
+      "/run/two-lines": `${SECRET}\n${SECRET}\n`,
+      "/run/tab": `${SECRET}\t${SECRET}`,
       "/run/long": SECRET.repeat(200),
+      "/keys/sealing": SECRET,
+      "/data/people.sqlite": SECRET,
     });
+    // In the second client's box, to count the place across boxes.
     const given = [
-      { label: "a", value: "b" },
-      { label: "a", valueFile: path, secret: true },
+      { client: "A", label: "a", value: "b" },
+      { client: "B", label: "a", value: "b" },
+      { client: "B", label: "a", valueFile: path, secret: true },
     ];
-    expect(() => detailsOf(given, readText)).toThrow(DetailsError);
-    expect(() => detailsOf(given, readText)).toThrow(why);
-    expect(() => detailsOf(given, readText)).not.toThrow(SECRET);
-    expect(() => detailsOf(given, readText)).not.toThrow(path);
+    expect(() => detailsOf(given, files)).toThrow(DetailsError);
+    expect(() => detailsOf(given, files)).toThrow(why);
+    expect(() => detailsOf(given, files)).not.toThrow(SECRET);
+    expect(() => detailsOf(given, files)).not.toThrow(path);
+  });
+
+  it("never read the server's own secrets", () => {
+    const files = filesOf({ "/keys/sealing": SECRET });
+    expect(() =>
+      detailsOf([{ label: "a", valueFile: "/run/link" }], files),
+    ).toThrow(/own secrets/);
+    expect(files.read).toEqual([]);
   });
 });

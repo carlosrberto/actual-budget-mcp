@@ -11,6 +11,26 @@ export type RealPath = (path: string) => string;
 export const inRealFolder = (path: string, realPath: RealPath): string =>
   join(realPath(dirname(path)), basename(path));
 
+/**
+ * Every name a file goes by here: as given, with every link followed, and in
+ * its folder's real place. One that can't be found, as a file not there yet,
+ * is left out.
+ */
+export function namesOf(path: string, realPath: RealPath): readonly string[] {
+  const orNone = (find: () => string) => {
+    try {
+      return [find()];
+    } catch {
+      return [];
+    }
+  };
+  return [
+    path,
+    ...orNone(() => realPath(path)),
+    ...orNone(() => inRealFolder(path, realPath)),
+  ];
+}
+
 /** Directly in it or anywhere below. */
 export function isInside(path: string, folder: string): boolean {
   const way = relative(folder, path);

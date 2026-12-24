@@ -8,6 +8,7 @@
 // principals file).
 
 import { resolve } from "node:path";
+import { namesOf, type RealPath } from "./place.js";
 
 export interface Detail<Value = string> {
   readonly label: string;
@@ -27,8 +28,12 @@ export interface ClientDetails<Value = string> {
 /** In the file's order: one group per client, or one with no client. */
 export type Details<Value = string> = readonly ClientDetails<Value>[];
 
-/** A value as the list gives it: itself, or the path of the file it is in. */
-export type ValueAt = { readonly text: string } | { readonly file: string };
+/**
+ * A value as the list gives it: itself, or the path of the file it is in,
+ * with the entry's place for an error about that file.
+ */
+export type ValueAt =
+  { readonly text: string } | { readonly file: string; readonly place: string };
 
 /** Follows the variable's name. */
 export class DetailsError extends Error {
@@ -46,10 +51,18 @@ const FIELDS = new Set([
 
 const MAX_LENGTH = 2000;
 
+/**
+ * Not blank, not too long, and on one line: the page shows a value in a box
+ * that doesn't keep line breaks, so a value with one would be copied wrong.
+ * Control characters are refused with them, as nobody types one.
+ */
 const isText = (value: unknown): value is string =>
   typeof value === "string" &&
   value.trim() !== "" &&
-  value.length <= MAX_LENGTH;
+  value.length <= MAX_LENGTH &&
+  !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value);
+
+const TEXT = `one line of text, of at most ${MAX_LENGTH} characters`;
 
 interface Entry extends Detail<ValueAt> {
   readonly client: string | null;
@@ -98,9 +111,7 @@ function entryFrom(entry: unknown, index: number, baseDir: string): Entry {
     client = null,
   } = entry as Record<string, unknown>;
   if (!isText(label)) {
-    throw new DetailsError(
-      `${at} must have a "label", as text of at most ${MAX_LENGTH} characters.`,
-    );
+    throw new DetailsError(`${at} must have a "label", as ${TEXT}.`);
   }
   if ((value === undefined) === (valueFile === undefined)) {
     throw new DetailsError(
@@ -108,9 +119,7 @@ function entryFrom(entry: unknown, index: number, baseDir: string): Entry {
     );
   }
   if (value !== undefined && !isText(value)) {
-    throw new DetailsError(
-      `${at} must have its "value" as text of at most ${MAX_LENGTH} characters.`,
-    );
+    throw new DetailsError(`${at} must have its "value" as ${TEXT}.`);
   }
   if (valueFile !== undefined && !isText(valueFile)) {
     throw new DetailsError(`${at} must have its "valueFile" as a path.`);
@@ -127,13 +136,13 @@ function entryFrom(entry: unknown, index: number, baseDir: string): Entry {
   }
   if (client !== null && !isText(client)) {
     throw new DetailsError(
-      `${at} must have "client" as text of at most ${MAX_LENGTH} characters, or no "client".`,
+      `${at} must have "client" as ${TEXT}, or no "client".`,
     );
   }
   const given: ValueAt =
     typeof value === "string"
       ? { text: value }
-      : { file: resolve(baseDir, String(valueFile)) };
+      : { file: resolve(baseDir, String(valueFile)), place: at };
   return { label, value: given, secret, note, client };
 }
 
@@ -169,32 +178,47 @@ function grouped(entries: readonly Entry[]): Details<ValueAt> {
   return groups;
 }
 
+export interface ValueFiles {
+  /** Throws when it can't. */
+  readonly readText: (path: string) => string;
+  readonly realPath: RealPath;
+  /**
+   * The real paths of the server's own secrets, such as the sealing key: a
+   * value file can't be one, so that a slip in the list never shows them to
+   * everyone enrolled.
+   */
+  readonly own: readonly string[];
+}
+
 /**
- * Each value that is in a file of its own, read once by `readText`, which
- * throws when it can't. One final line break is taken away, as a file made
- * by an editor or by `echo` ends with one; the rest must be a value as the
- * list's own are.
+ * Each value that is in a file of its own, read once. One final line break
+ * is taken away, as a file made by an editor or by `echo` ends with one; the
+ * rest must be a value as the list's own are.
  */
 export function valuesRead(
   details: Details<ValueAt>,
-  readText: (path: string) => string,
+  files: ValueFiles,
 ): Details {
-  let index = 0;
   return details.map(({ client, details: inGroup }) => ({
     client,
-    details: inGroup.map(({ value, ...detail }) => {
-      const at = placeOf(index++);
-      if ("text" in value) return { ...detail, value: value.text };
-      return { ...detail, value: fileValue(value.file, at, readText) };
-    }),
+    details: inGroup.map(({ value, ...detail }) => ({
+      ...detail,
+      value: "text" in value ? value.text : fileValue(value, files),
+    })),
   }));
 }
 
 function fileValue(
-  path: string,
-  at: string,
-  readText: (path: string) => string,
+  { file: path, place: at }: { file: string; place: string },
+  { readText, realPath, own }: ValueFiles,
 ): string {
+  // What isn't there can't be read either, which is said below.
+  const names = namesOf(path, realPath);
+  if (names.some((name) => own.includes(name))) {
+    throw new DetailsError(
+      `${at} has a "valueFile" that is one of this server's own secrets, which the page never shows.`,
+    );
+  }
   let text: string;
   try {
     text = readText(path);
@@ -207,7 +231,7 @@ function fileValue(
   const value = text.replace(/\r?\n$/, "");
   if (!isText(value)) {
     throw new DetailsError(
-      `${at} has a "valueFile" that must hold the value, as text of at most ${MAX_LENGTH} characters.`,
+      `${at} has a "valueFile" that must hold the value, as ${TEXT}.`,
     );
   }
   return value;

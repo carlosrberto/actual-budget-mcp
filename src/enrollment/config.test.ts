@@ -24,8 +24,15 @@ const FILES: Record<string, string> = {
   "/keys/details-secret": "the details' secret\n",
   "/keys/empty-details.json":
     '[{"label":"Client secret","valueFile":"/keys/empty","secret":true}]',
+  "/keys/key-details.json": '[{"label":"Key","valueFile":"sealing"}]',
+  "/keys/linked-key-details.json": '[{"label":"Key","valueFile":"/data/link"}]',
+  "/keys/database-details.json":
+    '[{"label":"People","valueFile":"/linked/people.sqlite"}]',
+  "/keys/page-secret-details.json":
+    '[{"label":"Secret","valueFile":"client-secret"}]',
   "/keys/missing-details.json":
     '[{"label":"Client secret","valueFile":"/keys/none","secret":true}]',
+  "/data/people.sqlite": "SQLite format 3",
   "/data/sealing": `${KEY_LINE}\n`,
   "/data/deep/sealing": `${KEY_LINE}\n`,
   "/elsewhere/link": `${KEY_LINE}\n`,
@@ -168,6 +175,15 @@ describe("the page's settings", () => {
     ]);
   });
 
+  it("refuse a detail's value from the page's own client secret", () => {
+    const message = refusalOf({
+      [ENROLL_ENV.clientSecretFile]: "/keys/client-secret",
+      [ENROLL_ENV.detailsFile]: "/keys/page-secret-details.json",
+    });
+    expect(message).toMatch(/entry 1 has a "valueFile" that is one of/);
+    expect(message).not.toContain("client secret");
+  });
+
   it.each([
     [ENROLL_ENV.database, "", /is not set/],
     [ENROLL_ENV.database, "/nowhere/people.sqlite", /folder isn't there/],
@@ -206,6 +222,9 @@ describe("the page's settings", () => {
     [ENROLL_ENV.detailsFile, "/keys/bad-details.json", /entry 1 must/],
     [ENROLL_ENV.detailsFile, "/keys/missing-details.json", /could not be read/],
     [ENROLL_ENV.detailsFile, "/keys/empty-details.json", /must hold the value/],
+    [ENROLL_ENV.detailsFile, "/keys/key-details.json", /own secrets/],
+    [ENROLL_ENV.detailsFile, "/keys/linked-key-details.json", /own secrets/],
+    [ENROLL_ENV.detailsFile, "/keys/database-details.json", /own secrets/],
   ])("refuse %s as %j, by its name", (name, value, why) => {
     const message = refusalOf({ [name]: value });
     expect(message).toMatch(new RegExp(`^${name} `));

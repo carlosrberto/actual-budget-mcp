@@ -7,24 +7,28 @@ import type { ClientDetails, Detail, Details } from "../details.js";
 import { type Html, html } from "../html.js";
 
 export function connect(address: string, details: Details): Html {
-  // A list that names no client is one group, without a name.
-  const shared = details.find(({ client }) => client === null);
+  // The list's details that name no client go with the address; the file
+  // never mixes both kinds, but neither is dropped if it did.
+  const shared = details.filter(({ client }) => client === null);
+  const named = details.filter(({ client }) => client !== null);
   return html`<h2>Connect your AI client</h2>
 <p>Add this server to it as a remote MCP server, then sign in as you did here.</p>
 <dl class="copy">
 <dt>Address</dt><dd><code>${address}</code></dd>
-${shared === undefined ? null : shared.details.map(item)}</dl>${
-    shared === undefined && details.length > 0
+${shared.map(({ details }) => details.map(item))}</dl>${
+    named.length > 0
       ? html`
-<p>What else to type depends on your AI client.</p>${details.map(client)}`
+<p>What else to type depends on your AI client.</p>${named.map(client)}`
       : null
   }`;
 }
 
-function client({ client, details }: ClientDetails): Html {
+/** Named by its heading; the id is its place, so it is unique and plain. */
+function client({ client, details }: ClientDetails, index: number): Html {
+  const id = `client-${index + 1}`;
   return html`
-<section class="client">
-<h3>${client}</h3>
+<section class="client" aria-labelledby="${id}">
+<h3 id="${id}">${client ?? ""}</h3>
 <dl class="copy">
 ${details.map(item)}</dl>
 </section>`;

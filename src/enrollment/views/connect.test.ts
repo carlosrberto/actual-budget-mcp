@@ -16,9 +16,9 @@ const detail = (label: string, value: string, more: Partial<Detail> = {}) => ({
 const boxes = (text: string) =>
   [
     ...text.matchAll(
-      /<section class="client">\s*<h3>([^<]*)<\/h3>([\s\S]*?)<\/section>/g,
+      /<section class="client" aria-labelledby="(client-\d+)">\s*<h3 id="\1">([^<]*)<\/h3>([\s\S]*?)<\/section>/g,
     ),
-  ].map(([, name = "", body = ""]) => ({ name, body }));
+  ].map(([, id = "", name = "", body = ""]) => ({ id, name, body }));
 
 describe("what to type in an AI client", () => {
   it("is the address, then the list, with no box, when it names no client", () => {
@@ -59,9 +59,9 @@ describe("what to type in an AI client", () => {
     ]);
     expect(text.indexOf(ADDRESS)).toBeLessThan(text.indexOf("<section"));
     expect(text.match(/<dt>Address<\/dt>/g)).toHaveLength(1);
-    expect(boxes(text).map(({ name }) => name)).toEqual([
-      "Claude &#60;web&#62;",
-      "ChatGPT",
+    expect(boxes(text).map(({ id, name }) => [id, name])).toEqual([
+      ["client-1", "Claude &#60;web&#62;"],
+      ["client-2", "ChatGPT"],
     ]);
     const [, chatGpt] = boxes(text);
     expect(chatGpt?.body).toContain(
@@ -71,6 +71,17 @@ describe("what to type in an AI client", () => {
       "<details><summary>Show</summary><code>s-2</code></details>",
     );
     expect(chatGpt?.body).not.toContain("id-1");
+  });
+
+  it("drops nothing given both shared and named details", () => {
+    const { text } = connect(ADDRESS, [
+      { client: null, details: [detail("Shared", "for-all")] },
+      { client: "Claude", details: [detail("Client ID", "id-1")] },
+    ]);
+    expect(text).toContain(
+      "<dt>Shared</dt><dd><code>for-all</code></dd>\n</dl>",
+    );
+    expect(boxes(text).map(({ name }) => name)).toEqual(["Claude"]);
   });
 
   it("shows a note as text to read, not to copy", () => {
