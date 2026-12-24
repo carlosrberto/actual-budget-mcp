@@ -77,7 +77,7 @@ describe("an unsupported Node", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toMatch(
-      /^actual-budget-mcp needs Node \^26\.0\.0; this is Node 24\.14\.0\..*\.node-version.*\n$/,
+      /^actual-budget-mcp needs Node \^26\.0\.0; this is Node 24\.14\.0\..*docs\/install\.md\n$/,
     );
   });
 });

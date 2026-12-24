@@ -22,8 +22,11 @@ export function isSupportedNode(version: string): boolean {
   );
 }
 
+const HELP =
+  "https://github.com/carlosrberto/actual-budget-mcp/blob/main/docs/install.md";
+
 /** The refusal for an unsupported version, or null when it is supported. */
 export function nodeVersionProblem(version: string): string | null {
   if (isSupportedNode(version)) return null;
-  return `actual-budget-mcp needs Node ${ENGINES_NODE}; this is Node ${version}. A Node version manager can install it; the repo's .node-version names the line.\n`;
+  return `actual-budget-mcp needs Node ${ENGINES_NODE}; this is Node ${version}. Install it beside yours, for example with a Node version manager, and start the server with that one, or with its npx: ${HELP}\n`;
 }
