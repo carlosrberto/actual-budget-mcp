@@ -5,8 +5,12 @@ For stdio, or to run it over HTTP without a container. Install it
 
 Either way you need **Node 26** (`node --version`); on any other line it
 refuses to start, and says why. If your system has another Node, a version
-manager installs 26 beside it. It is tested on macOS and on Linux (amd64
-and arm64, with glibc). Windows is untested.
+manager installs 26 beside it. Then start the server with that Node, or
+with the `npx` beside it and that Node's folder first in `PATH`, as
+[the `stdio` page](auth/stdio.md#set-it-up) says.
+
+It is tested on macOS and on Linux (amd64 and arm64, with glibc). Windows
+is untested.
 
 ## From npm
 

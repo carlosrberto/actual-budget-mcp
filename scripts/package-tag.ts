@@ -2,9 +2,12 @@
 // install it by when they give no version (decision 0032):
 //
 // - `latest`, what npm installs by default: the newest release;
-// - `next`: a pre-release;
-// - `older`: a release made after a newer one, which must not take
-//   `latest` back. npm has no way to give a version no tag at all.
+// - `next`: a pre-release newer than every other tag;
+// - `older`: what is staged after a newer one, which must not take `latest`
+//   or `next` back. npm has no way to give a version no tag at all.
+//
+// A pre-release doesn't hold a release back from `latest`. A release does
+// hold back a pre-release from before it: `next` is never behind `latest`.
 //
 // Newest among git's tags, not npm's versions: npm doesn't show one that
 // waits for approval, and the tag can't be changed once it is staged.
@@ -38,16 +41,17 @@ export function packageTag(
   gitTags: readonly string[],
 ): "latest" | "next" | "older" {
   const version = parseRelease(tag);
-  if (version.pre !== undefined) return "next";
+  const isPre = version.pre !== undefined;
   const newer = gitTags.some((other) => {
     const release = parse(other);
     return (
       release !== null &&
-      release.pre === undefined &&
+      (isPre || release.pre === undefined) &&
       compare(release, version) > 0
     );
   });
-  return newer ? "older" : "latest";
+  if (newer) return "older";
+  return isPre ? "next" : "latest";
 }
 
 /** `npm view … versions --json` prints a list, or a lone version by itself. */

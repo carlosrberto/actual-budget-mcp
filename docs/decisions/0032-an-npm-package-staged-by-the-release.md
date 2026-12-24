@@ -50,7 +50,10 @@ publish one. The trusted publishers allow staging only.
 the smoke test installs that file on each platform, and the last job
 checks its SHA-256 before staging it. That job installs no dependency, as
 it is the only one with an identity npm accepts. The smoke jobs run what
-npm resolves that day, and can reach nothing.
+npm resolves that day, and can reach nothing: they have no secret, and no
+job of `package.yml` reads or writes GitHub's cache, which every job on
+`main` shares and which could otherwise carry a changed dependency into
+what is packed.
 
 **One step signs in both ways.** npm tries OIDC first, and falls back to a
 configured token when there is no trusted publisher (`lib/utils/oidc.js`,
@@ -66,8 +69,8 @@ when OIDC signed in. With `--provenance` the first version has it too, and
 a version that can't have it fails.
 
 **The dist-tag** is `latest` for the newest release, `next` for a
-pre-release, and `older` for a release made after a newer one, so that it
-never takes `latest` back. It is a tested function
+pre-release, and `older` for either when a newer one is there, so that it
+never takes `latest` or `next` back. It is a tested function
 (`scripts/package-tag.ts`), over git's tags: npm doesn't show a version
 that waits for approval.
 

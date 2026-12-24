@@ -45,7 +45,34 @@ export function tagsIn(lsRemote: string): string[] {
     .flatMap((line) => /\trefs\/tags\/(.+)$/.exec(line)?.[1] ?? []);
 }
 
-/** Positive if `a` is the newer; it doesn't look at pre-releases. */
+/** Positive if `a` is the newer, by semver's rules (semver.org, 11). */
 export function compare(a: Version, b: Version): number {
-  return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
+  return (
+    a.major - b.major ||
+    a.minor - b.minor ||
+    a.patch - b.patch ||
+    comparePre(a.pre, b.pre)
+  );
+}
+
+/** `1.0.0-rc.2` is before `1.0.0-rc.10`, and both before `1.0.0`. */
+function comparePre(a: string | undefined, b: string | undefined): number {
+  if (a === undefined || b === undefined) {
+    return Number(a === undefined) - Number(b === undefined);
+  }
+  const [left, right] = [a.split("."), b.split(".")];
+  for (const [index, part] of left.entries()) {
+    const other = right[index];
+    if (other === undefined) return 1; // the same so far, and longer
+    if (part !== other) return comparePart(part, other);
+  }
+  return left.length - right.length;
+}
+
+/** Numbers as numbers, and before any text. */
+function comparePart(a: string, b: string): number {
+  const [aNumber, bNumber] = [/^\d+$/.test(a), /^\d+$/.test(b)];
+  if (aNumber && bNumber) return Number(a) - Number(b);
+  if (aNumber !== bNumber) return aNumber ? -1 : 1;
+  return a < b ? -1 : 1;
 }

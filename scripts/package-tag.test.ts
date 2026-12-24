@@ -23,6 +23,13 @@ describe("packageTag", () => {
     },
   );
 
+  it.each(["v0.6.0-rc.2", "v0.7.0-rc.1", "v0.6.0", "v0.7.0"])(
+    "never takes `next` back from %s",
+    (newer) => {
+      expect(packageTag("v0.6.0-rc.1", ["v0.6.0-rc.1", newer])).toBe("older");
+    },
+  );
+
   it("isn't held back by a pre-release or a stray tag", () => {
     const others = ["v0.2.0-rc.1", "v9", "nightly", "v0.3.0^{}"];
     expect(packageTag("v0.1.1", ["v0.1.1", ...others])).toBe("latest");

@@ -60,7 +60,8 @@ flowchart TD
    hand (Actions, image, Run workflow, on `main`) with the release's tag,
    such as `v0.1.0`, and after it `package`, the same way. Anyone who can
    write to the repository can. Each refuses a tag that already has what
-   it makes, or whose commit isn't on `main` or is of another version. A
+   it makes, or whose commit isn't on `main` or is of another version, and
+   `package` one from before there was a package. A
    package started by hand needs
    [a way to sign in](#starting-the-package-by-hand). If the code is at
    fault, fix it and release the next version; no tag names the failed
@@ -151,10 +152,34 @@ right after. In this order:
 
 ### Starting the package by hand
 
-npm knows a run by the workflow that started it. For one of `package.yml`,
-add a second trusted publisher first, the same but for the filename,
-`package.yml`. It expires in the same way, so add it only when it is
-needed. For the first version the token is enough.
+**Try "Re-run failed jobs" on the release's own run first:** it signs in as
+`release.yml`, and needs nothing more. For the first version, the token is
+enough for either.
+
+Otherwise, npm knows a run by the workflow that started it, so one of
+`package.yml` needs a trusted publisher with that filename, and the rest
+the same. It expires in the same way: add it only when it is needed. npm's
+website says a package may have up to 10; the `npm trust` page of npm
+11.21.3 says one. If npm refuses a second, delete `release.yml`'s, add
+`package.yml`'s and start the run; just before the next release, put
+`release.yml`'s back.
+
+### When it says `ENEEDAUTH`
+
+"This command requires you to be logged in" means that npm didn't take the
+run's identity, and that there was no token to use instead. Nothing was
+staged. npm doesn't say more, but its log does: the step prints those
+lines, which start with a number and `verbose oidc`, below its error. Look
+at the trusted publisher in the package's settings:
+
+- **there is none:** for the first version, the secret `NPM_STAGE_TOKEN`
+  isn't in the environment `npm`; for a later one, step 8 wasn't done;
+- **it expired:** more than 2 days passed before its first version;
+- **a field differs:** the workflow is the one that *started* the run
+  (`release.yml`, or `package.yml` by hand), and the environment is `npm`.
+  npm doesn't check them when you save.
+
+Delete it, add it again, then "Re-run failed jobs".
 
 ## The app, and its key
 

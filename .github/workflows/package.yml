@@ -6,6 +6,12 @@
 # What is staged is the file that was tested: packed once, installed by the
 # smoke test on each platform, and compared by its SHA-256 before it goes.
 #
+# No job here uses GitHub's cache, to restore or to save. Any job on main can
+# write it, and some run what no lockfile pins (the smoke test, here and in
+# ci.yml). pnpm trusts what is in its store, so a store changed there would
+# change what is packed, and the tests, the provenance and whoever approves
+# it would all see a good package.
+#
 # Read on 2026-12-24: npm's docs on staged publishing and trusted
 # publishers, and npm 11.21.3's lib/commands/publish.js (which `npm stage
 # publish` is) and lib/utils/oidc.js. The pinned Node comes with that npm;
@@ -87,6 +93,12 @@ jobs:
         run: |
           revision=$(node scripts/release-commit.ts "$TAG")
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      # Not one from before the package.
+      - run: |
+          name=$(node -p 'require("./package.json").name')
+          git show "$REVISION:package.json" | node scripts/packable.ts "$name"
+        env:
+          REVISION: ${{ steps.commit.outputs.revision }}
 
   pack:
     name: pack
@@ -103,6 +115,8 @@ jobs:
           ref: ${{ needs.check.outputs.revision }}
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          cache: "false" # see the top of this file
       - run: pnpm build
       - id: pack
         run: |
@@ -135,7 +149,10 @@ jobs:
         with:
           ref: ${{ needs.check.outputs.revision }}
           persist-credentials: false
+      - uses: ./.github/actions/older-node
       - uses: ./.github/actions/setup
+        with:
+          cache: "false" # see the top of this file
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package
@@ -186,7 +203,13 @@ jobs:
             echo '//registry.npmjs.org/:_authToken=${NPM_STAGE_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
           fi
           tag=$(git ls-remote --tags origin | node scripts/package-tag.ts choose "$TAG")
-          npm stage publish "$RUNNER_TEMP/package.tgz" --provenance --tag "$tag"
+          if ! npm stage publish "$RUNNER_TEMP/package.tgz" --provenance --tag "$tag"; then
+            # Without a sign-in npm says ENEEDAUTH alone. Why the identity
+            # wasn't taken is in its log, in lines that hold no token.
+            echo '::error::Not staged. If npm said ENEEDAUTH, the lines below say why it refused the identity (docs/releasing.md).'
+            grep -h ' verbose oidc \| silly oidc ' "$NPM_CONFIG_LOGS_DIR"/*.log || true
+            exit 1
+          fi
           {
             echo "**${TAG#v} is staged on npm, not published.** A maintainer approves it on npmjs.com, with 2FA (docs/releasing.md)."
             echo
@@ -196,3 +219,4 @@ jobs:
         env:
           NPM_STAGE_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
+          NPM_CONFIG_LOGS_DIR: ${{ runner.temp }}/npm-logs

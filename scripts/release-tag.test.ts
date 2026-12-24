@@ -24,6 +24,19 @@ describe("compare", () => {
     expect(order("v0.1.10", "v0.1.9")).toBe(1);
     expect(order("v0.1.1", "v0.1.1")).toBe(0);
   });
+
+  it("orders pre-releases as semver.org does, and before their release", () => {
+    const oldestFirst = [
+      ...["v1.0.0-alpha", "v1.0.0-alpha.1", "v1.0.0-alpha.beta"],
+      ...["v1.0.0-beta", "v1.0.0-beta.2", "v1.0.0-beta.11", "v1.0.0-rc.1"],
+      "v1.0.0",
+    ];
+    for (const [i, a] of oldestFirst.entries()) {
+      for (const [j, b] of oldestFirst.entries()) {
+        expect(order(a, b), `${a} and ${b}`).toBe(Math.sign(i - j));
+      }
+    }
+  });
 });
 
 describe("tagsIn", () => {

@@ -1,6 +1,11 @@
 name: setup
 description: The pinned pnpm, the pinned Node, and the dependencies from the lockfile
 
+inputs:
+  cache:
+    description: Whether to restore and save pnpm's store in GitHub's cache; "false" where what is built gets published
+    default: "true"
+
 runs:
   using: composite
   steps:
@@ -12,6 +17,6 @@ runs:
         # package.json's volta.node, which is the image's Node too (0008);
         # .node-version names only the line.
         node-version-file: package.json
-        cache: pnpm
+        cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
     - run: pnpm install --frozen-lockfile
       shell: bash
