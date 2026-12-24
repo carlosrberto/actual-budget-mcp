@@ -70,7 +70,8 @@ interface Refusal {
   readonly why: string;
 }
 
-const REFUSALS = {
+/** Each reason to refuse one, as the call is told it. */
+export const REFUSALS = {
   unknown: { code: "not-found", why: "no transaction has that id" },
   deleted: { code: "not-found", why: "it was deleted" },
   part: {
@@ -82,10 +83,10 @@ const REFUSALS = {
     why: "its day or amount isn't what the call says: read it again, and show it to the person",
   },
   // Not `changed-since`: a part's amount given for the whole is likelier, and
-  // reading it again would give the same part.
+  // reading it again would give the same part. But it may have changed too.
   splitAmount: {
     code: "invalid-request",
-    why: "a split, whose amount isn't the one given: give the whole's, which search_transactions has as `split.amount` on each of its parts",
+    why: "a split, whose amount isn't the one given: give the whole's, which search_transactions has as `split.amount` on each of its parts, and if that isn't what you had, show it to the person",
   },
   reconciled: {
     code: "invalid-request",

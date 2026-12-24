@@ -10,6 +10,7 @@ import {
   type FoundRow,
   MAX_CLEARED,
   MAX_CLEARED_REASON,
+  REFUSALS,
   rowsToMark,
 } from "./cleared-rules.js";
 import type { ActualError } from "./errors.js";
@@ -131,7 +132,7 @@ describe("one that can't", () => {
       "a split given with the amount of a part",
       "invalid-request",
       there({}, [row({ amount: -1000 })], { amount: -1000 }),
-      /the whole's, which search_transactions has as `split.amount`/,
+      /the whole's, which search_transactions has as `split.amount`.*show it to the person/,
     ],
     [
       "reconciled",
@@ -198,7 +199,11 @@ describe("one that can't", () => {
       (_, index) => wrong[index % wrong.length] as Case,
     );
     const { reason = "" } = refusal(() => check(false, ...many));
-    expect(reason).toContain(`[${MAX_CLEARED - 1}]`);
+    // The longest there is: every place, and every reason.
+    for (const index of many.keys()) expect(reason).toContain(`[${index}]`);
+    for (const { why } of Object.values(REFUSALS)) {
+      expect(reason).toContain(why);
+    }
     expect(reason.length).toBeLessThanOrEqual(MAX_CLEARED_REASON);
   });
 });
