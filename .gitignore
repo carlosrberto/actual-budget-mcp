@@ -33,3 +33,6 @@ tmp/
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# Git worktrees, one per branch (AGENTS.md)
+.claude/worktrees/

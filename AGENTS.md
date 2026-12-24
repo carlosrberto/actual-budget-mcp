@@ -124,8 +124,10 @@ decision record first:
 - **A branch per piece of work, in a git worktree**, so `main` stays
   checked out. The branch is `<type>/<a-few-words>`, its type one of
   the commit types above (`feat/details-by-client`), and the worktree
-  folder the same with `-` for `/`; install dependencies fresh there (`pnpm install`), never
-  a symlinked `node_modules`.
+  is `.claude/worktrees/<the same, with - for />` (ignored by
+  `.gitignore`); install dependencies fresh there (`pnpm install`),
+  never a symlinked `node_modules`. One session per worktree: never two
+  writing in the same folder.
 - **Commit or push only when asked.** The maintainer pushes, and merges
   release PRs.
 
