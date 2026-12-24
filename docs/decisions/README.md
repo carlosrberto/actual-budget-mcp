@@ -71,4 +71,5 @@ revisit it.
 | [0029](0029-a-split-is-a-transaction-a-transfer-is-a-tool.md) | A split is made with `create_transaction`, a transfer with a tool of its own |
 | [0030](0030-a-new-transaction-is-linked-to-its-schedule.md) | A new transaction is linked to the schedule it pays, and takes nothing else from the rules |
 | [0031](0031-connection-details-by-client-and-from-files.md) | The connection details are grouped by AI client, and a value may be in a file of its own (supersedes part of 0027) |
+| [0032](0032-an-npm-package-staged-by-the-release.md) | The npm package is staged by the release, after the image, and a person approves it |
 | [0033](0033-several-are-marked-cleared-in-one-call.md) | Several transactions are marked cleared in one call, all of them or none |
