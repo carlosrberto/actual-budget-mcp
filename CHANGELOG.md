@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.4.1...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* **enrollment:** group connection details by client, values from files ([1241d05](https://github.com/carlosrberto/actual-budget-mcp/commit/1241d056c38a8484fab74c2b5df0fdaa273b907d))
+
+
+### Bug Fixes
+
+* **enrollment:** hold connection details to one line, refuse own secrets ([8c3bd2f](https://github.com/carlosrberto/actual-budget-mcp/commit/8c3bd2fdd5740368e1f93b0b316811133d667a0b))
+
 ## [0.4.1](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.4.0...v0.4.1) (2026-12-23)
 
 
