@@ -3,8 +3,8 @@
 // loads Actual's library (through local.ts), so code that must not
 // load it (the tools, so phase 4 can run them away from it, and the
 // configuration, read before anything loads it) imports the modules
-// that don't directly: format.ts, errors.ts and connection.ts; and
-// types from here. Lint keeps src/tools/ off local.ts and copies.ts.
+// that don't directly: format.ts, errors.ts, connection.ts,
+// plain-data.ts and change-kinds/; and types from here. Lint keeps src/tools/ off local.ts and copies.ts.
 
 export type { BudgetChanges } from "./change-kinds/index.js";
 export {
@@ -13,6 +13,7 @@ export {
   connectionProblem,
 } from "./connection.js";
 export { COPY_PREFIX, sweepStaleCopies } from "./copies.js";
+export type { BudgetEditor, EditableSource } from "./editable.js";
 export { ActualError, type ActualErrorCode } from "./errors.js";
 export { budgetFormatFromPrefs, formatAmount } from "./format.js";
 export { createBudgetList } from "./list-budgets.js";
@@ -22,7 +23,6 @@ export type {
   AccountTotals,
   ActualConnection,
   ActualCredential,
-  BudgetEditor,
   BudgetFormat,
   BudgetList,
   BudgetMonth,
@@ -35,7 +35,6 @@ export type {
   CategoryChange,
   CategoryGroup,
   Created,
-  EditableSource,
   EnvelopeMonth,
   KeyConnection,
   Linked,

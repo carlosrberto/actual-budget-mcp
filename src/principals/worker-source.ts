@@ -36,12 +36,9 @@ import {
   type ChangeResult,
   changesThrough,
 } from "../actual/change-kinds/index.js";
+import type { BudgetEditor, EditableSource } from "../actual/editable.js";
 import { ActualError } from "../actual/errors.js";
-import type {
-  BudgetEditor,
-  BudgetReader,
-  EditableSource,
-} from "../actual/types.js";
+import type { BudgetReader } from "../actual/types.js";
 import type { Log } from "../log/index.js";
 import type { WorkerHandle } from "./fork.js";
 import {

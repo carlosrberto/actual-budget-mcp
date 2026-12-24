@@ -4,7 +4,8 @@
 // from their list. Only tests import it.
 
 import { changesThrough } from "../actual/change-kinds/index.js";
-import type { BudgetEditor, BudgetReader } from "../actual/types.js";
+import type { BudgetEditor } from "../actual/editable.js";
+import type { BudgetReader } from "../actual/types.js";
 
 export function fakeReader(reads: Partial<BudgetReader> = {}): BudgetReader {
   const unused = () => Promise.reject(new Error("not read by this test"));

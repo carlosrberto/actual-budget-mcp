@@ -1,7 +1,7 @@
 // What a kind of change is, and what it is given to be made with. Plain
-// code and types: the main process loads the kinds too (to check what it
-// sends, and to log what was changed), and it never loads Actual's
-// library. What calls the library is behind `ChangeCopy` (changes.ts).
+// code and types: the main process loads the kinds too (for their names,
+// and to log what was changed), and it never loads Actual's library. What
+// calls the library is behind `ChangeCopy` (changes.ts).
 
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";

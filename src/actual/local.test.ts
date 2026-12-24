@@ -4,8 +4,9 @@
 // doesn't leak into other files.)
 
 import { describe, expect, it } from "vitest";
+import type { EditableSource } from "./editable.js";
 import { createLocalBudgetSource } from "./local.js";
-import type { ActualConnection, EditableSource } from "./types.js";
+import type { ActualConnection } from "./types.js";
 
 const KEY = `actual_${"A".repeat(43)}`;
 const GOOD: ActualConnection = {

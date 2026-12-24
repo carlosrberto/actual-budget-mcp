@@ -86,6 +86,7 @@ import { connectionProblem, normalizedServerUrl } from "./connection.js";
 import { makeCopyDir, removeCopyDir } from "./copies.js";
 import { dayOf } from "./days.js";
 import { deliverChange } from "./deliver-change.js";
+import type { BudgetEditor, EditableSource } from "./editable.js";
 import { ActualError, toOpenError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
 import { claimProcess } from "./process-claim.js";
@@ -97,12 +98,10 @@ import type {
   Account,
   AccountTotals,
   ActualConnection,
-  BudgetEditor,
   BudgetFormat,
   BudgetMonth,
   BudgetReader,
   CategoryGroup,
-  EditableSource,
   Payee,
   Schedule,
   Transaction,

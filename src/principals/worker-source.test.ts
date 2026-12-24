@@ -7,8 +7,8 @@
 // killed at the request timeout.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EditableSource } from "../actual/editable.js";
 import { ActualError } from "../actual/errors.js";
-import type { EditableSource } from "../actual/types.js";
 import type { LogEntry } from "../log/index.js";
 import { fakeEditor, fakeReader } from "../testing/fake-reader.js";
 import { row } from "../testing/rows.js";

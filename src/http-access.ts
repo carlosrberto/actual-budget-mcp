@@ -6,7 +6,7 @@
 // nothing, and a person who changed gets a handler made for what they are
 // now.
 
-import type { EditableSource } from "./actual/types.js";
+import type { EditableSource } from "./actual/editable.js";
 import type { Authenticator, RequestHeaders } from "./auth/types.js";
 import type { Person } from "./principals/directory.js";
 import type { PrincipalPool } from "./principals/pool.js";

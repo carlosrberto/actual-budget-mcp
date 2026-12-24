@@ -68,9 +68,13 @@ function loggableUnchecked(id: string): string {
 type Before = NonNullable<LogEntry["before"]>;
 
 function loggableBefore(before: TouchedBefore): Before {
-  return Object.fromEntries(
-    Object.entries(before).map(([what, id]) => [what, loggable(id)]),
-  );
+  const { account, payee, category } = before;
+  // By name: what the log has no field for is left out of it.
+  return {
+    ...(account === undefined ? {} : { account: loggable(account) }),
+    ...(payee === undefined ? {} : { payee: loggable(payee) }),
+    ...(category === undefined ? {} : { category: loggable(category) }),
+  };
 }
 
 /** The same changes, each leaving its line in the log. */

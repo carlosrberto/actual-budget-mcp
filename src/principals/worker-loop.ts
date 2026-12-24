@@ -22,13 +22,12 @@
 // change.
 
 import { isChangeMethod } from "../actual/change-kinds/index.js";
+import type { BudgetEditor, EditableSource } from "../actual/editable.js";
 import { ActualError } from "../actual/errors.js";
 import type {
   ActualConnection,
-  BudgetEditor,
   BudgetList,
   BudgetReader,
-  EditableSource,
   KeyConnection,
 } from "../actual/types.js";
 import type { SecretRef } from "./map.js";

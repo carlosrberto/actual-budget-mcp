@@ -4,8 +4,6 @@
 //
 // Nothing here imports @actual-app/api.
 
-import type { BudgetChanges } from "./change-kinds/index.js";
-
 /**
  * One person's Actual credential: an Actual server API key (`actual_`
  * followed by 43 base64url characters), made while signed in as that
@@ -444,9 +442,6 @@ export interface Removed {
   readonly previous: Transaction | null;
 }
 
-/** An open budget that takes one change, then only reads. */
-export interface BudgetEditor extends BudgetReader, BudgetChanges {}
-
 /**
  * One person's budget, bound to that person's connection when it is
  * made. `open` downloads the budget, with every change synced to the
@@ -463,10 +458,4 @@ export interface BudgetSource {
    * Synchronous, so nothing runs between it and the exit.
    */
   dispose(): void;
-}
-
-/** A budget source that can also open the budget for a change. */
-export interface EditableSource extends BudgetSource {
-  /** As `open`; refused (`writes-off`) unless this person's writes are on. */
-  openToEdit(): Promise<BudgetEditor>;
 }

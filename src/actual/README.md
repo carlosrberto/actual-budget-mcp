@@ -30,7 +30,7 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   day that doesn't exist is `invalid-request`.
   A new read is a method here, a module that implements it, and one
   line in the wire's table (`src/principals/protocol.ts`).
-- `EditableSource`: a `BudgetSource` that also has `openToEdit()`, refused
+- `EditableSource` (`editable.ts`): a `BudgetSource` that also has `openToEdit()`, refused
   (`writes-off`) unless it was made with `writes`. It returns a
   `BudgetEditor`: the reads, and the `BudgetChanges` (`change-kinds/`:
   `createTransaction`, `createTransfer`, `setCategory`,

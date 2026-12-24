@@ -3,11 +3,11 @@
 // calls in order, by id; a failure crosses as a code, never as text.
 
 import { describe, expect, it } from "vitest";
+import type { EditableSource } from "../actual/editable.js";
 import { ActualError } from "../actual/errors.js";
 import type {
   ActualConnection,
   BudgetReader,
-  EditableSource,
   KeyConnection,
 } from "../actual/types.js";
 import { fakeEditor, fakeReader } from "../testing/fake-reader.js";

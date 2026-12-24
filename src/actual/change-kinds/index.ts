@@ -16,7 +16,9 @@ const CHANGE_KINDS = {
   setCategory,
   updateTransaction,
   deleteTransaction,
-};
+  // Each one whole: what a kind left out would only fail once the change
+  // it is about was saved.
+} satisfies Record<string, ChangeKind<unknown, unknown>>;
 
 type Kinds = typeof CHANGE_KINDS;
 
