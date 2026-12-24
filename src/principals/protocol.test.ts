@@ -3,9 +3,10 @@
 // dropped on either side.
 
 import { describe, expect, it } from "vitest";
-import { ActualError, MAX_REASON } from "../actual/errors.js";
+import { ActualError } from "../actual/errors.js";
 import {
   fromWire,
+  type Method,
   parseFromWorker,
   parseToWorker,
   toWire,
@@ -44,10 +45,27 @@ describe("errors on the wire", () => {
     const back = fromWire({
       code: "auth-failed",
       actualCode: "Not A Code",
-      reason: "x".repeat(MAX_REASON + 1),
+      reason: "x".repeat(301),
     });
     expect(back.message).toBe(new ActualError("auth-failed").message);
     expect(back.actualCode).toBeUndefined();
+  });
+
+  it("take a longer reason only as the answer to a change that says it needs one", () => {
+    const reasonOf = (length: number, method?: Method) =>
+      fromWire({ code: "not-found", reason: "x".repeat(length) }, method).reason
+        ?.length;
+    expect(reasonOf(1500, "setCleared")).toBe(1500);
+    expect(reasonOf(1501, "setCleared")).toBeUndefined();
+    for (const method of [
+      undefined,
+      "open",
+      "accounts",
+      "setCategory",
+    ] as const) {
+      expect(reasonOf(300, method)).toBe(300);
+      expect(reasonOf(301, method)).toBeUndefined();
+    }
   });
 });
 

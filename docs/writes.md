@@ -55,7 +55,7 @@ refuse (`changed-since`). They also refuse:
   category has a tool of its own);
 - **anything in a closed account.**
 
-Do those in Actual, except marking one cleared, below. A payment whose day, amount or account you change keeps
+Do those in Actual. A payment whose day, amount or account you change keeps
 the schedule it is linked to, or none.
 
 `update_transactions_cleared` marks up to 100 transactions cleared, or
@@ -66,7 +66,8 @@ which ones and why. The call says each one's day and amount, and is refused
 
 - **One that is so already** is left as it is, and the answer says so.
 - **A split** is marked as a whole, with its parts, as in Actual's app. A
-  part alone is refused.
+  part alone is refused. Its amount is the whole's, which a search gives on
+  each part.
 - **Each side of a transfer** has its own state: marking one leaves the
   other.
 - **A reconciled transaction** can't be marked uncleared: unlock it in Actual

@@ -4,6 +4,7 @@ import {
   checkCleared,
   checkList,
   type FoundRow,
+  MAX_CLEARED_REASON,
   rowsToMark,
 } from "../cleared-rules.js";
 import { isRecord, MALFORMED } from "../plain-data.js";
@@ -44,6 +45,8 @@ export const setCleared: ChangeKind<ClearedChange, readonly Written[]> = {
     }
     return typeof cleared === "boolean" ? { transactions, cleared } : MALFORMED;
   },
+
+  maxReason: MAX_CLEARED_REASON,
 
   idsAsked: (asked) =>
     asked.transactions.map(({ transactionId }) => transactionId),

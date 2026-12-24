@@ -31,6 +31,27 @@ it.each([
   );
 });
 
+it("gives, on a split's part, the whole's own amount, or null if it isn't known", () => {
+  const rows = [
+    row({ parentId: "s", amount: -1000, parentAmount: -3000 }),
+    row({ parentId: "gone", amount: -1000 }),
+    row({ amount: -1000 }),
+  ];
+  const { transactions } = describeSearch({ ...EMPTY, format: USD }, rows, {
+    limit: 3,
+    offset: 0,
+  });
+  expect(transactions.map(({ split }) => split)).toEqual([
+    {
+      id: "s",
+      notes: null,
+      amount: { cents: -3000, formatted: "-$30.00" },
+    },
+    { id: "gone", notes: null, amount: null },
+    undefined,
+  ]);
+});
+
 it("names what each row refers to, and totals past the page", () => {
   const rows = [
     row({ payeeId: "p2", categoryId: "food", amount: -300 }),

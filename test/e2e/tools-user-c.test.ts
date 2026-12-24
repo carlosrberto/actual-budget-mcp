@@ -242,7 +242,7 @@ describe("search_transactions", () => {
     expect(amounts(answer)).toEqual([12345, -2000, -25000, -999]);
     expect(answer.transactions[1]).toMatchObject({
       payee: "Big Box Store",
-      split: { notes: "Weekend shop" },
+      split: { notes: "Weekend shop", amount: { cents: -7000 } },
     });
     expect(answer.transactions[2]).toMatchObject({
       transferTo: "Pension",

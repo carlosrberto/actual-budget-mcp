@@ -6,6 +6,7 @@
 import { rm } from "node:fs/promises";
 import * as api from "@actual-app/api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { SearchTransactionsOutput } from "../../src/tools/search-transactions.js";
 import { today } from "../seed/apply.js";
 import { USER_H_DUE } from "../seed/user-h.js";
 import { context, tempRoot } from "./helpers.js";
@@ -191,6 +192,7 @@ describe("a split", () => {
       expect(row.split).toEqual({
         id: answer.transaction.id,
         notes: "one receipt",
+        amount: answer.transaction.amount,
       });
     }
     // Actual itself finds no split whose parts don't add up.
@@ -734,6 +736,68 @@ describe("update_transactions_cleared", () => {
     }
   });
 
+  /** A split as the call takes it, from a row of one of its parts alone. */
+  const wholeOf = ({ date, split }: Row) => ({
+    transactionId: split?.id,
+    date,
+    amountCents: split?.amount?.cents,
+  });
+
+  it("marks a split from the one part a search lists: a category's, or a page's", async () => {
+    const day = { start: "2026-11-07", end: "2026-11-07" };
+    const byCategory = await h.rows({ ...day, category: "Food" });
+    const page = await h.call<SearchTransactionsOutput>("search_transactions", {
+      ...day,
+      limit: 1,
+    });
+    expect(page.nextOffset).not.toBeNull();
+    for (const listed of [byCategory, page.transactions]) {
+      expect(listed).toHaveLength(1);
+      const [part] = listed as [Row];
+      for (const cleared of [false, true]) {
+        const { changedCount } = await mark(cleared, wholeOf(part));
+        expect(changedCount).toBe(1);
+      }
+      // With the part's own amount: says what to give, and no amount.
+      const said = await refusal(false, {
+        ...wholeOf(part),
+        amountCents: part.amount.cents,
+      });
+      expect(said).toMatch(/invalid-request.*\[0\]: a split.*`split.amount`/);
+      expect(said).not.toMatch(/changed-since|1000|2000|3000/);
+    }
+  });
+
+  it("marks a split whose parts don't add up, by the whole's amount", async () => {
+    const day = "2026-10-23";
+    const made = await h.call<Created>("create_transaction", {
+      account: "Checking",
+      date: day,
+      amount: "12",
+      direction: "out",
+      splits: [
+        { amount: "7", category: "Food" },
+        { amount: "5", category: "Fun" },
+      ],
+      requestKey: "h-clear-uneven",
+    });
+    await inActual((library) =>
+      library.send("transactions-batch-update", {
+        updated: [{ id: made.transaction.id, amount: -1300 }],
+        runTransfers: false,
+      }),
+    );
+    const [part] = (await on(day)) as [Row];
+    expect(part.split?.amount?.cents).toBe(-1300);
+    const { transactions } = await mark(true, wholeOf(part));
+    expect(transactions[0]).toMatchObject({
+      changed: true,
+      transaction: { amount: { cents: -1300 }, cleared: true },
+    });
+    const now = await on(day);
+    expect(now.map((row) => row.cleared)).toEqual([true, true]);
+  });
+
   it("marks one side of a transfer, and leaves the other", async () => {
     const [from, to] = [
       await only("2026-11-05"),
@@ -900,7 +964,7 @@ it("logged each change once, with what it replaced as ids alone", () => {
   // The ids of those it changed, in one line, and nothing of what they are.
   const marked = by("update_transactions_cleared");
   expect(marked.map(({ ids }) => (ids as string[]).length)).toEqual([
-    2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 100,
+    2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 100,
   ]);
   for (const line of marked) {
     expect(line).toMatchObject({ outcome: "ok" });

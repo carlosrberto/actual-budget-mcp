@@ -41,7 +41,15 @@ export const transactionSchema = z.strictObject({
     ),
   transferToId: sharedId("account"),
   split: z
-    .strictObject({ id: z.string(), notes: z.string().nullable() })
+    .strictObject({
+      id: z.string(),
+      notes: z.string().nullable(),
+      amount: moneySchema
+        .nullable()
+        .describe(
+          "The whole split's amount, on each of its parts: not to be added up. Null if the whole wasn't found.",
+        ),
+    })
     .optional()
     .describe(
       "Only on a part of a split: the split it belongs to. Parts of one split share its id.",
@@ -96,7 +104,16 @@ export function describer(
       ...(sharedAccount(other) ? { transferToId: other?.id } : {}),
       ...(row.parentId === null
         ? {}
-        : { split: { id: row.parentId, notes: row.parentNotes } }),
+        : {
+            split: {
+              id: row.parentId,
+              notes: row.parentNotes,
+              amount:
+                row.parentAmount === null
+                  ? null
+                  : money(row.parentAmount, format),
+            },
+          }),
       ...(row.startingBalance ? { startingBalance: true as const } : {}),
       cleared: row.cleared,
       ...(row.reconciled ? { reconciled: true as const } : {}),

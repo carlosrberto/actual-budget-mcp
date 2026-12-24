@@ -20,6 +20,8 @@ import type { BudgetParts, StoredRow } from "../write-rules.js";
 export interface ChangeKind<Asked, Result> {
   /** What was asked, as it came from another process, checked. */
   parse(value: unknown): Asked | typeof MALFORMED;
+  /** How long the reason of its refusal may be, when longer than any other's. */
+  readonly maxReason?: number;
   /** The rows asked for, should nobody know whether it was saved. */
   idsAsked(asked: Asked): readonly string[];
   /** What it touched, for the log; null when it changed nothing. */

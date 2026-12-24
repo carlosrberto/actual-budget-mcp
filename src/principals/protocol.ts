@@ -22,7 +22,6 @@ import {
   ActualError,
   actualCodeOf,
   isActualErrorCode,
-  MAX_REASON,
 } from "../actual/errors.js";
 import { isRecord, MALFORMED } from "../actual/plain-data.js";
 import type {
@@ -124,13 +123,27 @@ export function toWire(thrown: unknown): WireError {
   };
 }
 
-/** The ActualError a wire error stands for; anything odd is `actual-error`. */
-export function fromWire(error: WireError): ActualError {
+/** The longest reason taken: a longer one can't be the adapter's fixed text. */
+const MAX_REASON = 300;
+
+/** A change that names many rows in its refusal says that it needs more. */
+function maxReasonOf(method: Method | undefined): number {
+  return isChangeMethod(method)
+    ? (changeKind(method).maxReason ?? MAX_REASON)
+    : MAX_REASON;
+}
+
+/**
+ * The ActualError a wire error stands for; anything odd is `actual-error`.
+ * `method` is the call it answers, if it answers one.
+ */
+export function fromWire(error: WireError, method?: Method): ActualError {
   if (!isActualErrorCode(error.code)) return new ActualError("actual-error");
   const actualCode = actualCodeOf({ code: error.actualCode });
   // A reason is the adapter's fixed text; bounded in case it isn't.
   const reason =
-    typeof error.reason === "string" && error.reason.length <= MAX_REASON
+    typeof error.reason === "string" &&
+    error.reason.length <= maxReasonOf(method)
       ? error.reason
       : undefined;
   return new ActualError(error.code, {

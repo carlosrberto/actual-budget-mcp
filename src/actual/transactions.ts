@@ -17,8 +17,9 @@
 //   joins the row it names, left out if it was deleted, as the app's
 //   reports read it (`makeQuery.ts` in its web build): a deleted
 //   category reads as none.
-// - A child has notes of its own, not its parent's (`makeChild`), so
-//   the parent's are read apart.
+// - A child has notes and an amount of its own, not its parent's
+//   (`makeChild`), and the children may not add up to the parent
+//   (`recalculateSplit`), so the parent's are read apart.
 
 import * as api from "@actual-app/api";
 import { readCategoryGroups } from "./categories.js";
@@ -90,21 +91,19 @@ export async function readTransactions(
       ),
     ),
   );
-  const parentNotes = new Map<unknown, unknown>();
+  const wholes = new Map<unknown, Row>();
   if (rows.some((row) => idOrNull(row.parent_id) !== null)) {
     const parents = await read(() =>
       api.aqlQuery(
         query
           .filter({ is_parent: true })
-          .select(["id", "notes"])
+          .select(["id", "notes", "amount"])
           .options({ splits: "none" }),
       ),
     );
-    for (const row of rowsData(parents)) parentNotes.set(row.id, row.notes);
+    for (const row of rowsData(parents)) wholes.set(row.id, row);
   }
-  return rows.map((row) =>
-    toTransaction(row, parentNotes.get(row.parent_id) ?? null),
-  );
+  return rows.map((row) => toTransaction(row, wholes.get(row.parent_id)));
 }
 
 /** One transaction by its id, the whole of a split too; null if there is none. */
@@ -126,7 +125,7 @@ export async function readTransaction(id: string): Promise<StoredRow | null> {
   const parentId = idOrNull(row.parent_id);
   const parent = parentId === null ? undefined : await byId(parentId);
   return {
-    transaction: toTransaction(row, parent?.notes ?? null),
+    transaction: toTransaction(row, parent),
     isSplit: row.is_parent === true,
   };
 }
@@ -146,12 +145,15 @@ export async function readParts(id: string): Promise<readonly Transaction[]> {
         .options({ splits: "inline" }),
     ),
   );
-  return rowsData(answer).map((row) =>
-    toTransaction(row, whole.transaction.notes),
-  );
+  return rowsData(answer).map((row) => toTransaction(row, whole.transaction));
 }
 
-function toTransaction(row: Row, parentNotes: unknown): Transaction {
+/** `whole` is the split a part belongs to, if it was found. */
+function toTransaction(
+  row: Row,
+  whole?: { readonly notes?: unknown; readonly amount?: unknown },
+): Transaction {
+  const parentNotes = whole?.notes;
   return {
     id: String(row.id),
     accountId: String(row.account),
@@ -164,6 +166,10 @@ function toTransaction(row: Row, parentNotes: unknown): Transaction {
     transferAccountId: idOrNull(row.transfer_account),
     parentId: idOrNull(row.parent_id),
     parentNotes: typeof parentNotes === "string" ? parentNotes : null,
+    parentAmount:
+      whole === undefined
+        ? null
+        : integerOf(whole.amount, "An amount was not an integer."),
     cleared: row.cleared === true,
     reconciled: row.reconciled === true,
     startingBalance: row.starting_balance_flag === true,

@@ -9,9 +9,10 @@ import {
   checkList,
   type FoundRow,
   MAX_CLEARED,
+  MAX_CLEARED_REASON,
   rowsToMark,
 } from "./cleared-rules.js";
-import { type ActualError, MAX_REASON } from "./errors.js";
+import type { ActualError } from "./errors.js";
 import type { ClearedTarget, Transaction } from "./types.js";
 import type { BudgetParts } from "./write-rules.js";
 
@@ -127,6 +128,12 @@ describe("one that can't", () => {
       /its day or amount/,
     ],
     [
+      "a split given with the amount of a part",
+      "invalid-request",
+      there({}, [row({ amount: -1000 })], { amount: -1000 }),
+      /the whole's, which search_transactions has as `split.amount`/,
+    ],
+    [
       "reconciled",
       "invalid-request",
       there({ reconciled: true }),
@@ -162,6 +169,12 @@ describe("one that can't", () => {
     expect(refusal(() => check(true, part)).message).toMatch(/a part of/);
   });
 
+  it("says no amount, day or id of what is there", () => {
+    const wrong = there({ id: "secret" }, [row({})], { amount: -987 });
+    const { message } = refusal(() => check(false, wrong));
+    expect(message).not.toMatch(/987|1250|secret|2026/);
+  });
+
   it("is named with all the others, those of one reason together", () => {
     const refused = refusal(() =>
       check(
@@ -186,7 +199,7 @@ describe("one that can't", () => {
     );
     const { reason = "" } = refusal(() => check(false, ...many));
     expect(reason).toContain(`[${MAX_CLEARED - 1}]`);
-    expect(reason.length).toBeLessThanOrEqual(MAX_REASON);
+    expect(reason.length).toBeLessThanOrEqual(MAX_CLEARED_REASON);
   });
 });
 

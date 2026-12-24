@@ -28,6 +28,9 @@ With [writes on](writes.md), and only then:
 | `update_transaction` | Changes the account, day, amount, payee or notes of one transaction. |
 | `delete_transaction` | Deletes one transaction. It can't be brought back. |
 
+A split is listed as its parts, each with the whole's own amount
+(`split.amount`), which is what a bank statement shows.
+
 A transfer between your accounts is not spending, except one with a
 category into an off-budget account. Money in with no category is not
 taken off spending either: the answer says how much there is.

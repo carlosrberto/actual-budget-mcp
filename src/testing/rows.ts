@@ -19,6 +19,7 @@ export function row(fields: Partial<Transaction>): Transaction {
     transferAccountId: null,
     parentId: null,
     parentNotes: null,
+    parentAmount: null,
     cleared: true,
     reconciled: false,
     startingBalance: false,

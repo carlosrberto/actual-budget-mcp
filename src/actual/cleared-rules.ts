@@ -31,6 +31,9 @@ import {
 /** The most one call marks: as many as one page of a search lists. */
 export const MAX_CLEARED = 100;
 
+/** The longest reason `checkCleared` gives: room to place each one refused. */
+export const MAX_CLEARED_REASON = 1500;
+
 /** What the budget has under an id asked for: a split with its parts, or none. */
 export type FoundRow =
   | (StoredRow & { readonly parts: readonly Transaction[] })
@@ -72,11 +75,17 @@ const REFUSALS = {
   deleted: { code: "not-found", why: "it was deleted" },
   part: {
     code: "invalid-request",
-    why: "a part of a split, which is marked as a whole: give its `split.id`, and the amount all its parts add up to",
+    why: "a part of a split, which is marked as a whole: give its `split.id` and `split.amount`",
   },
   differs: {
     code: "changed-since",
     why: "its day or amount isn't what the call says: read it again, and show it to the person",
+  },
+  // Not `changed-since`: a part's amount given for the whole is likelier, and
+  // reading it again would give the same part.
+  splitAmount: {
+    code: "invalid-request",
+    why: "a split, whose amount isn't the one given: give the whole's, which search_transactions has as `split.amount` on each of its parts",
   },
   reconciled: {
     code: "invalid-request",
@@ -92,8 +101,11 @@ function refusalOf(
   budget: BudgetParts,
 ): Refusal | null {
   if ("gone" in found) return REFUSALS[found.gone];
-  const { transaction, parts } = found;
+  const { transaction, isSplit, parts } = found;
   if (transaction.parentId !== null) return REFUSALS.part;
+  if (isSplit && transaction.amount !== asked.amount) {
+    return REFUSALS.splitAmount;
+  }
   // Also for one that is so already: a wrong id must not pass for done. A
   // repeat still says what is there, as marking changes neither.
   if (transaction.date !== asked.date || transaction.amount !== asked.amount) {

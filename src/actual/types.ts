@@ -138,6 +138,8 @@ export interface Transaction {
   readonly parentId: string | null;
   /** The notes of the split purchase a child belongs to. */
   readonly parentNotes: string | null;
+  /** The whole's own amount, as stored: its parts may not add up to it. */
+  readonly parentAmount: number | null;
   readonly cleared: boolean;
   readonly reconciled: boolean;
   /** The row Actual made for an account's starting balance. */

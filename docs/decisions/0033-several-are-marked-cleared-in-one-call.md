@@ -14,12 +14,14 @@ dozen or more at a time. One call for each would ask them to allow each.
 Every other change here is of one transaction, and says all of it.
 
 Read in Actual 26.12.0 (loot-core, bundled in `@actual-app/api`'s
-`dist/index.js`; the app and the server at the tag `v26.12.0`):
+`dist/index.js`; the app and the server in the repository
+`actualbudget/actual`, at the tag `v26.12.0`):
 
 **Splits.** Marking the whole marks its parts: `updateTransaction`
 (`shared/transactions.ts`) rebuilds each with `makeChild`, which copies the
 whole's `cleared`. A part has no button of its own (`StatusCell`,
-`TransactionsTable.tsx`), and one selected alone gets its whole's state back.
+`packages/desktop-client/src/components/transactions/TransactionsTable.tsx`),
+and one selected alone gets its whole's state back.
 
 **Transfers.** Each side has its own state. `updateTransfer`
 (`server/transactions/transfer.ts`) copies the account, payee, notes, amount
@@ -27,8 +29,9 @@ and schedule to the other side, not `cleared`; `addTransfer` makes the other
 side uncleared. The two banks show the money on days of their own.
 
 **Reconciled.** The app leaves one out, without a word, when it marks several
-(`onBatchEdit`, `useTransactionBatchActions.ts`), and offers to unlock a
-single one. The server code checks nothing.
+(`onBatchEdit`,
+`packages/desktop-client/src/hooks/useTransactionBatchActions.ts`), and
+offers to unlock a single one. The server code checks nothing.
 
 **Starting balances** are marked as any other row.
 
@@ -36,7 +39,7 @@ single one. The server code checks nothing.
 in one database transaction of the copy (`batchMessages`, `applyMessages`).
 They leave in one request while they are under 4 MB
 (`splitIntoSyncBatches`), and Actual's server stores a request's messages in
-one transaction (`addMessages`, sync-server's `sync-simple.js`).
+one transaction (`addMessages`, `packages/sync-server/src/sync-simple.js`).
 
 ## Decision
 
@@ -64,6 +67,13 @@ for all six fields because a change there can lose any of them. Here nothing
 can be lost: the state has two values, and the reverse call puts it back. So
 a payee or a note that changed since doesn't matter, and a dozen
 transactions stay readable for whoever allows the call.
+
+**A split's amount is its whole's,** which `search_transactions` gives on
+each part as `split.amount`, read from the whole and not added up. A search
+by category, or a page's end, may list one part alone, and Actual stores
+parts that don't add up. Another amount is refused with a reason of its own
+that says where the right one is: a part's amount given by mistake is not a
+change in the budget, and reading it again would give the same part.
 
 **The day and amount are checked first, also for one that is so already.**
 Otherwise a wrong id would be answered as done. A repeat isn't harmed, as
@@ -124,8 +134,8 @@ or uncleared.
 
 ## Consequences
 
-- A search lists a split by its parts. Whoever marks one adds up their
-  amounts; a split whose parts don't add up is refused unless the call gives
-  the whole's own amount, and can be marked in Actual.
-- A refusal can be long, as it names each transaction refused: a worker's
-  reason may have 1,500 characters (`MAX_REASON` in `src/actual/errors.ts`).
+- Every answer with a part of a split has the whole's amount too. It is on
+  each part, so its description says not to add it up.
+- A refusal can be long, as it names each transaction refused. The answer to
+  this change alone may give a reason of 1,500 characters (`maxReason` of its
+  kind); any other error from a worker keeps the limit of 300.

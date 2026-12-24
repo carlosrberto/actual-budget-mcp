@@ -61,9 +61,9 @@ are off for everyone by default. With them on, through this server:
 
 - **Your AI client can,** one at a time, add a transaction or a transfer
   between your accounts (making a payee, if asked), change a transaction
-  (its account, day, amount, payee, notes or category) and delete one. It
-  can't change your accounts, categories, budgeted amounts, schedules or
-  rules.
+  (its account, day, amount, payee, notes or category) and delete one. It can
+  also mark up to 100 transactions at once as cleared or uncleared. It can't
+  change your accounts, categories, budgeted amounts, schedules or rules.
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
 - **Adding one marks a schedule as paid** when it is the payment your

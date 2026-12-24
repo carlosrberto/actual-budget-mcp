@@ -88,7 +88,9 @@ to the list in `change-kinds/index.ts`. The module says:
 
 - `parse`: how what was asked is checked when it reaches the worker;
 - `idsAsked` and `touched`: the ids its `write` line in the log has;
-- `make`: its checks, then the change, over the `ChangeCopy`.
+- `make`: its checks, then the change, over the `ChangeCopy`;
+- `maxReason`, only if its refusal needs more than the 300 characters that
+  the main process takes from a worker, as one that names many rows does.
 
 The method on `BudgetChanges`, the worker's side, a tool's access, the log
 and the tests' fake all follow from the list. The tool that asks for it is

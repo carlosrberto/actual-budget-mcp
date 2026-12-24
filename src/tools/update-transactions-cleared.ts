@@ -26,7 +26,7 @@ const input = z.strictObject({
         amountCents: z
           .int()
           .describe(
-            "Its `amount.cents` now: negative is money out. For a split, what all its parts add up to.",
+            "Its `amount.cents` now: negative is money out. For a split, the whole's: `split.amount.cents`, the same on each of its parts.",
           ),
       }),
     )

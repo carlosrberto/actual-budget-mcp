@@ -85,6 +85,7 @@ export interface WorkerSource extends EditableSource {
 type EndReason = "done" | "timeout" | "stop" | "init-failed" | "lost";
 
 interface Pending {
+  readonly method: Method;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: ActualError) => void;
   readonly timer: NodeJS.Timeout;
@@ -251,7 +252,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
           clearTimeout(waiting.timer);
           hold(running);
           if (message.type === "result") waiting.resolve(message.value);
-          else waiting.reject(fromWire(message.error));
+          else waiting.reject(fromWire(message.error, waiting.method));
         }
       }
     });
@@ -308,7 +309,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
         () => end(running, "timeout"),
         deps.requestTimeoutMs,
       );
-      running.pending.set(id, { resolve, reject, timer });
+      running.pending.set(id, { method, resolve, reject, timer });
       hold(running);
       const sent = running.handle.send({
         type: "call",
