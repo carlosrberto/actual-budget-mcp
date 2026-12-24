@@ -137,6 +137,32 @@ forwarder, which listens on this machine only. The read that gets
 stopped is held by pausing Actual's container, so nothing else can use
 that Actual meanwhile: the project is one file.
 
+## The npm package
+
+`pnpm test:package` runs `test/package/` (Vitest project `package`)
+against the packed tarball named by `PACKAGE`. It isn't part of
+`pnpm test` either, as the package has to be packed first:
+
+```sh
+pnpm build && pnpm pack --out package.tgz
+PACKAGE=package.tgz pnpm test:package
+```
+
+It tests what only the package can get wrong: what is in the tarball, that
+its command runs by itself, the refusal on another Node, and that it serves
+over stdio with nothing but MCP on stdout, installed with npm and run with
+`npx` by its name.
+
+- **No Docker.** GitHub's macOS runners can't run containers, and one test
+  should be the same everywhere: `actual-from-npm.ts` runs Actual's server
+  from its own npm package, at the version the harness pins, and the
+  seeding is the end-to-end tests' (`setupWith` in `global-setup.ts`).
+- **npm is never yours.** `npm.ts` runs the npm that comes with this Node,
+  with a home, a configuration and a cache of its own.
+- **`registry.ts`** is a registry that has only this package, so that `npx`
+  finds it by name before it is on npm. The dependencies come from npm,
+  so the test needs the network.
+
 ## Actual runs as in production
 
 Vitest sets `NODE_ENV=test`, and Actual's library branches on it: under

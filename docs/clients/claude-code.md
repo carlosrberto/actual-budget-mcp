@@ -18,11 +18,22 @@ to read a configuration from stdin.
 
 ## Over stdio, for yourself
 
-First [build the server](../install.md) and
-get [your API key and the Sync ID](../actual-key.md). When to choose this
+You need [Node 26](../install.md), and
+[your API key and the Sync ID](../actual-key.md). When to choose this
 is in [`stdio`](../auth/stdio.md).
 
-Run this in the `actual-budget-mcp` folder. It asks for the Actual
+> **Not tried yet** with Claude Code: running it with `npx`, below. It was
+> tested with the MCP SDK's client. A [build of your own](#from-a-build-of-your-own)
+> was tried.
+
+First download the server. This prints Node's version, which must start
+with `v26`:
+
+```sh
+npx -y -p @carlosrberto/actual-budget-mcp@0.6 node --version
+```
+
+Then run this, in the same terminal. It asks for the Actual
 server's URL (such as `https://actual.example.com`), the Sync ID, the API
 key and, for an end-to-end encrypted budget, its encryption password;
 press Enter at that last one if the budget isn't encrypted.
@@ -33,11 +44,12 @@ printf 'Sync ID: '; IFS= read -r sync
 printf 'Actual API key: '; IFS= read -rs key; echo
 printf 'Encryption password (Enter if none): '; IFS= read -rs encryption; echo
 key="$key" encryption="$encryption" jq -n \
-  --arg node "$(node -p process.execPath)" \
-  --arg entry "$PWD/dist/index.js" \
+  --arg bin "$(dirname "$(node -p process.execPath)")" \
   --arg url "$url" --arg sync "$sync" \
-  '{type: "stdio", command: $node, args: [$entry],
-    env: ({ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
+  '{type: "stdio", command: ($bin + "/npx"),
+    args: ["-y", "@carlosrberto/actual-budget-mcp@0.6"],
+    env: ({PATH: ($bin + ":/usr/bin:/bin"),
+           ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
            ACTUAL_API_KEY: $ENV.key}
           + if $ENV.encryption == "" then {}
             else {ACTUAL_ENCRYPTION_PASSWORD: $ENV.encryption} end)}' \
@@ -51,17 +63,30 @@ unset key encryption
   `--scope local` makes it available in the current folder only. Don't
   use `--scope project`: it writes the configuration, key included, to
   `.mcp.json` in the folder, a file meant to be committed.
-- `node -p process.execPath` records the full path of the Node binary
-  you run now, so Claude Code runs that one whatever its own `PATH` is
-  and whatever folder it starts in. (`command -v node` would record a
-  version manager's shim instead, with Volta, asdf or mise, which picks
-  a Node per folder: in a project pinned to an older Node, the server
-  would refuse to start there.) If you remove that Node version later,
-  add the server again.
+- `@0.6` is the minor version to run:
+  [which one to name](../install.md#from-npm), and how to update it.
+- `node -p process.execPath` gives the full path of the Node you run now.
+  Its folder has `npx`, and goes first in the server's `PATH`, so Claude
+  Code runs that Node whatever its own `PATH` is and whatever folder it
+  starts in. (`command -v node` would give a version manager's shim
+  instead, with Volta, asdf or mise, which picks a Node per folder: in a
+  project pinned to an older Node, the server would refuse to start
+  there.) If you remove that Node version later, add the server again.
 - `IFS= read` keeps spaces at either end of what you type: they may be
   part of an encryption password.
 
 Now [check that it works](#check-that-it-works).
+
+### From a build of your own
+
+If you [built the server](../install.md#from-the-source), run the command
+above in its folder, with two changes: `--arg entry "$PWD/dist/index.js"`
+added after the `--arg bin` line, and these for the command and its
+arguments:
+
+```
+command: ($bin + "/node"), args: [$entry],
+```
 
 ### With a principals file
 
@@ -70,14 +95,16 @@ To keep the key out of Claude Code's configuration,
 file in a
 [principals file](../principals.md) with
 you in it. This command then holds no secret; put your own path and id in
-it, and run it in the `actual-budget-mcp` folder. If the server is there
-already, [remove it](#changing-or-removing-it) first.
+it. If the server is there already, [remove it](#changing-or-removing-it)
+first.
 
 ```sh
+bin="$(dirname "$(node -p process.execPath)")"
 claude mcp add --scope user actual-budget-mcp \
+  -e PATH="$bin:/usr/bin:/bin" \
   -e ACTUAL_PRINCIPALS_FILE="$HOME/actual-budget-mcp-files/principals.json" \
   -e ACTUAL_PRINCIPAL=user-a \
-  -- "$(node -p process.execPath)" "$PWD/dist/index.js"
+  -- "$bin/npx" -y @carlosrberto/actual-budget-mcp@0.6
 ```
 
 ## Over HTTP, with a token
@@ -272,7 +299,12 @@ Claude Code's own messages:
   open: start Claude Code with an `MCP_TIMEOUT` (milliseconds) above twice
   it, plus a few seconds, such as `MCP_TIMEOUT=70000 claude` for 30.
 - `Connection closed` with nothing from the server in the log: the server
-  didn't start at all. Check that the Node path in `claude mcp get` still
-  exists, and that `dist/index.js` was built. On an unsupported Node, the
-  server says so on stderr, in plain text, and exits: the command above
-  then prints nothing; without its `select(…)` it shows the line.
+  didn't start at all. Check that the path in `claude mcp get` still
+  exists and, for a build of your own, that `dist/index.js` is there.
+  What npm says, and what the server says on an unsupported Node, is plain
+  text on stderr: the command above then prints nothing; without its
+  `select(…)` it shows the lines. `command not found` from `npx` means that
+  Claude Code runs in a clone of this repository, where npm takes the name
+  for the folder's own project: use a build of your own there.
+- A first start that takes too long may be the download: run the `npx`
+  command at the top of this page once in a terminal.

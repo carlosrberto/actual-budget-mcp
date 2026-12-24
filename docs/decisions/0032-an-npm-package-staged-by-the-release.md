@@ -57,8 +57,9 @@ configured token when there is no trusted publisher (`lib/utils/oidc.js`,
 npm 11.21.3). The step gives it a token only if the environment `npm` has
 the secret `NPM_STAGE_TOKEN`. The first version is staged with it: a
 granular token with "Read and write (stage only)" and no "Bypass 2FA",
-which can't publish. Deleting the secret is all it takes to move to OIDC;
-no code changes. While it is there, each run warns.
+which can't publish. With the trusted publisher added and the
+secret deleted, the same step signs in by OIDC alone. While the secret is
+there, each run warns.
 
 **Provenance is asked for, not left to npm.** npm adds it by itself only
 when OIDC signed in. With `--provenance` the first version has it too, and

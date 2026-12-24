@@ -169,7 +169,8 @@ Files hold what is true; GitHub issues hold the work.
 - **Releases** are release-please's: the Conventional Commit types since
   the last release pick the version (`feat` a minor, `fix` a patch,
   before 1.0), and merging its release PR builds and publishes the
-  image ([docs/releasing.md](docs/releasing.md)).
+  image and stages the npm package, which a maintainer approves
+  ([docs/releasing.md](docs/releasing.md)).
 
 ## Reviews
 
@@ -216,13 +217,14 @@ src/
   index.ts        the entry point: checks Node, then loads main.ts or cli/
 test/             end-to-end tests against a real Actual (from phase 1)
 test/image/       the smoke test of the built container image
+test/package/     the smoke test of the packed npm package
 scripts/          what a workflow runs that is worth testing
 Dockerfile        the image: HTTP, not root (decision 0013)
 docs/README.md    the index of the pages below, for whoever uses the server
 docs/tools.md, docs/writes.md
                   what the tools answer; turning on those that change a budget
 docs/install.md, docs/container.md
-                  running it from the source, or from the image
+                  running it from npm or the source, or from the image
 docs/settings.md, docs/principals.md
                   every variable; the file that lists several people
 docs/auth/        a page per auth mode, and how to choose one
@@ -235,11 +237,15 @@ docs/actual-key.md, docs/how-it-works.md, docs/privacy.md
 docs/releasing.md how a release is made, and the settings it needs
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
-.github/workflows/ci.yml        lint, typecheck, test, build, and the
-                                image's smoke test, on push and PR
-.github/workflows/release.yml   release-please, then image.yml
+.github/workflows/ci.yml        lint, typecheck, test, build, and the smoke
+                                tests of the image and the npm package, on
+                                push and PR
+.github/workflows/release.yml   release-please, then image.yml, then
+                                package.yml
 .github/workflows/renovate.yml  dependency updates (decision 0014)
 .github/workflows/image.yml     a release's image: build, test, attest, tag
+.github/workflows/package.yml   a release's npm package: pack, test, stage
+                                (decision 0032)
 ```
 
 Each layer folder has a `README.md` saying what belongs in it and what
@@ -263,6 +269,7 @@ pnpm typecheck   tsc, strict, no emit
 pnpm test        Vitest, once: unit and end-to-end; needs Docker
 pnpm test:unit   the unit tests only, no Docker
 pnpm test:image  the smoke test of the image named by IMAGE
+pnpm test:package  the smoke test of the tarball named by PACKAGE; no Docker
 pnpm build       clean dist/, compile src/ to it; no output on a type error
 ```
 

@@ -11,8 +11,7 @@ claude.ai or for a phone, use [`tokens`](tokens.md) or [`oidc`](oidc.md).
 
 ## Set it up
 
-1. [Build the server](../install.md), on
-   the machine your client runs on.
+1. Have [Node 26](../install.md) on the machine your client runs on.
 2. [Make an Actual API key, and find the Sync ID](../actual-key.md).
 3. Have your client start it. For Claude Code, that is one command:
    [Connect it over stdio](../clients/claude-code.md#over-stdio-for-yourself).
@@ -22,9 +21,14 @@ the program and its settings are:
 
 | what | value |
 | --- | --- |
-| command | the full path of Node 26 (`node -p process.execPath`, in the server's folder) |
-| argument | the full path of `dist/index.js` |
-| environment | `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD` |
+| command | `npx`, by the full path of the one beside Node 26 |
+| arguments | `-y` and `@carlosrberto/actual-budget-mcp@0.6` ([which version to name](../install.md#from-npm)) |
+| environment | `PATH`, starting with Node 26's folder; `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD` |
+
+This prints that folder: `dirname "$(node -p process.execPath)"`. If you
+[built the server](../install.md#from-the-source), the command is the full
+path of Node 26 (`node -p process.execPath`, in the server's folder), the
+argument the full path of `dist/index.js`, and `PATH` isn't needed.
 
 [The settings](../settings.md) lists them all.
 
@@ -95,9 +99,9 @@ sequenceDiagram
   [`tokens`](tokens.md) or [`oidc`](oidc.md).
 - **Sharing the configuration,** with a colleague or in a repository. It
   holds your key. In Claude Code, that is what `--scope project` does.
-- **Recording `node` instead of its full path.** Your client may start it
-  in a folder where `node` is another version, and the server refuses to
-  start on any but Node 26.
+- **Recording `node` or `npx` alone.** Your client may start it in a folder
+  where they are another version, and the server refuses to start on any
+  but Node 26. `npx` finds Node through `PATH`, so give it that too.
 - **Copying the Budget ID instead of the Sync ID.** They are next to each
   other in Actual; the server says `budget-not-found`.
 - **Using a key made with another budget open.** The same

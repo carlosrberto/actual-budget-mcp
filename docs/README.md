@@ -6,7 +6,7 @@ that page, then your client's.
 | page | what it answers |
 | --- | --- |
 | [tools.md](tools.md) | What you can ask, and what each tool answers or changes. |
-| [install.md](install.md) | Building the server from its source, and updating it. |
+| [install.md](install.md) | Running the server from npm, or building it from its source, and updating it. |
 | [container.md](container.md) | Running the published image, with or without compose. |
 | [settings.md](settings.md) | Every environment variable the server reads. |
 | [principals.md](principals.md) | The file that lists several people, and how the server runs for each. |

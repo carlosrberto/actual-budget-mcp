@@ -51,7 +51,7 @@ what each answer leaves out.
 | I want to | read |
 | --- | --- |
 | use it myself, with Claude Code | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
-| run it for several people | pick how they get in: [`tokens`](docs/auth/tokens.md) you hand out, or [`oidc`](docs/auth/oidc.md) sign-in. Then run [the container](docs/container.md) or [from source](docs/install.md) |
+| run it for several people | pick how they get in: [`tokens`](docs/auth/tokens.md) you hand out, or [`oidc`](docs/auth/oidc.md) sign-in. Then run [the container](docs/container.md) or [from npm or source](docs/install.md) |
 | let people add themselves | [the enrollment page](docs/enrolling.md#set-it-up) (needs `oidc`) |
 | enroll on a page someone sent me | [Enrolling](docs/enrolling.md#enrolling) |
 | connect with a token I was given | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md#with-a-token-on-a-personal-plan) (untested with a token) |

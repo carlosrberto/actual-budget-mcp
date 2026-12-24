@@ -2,8 +2,10 @@
 
 A release is a pull request someone merges. Nothing is built, tagged or
 pushed from a laptop. Why it works this way is
-[decision 0013](decisions/0013-releases-and-the-image.md); the workflows
-are `.github/workflows/release.yml` and, for the image, `image.yml`.
+[decision 0013](decisions/0013-releases-and-the-image.md) and, for the npm
+package, [0032](decisions/0032-an-npm-package-staged-by-the-release.md); the
+workflows are `.github/workflows/release.yml`, `image.yml` for the image
+and `package.yml` for the package.
 
 ```mermaid
 flowchart TD
@@ -21,6 +23,13 @@ flowchart TD
     S2 --> V
     V --> G[tag the image: its exact version, and its minor one<br/>if it is the newest of that minor and no pre-release]
     G --> C[prune old untagged images]
+    C --> N{is the version<br/>not on npm yet?}
+    HP([started by hand for a tag]) --> N
+    N -- no --> XP([stop])
+    N -- yes --> PK[pack the npm package, once]
+    PK --> PT[smoke test of that file:<br/>Linux amd64 and arm64, macOS]
+    PT --> ST[stage it on npm, with provenance]
+    ST -. "a maintainer approves it<br/>on npmjs.com, with 2FA" .-> L([on npm])
 ```
 
 ## Once, before the first release
@@ -29,6 +38,9 @@ flowchart TD
   ID and key. Without them the `release` run fails at its first step.
 - The repository must be public: GitHub attests images of a private one
   only on Enterprise Cloud, and an image that isn't attested isn't tagged.
+- **The npm account and its environment:** [below](#the-npm-package-once).
+  Without them the last job, `stage on npm`, fails, after the image is
+  published.
 
 ## Each release
 
@@ -39,28 +51,38 @@ flowchart TD
    works too; it never moves the image's minor tag.
 2. Its CI starts by itself, as for anyone's PR. Wait for it.
 3. Merge it by squash or rebase (`main` is linear), with CI green:
-   the release workflow tests the image, not the code again. Its diff
+   the release workflow tests the image and the package, not the code again. Its diff
    should touch the version, the manifest and the changelog, nothing else.
 4. Watch the `release` run. If a job after `release-please` fails for a
    passing reason, "Re-run failed jobs". Not "Re-run all jobs": then
-   release-please finds nothing left to release, and the image is
-   skipped. If that happened, start the `image` workflow by hand (Actions,
-   image, Run workflow, on `main`) with the release's tag, such as
-   `v0.1.0`. Anyone who can write to the repository can. It refuses a
-   tag that already has its image, or whose commit isn't on `main` or
-   is of another version. If the code is at fault, fix it and release the next version; no tag
-   names the failed image.
-5. On a new minor version, change the image's minor tag in
-   `docs/container.md` and `docs/enrolling.md`.
+   release-please finds nothing left to release, and the image and the
+   package are skipped. If that happened, start the `image` workflow by
+   hand (Actions, image, Run workflow, on `main`) with the release's tag,
+   such as `v0.1.0`, and after it `package`, the same way. Anyone who can
+   write to the repository can. Each refuses a tag that already has what
+   it makes, or whose commit isn't on `main` or is of another version. A
+   package started by hand needs
+   [a way to sign in](#starting-the-package-by-hand). If the code is at
+   fault, fix it and release the next version; no tag names the failed
+   image, and what was staged can be rejected.
+5. **Approve the npm package,** once the run has staged it. On npmjs.com,
+   under Staged Packages, compare the version, the dist-tag and the SHASUM
+   with the run's summary, then approve it with 2FA. Until then nobody can
+   install it. Reject one that no run of `main` staged. If several wait,
+   approve the oldest first: each takes its dist-tag when approved.
+6. On a new minor version, change it in `docs/container.md` and
+   `docs/enrolling.md` (the image), and in `docs/install.md`,
+   `docs/auth/stdio.md` and `docs/clients/claude-code.md` (the package).
 
 After the first one:
 
-- **The package's visibility:** make it public in its settings if it
+- **The visibility of the image's package:** make it public in its settings if it
   isn't.
 - **Its access:** under Package settings, Manage Actions access, this
   repository should have the Admin role. A package its workflow made gets
   it by itself, says GitHub; without it `prune` can't delete, and fails
-  after everything is published.
+  after the image is published. The npm package then waits: it needs the
+  whole image workflow to pass.
 - **The image:**
 
 ```sh
@@ -74,6 +96,66 @@ The last line is needed: without it, an image made by a workflow on any
 branch passes too. A tag can be moved by whoever can write here, so what
 to run is best named by the digest that passed.
 
+- **The npm package,** in an empty folder. It checks npm's signature and
+  the provenance of everything installed:
+
+```sh
+npm init -y && npm install @carlosrberto/actual-budget-mcp@0.6.0
+npm audit signatures
+```
+
+Its page on npm says which commit and workflow made it: `release.yml` of
+this repository, or `package.yml` when started by hand.
+
+## The npm package, once
+
+npm only takes a trusted publisher for a package that exists. So the first
+version is staged with a token that can't publish, and the token goes
+right after. In this order:
+
+1. **The account.** On npmjs.com, one named `carlosrberto` (the package's
+   scope), with 2FA on.
+2. **The environment.** In the repository's Settings, Environments, make
+   `npm`, and under "Deployment branches and tags" choose "Selected
+   branches and tags" with `main` only. Do it before the first release
+   that has the package: GitHub makes a missing environment by itself, with
+   no rule.
+3. **The token,** just before that release. On npmjs.com, Access Tokens,
+   Generate New Token: "Bypass two-factor authentication" **not** ticked;
+   under Packages and scopes, "Read and write (stage only)", for the scope
+   `@carlosrberto` if it is offered, or else for all packages; no
+   organization; an expiry of a few days.
+4. **The secret.** Put it in the environment, never in the repository's
+   secrets, which every branch can read. This asks for it without showing
+   it: `gh secret set NPM_STAGE_TOKEN --env npm`
+5. **The release:** merge its PR, and wait for the run to stage the package.
+   npm then shows a public, empty `0.0.0-stage`. Approve the staged version.
+6. **Delete the token,** on npmjs.com, and the secret:
+   `gh secret delete NPM_STAGE_TOKEN --env npm`
+7. **Disallow tokens.** In the package's settings, Publishing access: "Require
+   two-factor authentication and disallow tokens".
+8. **The trusted publisher,** just before the *next* release, as a new one
+   expires unless it publishes within 2 days. In the package's settings,
+   Trusted publisher, GitHub Actions:
+
+   | field | value |
+   | --- | --- |
+   | Organization or user | `carlosrberto` |
+   | Repository | `actual-budget-mcp` |
+   | Workflow filename | `release.yml`, which starts the run, and not `package.yml` |
+   | Environment name | `npm` |
+   | Allowed actions | `npm stage publish` only |
+
+   Merge that release's PR and approve the package within the 2 days. If it
+   expired, delete it and add it again.
+
+### Starting the package by hand
+
+npm knows a run by the workflow that started it. For one of `package.yml`,
+add a second trusted publisher first, the same but for the filename,
+`package.yml`. It expires in the same way, so add it only when it is
+needed. For the first version the token is enough.
+
 ## The app, and its key
 
 release-please and Renovate act as `actual-budget-mcp-bot`, a GitHub App
@@ -86,6 +168,7 @@ leaked key reaches, is in
 | Secrets and variables, Actions: variable `BOT_APP_ID` | the app's ID; not secret |
 | Environments, `bot`: secret `BOT_APP_PRIVATE_KEY` | its private key, the whole `.pem` file; never a repository secret, which any branch's workflow can read |
 | Environments, `bot`: deployment branches | `main` only |
+| Environments, `npm`: deployment branches | `main` only; no secret, but for [the first version](#the-npm-package-once) |
 | Rules, Rulesets, `main` | restrict updates, deletions and force pushes, require a linear history; only the admin bypasses |
 
 **To replace the key,** once in a while or when in doubt:

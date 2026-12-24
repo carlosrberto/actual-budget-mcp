@@ -2,7 +2,7 @@
 
 The image runs the server over HTTP, on port 8080: several people, a token
 each, or [signing in](auth/oidc.md#set-it-up). For stdio,
-[build it from the source](install.md).
+[run it from npm](install.md#from-npm).
 
 Each release is published as `ghcr.io/carlosrberto/actual-budget-mcp`,
 from 0.1.0 on, for amd64 and arm64, under its exact version (`0.3.0`)

@@ -1,6 +1,7 @@
 # An npm package, from the same release as the image
 
-Status: in progress. Being built on its branch; nothing is on npm yet
+Status: in progress. Steps 1 to 4 built, to be reviewed; the first version
+waits for the maintainer
 ([#31](https://github.com/carlosrberto/actual-budget-mcp/issues/31))
 Updated: 2026-12-24
 
@@ -47,4 +48,6 @@ maintainer approves it on npmjs.com. The choices are
 
 What only a real release can show: that npm takes the staged tarball with
 the token, then by OIDC alone, and the provenance on the approved version.
+And only once it is on npm: Claude Code starting it with `npx`, which
+`docs/clients/claude-code.md` says wasn't tried.
 When it has, this file is deleted.
