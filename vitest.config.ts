@@ -44,6 +44,19 @@ export default defineConfig({
           hookTimeout: 60_000,
         },
       },
+      {
+        // The npm package named by PACKAGE, a packed tarball, installed with
+        // npm (test/package/). Not part of `pnpm test`: it has to be packed
+        // first. No Docker: Actual runs from its own npm package.
+        test: {
+          name: "package",
+          include: ["test/package/**/*.test.ts"],
+          globalSetup: ["test/package/global-setup.ts"],
+          // `npx` installs the package again, from the network.
+          testTimeout: 180_000,
+          hookTimeout: 180_000,
+        },
+      },
     ],
   },
 });

@@ -2,7 +2,9 @@
 // server, seeds each person's budget, makes one API key per person
 // scoped to that person's budget, and hands the test files what they
 // need through `provide`. Runs in Vitest's main process, never in a test
-// file's process.
+// file's process. The package's project (test/package/) does the same
+// through `setupWith`, with another server under test and another way to
+// start Actual.
 //
 // The password and keys are made fresh for each run and live only in
 // memory: they are never printed or written to disk.
@@ -10,7 +12,6 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestProject } from "vitest/node";
 import {
@@ -18,6 +19,7 @@ import {
   bootstrap,
   createApiKey,
   login,
+  type RunningActual,
   startActualServer,
 } from "./harness/actual-server.js";
 import { startHoldProxy } from "./harness/hold-proxy.js";
@@ -46,6 +48,7 @@ export interface E2eContext {
   /** The built server's entry point, to run as a child process over stdio. */
   readonly serverEntry: string;
   readonly serverUrl: string;
+  /** Actual's container; empty where it runs without one (test/package/). */
   readonly containerId: string;
   /**
    * A session of the server's own, to make and revoke API keys with. The
@@ -95,7 +98,7 @@ function checkPairing(): void {
  * Node, a child process speaking MCP on its stdio. Inside the repo, so
  * the build finds node_modules and ../package.json as dist/ does.
  */
-function buildServer(): string {
+function buildServer(): ServerUnderTest {
   const root = fileURLToPath(new URL("..", import.meta.url));
   removeStaleBuilds(root);
   const outDir = `${root}${BUILD_PREFIX}${process.pid}/`;
@@ -105,7 +108,10 @@ function buildServer(): string {
     ["-p", "tsconfig.build.json", "--outDir", outDir],
     { cwd: root, stdio: ["ignore", "inherit", "inherit"] },
   );
-  return `${outDir}index.js`;
+  return {
+    entry: `${outDir}index.js`,
+    remove: () => rmSync(outDir, { recursive: true, force: true }),
+  };
 }
 
 const BUILD_PREFIX = ".e2e-dist-";
@@ -149,18 +155,42 @@ function addresses(): () => string {
   };
 }
 
-export default async function setup(
+/** The server the tests run, and how to remove what was made for it. */
+export interface ServerUnderTest {
+  readonly entry: string;
+  remove(): void;
+}
+
+export interface SetupParts {
+  makeServer(): ServerUnderTest;
+  startActual(): Promise<RunningActual>;
+}
+
+export default function setup(
   project: TestProject,
 ): Promise<() => Promise<void>> {
+  return setupWith(project, {
+    makeServer: buildServer,
+    startActual: startActualServer,
+  });
+}
+
+export async function setupWith(
+  project: TestProject,
+  { makeServer, startActual }: SetupParts,
+): Promise<() => Promise<void>> {
   checkPairing();
-  const serverEntry = buildServer();
+  const underTest = makeServer();
   // Run Actual's library as a deployment does: under NODE_ENV=test it
   // takes other paths (no metadata writes, syncing left off after a
   // load, no upload check). The e2e project's `env` does the same for
   // the test files.
   const previousNodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
-  const server = await startActualServer();
+  const server = await startActual().catch((thrown) => {
+    underTest.remove();
+    throw thrown;
+  });
   let forwarder: Awaited<ReturnType<typeof startHoldProxy>> | undefined;
   try {
     const password = randomBytes(24).toString("base64url");
@@ -199,7 +229,7 @@ export default async function setup(
       clientAddress: addresses(),
     });
     project.provide("e2e", {
-      serverEntry,
+      serverEntry: underTest.entry,
       serverUrl: forwarder.url,
       containerId: server.containerId,
       session: token,
@@ -221,12 +251,13 @@ export default async function setup(
   } catch (error) {
     await forwarder?.close();
     await server.stop();
+    underTest.remove();
     throw error;
   }
   return async () => {
     await forwarder?.close();
     await server.stop();
-    rmSync(dirname(serverEntry), { recursive: true, force: true });
+    underTest.remove();
     process.env.NODE_ENV = previousNodeEnv;
   };
 }

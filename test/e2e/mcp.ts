@@ -132,12 +132,21 @@ const START_TIMEOUT_SECONDS = 60;
 /** Longer than that, so the server's log says what went wrong, not the client. */
 const CONNECT_TIMEOUT_MS = 120_000;
 
+/** What a client runs instead of Node on the server's entry point, and where. */
+export interface Run {
+  readonly command: readonly [string, ...string[]];
+  readonly cwd: string;
+}
+
 /** Starts the server with `env` (plus PATH and NODE_ENV) and connects. */
 export async function startServer(
   env: Record<string, string>,
-  options: { readonly modern?: boolean } = {},
+  options: {
+    readonly modern?: boolean;
+    readonly run?: Run;
+  } = {},
 ): Promise<RunningServer> {
-  const child = spawnServer(env);
+  const child = spawnServer(env, options.run);
   let stderr = "";
   child.stderr?.setEncoding("utf8");
   child.stderr?.on("data", (chunk: string) => {
@@ -182,7 +191,10 @@ export async function startServer(
  * Spawns the server with `env` (plus PATH, NODE_ENV and, over stdio, the
  * one that reads it, time to start), no client.
  */
-export function spawnServer(env: Record<string, string>): ChildProcess {
+export function spawnServer(
+  env: Record<string, string>,
+  run?: Run,
+): ChildProcess {
   const patience =
     env[ENV.httpPort] === undefined
       ? { [ENV.startTimeout]: String(START_TIMEOUT_SECONDS) }
@@ -193,7 +205,12 @@ export function spawnServer(env: Record<string, string>): ChildProcess {
     env[ENROLL_ENV.database] === undefined
       ? []
       : ["--disable-warning=ExperimentalWarning"];
-  return spawn(process.execPath, [...flags, context().serverEntry], {
+  const [program, ...args] = run?.command ?? [
+    process.execPath,
+    ...flags,
+    context().serverEntry,
+  ];
+  return spawn(program, args, {
     // As a deployment runs Actual's library (test/README.md).
     env: {
       PATH: process.env.PATH ?? "",
@@ -202,6 +219,7 @@ export function spawnServer(env: Record<string, string>): ChildProcess {
       ...env,
     },
     stdio: ["pipe", "pipe", "pipe"],
+    ...(run === undefined ? {} : { cwd: run.cwd }),
   });
 }
 
