@@ -2,6 +2,8 @@
 
 Date: 2026-12-21
 Status: accepted
+The image's test on each architecture superseded by
+[0034](0034-every-check-runs-on-one-linux-machine.md): on amd64 only.
 
 ## Context
 

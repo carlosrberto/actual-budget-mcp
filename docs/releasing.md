@@ -16,18 +16,16 @@ flowchart TD
     T --> K{is it a commit of main, of that version,<br/>with no image yet?}
     K -- no --> X([stop])
     K -- yes --> B[build for amd64 and arm64,<br/>pushed by digest, without a tag]
-    B --> S1[smoke test on amd64]
-    B --> S2[smoke test on arm64]
+    B --> S[smoke test on amd64]
     H([started by hand for a tag]) --> K
-    S1 --> V[attest, then verify]
-    S2 --> V
+    S --> V[attest, then verify]
     V --> G[tag the image: its exact version, and its minor one<br/>if it is the newest of that minor and no pre-release]
     G --> C[prune old untagged images]
     C --> N{is the version<br/>not on npm yet?}
     HP([started by hand for a tag]) --> N
     N -- no --> XP([stop])
     N -- yes --> PK[pack the npm package, once]
-    PK --> PT[smoke test of that file:<br/>Linux amd64 and arm64, macOS]
+    PK --> PT[smoke test of that file<br/>on Linux amd64]
     PT --> ST[stage it on npm, with provenance]
     ST -. "a maintainer approves it<br/>on npmjs.com, with 2FA" .-> L([on npm])
 ```

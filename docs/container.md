@@ -5,9 +5,10 @@ each, or [signing in](auth/oidc.md#set-it-up). For stdio,
 [run it from npm](install.md#from-npm).
 
 Each release is published as `ghcr.io/carlosrberto/actual-budget-mcp`,
-from 0.1.0 on, for amd64 and arm64, under its exact version (`0.3.0`)
-and its minor one (`0.3`, which moves to each fix). There is no
-`latest`: before 1.0, a new minor version may need a change of yours.
+from 0.1.0 on, for amd64 and arm64 (tested on amd64), under its exact
+version (`0.3.0`) and its minor one (`0.3`, which moves to each fix).
+There is no `latest`: before 1.0, a new minor version may need a change
+of yours.
 To build one yourself instead, in this repository's folder:
 `docker build -t actual-budget-mcp .`, and use that name below.
 

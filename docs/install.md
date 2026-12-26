@@ -9,8 +9,9 @@ manager installs 26 beside it. Then start the server with that Node, or
 with the `npx` beside it and that Node's folder first in `PATH`, as
 [the `stdio` page](auth/stdio.md#set-it-up) says.
 
-It is tested on macOS and on Linux (amd64 and arm64, with glibc). Windows
-is untested.
+Each release is tested on Linux, on amd64 with glibc. macOS and Linux on
+arm64 should work the same, but no release is tested there. Windows is
+untested.
 
 ## From npm
 

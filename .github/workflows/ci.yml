@@ -32,13 +32,9 @@ jobs:
       - run: pnpm build
 
   image:
-    name: image (${{ matrix.runner }})
-    strategy:
-      # Both architectures of a release, so one that a dependency breaks
-      # is seen before there is a tag.
-      matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner }}
+    name: image
+    # One machine for every check (decision 0034).
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,12 +49,8 @@ jobs:
           IMAGE: actual-budget-mcp:ci
 
   package:
-    name: package (${{ matrix.runner }})
-    strategy:
-      # Where a release tests it (decision 0032).
-      matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
-    runs-on: ${{ matrix.runner }}
+    name: package
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,7 +61,7 @@ jobs:
       # Published nowhere: only the release workflow stages it on npm.
       - run: pnpm build && pnpm pack --out package.tgz
       # The packed tarball, installed with npm, against a seeded Actual
-      # (test/package/). No Docker: macOS runners have none.
+      # (test/package/).
       - run: pnpm test:package
         env:
           PACKAGE: package.tgz

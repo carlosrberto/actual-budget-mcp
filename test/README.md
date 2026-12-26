@@ -153,10 +153,10 @@ its command runs by itself, the refusal on another Node, and that it serves
 over stdio with nothing but MCP on stdout, installed with npm and run with
 `npx` by its name.
 
-- **No Docker.** GitHub's macOS runners can't run containers, and one test
-  should be the same everywhere: `actual-from-npm.ts` runs Actual's server
-  from its own npm package, at the version the harness pins, and the
-  seeding is the end-to-end tests' (`setupWith` in `global-setup.ts`).
+- **No Docker,** so that it runs wherever the package does:
+  `actual-from-npm.ts` runs Actual's server from its own npm package, at the
+  version the harness pins, and the seeding is the end-to-end tests'
+  (`setupWith` in `global-setup.ts`).
 - **npm is never yours.** `npm.ts` runs the npm that comes with this Node,
   with a home, a configuration and a cache of its own.
 - **`OLDER_NODE`,** the path of a Node before 26, adds the test that a real

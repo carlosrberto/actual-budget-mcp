@@ -4,9 +4,9 @@
 # could drop that rule, so who verifies an image also asks for main
 # (docs/releasing.md).
 #
-# The image gets its tags last: pushed by digest only, tested on both
-# architectures, attested, then tagged. So a tag never names an image
-# that failed.
+# The image gets its tags last: pushed by digest only, tested on amd64,
+# attested, then tagged. So a tag never names an image that failed there.
+# The arm64 one is built and not run (decision 0034).
 name: image
 
 on:
@@ -116,12 +116,9 @@ jobs:
             org.opencontainers.image.revision=${{ needs.check.outputs.revision }}
 
   smoke:
-    name: smoke test (${{ matrix.runner }})
+    name: smoke test
     needs: [check, build]
-    strategy:
-      matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read # the test, at the commit built

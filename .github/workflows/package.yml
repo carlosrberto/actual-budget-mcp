@@ -4,7 +4,7 @@
 # it on npmjs.com, with 2FA (docs/releasing.md, decision 0032).
 #
 # What is staged is the file that was tested: packed once, installed by the
-# smoke test on each platform, and compared by its SHA-256 before it goes.
+# smoke test, and compared by its SHA-256 before it goes.
 #
 # No job here uses GitHub's cache, to restore or to save. Any job on main can
 # write it, and some run what no lockfile pins (the smoke test, here and in
@@ -131,12 +131,10 @@ jobs:
           overwrite: true # by a job run again
 
   smoke:
-    name: smoke test (${{ matrix.runner }})
+    name: smoke test
     needs: [check, pack]
-    strategy:
-      matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
-    runs-on: ${{ matrix.runner }}
+    # One machine: a second would only hold up a release (decision 0034).
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     # It runs what npm resolves today, which no lockfile pins, so it gets
     # nothing to steal.

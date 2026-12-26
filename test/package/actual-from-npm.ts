@@ -1,7 +1,6 @@
 // Actual's server from its own npm package, `@actual-app/sync-server`, at
-// the version the other tests run in a container. GitHub's macOS runners
-// can't run containers, and macOS is where most people install the package
-// under test (decision 0032).
+// the version the other tests run in a container: this test needs no Docker,
+// so it runs wherever the package under test does.
 //
 // Read in @actual-app/sync-server 26.12.0: `actual-server`
 // (build/bin/actual-server.js) runs the migrations, then listens on

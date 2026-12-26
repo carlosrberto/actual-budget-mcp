@@ -2,6 +2,8 @@
 
 Date: 2026-12-24
 Status: accepted
+Where the smoke test runs superseded by
+[0034](0034-every-check-runs-on-one-linux-machine.md): on Linux amd64 only.
 
 ## Context
 

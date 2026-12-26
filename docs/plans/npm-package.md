@@ -27,7 +27,7 @@ maintainer approves it on npmjs.com. The choices are
    rest in `package.json`, and the shebang on `src/index.ts`.
 2. **Its smoke test,** `test/package/`: the packed tarball, installed with
    npm as a user would, against a seeded Actual. CI runs it on every pull
-   request, on Linux amd64 and arm64 and on macOS.
+   request, on Linux amd64.
 3. **`package.yml`,** reusable and startable by hand: check, pack, smoke
    test, stage. `release.yml` calls it after the image.
 4. **The docs.**
@@ -41,7 +41,7 @@ maintainer approves it on npmjs.com. The choices are
 - The approved version has provenance, `npm audit signatures` passes on
   it, tokens are disallowed on the package, and no npm token is left in
   the repository.
-- `npx -y` serves over stdio on the three runners, and CI tests the packed
+- `npx -y` serves over stdio on the runner, and CI tests the packed
   tarball on every pull request.
 - `package.yml` started by hand for a released tag without a package
   stages it, and refuses one that has it.
