@@ -1,0 +1,3 @@
+# The script of package.json, run by Node itself: `pnpm lint` could first
+# fetch the pnpm that package.json pins.
+node --run lint

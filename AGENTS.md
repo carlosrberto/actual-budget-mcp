@@ -121,6 +121,22 @@ decision record first:
   merged with a fast-forward; no merge commits.
 - **No AI attribution in commits:** no `Co-Authored-By` or
   "generated with" lines.
+- **Git hooks check a commit** (`.husky/`), and `pnpm install` turns them
+  on: `pre-commit` runs the lint; `commit-msg` refuses a subject that
+  isn't `type(scope): summary` with a known type, and any
+  `Co-Authored-By` or "Generated with" line, and only warns about a long
+  subject, a capital or a final period. What git writes itself passes
+  (`fixup!`, a revert, a merge). The `commits` workflow checks the
+  messages again, so don't skip the hooks (`--no-verify`); fix what they
+  say. They need Node 22.12 or newer in the `PATH`.
+- **The hooks replace a person's own in this clone.** husky sets
+  `core.hooksPath` to `.husky/_`, for the clone and all its worktrees, so
+  git no longer runs those in `.git/hooks` or in a global
+  `core.hooksPath`. A worktree without its own `pnpm install` has no hooks,
+  and commits without checks. `git config --unset core.hooksPath` turns
+  them off, and `HUSKY=0` in the environment keeps `pnpm install` and
+  `pnpm pack` from turning them on; `pnpm exec husky` turns them on again,
+  as `pnpm install` does nothing when it is up to date.
 - **A branch per piece of work, in a git worktree**, so `main` stays
   checked out. The branch is `<type>/<a-few-words>`, its type one of
   the commit types above (`feat/details-by-client`), and the worktree
@@ -218,7 +234,11 @@ src/
 test/             end-to-end tests against a real Actual (from phase 1)
 test/image/       the smoke test of the built container image
 test/package/     the smoke test of the packed npm package
-scripts/          what a workflow runs that is worth testing
+scripts/          what a workflow runs that is worth testing, and the
+                  rules for a commit message
+.husky/           the git hooks: lint, and the commit message
+commitlint.config.ts
+                  what a commit message must be, for the hook and for CI
 Dockerfile        the image: HTTP, not root (decision 0013)
 docs/README.md    the index of the pages below, for whoever uses the server
 docs/tools.md, docs/writes.md
@@ -240,6 +260,8 @@ docs/decisions/   numbered decision records
 .github/workflows/ci.yml        lint, typecheck, test, build, and the smoke
                                 tests of the image and the npm package, on
                                 push and PR
+.github/workflows/commits.yml   the messages of the new commits, on push
+                                and PR
 .github/workflows/release.yml   release-please, then image.yml, then
                                 package.yml
 .github/workflows/renovate.yml  dependency updates (decision 0014)
@@ -263,13 +285,15 @@ pnpm's version is pinned in `package.json` (`packageManager`). If the
 installed pnpm can't switch to it, run it as `npx pnpm@<version>`.
 
 ```
-pnpm install     install, from the lockfile
+pnpm install     install, from the lockfile, and turn the git hooks on
 pnpm lint        Biome: lint and format check; warnings fail too
 pnpm typecheck   tsc, strict, no emit
 pnpm test        Vitest, once: unit and end-to-end; needs Docker
 pnpm test:unit   the unit tests only, no Docker
 pnpm test:image  the smoke test of the image named by IMAGE
 pnpm test:package  the smoke test of the tarball named by PACKAGE; no Docker
+pnpm exec commitlint --from origin/main --verbose
+                 check the messages of this branch's commits
 pnpm build       clean dist/, compile src/ to it; no output on a type error
 ```
 

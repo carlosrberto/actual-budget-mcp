@@ -1,0 +1,37 @@
+# The messages of the new commits, by the rules of commitlint.config.ts: the
+# commit-msg hook checks the same, but only where it is installed, and
+# `--no-verify` skips it.
+#
+# Apart from ci.yml, where a newer push to main cancels the older run: the
+# older push's commits would then never be checked. Here nothing is cancelled.
+name: commits
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read # the code, and its history
+
+jobs:
+  messages:
+    name: commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pinned by commit; the comment names the release it was taken from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every branch, for the commits before the new ones
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Only commit ids come from the event. A message or a branch's name,
+      # which anyone can choose, never gets near the shell: commitlint reads
+      # the messages from git.
+      - run: |
+          from=$(node scripts/new-commits.ts "$BEFORE")
+          pnpm exec commitlint ${from:+--from "$from"} --to "$HEAD" --verbose
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}

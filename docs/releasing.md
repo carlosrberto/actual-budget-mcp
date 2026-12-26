@@ -51,6 +51,10 @@ flowchart TD
 3. Merge it by squash or rebase (`main` is linear), with CI green:
    the release workflow tests the image and the package, not the code again. Its diff
    should touch the version, the manifest and the changelog, nothing else.
+   For any PR merged by squash, the subject is the PR's title, and GitHub
+   adds a `Co-authored-by` line for each other author: delete a person's in
+   the merge box, or the `commits` check fails on `main`. The bots' own
+   lines pass.
 4. Watch the `release` run. If a job after `release-please` fails for a
    passing reason, "Re-run failed jobs". Not "Re-run all jobs": then
    release-please finds nothing left to release, and the image and the
