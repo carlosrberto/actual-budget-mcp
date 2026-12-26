@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.5.0...v0.6.0) (2026-12-26)
+
+
+### Features
+
+* make the server an npm package ([cec776d](https://github.com/carlosrberto/actual-budget-mcp/commit/cec776d7bbdee5abc740ea5831717e2cc7e06755))
+* **tools:** mark several transactions cleared or uncleared ([#28](https://github.com/carlosrberto/actual-budget-mcp/issues/28)) ([ea204e8](https://github.com/carlosrberto/actual-budget-mcp/commit/ea204e8d6c19b6732ef1caa5c64f00def0f9796f))
+
+
+### Bug Fixes
+
+* tell npx users what to do about a wrong Node ([4bee026](https://github.com/carlosrberto/actual-budget-mcp/commit/4bee0262cc2e670312573e17c15239c2902d4ccb))
+* **tools:** give a split's own amount, and ask for it by name ([#28](https://github.com/carlosrberto/actual-budget-mcp/issues/28)) ([5bb9966](https://github.com/carlosrberto/actual-budget-mcp/commit/5bb9966646d3a5f3e0249489d700aa2e7de8f502))
+* **tools:** say to show a split's other amount to the person ([#28](https://github.com/carlosrberto/actual-budget-mcp/issues/28)) ([acc6fb8](https://github.com/carlosrberto/actual-budget-mcp/commit/acc6fb87c5570d1da40bf1fbc0397806c84c29d1))
+
 ## [0.5.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.4.1...v0.5.0) (2026-12-24)
 
 
