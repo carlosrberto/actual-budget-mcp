@@ -3,8 +3,9 @@
 Date: 2026-12-26
 Status: accepted; the two tools, the balance compared, no adjustment, the
 number in the call, and saving nothing when either differs were decided by
-the user on 2026-12-26; the choices under "To confirm" are not confirmed
-yet. Adds a verb to [0018](0018-a-tool-is-named-verb-first.md), and two
+the user on 2026-12-26; the choices under "To confirm" were confirmed by the
+user on 2026-12-26, the first as an exception to refusing a number that is
+out of date. Adds a verb to [0018](0018-a-tool-is-named-verb-first.md), and two
 tools to [0019](0019-writes-are-off-and-one-at-a-time.md) and
 [0033](0033-several-are-marked-cleared-in-one-call.md)
 
@@ -132,13 +133,14 @@ So once nothing is left to lock and the balance is the bank's, the number
 hardly matters: any up to as many as the account has locked is answered, and
 nothing is written. After an account's first reconciling, that is nearly any
 number, and it is no evidence of a first call: one that is merely out of date
-gets the same answer, with a date that may be long past. This is wider than
-"refused if that is no longer the number". The account is as the call wanted
-it, whoever did it: the balance is the bank's, and nothing cleared is left
-unlocked. The date in the answer says when it was reconciled. With no date, or
-fewer locked than asked, no first call can have landed, and it is refused. A
-repeat after someone cleared one more is refused by the last two rows, and the
-refusal has the date, which tells whether the first landed.
+gets the same answer, with a date that may be long past. This is an exception,
+confirmed by the user, to the rule that a number out of date is refused. The
+account is as the call wanted it, whoever did it: the balance is the bank's,
+and nothing cleared is left unlocked. The date in the answer says when it was
+reconciled. With no date, or fewer locked than asked, no first call can have
+landed, and it is refused. A repeat after someone cleared one more is refused
+by the last two rows, and the refusal has the date, which tells whether the
+first landed.
 
 **The answer says whether the account still matches,** in `matchesBank`, always
 there. The sync that sends the change also brings what others changed

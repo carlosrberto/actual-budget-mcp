@@ -97,10 +97,10 @@ transactions it will lock, which `get_account_reconciliation` gives.
 - **If someone changes the account in Actual at that moment,** the answer says
   whether it still matches the bank (`matchesBank`).
 - **A closed account** is refused. One off budget isn't.
-- **Once nothing is left to lock** and the balance is the bank's, a call that
-  says there were some changes nothing (`changed: false`) and says when the
-  account was last reconciled. That is what one asked again after a lost
-  answer finds.
+- **Asked again after a lost answer,** it finds nothing left to lock. If the
+  balance is still the bank's, it changes nothing and answers `changed: false`,
+  with when the account was last reconciled. A call whose number to lock is
+  out of date gets the same answer once nothing is left to lock.
 
 To undo it, unlock the transactions in Actual, one at a time.
 

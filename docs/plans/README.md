@@ -28,5 +28,5 @@ first.
 | plan | status |
 | --- | --- |
 | [v1-server.md](v1-server.md) | done: every phase released, the three clients answer; kept for the seed budget and the auth modes still to come |
-| [write-tools.md](write-tools.md) | in progress: #11 and #17 built and tried, the cleared state (#28) built; reconciling (#29) built, not reviewed; rules, #20 |
+| [write-tools.md](write-tools.md) | in progress: #11 and #17 built and tried, the cleared state (#28) and reconciling (#29) built and reviewed, not tried from a real client; rules, #20 |
 | [npm-package.md](npm-package.md) | in progress: built and reviewed; waits for the first release with the package (#31) |
