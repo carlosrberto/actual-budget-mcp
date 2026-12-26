@@ -11,14 +11,20 @@ a message are in [AGENTS.md](../AGENTS.md#working-rules), and as code in
   fix that wasn't staged can hide an error. CI lints the commit itself.
 - **`commit-msg`** checks the message.
 
-The `commits` workflow checks the messages of the new commits again, on
-pull requests and on `main`. To do the same for a branch:
+Git runs neither for a revert, a cherry-pick, or what a rebase picks or
+squashes, unless you reword it or finish it by hand after a conflict (git
+2.56.1). A merge runs `commit-msg` alone.
+
+The `commits` workflow checks the messages of all the new commits, those
+too, on pull requests and on `main`. To do the same for a branch:
 
 ```
 pnpm exec commitlint --from origin/main --verbose
 ```
 
 ## The message
+
+The rules, the same in the hook and in the workflow:
 
 - **Refused:** a subject that isn't `type: summary` or
   `type(scope): summary`, with one of the types in the error; a line that
