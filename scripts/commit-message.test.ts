@@ -50,9 +50,28 @@ describe("a commit message", () => {
     ["a squash", "squash! fix(tools): count once"],
     ["an amend", "amend! fix(tools): count once"],
     ["a revert", 'Revert "fix(tools): count once"\n\nThis reverts commit 1.'],
+    ["a revert undone", 'Reapply "fix(tools): count once"'],
     ["a merge", "Merge branch 'main' into feat/a"],
     ["a pull request's merge", "Merge pull request #1 from a/b"],
+    [
+      "GitHub's own merge of a pull request, to test it",
+      `Merge ${"a".repeat(40)} into ${"b".repeat(40)}`,
+    ],
+    [
+      "GitHub Actions' line, added by a squash",
+      "chore(main): release 0.1.0 (#15)\n\nCo-authored-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
+    ],
     ["the words inside a sentence", "docs: a\n\nIt is generated with care."],
+    [
+      "the words at the start of a wrapped line",
+      "docs: say where the list comes from\n\nThe list of tools is\ngenerated with the script.",
+    ],
+    ["the words in a list", "docs: x\n\n- generated with a script now"],
+    [
+      "an indented example of the line",
+      "docs: the rule\n\nRefuse a line such as\n  Co-authored-by: X\nin a message.",
+    ],
+    ["a quoted example of the line", "docs: the rule\n\n> Co-authored-by: X"],
   ])("passes with %s", (_, message) => {
     expect(check(message)).toMatchObject({ passes: true });
   });
@@ -98,5 +117,21 @@ describe("a commit message", () => {
       expect(passes).toBe(false);
       expect(output).toContain(`delete: ${line}`);
     }
+  });
+
+  it.each([
+    ["right under another line", "Why.\nCo-Authored-By: A <a@example.com>"],
+    [
+      "with Windows' line ends",
+      "Why.\r\n\r\nCo-Authored-By: A <a@example.com>",
+    ],
+    [
+      "after a bot's",
+      "Co-authored-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>\nCo-authored-by: A <a@example.com>",
+    ],
+  ])("is refused with a co-author %s", (_, body) => {
+    const { passes, output } = check(`fix: count once\n\n${body}`);
+    expect(passes).toBe(false);
+    expect(output).toContain("delete: Co-");
   });
 });

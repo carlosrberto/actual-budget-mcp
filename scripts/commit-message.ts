@@ -5,8 +5,8 @@
 /** What these rules read of the message commitlint parsed. */
 export interface CommitMessage {
   readonly header: string | null;
-  readonly body: string | null;
-  readonly footer: string | null;
+  /** All of it, as it was given. */
+  readonly raw: string;
 }
 
 /** Whether the message passes, and what to say if not. */
@@ -28,10 +28,13 @@ export function subjectShape({ header }: CommitMessage): Outcome {
   ];
 }
 
-// At the start of a line, after a bullet or an emoji at most: release-please
-// writes "This PR was generated with" in its releases.
-const ATTRIBUTION =
-  /^[^\p{L}\p{N}\n]*(co-authored-by\s*:|generated with\b).*$/gimu;
+// As a trailer is written: at the very start of its line. Indented or quoted,
+// it is an example.
+const CO_AUTHOR = /^co-authored-by\s*:/i;
+
+// Only an emoji may come before it. It counts where a paragraph begins: prose
+// wrapped at 72 can have a line that begins with these words.
+const GENERATED = /^(\p{Extended_Pictographic}\uFE0F?\s*)?generated with\b/iu;
 
 // GitHub adds these by itself when a bot's pull request is squashed: this
 // repository's app, which opens the releases and the dependency updates
@@ -43,16 +46,18 @@ const BOTS = new Set([
 ]);
 
 /** No line says who else, or what tool, wrote the commit. */
-export function attribution({ header, body, footer }: CommitMessage): Outcome {
-  // Not commitlint's `raw`, which still has git's comments, and the diff that
-  // `git commit --verbose` shows.
-  const text = [header, body, footer].filter(Boolean).join("\n");
-  const lines = (text.match(ATTRIBUTION) ?? [])
-    .map((line) => line.trim())
-    .filter((line) => !BOTS.has(line));
-  if (lines.length === 0) return [true];
+export function attribution({ raw }: CommitMessage): Outcome {
+  // `raw` still has git's comments and the diff of `git commit --verbose`, but
+  // all their lines begin with a character that neither pattern takes.
+  const lines = raw.split(/\r?\n/).map((line) => line.trimEnd());
+  const refused = lines.filter(
+    (line, index) =>
+      (CO_AUTHOR.test(line) && !BOTS.has(line)) ||
+      (GENERATED.test(line) && !lines[index - 1]),
+  );
+  if (refused.length === 0) return [true];
   return [
     false,
-    `no Co-Authored-By or "Generated with" line, for a person or a tool; delete: ${lines.join(" | ")}`,
+    `no Co-Authored-By or "Generated with" line, for a person or a tool; delete: ${refused.join(" | ")}`,
   ];
 }

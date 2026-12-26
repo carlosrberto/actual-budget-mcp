@@ -1,1 +1,3 @@
-commitlint --edit "$1"
+# Without an editor (git then sets GIT_EDITOR to `:`), as with -m, git keeps
+# the lines that begin with #, which --edit would skip.
+if [ "$GIT_EDITOR" = : ]; then commitlint < "$1"; else commitlint --edit "$1"; fi

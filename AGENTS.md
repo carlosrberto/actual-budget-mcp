@@ -121,22 +121,15 @@ decision record first:
   merged with a fast-forward; no merge commits.
 - **No AI attribution in commits:** no `Co-Authored-By` or
   "generated with" lines.
-- **Git hooks check a commit** (`.husky/`), and `pnpm install` turns them
-  on: `pre-commit` runs the lint; `commit-msg` refuses a subject that
-  isn't `type(scope): summary` with a known type, and any
-  `Co-Authored-By` or "Generated with" line, and only warns about a long
-  subject, a capital or a final period. What git writes itself passes
-  (`fixup!`, a revert, a merge). The `commits` workflow checks the
-  messages again, so don't skip the hooks (`--no-verify`); fix what they
-  say. They need Node 22.12 or newer in the `PATH`.
-- **The hooks replace a person's own in this clone.** husky sets
-  `core.hooksPath` to `.husky/_`, for the clone and all its worktrees, so
-  git no longer runs those in `.git/hooks` or in a global
-  `core.hooksPath`. A worktree without its own `pnpm install` has no hooks,
-  and commits without checks. `git config --unset core.hooksPath` turns
-  them off, and `HUSKY=0` in the environment keeps `pnpm install` and
-  `pnpm pack` from turning them on; `pnpm exec husky` turns them on again,
-  as `pnpm install` does nothing when it is up to date.
+- **Git hooks check a commit,** and `pnpm install` turns them on: the lint,
+  over the folder as it is and not what is staged, and the message by the
+  rules above. Don't skip them (`--no-verify`, or `HUSKY=0`): the
+  `commits` workflow checks the messages again. What passes, what only
+  warns, and what husky changes in git's configuration for every worktree:
+  [docs/committing.md](docs/committing.md).
+- **A squash's title and description become the commit,** and nothing
+  checks them until they are on `main`: whoever merges reads them first. A
+  person's PR is better rebased.
 - **A branch per piece of work, in a git worktree**, so `main` stays
   checked out. The branch is `<type>/<a-few-words>`, its type one of
   the commit types above (`feat/details-by-client`), and the worktree
@@ -254,6 +247,8 @@ docs/clients/     a page per AI client, from its official docs, linked
 docs/actual-key.md, docs/how-it-works.md, docs/privacy.md
                   the key every mode needs; the layers, a worker's life
                   and the secrets, drawn; where the answers go
+docs/committing.md
+                  the git hooks, and what a commit message must be
 docs/releasing.md how a release is made, and the settings it needs
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records

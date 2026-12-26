@@ -25,5 +25,6 @@ that page, then your client's.
 
 For whoever works on the server: [decisions/](decisions/README.md) (what
 was chosen, and why), [plans/](plans/README.md) (what isn't built yet),
-[tool-names.md](tool-names.md) (how a tool is named) and
+[tool-names.md](tool-names.md) (how a tool is named),
+[committing.md](committing.md) (what is checked in a commit) and
 [releasing.md](releasing.md).

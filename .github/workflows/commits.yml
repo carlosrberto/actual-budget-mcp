@@ -28,10 +28,12 @@ jobs:
       - uses: ./.github/actions/setup
       # Only commit ids come from the event. A message or a branch's name,
       # which anyone can choose, never gets near the shell: commitlint reads
-      # the messages from git.
+      # the messages from git. It prints those with a problem as they are, and
+      # the runner obeys a line such as `::warning::`: harmless while no step
+      # follows that relies on this one.
       - run: |
           from=$(node scripts/new-commits.ts "$BEFORE")
-          pnpm exec commitlint ${from:+--from "$from"} --to "$HEAD" --verbose
+          pnpm exec commitlint ${from:+--from "$from"} --to "$HEAD"
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
