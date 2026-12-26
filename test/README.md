@@ -36,13 +36,14 @@ runs the unit tests only, without Docker.
   tools' numbers are checked on: an envelope budget with every awkward
   case, a tracking budget with every kind of schedule, and thousands of
   rows. Their answers are worked out by hand next to the rows.
-- `seed/user-f.ts`, `user-g.ts` and `user-h.ts` are the budgets the tests
+- `seed/user-f.ts`, `user-g.ts`, `user-h.ts` and `user-i.ts` are the budgets the tests
   change, each by one file: `e2e/writes-user-f.test.ts` makes each change and each
   refusal through MCP and counts the sync messages Actual's server has;
   `writes-user-g.test.ts` does it in yen, encrypted, and loses a change's
   request or its answer with the hold proxy; `writes-user-h.test.ts` has
   splits, transfers, updates, deletes and marking several cleared, and pays
-  schedules due today, then lets Actual run them. `writes-off.test.ts` has
+  schedules due today, then lets Actual run them; `writes-user-i.test.ts`
+  reconciles accounts, and counts the requests that send it. `writes-off.test.ts` has
   writes on for one of two people over HTTP. No other test may use these
   budgets, and no other budget may be changed.
 - `e2e/tools-user-*.test.ts` run the tools over real workers on those

@@ -5,7 +5,9 @@
 
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
+import type { AccountRows, LockedRow } from "../reconcile-rules.js";
 import type {
+  BudgetFormat,
   Linked,
   NewTransaction,
   Payee,
@@ -65,6 +67,11 @@ export interface ChangeWriter {
   add(rows: readonly NewRow[]): Promise<ScheduleNotChecked | null>;
   /** Changes the rows given, all in one message: all of them, or none. */
   update(...rows: readonly RowChange[]): Promise<void>;
+  /**
+   * Locks the rows given, and sets the account's last reconciled date to
+   * now. Both are in the copy before anything is sent, or it throws.
+   */
+  reconcile(accountId: string, rows: readonly LockedRow[]): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */
@@ -80,6 +87,9 @@ export interface ChangeCopy {
   wasDeleted(id: string): Promise<boolean>;
   budget(): Promise<BudgetParts>;
   payees(): Promise<readonly Payee[]>;
+  format(): Promise<BudgetFormat>;
+  /** An account's transactions as reconciling needs them. */
+  accountRows(accountId: string): Promise<AccountRows>;
   scheduleOf(id: string): Promise<ScheduleRef | null>;
   /**
    * What a repeat says of the schedule: the one stored. With none, whether

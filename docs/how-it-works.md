@@ -140,13 +140,13 @@ sequenceDiagram
     W->>A: downloads the budget and its latest changes, with the key
     A-->>W: the budget
     Note over W: Clears the key from Actual's library
-    T->>W: add, update or delete this transaction
+    T->>W: add, update or delete this transaction,<br/>or reconcile this account
     Note over W: Is it done already? Can the budget<br/>hold it as asked? If not: refused
     Note over W: Finds the schedule a new one pays,<br/>and makes the change in its copy
     W->>A: sends that change, with the key for this once
     A-->>W: has it
-    Note over W: Clears the key again,<br/>and reads the row back
-    W-->>T: the transaction as it is now
+    Note over W: Clears the key again,<br/>and reads back what it changed
+    W-->>T: the transaction, or the account, as it is now
     Note over W: Removes its copy, and exits
 ```
 

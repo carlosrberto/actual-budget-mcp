@@ -16,6 +16,7 @@ out, and why.
 | `list_categories` | Category groups and their categories. |
 | `list_budget_months` | The months the budget has, with each one's totals. |
 | `list_payees` | Payees, or those whose name contains some text. |
+| `get_account_reconciliation` | Where an account stands against its bank: its cleared and uncleared balances, how many transactions reconciling would lock, and when it was last reconciled. Given the bank's balance, the difference too. |
 
 With [writes on](writes.md), and only then:
 
@@ -25,11 +26,17 @@ With [writes on](writes.md), and only then:
 | `create_transfer` | Moves money between two of your accounts: both sides, linked. |
 | `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
 | `update_transactions_cleared` | Marks up to 100 transactions cleared, or uncleared, in one call: all of them or none. |
+| `reconcile_account` | Locks an account's cleared transactions and sets when it was last reconciled, only if they add up to the bank's balance. |
 | `update_transaction` | Changes the account, day, amount, payee or notes of one transaction. |
 | `delete_transaction` | Deletes one transaction. It can't be brought back. |
 
 A split is listed as its parts, each with the whole's own amount
 (`split.amount`), which is what a bank statement shows.
+
+The bank's balance is the one it has now, not a past statement's: every
+cleared transaction counts, whatever its date, as in Actual's app. Money owed
+is negative, so a credit card with 87.50 to pay is -87.50. A split counts as
+one transaction to lock, however many parts it has.
 
 A transfer between your accounts is not spending, except one with a
 category into an off-budget account. Money in with no category is not

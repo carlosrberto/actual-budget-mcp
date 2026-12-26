@@ -22,6 +22,7 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   `transactions(range)`, `categoryGroups()`, `payees()`,
   `budgetMonths()` and `budgetMonth(month)` (the budget page's own
   cells, for an envelope or a tracking budget), `schedules(through)`,
+  `accountReconciliation(id)` (where an account stands against its bank),
   `close()`. Reads only, from a private local copy, and nothing goes back to the server
   ([decision 0004](../../docs/decisions/0004-opening-a-budget-never-writes.md)).
   Amounts are integer cents. A balance is computed as Actual's app
@@ -34,13 +35,14 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   (`writes-off`) unless it was made with `writes`. It returns a
   `BudgetEditor`: the reads, and the `BudgetChanges` (`change-kinds/`:
   `createTransaction`, `createTransfer`, `setCategory`, `setCleared`,
-  `updateTransaction`, `deleteTransaction`), of which one open takes one
+  `reconcileAccount`, `updateTransaction`, `deleteTransaction`), of which one open takes one
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
   A new change is a module and one line there ([below](#adding-a-change)).
 - `BudgetList`: the budgets one API key opens, before any is chosen
   (`list-budgets.ts`): their sync ids, names, and which are encrypted. A key
   the server refuses is a failure, never an empty list.
-- `ActualError`: every failure, with a `code` and a fixed message.
+- `ActualError`: every failure, with a `code` and a fixed message (the
+  refusal to reconcile an account adds its balances).
   Three codes are a worker-backed source's (`credential-unreadable`,
   `worker-failed`, `timeout`), so the tools see one kind of error.
   Nothing Actual's library says is passed on except a short code, so no
@@ -59,7 +61,7 @@ import them directly too.
 
 Each kind of read is its own module, and `local.ts` only checks that
 the budget is open: `transactions.ts`, `categories.ts`,
-`budget-months.ts`, `schedules.ts`. `query.ts` is how they ask the
+`budget-months.ts`, `schedules.ts`, `reconciliation.ts`. `query.ts` is how they ask the
 library: every throw becomes a fixed message, and an answer of an
 unexpected shape is a failure.
 
@@ -68,7 +70,8 @@ A change is made in three steps, the first plain functions over plain data:
 - **What the budget can't hold is refused:** `write-rules.ts` for a new
   transaction and a category, `transfer-rules.ts` for a new transfer,
   `edit-rules.ts` for an update or a delete, `cleared-rules.ts` for marking
-  several cleared. `new-rows.ts` says which rows
+  several cleared, `reconcile-rules.ts` for reconciling an account.
+  `new-rows.ts` says which rows
   a new one becomes.
 - **Its kind makes it** (a module in `change-kinds/`), over the
   `ChangeCopy` that `changes.ts` gives it: reading the copy, writing one

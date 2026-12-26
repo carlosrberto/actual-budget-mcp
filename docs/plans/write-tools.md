@@ -3,8 +3,8 @@
 Status: in progress. Built, reviewed and tried from a real client: the
 first two tools (#11), and updating, deleting, splits, transfers and the
 link to a schedule (#17). Built and reviewed, its choices confirmed by the
-user: the cleared state (#28). Next: reconciling an account (#29); what
-rules may fill in is #20
+user: the cleared state (#28). Built, not reviewed yet: reconciling an
+account (#29). What rules may fill in is #20
 Updated: 2026-12-26
 
 ## Why a phase of its own
@@ -30,9 +30,10 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Six tools,** each making one change: the two below, those of
-  [#17](#updating-and-deleting-a-transaction), and that of
-  [#28](#marking-transactions-cleared).
+- **Seven tools,** each making one change: the two below, those of
+  [#17](#updating-and-deleting-a-transaction), that of
+  [#28](#marking-transactions-cleared), and that of
+  [#29](#reconciling-an-account), which also adds one that reads.
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -198,6 +199,28 @@ flowchart TD
     F -- no --> U[write-unconfirmed]
 ```
 
+### Reconciling an account
+
+Issue #29. The choices, what Actual's app does, and why the locks and the date
+land together, are
+[decision 0035](../decisions/0035-an-account-is-reconciled-with-the-banks-balance.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `get_account_reconciliation` | where an account stands against its bank | reads only |
+| `reconcile_account` | locks what is cleared and sets the last reconciled date | destructive, not idempotent |
+
+```mermaid
+flowchart TD
+    A["the call: an account, the bank's<br/>balance, how many to lock"] --> B{"is the cleared balance<br/>the bank's?"}
+    B -- no --> R["balances-differ: the difference<br/>nothing sent"]
+    B -- yes --> C{"is that how many<br/>there are to lock?"}
+    C -- yes --> E["the date, the locks and the splits' parts:<br/>one sync"]
+    C -- "none is left,<br/>and as many are locked" --> D["answer: nothing changed,<br/>and when it was reconciled"]
+    C -- "another number" --> S["changed-since<br/>nothing sent"]
+    E --> G["answer: how many it locked,<br/>and where the account stands"]
+```
+
 ### Order and done
 
 The order of the work:
@@ -259,7 +282,9 @@ which says where to change each:
    and [0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md).
    The choices of #28 are in
    [0033](../decisions/0033-several-are-marked-cleared-in-one-call.md),
-   confirmed on 2026-12-26.
+   confirmed on 2026-12-26; those of #29 in
+   [0035](../decisions/0035-an-account-is-reconciled-with-the-banks-balance.md),
+   some still to confirm.
 2. **Opt-in:** per person, on or off, set by whoever runs the server;
    off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the

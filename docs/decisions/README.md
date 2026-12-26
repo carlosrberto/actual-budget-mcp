@@ -74,3 +74,4 @@ revisit it.
 | [0032](0032-an-npm-package-staged-by-the-release.md) | The npm package is staged by the release, after the image, and a person approves it |
 | [0033](0033-several-are-marked-cleared-in-one-call.md) | Several transactions are marked cleared in one call, all of them or none |
 | [0034](0034-every-check-runs-on-one-linux-machine.md) | Every check runs on one Linux machine, on amd64 (supersedes part of 0013 and 0032) |
+| [0035](0035-an-account-is-reconciled-with-the-banks-balance.md) | An account is reconciled by a verb of its own, with the bank's balance and the number to lock |

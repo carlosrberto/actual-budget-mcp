@@ -18,7 +18,8 @@ changes.
   `default`), the tool, the outcome and how long it took; never a key, a token or a
   password. A change has a line of its own (`write`), with the ids of the
   transaction (of a transfer it made, both sides; of several marked cleared or
-  uncleared, each one that changed), of the payee if it made one, and
+  uncleared, each one that changed), of an account it reconciled, of the
+  payee if it made one, and
   of the account, payee and category that an update or a delete took away:
   random-looking codes that say nothing by themselves, but find the row for
   whoever has the budget. What an amount, a day or a note was before is only
@@ -62,8 +63,10 @@ are off for everyone by default. With them on, through this server:
 - **Your AI client can,** one at a time, add a transaction or a transfer
   between your accounts (making a payee, if asked), change a transaction
   (its account, day, amount, payee, notes or category) and delete one. It can
-  also mark up to 100 transactions at once as cleared or uncleared. It can't
-  change your accounts, categories, budgeted amounts, schedules or rules.
+  also mark up to 100 transactions at once as cleared or uncleared, and
+  reconcile an account, which locks its cleared transactions and dates it.
+  It can't change anything else of your accounts, nor your categories,
+  budgeted amounts, schedules or rules.
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
 - **Adding one marks a schedule as paid** when it is the payment your

@@ -19,6 +19,17 @@
 //   while they are under 4 MB (`splitIntoSyncBatches`), which Actual's server
 //   stores in one transaction too (sync-server's src/sync-simple.js, at the
 //   tag v26.12.0). So they land together or not at all.
+// - An account's last reconciled date is another message, `account-update`
+//   (`updateAccount`, src/server/accounts/app.ts), which writes the given
+//   fields alone: the date is milliseconds as text, as the app stores it
+//   (`onDoneReconciling`, Account.tsx). So the date and the locks are two
+//   database transactions of the copy, and still one request: a sync sends
+//   every message since the last one (`getMessagesSince`, `_fullSync`), and
+//   `deliver` syncs after both. No sync can take the first alone: the one
+//   the library plans a second after a message has no session, which only
+//   `deliver` gives it. If the second fails, `deliver` is never reached.
+//   `api.batchBudgetUpdates` would make them one database transaction, but
+//   it resolves before the messages are applied, and loses their failure.
 // - A row's id is what a repeat is found by, not `imported_id`: a file
 //   imported later, whose rows have ids of their own, skips rows with an
 //   `imported_id` when it looks for the ones already there
@@ -38,8 +49,10 @@ import {
 } from "./change-kinds/index.js";
 import type { ChangeCopy, ChangeWriter } from "./change-kinds/kind.js";
 import { ActualError } from "./errors.js";
+import { budgetFormatFromPrefs } from "./format.js";
 import { linkedTo, payingRows } from "./new-rows.js";
-import { read, rowsData } from "./query.js";
+import { read, readPrefs, rowsData } from "./query.js";
+import { readAccountRows } from "./reconciliation.js";
 import {
   findSchedule,
   readScheduleOf,
@@ -84,7 +97,7 @@ async function wasDeleted(id: string): Promise<boolean> {
 }
 
 /** What a change may write, and the only messages that do. */
-function writerOf(library: Library): ChangeWriter {
+function writerOf(library: Library, now: () => number): ChangeWriter {
   return {
     async add(rows) {
       const { scheduleId, notChecked } = await findSchedule(
@@ -106,6 +119,17 @@ function writerOf(library: Library): ChangeWriter {
         runTransfers: false,
       });
     },
+    async reconcile(accountId, rows) {
+      await library.send("account-update", {
+        id: accountId,
+        last_reconciled: String(now()),
+      });
+      if (rows.length === 0) return;
+      await library.send("transactions-batch-update", {
+        updated: [...rows],
+        runTransfers: false,
+      });
+    },
     async remove(id) {
       await library.send("transactions-batch-update", {
         deleted: [{ id }],
@@ -123,12 +147,14 @@ function writerOf(library: Library): ChangeWriter {
  * The changes over an open copy. `deliver` sends what was made in it, and
  * resolves only once Actual's server has it (deliver-change.ts); an
  * `ActualError` of it other than `write-unconfirmed` means nothing was sent.
+ * `now` is the time in milliseconds.
  */
 export function createChanges(
   library: Library,
   deliver: () => Promise<void>,
+  now: () => number = Date.now,
 ): BudgetChanges {
-  const writer = writerOf(library);
+  const writer = writerOf(library, now);
   let used = false;
 
   const commit: ChangeCopy["commit"] = async (make) => {
@@ -154,6 +180,8 @@ export function createChanges(
     wasDeleted,
     budget: readBudget,
     payees: readPayees,
+    format: async () => budgetFormatFromPrefs(await readPrefs()),
+    accountRows: readAccountRows,
     scheduleOf: readScheduleOf,
     async linkOf(id, rowsOf) {
       const schedule = await readScheduleOf(id);

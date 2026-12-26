@@ -40,7 +40,7 @@ const ALLOWED: Readonly<
   // through `openToEdit`.
   "changes.ts": {
     calls: [],
-    messages: ["payee-create", "transactions-batch-update"],
+    messages: ["account-update", "payee-create", "transactions-batch-update"],
   },
   // Runs the rules over a row to be added, to find its schedule: a change
   // may come of it, so changes.ts alone uses it.

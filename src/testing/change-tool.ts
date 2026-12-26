@@ -9,6 +9,7 @@ import type {
   ClearedChange,
   NewTransaction,
   NewTransfer,
+  ReconcileChange,
   TransactionRemoval,
   TransactionUpdate,
 } from "../actual/index.js";
@@ -31,6 +32,7 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
   const created: NewTransaction[] = [];
   const categorized: CategoryChange[] = [];
   const marked: ClearedChange[] = [];
+  const reconciled: ReconcileChange[] = [];
   const transferred: NewTransfer[] = [];
   const updated: TransactionUpdate[] = [];
   const deleted: TransactionRemoval[] = [];
@@ -68,6 +70,20 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
         transaction: row({ id: transactionId, date, amount, cleared }),
         changed: true,
       }));
+    },
+    reconcileAccount: async (asked) => {
+      reconciled.push(asked);
+      return {
+        changed: true,
+        lockedCount: asked.toLockCount,
+        previousLastReconciled: null,
+        now: {
+          clearedBalance: asked.bankBalance,
+          unclearedBalance: 0,
+          toLockCount: 0,
+          lastReconciled: "2026-12-22T10:00:00.000Z",
+        },
+      };
     },
     createTransfer: async (asked) => {
       transferred.push(asked);
@@ -154,6 +170,7 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
     created,
     categorized,
     marked,
+    reconciled,
     transferred,
     updated,
     deleted,

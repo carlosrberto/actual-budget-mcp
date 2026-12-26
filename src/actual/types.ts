@@ -285,6 +285,20 @@ export interface Schedule {
   readonly expanded: boolean;
 }
 
+/** Where an account stands against its bank (decision 0035), integer cents. */
+export interface AccountReconciliation {
+  /** Every cleared transaction, whatever its date; a split by its whole. */
+  readonly clearedBalance: number;
+  readonly unclearedBalance: number;
+  /**
+   * Cleared transactions not reconciled yet, which reconciling locks. A
+   * split counts as one, however many parts it has.
+   */
+  readonly toLockCount: number;
+  /** An ISO 8601 instant, in UTC; null if it never was. */
+  readonly lastReconciled: string | null;
+}
+
 /**
  * An open budget, read from a private local copy. Reads only: opening,
  * reading and closing send nothing back to the server (decision 0004).
@@ -304,6 +318,8 @@ export interface BudgetReader {
   budgetMonth(month: string): Promise<BudgetMonth>;
   /** Every schedule, with the days it falls on up to `through`. */
   schedules(through: string): Promise<readonly Schedule[]>;
+  /** Of one account, closed or not; an unknown id is `not-found`. */
+  accountReconciliation(accountId: string): Promise<AccountReconciliation>;
   /** Closes the budget and removes its local copy. */
   close(): Promise<void>;
 }
@@ -408,6 +424,26 @@ export interface ClearedTarget {
 export interface ClearedChange {
   readonly transactions: readonly ClearedTarget[];
   readonly cleared: boolean;
+}
+
+/** An account to reconcile, and what the asker believes of it (decision 0035). */
+export interface ReconcileChange {
+  readonly accountId: string;
+  /** Integer cents, negative for money owed. Refused if the cleared balance isn't this. */
+  readonly bankBalance: number;
+  /** As `toLockCount` of AccountReconciliation: refused if it isn't so by now. */
+  readonly toLockCount: number;
+}
+
+/** What reconciling left. */
+export interface Reconciled {
+  /** False when nothing was left to lock and nothing was sent: a repeat. */
+  readonly changed: boolean;
+  /** How many it locked, a split as one. */
+  readonly lockedCount: number;
+  readonly previousLastReconciled: string | null;
+  /** Where the account stands now. */
+  readonly now: AccountReconciliation;
 }
 
 /** What a change left: the transaction as Actual's server has it now. */

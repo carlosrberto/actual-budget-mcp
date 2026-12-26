@@ -92,10 +92,13 @@ import { budgetFormatFromPrefs } from "./format.js";
 import { claimProcess } from "./process-claim.js";
 import { integerData, read, readPrefs } from "./query.js";
 import { withRateLimit } from "./rate-limit.js";
+import { standingOf } from "./reconcile-rules.js";
+import { readAccountRows } from "./reconciliation.js";
 import { readSchedules } from "./schedules.js";
 import { readTransactions } from "./transactions.js";
 import type {
   Account,
+  AccountReconciliation,
   AccountTotals,
   ActualConnection,
   BudgetFormat,
@@ -392,6 +395,13 @@ class LocalBudgetReader implements BudgetReader {
   async schedules(through: string): Promise<readonly Schedule[]> {
     this.checkOpen();
     return readSchedules(through);
+  }
+
+  async accountReconciliation(
+    accountId: string,
+  ): Promise<AccountReconciliation> {
+    this.checkOpen();
+    return standingOf(await readAccountRows(accountId));
   }
 
   async close(): Promise<void> {

@@ -20,6 +20,7 @@ export { createBudgetList } from "./list-budgets.js";
 export { createLocalBudgetSource, type LocalSourceOptions } from "./local.js";
 export type {
   Account,
+  AccountReconciliation,
   AccountTotals,
   ActualConnection,
   ActualCredential,
@@ -46,6 +47,8 @@ export type {
   NewTransfer,
   NumberFormat,
   Payee,
+  ReconcileChange,
+  Reconciled,
   Recurrence,
   Removed,
   Schedule,

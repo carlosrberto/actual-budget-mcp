@@ -261,6 +261,17 @@ describe("parseToWorker, for a change", () => {
     }
   });
 
+  it("takes an account to reconcile, and drops one with any field missing", () => {
+    const arg = { accountId: "a", bankBalance: -5, toLockCount: 2 };
+    expect(
+      parseToWorker(call("reconcileAccount", { ...arg, force: true })),
+    ).toEqual(call("reconcileAccount", arg));
+    for (const field of Object.keys(arg)) {
+      const partial = { ...arg, [field]: undefined };
+      expect(parseToWorker(call("reconcileAccount", partial))).toBeNull();
+    }
+  });
+
   const CURRENT = {
     accountId: "a",
     date: "2026-12-01",

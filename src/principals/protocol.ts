@@ -78,6 +78,7 @@ const READ_ARGS: {
   budgetMonths: nothing,
   budgetMonth: text,
   schedules: text,
+  accountReconciliation: text,
 };
 
 const isReadMethod = (name: unknown): name is ReadMethod =>

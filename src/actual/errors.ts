@@ -1,7 +1,9 @@
 // Errors the adapter throws. Their messages are fixed strings chosen
 // here, never text taken from Actual's library or server: those can
 // name a URL, a budget or a file path, and a future release could add a
-// credential. What Actual said is kept only as a short code, and only
+// credential. Only the refusal to reconcile an account puts balances, a
+// count and an instant in one (reconcile-rules.ts): the person must see the
+// difference, and the log has an error's code alone. What Actual said is kept only as a short code, and only
 // if it looks like one.
 
 export type ActualErrorCode =
@@ -31,6 +33,8 @@ export type ActualErrorCode =
   | "writes-off"
   /** What a change was to replace isn't there any more. */
   | "changed-since"
+  /** An account's cleared balance isn't the bank's: it can't be reconciled. */
+  | "balances-differ"
   /** A change was sent, and Actual's server didn't confirm that it has it. */
   | "write-unconfirmed"
   /** Anything else Actual's library threw. */
@@ -62,6 +66,8 @@ const MESSAGES: Record<ActualErrorCode, string> = {
   closed: "The budget was closed.",
   "writes-off": "Changes to this budget are not turned on.",
   "changed-since": "The budget has changed since: nothing was written.",
+  "balances-differ":
+    "The account's cleared balance isn't the bank's: nothing was locked, and its last reconciled date stays.",
   "write-unconfirmed":
     "Actual's server did not confirm the change, so it may or may not be saved. Repeat exactly the same call to find out: it is never saved twice.",
   "actual-error": "Actual's library failed.",

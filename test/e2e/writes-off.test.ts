@@ -72,6 +72,14 @@ const CALLS = [
     },
   },
   {
+    name: "reconcile_account",
+    arguments: {
+      account: "Everyday Checking",
+      bankBalance: "1.00",
+      toLockCount: 1,
+    },
+  },
+  {
     name: "update_transaction",
     arguments: {
       transactionId: "t",

@@ -10,6 +10,7 @@ import { row } from "../testing/rows.js";
 import type { BudgetChanges } from "./change-kinds/index.js";
 import { createChanges } from "./changes.js";
 import { ActualError } from "./errors.js";
+import type { AccountRows, MarkedRow } from "./reconcile-rules.js";
 import type {
   NewTransaction,
   NewTransfer,
@@ -29,6 +30,7 @@ const { readTransaction, readParts, dead } = vi.hoisted(() => ({
   /** What a query for deleted rows finds. */
   dead: { rows: [] as unknown[], id: "", asked: "" },
 }));
+const { readAccountRows } = vi.hoisted(() => ({ readAccountRows: vi.fn() }));
 const { findSchedule, readScheduleOf, whyNotChecked } = vi.hoisted(() => ({
   findSchedule: vi.fn(),
   whyNotChecked: vi.fn(),
@@ -40,6 +42,7 @@ vi.mock("./schedule-link.js", () => ({
   whyNotChecked,
 }));
 vi.mock("./transactions.js", () => ({ readTransaction, readParts }));
+vi.mock("./reconciliation.js", () => ({ readAccountRows }));
 vi.mock("./categories.js", () => ({
   readCategoryGroups: async () => GROUPS,
   readPayees: async () => budget.payees,
@@ -59,6 +62,7 @@ vi.mock("@actual-app/api", () => {
     aqlQuery: async () => ({
       data: dead.id === "" || dead.id === dead.asked ? dead.rows : [],
     }),
+    getPreferences: async () => ({ defaultCurrencyCode: "USD" }),
     getAccounts: async () =>
       ACCOUNTS.map(({ id, offBudget, closed }) => ({
         id,
@@ -692,6 +696,132 @@ describe("marking several", () => {
     await expect(setup().changes.setCleared(MARK)).rejects.toMatchObject({
       code: "write-unconfirmed",
     });
+  });
+});
+
+describe("reconciling an account", () => {
+  const NOW = Date.UTC(2026, 11, 26, 9);
+  const marked = (id: string, change: Partial<MarkedRow> = {}): MarkedRow => ({
+    id,
+    accountId: "checking",
+    amount: -100,
+    parentId: null,
+    cleared: true,
+    reconciled: false,
+    ...change,
+  });
+  const BEFORE: AccountRows = {
+    wholes: [marked("w1"), marked("w2"), marked("w3", { cleared: false })],
+    parts: [marked("p1", { parentId: "w2" })],
+    lastReconciled: null,
+  };
+  const AFTER: AccountRows = {
+    ...BEFORE,
+    wholes: BEFORE.wholes.map((item) => ({
+      ...item,
+      reconciled: item.cleared,
+    })),
+    lastReconciled: new Date(NOW).toISOString(),
+  };
+  const ASKED = { accountId: "checking", bankBalance: -200, toLockCount: 2 };
+  const DATE = [
+    "account-update",
+    { id: "checking", last_reconciled: String(NOW) },
+  ];
+  /** The changes over a library whose message `failing` fails. */
+  const reconciling = (failing?: string) => {
+    const sent: unknown[] = [];
+    const deliver = vi.fn(async () => undefined);
+    const library = {
+      send: async (name: string, args: unknown) => {
+        if (name === failing) throw new Error("https://secret.example.test");
+        sent.push([name, args]);
+      },
+    } as unknown as Library;
+    return {
+      changes: createChanges(library, deliver, () => NOW),
+      sent,
+      deliver,
+    };
+  };
+  const reads = (...found: (AccountRows | Error)[]) => {
+    readAccountRows.mockReset();
+    for (const item of found) {
+      if (item instanceof Error) readAccountRows.mockRejectedValueOnce(item);
+      else readAccountRows.mockResolvedValueOnce(item);
+    }
+  };
+
+  it("writes the date and the locks, then sends them once", async () => {
+    reads(BEFORE, AFTER);
+    const { changes, sent, deliver } = reconciling();
+    expect(await changes.reconcileAccount(ASKED)).toEqual({
+      changed: true,
+      lockedCount: 2,
+      previousLastReconciled: null,
+      now: {
+        clearedBalance: -200,
+        unclearedBalance: -100,
+        toLockCount: 0,
+        lastReconciled: "2026-12-26T09:00:00.000Z",
+      },
+    });
+    expect(sent).toEqual([
+      DATE,
+      [
+        "transactions-batch-update",
+        {
+          updated: ["w1", "w2", "p1"].map((id) => ({ id, reconciled: true })),
+          runTransfers: false,
+        },
+      ],
+    ]);
+    expect(deliver).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes the date alone when there is nothing to lock", async () => {
+    reads(AFTER, AFTER);
+    const { changes, sent } = reconciling();
+    await changes.reconcileAccount({ ...ASKED, toLockCount: 0 });
+    expect(sent).toEqual([DATE]);
+  });
+
+  it.each(["account-update", "transactions-batch-update"])(
+    "sends nothing when %s fails in the copy",
+    async (failing) => {
+      reads(BEFORE);
+      const { changes, deliver } = reconciling(failing);
+      await expect(changes.reconcileAccount(ASKED)).rejects.toMatchObject({
+        code: "actual-error",
+      });
+      expect(deliver).not.toHaveBeenCalled();
+    },
+  );
+
+  it("writes nothing for a repeat, nor when it is refused", async () => {
+    const { changes, sent, deliver } = reconciling();
+    reads(AFTER);
+    expect(await changes.reconcileAccount(ASKED)).toMatchObject({
+      changed: false,
+      lockedCount: 0,
+      now: { lastReconciled: AFTER.lastReconciled },
+    });
+    reads(BEFORE, BEFORE);
+    await expect(
+      changes.reconcileAccount({ ...ASKED, bankBalance: 200 }),
+    ).rejects.toMatchObject({ code: "balances-differ" });
+    await expect(
+      changes.reconcileAccount({ ...ASKED, toLockCount: 1 }),
+    ).rejects.toMatchObject({ code: "changed-since" });
+    expect(sent).toEqual([]);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("is write-unconfirmed when it can't be read back", async () => {
+    reads(BEFORE, new Error("https://secret.example.test"));
+    await expect(
+      reconciling().changes.reconcileAccount(ASKED),
+    ).rejects.toMatchObject({ code: "write-unconfirmed" });
   });
 });
 

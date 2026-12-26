@@ -29,6 +29,7 @@ reads, unless whoever runs it turns writes on for a person.
 | `search_transactions` | transactions, filtered by date, account, category, payee, text or amount, or the uncategorized ones |
 | `list_payees` | payees, optionally filtered by name |
 | `list_schedules` | scheduled payments: what's due, missed or coming up |
+| `get_account_reconciliation` | whether an account matches its bank: cleared and uncleared balances, what isn't reconciled yet, and when it last was |
 
 **Write tools**, off by default. Whoever runs the server
 [turns them on](docs/writes.md) per person. Each call makes one
@@ -41,6 +42,7 @@ change:
 | `update_transaction` | changes a transaction's account, date, amount, payee or notes |
 | `update_transaction_category` | sets or clears the category of a transaction, or of one line of a split |
 | `update_transactions_cleared` | marks transactions cleared or uncleared, a whole statement's in one call |
+| `reconcile_account` | locks an account's cleared transactions, if they add up to the bank's balance |
 | `delete_transaction` | deletes a transaction; there's no undo |
 
 [docs/tools.md](docs/tools.md) has the details: arguments, signs,

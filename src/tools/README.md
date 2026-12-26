@@ -21,6 +21,8 @@ returns plain data. It knows nothing about MCP, auth or people.
   `transaction-input.ts`, the key that makes a repeat find the first in
   `request-key.ts`, and what a transaction is now, said before it is
   changed, in `current-transaction.ts`.
+- What the two reconciling tools share, the bank's balance as they take it
+  and where an account stands, is in `account-standing.ts`.
 - `guide.ts` tells the client which tool is for what, in the server's
   instructions. A new tool needs a mention there: a test fails without it.
 - Input is `z.strictObject`: an unknown argument is an error, never

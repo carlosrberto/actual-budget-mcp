@@ -75,6 +75,27 @@ which ones and why. The call says each one's day and amount, and is refused
 
 To undo it, ask for the opposite for those that it changed.
 
+`reconcile_account` does what "Lock transactions" does in Actual's app: it
+locks every cleared transaction of one account and sets when it was last
+reconciled. The call says the bank's current balance and how many
+transactions it will lock, which `get_account_reconciliation` gives.
+
+- **If the cleared balance isn't the bank's, nothing is saved,** the date
+  included, and the answer says the difference (`balances-differ`). The same
+  if the number to lock is another by now (`changed-since`).
+- **It never makes up a difference.** Look first for a payment missing, wrong
+  or not marked cleared. If you agree to an adjustment, it is a cleared
+  transaction added with `create_transaction`; then reconcile.
+- **Money owed is a negative balance,** as on a credit card.
+- **A split** counts as one and is locked with all its parts. **One side of a
+  transfer** is locked in its own account alone.
+- **With nothing to lock,** only the date is set.
+- **A closed account** is refused. One off budget isn't.
+- **Asked again after a lost answer,** it finds nothing left to lock, changes
+  nothing (`changed: false`), and says when the account was last reconciled.
+
+To undo it, unlock the transactions in Actual, one at a time.
+
 A schedule that posts by itself can still add a payment twice:
 
 - **when it is paid before its day:** Actual looks for a payment only from
@@ -91,6 +112,8 @@ this way: decisions
 [0029](decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md)
 (splits and transfers),
 [0030](decisions/0030-a-new-transaction-is-linked-to-its-schedule.md)
-(schedules) and
+(schedules),
 [0033](decisions/0033-several-are-marked-cleared-in-one-call.md)
-(cleared).
+(cleared) and
+[0035](decisions/0035-an-account-is-reconciled-with-the-banks-balance.md)
+(reconciling).

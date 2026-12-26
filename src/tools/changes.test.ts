@@ -18,6 +18,7 @@ import { createTransaction, idOfRequest } from "./create-transaction.js";
 import { createTransfer } from "./create-transfer.js";
 import { type ChangeTool, defineChange } from "./define-change.js";
 import { deleteTransaction } from "./delete-transaction.js";
+import { reconcileAccount } from "./reconcile-account.js";
 import { centsOf } from "./transaction-input.js";
 import { updateTransaction } from "./update-transaction.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
@@ -50,6 +51,13 @@ describe("the hints of a change", () => {
         idempotentHint: true,
       });
     }
+  });
+
+  it("says that reconciling again sets the date again", () => {
+    expect(hintsOf(reconcileAccount)).toMatchObject({
+      destructiveHint: true,
+      idempotentHint: false,
+    });
   });
 
   it("can say that a tool can't be repeated", () => {

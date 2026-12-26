@@ -20,6 +20,7 @@ there is no `update_<things>`.
 | `update_<thing>_<field>` | changes that field only | writes, destructive |
 | `update_<things>_<field>` | sets that field to one value on several, all or none | writes, destructive |
 | `delete_<thing>` | removes one | writes, destructive |
+| `reconcile_<thing>` | locks what one account has cleared, and dates it, if it matches the bank ([decision 0035](decisions/0035-an-account-is-reconciled-with-the-banks-balance.md)) | writes, destructive |
 
 - **No other verb** without a new decision.
 - **The hints follow from the verb.** "Reads only" is

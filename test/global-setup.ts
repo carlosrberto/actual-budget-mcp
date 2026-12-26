@@ -32,6 +32,7 @@ import { USER_E } from "./seed/user-e.js";
 import { USER_F } from "./seed/user-f.js";
 import { USER_G } from "./seed/user-g.js";
 import { USER_H } from "./seed/user-h.js";
+import { USER_I } from "./seed/user-i.js";
 
 export interface SeededPerson {
   readonly syncId: string;
@@ -65,6 +66,7 @@ export interface E2eContext {
   readonly userF: SeededPerson;
   readonly userG: SeededPerson;
   readonly userH: SeededPerson;
+  readonly userI: SeededPerson;
 }
 
 declare module "vitest" {
@@ -197,11 +199,21 @@ export async function setupWith(
     const userBEncryption = randomBytes(24).toString("base64url");
     const userGEncryption = randomBytes(24).toString("base64url");
     await bootstrap(server.url, password);
-    const [userA, userB, userC, userD, userE, userF, userG, userH] =
+    const [userA, userB, userC, userD, userE, userF, userG, userH, userI] =
       await seedBudgets(
         server.url,
         password,
-        [USER_A, USER_B, USER_C, USER_D, USER_E, USER_F, USER_G, USER_H],
+        [
+          USER_A,
+          USER_B,
+          USER_C,
+          USER_D,
+          USER_E,
+          USER_F,
+          USER_G,
+          USER_H,
+          USER_I,
+        ],
         { [USER_B.name]: userBEncryption, [USER_G.name]: userGEncryption },
       );
     if (
@@ -212,7 +224,8 @@ export async function setupWith(
       !userE ||
       !userF ||
       !userG ||
-      !userH
+      !userH ||
+      !userI
     ) {
       throw new Error("The seed did not return every budget");
     }
@@ -247,6 +260,7 @@ export async function setupWith(
         encryptionPassword: userGEncryption,
       },
       userH: await person("user-h", userH),
+      userI: await person("user-i", userI),
     });
   } catch (error) {
     await forwarder?.close();
