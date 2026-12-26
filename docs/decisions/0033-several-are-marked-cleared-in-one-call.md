@@ -2,8 +2,10 @@
 
 Date: 2026-12-24
 Status: accepted; that one call takes several, all or nothing, was decided
-by the user on 2026-12-24, and the choices under "To confirm" wait for them.
-Adds a tool to [0019](0019-writes-are-off-and-one-at-a-time.md) and
+by the user on 2026-12-24; the choices under "To confirm", and
+`split.amount` in what the read tools answer, were confirmed by the user on
+2026-12-26. Adds a tool to
+[0019](0019-writes-are-off-and-one-at-a-time.md) and
 [0028](0028-update-and-delete-one-plain-transaction.md), and a kind of name
 to [0018](0018-a-tool-is-named-verb-first.md)
 

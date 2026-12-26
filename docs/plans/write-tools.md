@@ -2,9 +2,10 @@
 
 Status: in progress. Built, reviewed and tried from a real client: the
 first two tools (#11), and updating, deleting, splits, transfers and the
-link to a schedule (#17). Built, not reviewed yet: the cleared state (#28).
-Next: reconciling an account (#29); what rules may fill in is #20
-Updated: 2026-12-24
+link to a schedule (#17). Built and reviewed, its choices confirmed by the
+user: the cleared state (#28). Next: reconciling an account (#29); what
+rules may fill in is #20
+Updated: 2026-12-26
 
 ## Why a phase of its own
 
@@ -257,8 +258,8 @@ which says where to change each:
    [0029](../decisions/0029-a-split-is-a-transaction-a-transfer-is-a-tool.md)
    and [0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md).
    The choices of #28 are in
-   [0033](../decisions/0033-several-are-marked-cleared-in-one-call.md), and
-   not confirmed yet.
+   [0033](../decisions/0033-several-are-marked-cleared-in-one-call.md),
+   confirmed on 2026-12-26.
 2. **Opt-in:** per person, on or off, set by whoever runs the server;
    off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the
