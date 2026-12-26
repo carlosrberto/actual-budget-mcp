@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.6.0...v0.7.0) (2026-12-26)
+
+
+### Features
+
+* **tools:** see where an account stands, and reconcile it ([#29](https://github.com/carlosrberto/actual-budget-mcp/issues/29)) ([0b05d5e](https://github.com/carlosrberto/actual-budget-mcp/commit/0b05d5e8ae4dd19dab8fd4ec47a137e7de60343e))
+
+
+### Bug Fixes
+
+* **tools:** take the bank's balance from the person alone ([#29](https://github.com/carlosrberto/actual-budget-mcp/issues/29)) ([d75a2c5](https://github.com/carlosrberto/actual-budget-mcp/commit/d75a2c5a4c0c2c4bbbab6112c532be4e83eb8c39))
+
 ## [0.6.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.5.0...v0.6.0) (2026-12-26)
 
 
