@@ -221,6 +221,42 @@ it("in the adapter: one change per open, and no session left after it", async ()
   expect(await g.messages()).toBe(saved);
 });
 
+it("reconciles in whole yen, encrypted, and refuses decimals of one", async () => {
+  const wallet = { account: "Wallet" };
+  type Standing = {
+    readonly clearedBalance: { readonly cents: number };
+    readonly toLockCount: number;
+    readonly lastReconciled: string | null;
+  };
+  const before = await g.call<Standing>("get_account_reconciliation", wallet);
+  const { toLockCount } = before;
+  expect(toLockCount).toBeGreaterThan(0);
+  const yen = String(before.clearedBalance.cents / 100);
+  const stored = await g.messages();
+  for (const [tool, more] of [
+    ["get_account_reconciliation", {}],
+    ["reconcile_account", { toLockCount }],
+  ] as const) {
+    const args = { ...wallet, bankBalance: `${yen}.50`, ...more };
+    expect(await g.refused(tool, args)).toContain("no decimals");
+  }
+  expect(await g.messages()).toBe(stored);
+
+  const args = { ...wallet, bankBalance: yen, toLockCount };
+  expect(await g.call<object>("reconcile_account", args)).toMatchObject({
+    changed: true,
+    lockedCount: toLockCount,
+    matchesBank: true,
+  });
+  expect(await g.messages()).toBe(stored + toLockCount + 1);
+  const after = await g.call<Standing>("get_account_reconciliation", wallet);
+  expect(after).toMatchObject({
+    clearedBalance: before.clearedBalance,
+    toLockCount: 0,
+    lastReconciled: expect.any(String),
+  });
+});
+
 it("logged each unconfirmed change as a warning, with its ids", () => {
   const writes = logLines(g.server.stderr()).filter(
     (line) => line.event === "write" && line.outcome === "failed",

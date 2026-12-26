@@ -11,6 +11,7 @@
 import * as z from "zod";
 import { addDays } from "../actual/days.js";
 import type { BudgetFormat, NewTransaction, Payee } from "../actual/index.js";
+import { unsignedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { daySchema } from "./periods.js";
 import { ToolFailure } from "./types.js";
@@ -62,16 +63,9 @@ export function centsOf(
   direction: "in" | "out",
   format: BudgetFormat,
 ): number {
-  const [units = "", decimals = ""] = amount.split(".");
-  const cents = Number(units) * 100 + Number(decimals.padEnd(2, "0"));
+  const cents = unsignedCents(amount, format);
   if (cents === 0) {
     throw new ToolFailure("invalid-request", "The amount can't be 0.");
-  }
-  if (format.currency.decimalPlaces === 0 && cents % 100 !== 0) {
-    throw new ToolFailure(
-      "invalid-request",
-      "The budget's currency has no decimals.",
-    );
   }
   return direction === "in" ? cents : -cents;
 }

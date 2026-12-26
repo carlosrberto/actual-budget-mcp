@@ -3,7 +3,9 @@
 // (src/actual/reconcile-rules.test.ts).
 
 import { expect, it } from "vitest";
+import * as z from "zod";
 import { ActualError } from "../actual/errors.js";
+import { budgetFormatFromPrefs } from "../actual/format.js";
 import { ACCOUNTS, USD } from "../testing/budget.js";
 import { setup } from "../testing/change-tool.js";
 import { fakeReader } from "../testing/fake-reader.js";
@@ -20,7 +22,33 @@ it.each([
   ["-0", 0],
 ])("reads the balance %s", (text, cents) => {
   expect(bankBalanceInput.safeParse(text).success).toBe(true);
-  expect(balanceCents(text)).toBe(cents);
+  expect(balanceCents(text, USD)).toBe(cents);
+});
+
+it("takes no decimals of a currency that has none, in either tool", async () => {
+  const JPY = budgetFormatFromPrefs({ defaultCurrencyCode: "JPY" });
+  expect(balanceCents("-9285", JPY)).toBe(-928500);
+  expect(balanceCents("9285.00", JPY)).toBe(928500);
+  expect(() => balanceCents("9285.50", JPY)).toThrow(/no decimals/);
+  const yen = { ...ASKED, bankBalance: "9285.50" };
+  const { refused, reconciled } = setup(reconcileAccount, {
+    format: async () => JPY,
+  });
+  expect((await refused(yen)).message).toContain("no decimals");
+  expect(reconciled).toEqual([]);
+  await expect(
+    read({ account: "card", bankBalance: "9285.50" }, JPY),
+  ).rejects.toThrow(/no decimals/);
+});
+
+it("says to take the balance from the person, never from the tools", () => {
+  expect(bankBalanceInput.description).toMatch(/Never copied from/);
+  // As a client gets it.
+  expect(z.toJSONSchema(getAccountReconciliation.input)).toMatchObject({
+    properties: {
+      bankBalance: { description: expect.stringMatching(/Never copied from/) },
+    },
+  });
 });
 
 it.each(["", "-", "1,250.00", "$5", "+5", "5-", "(5)", "1.234", "1e3", 5])(
@@ -37,11 +65,11 @@ const STANDING = {
   lastReconciled: null,
 };
 
-async function read(args: Record<string, unknown>) {
+async function read(args: Record<string, unknown>, format = USD) {
   const asked: string[] = [];
   const reader = fakeReader({
     accounts: async () => ACCOUNTS,
-    format: async () => USD,
+    format: async () => format,
     accountReconciliation: async (id) => {
       asked.push(id);
       return STANDING;
@@ -83,6 +111,7 @@ it("asks for the account by its id, and answers where it stands now", async () =
     currency: { code: "USD", symbol: "$", decimalPlaces: 2 },
     changed: true,
     lockedCount: 2,
+    matchesBank: true,
     previousLastReconciled: null,
     account: { id: "card", name: "Account card" },
     clearedBalance: { cents: -25000, formatted: "-$250.00" },
@@ -109,6 +138,22 @@ it("asks for the account by its id, and answers where it stands now", async () =
     "outcome",
     "tool",
   ]);
+});
+
+it("says when the account no longer matches its bank after the change", async () => {
+  const { call } = setup(reconcileAccount, {
+    reconcileAccount: async () => ({
+      changed: true,
+      lockedCount: 2,
+      previousLastReconciled: null,
+      now: { ...STANDING, clearedBalance: -22500 },
+    }),
+  });
+  expect(await call(ASKED)).toMatchObject({
+    changed: true,
+    matchesBank: false,
+    clearedBalance: { cents: -22500 },
+  });
 });
 
 it("logs nothing for a repeat, and a warning for one not confirmed", async () => {

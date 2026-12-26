@@ -34,12 +34,8 @@ export const reconcileAccount: ChangeKind<ReconcileChange, Reconciled> = {
     const rows = await copy.accountRows(accountId);
     const before = standingOf(rows);
     const { lastReconciled: previousLastReconciled } = before;
-    const next = checkReconcile(
-      asked,
-      rows,
-      await copy.budget(),
-      await copy.format(),
-    );
+    const format = await copy.format();
+    const next = checkReconcile(asked, rows, await copy.budget(), format);
     if (next === "done") {
       return {
         changed: false,
@@ -48,7 +44,7 @@ export const reconcileAccount: ChangeKind<ReconcileChange, Reconciled> = {
         now: before,
       };
     }
-    const locks = rowsToLock(accountId, rows);
+    const locks = rowsToLock(accountId, rows, await copy.splitParts(), format);
     await copy.commit((write) => write.reconcile(accountId, locks));
     return copy.readBack(async () => ({
       changed: true,

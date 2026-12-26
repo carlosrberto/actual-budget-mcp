@@ -28,6 +28,7 @@ import { accountOf, type BudgetParts, invalid } from "./write-rules.js";
 export interface MarkedRow {
   readonly id: string;
   readonly accountId: string;
+  readonly date: string;
   readonly amount: number;
   /** The whole it is a part of; null for a plain one, and for a whole. */
   readonly parentId: string | null;
@@ -39,8 +40,6 @@ export interface MarkedRow {
 export interface AccountRows {
   /** Its transactions, each split as its whole. */
   readonly wholes: readonly MarkedRow[];
-  /** Parts of splits, those of other accounts' too. */
-  readonly parts: readonly MarkedRow[];
   readonly lastReconciled: string | null;
 }
 
@@ -51,7 +50,7 @@ export interface LockedRow {
   readonly cleared?: true;
 }
 
-/** The longest reason `checkReconcile` gives. */
+/** The longest reason `checkReconcile` or `rowsToLock` gives. */
 export const MAX_RECONCILE_REASON = 800;
 
 /**
@@ -86,21 +85,45 @@ export function standingOf({
   };
 }
 
-/** What to write to lock the account's transactions, a split's parts too. */
+/** As long an id as the tools take: any longer could be a file's own text. */
+const MAX_NAMED_ID = 100;
+
+/** A split by what finds it in Actual, its day and amount, and by its id. */
+function nameOfSplit(
+  { id, date, amount }: MarkedRow,
+  format: BudgetFormat,
+): string {
+  const itsId = id.length > MAX_NAMED_ID ? "" : ` (id ${id})`;
+  return `The split of ${date} for ${formatAmount(amount, format)}${itsId}`;
+}
+
+/**
+ * What to write to lock the account's transactions, a split's parts too.
+ * `parts` are those of every split of the budget, whatever their account.
+ */
 export function rowsToLock(
   accountId: string,
-  { wholes, parts }: AccountRows,
+  { wholes }: AccountRows,
+  parts: readonly MarkedRow[],
+  format: BudgetFormat,
 ): LockedRow[] {
   const locking = wholes.filter(isToLock);
   const splits = new Set(locking.map(({ id }) => id));
   const theirs = parts.filter(
     ({ parentId }) => parentId !== null && splits.has(parentId),
   );
-  // The query asks for this account's alone. A part can be stored with
-  // another account than its whole's, and no other account's row is touched.
-  if ([...locking, ...theirs].some((row) => row.accountId !== accountId)) {
+  // No other account's row is ever written. The query asks for this one's
+  // alone, but a part can be stored with another account than its whole's.
+  if (locking.some((row) => row.accountId !== accountId)) {
+    throw new ActualError("actual-error", {
+      reason: "A query returned another account's rows.",
+    });
+  }
+  const stray = theirs.find((part) => part.accountId !== accountId);
+  const strayed = locking.find(({ id }) => id === stray?.parentId);
+  if (strayed !== undefined) {
     throw invalid(
-      "A split of that account has a part in another account: the person can put it right in Actual first. Nothing was changed.",
+      `${nameOfSplit(strayed, format)} has a part stored in another account. Any edit of that split in Actual, as of its notes, puts its parts back in its account. Nothing was changed.`,
     );
   }
   const rows: LockedRow[] = [
@@ -132,10 +155,11 @@ export function rowsToLock(
  * call whose answer was lost. Throws when neither: another balance, another
  * number, or an account that can't be.
  *
- * A repeat can't be told for certain, as Actual keeps nothing of who
- * reconciled or how many. So `done` writes nothing, and is said only where a
- * first call may have landed: the balance is the bank's, none is left to
- * lock, at least as many as asked are locked, and there is a date.
+ * A repeat can't be told from a number out of date, as Actual keeps nothing
+ * of who reconciled or how many. So once none is left to lock and the
+ * balance is the bank's, any number up to as many as are locked is
+ * `done`, which writes nothing. More than that, or no date, no call can have
+ * left.
  */
 export function checkReconcile(
   asked: ReconcileChange,

@@ -80,6 +80,9 @@ locks every cleared transaction of one account and sets when it was last
 reconciled. The call says the bank's current balance and how many
 transactions it will lock, which `get_account_reconciliation` gives.
 
+- **Say the balance yourself,** from your bank. The client is told to ask you
+  for it, never to take the one Actual has: that always matches, and proves
+  nothing.
 - **If the cleared balance isn't the bank's, nothing is saved,** the date
   included, and the answer says the difference (`balances-differ`). The same
   if the number to lock is another by now (`changed-since`).
@@ -89,10 +92,15 @@ transactions it will lock, which `get_account_reconciliation` gives.
 - **Money owed is a negative balance,** as on a credit card.
 - **A split** counts as one and is locked with all its parts. **One side of a
   transfer** is locked in its own account alone.
-- **With nothing to lock,** only the date is set.
+- **With nothing to lock,** only the date is set, and repeating the call sets
+  it again, also after a lost answer.
+- **If someone changes the account in Actual at that moment,** the answer says
+  whether it still matches the bank (`matchesBank`).
 - **A closed account** is refused. One off budget isn't.
-- **Asked again after a lost answer,** it finds nothing left to lock, changes
-  nothing (`changed: false`), and says when the account was last reconciled.
+- **Once nothing is left to lock** and the balance is the bank's, a call that
+  says there were some changes nothing (`changed: false`) and says when the
+  account was last reconciled. That is what one asked again after a lost
+  answer finds.
 
 To undo it, unlock the transactions in Actual, one at a time.
 

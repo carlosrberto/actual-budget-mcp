@@ -52,7 +52,7 @@ import { ActualError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
 import { linkedTo, payingRows } from "./new-rows.js";
 import { read, readPrefs, rowsData } from "./query.js";
-import { readAccountRows } from "./reconciliation.js";
+import { readAccountRows, readSplitParts } from "./reconciliation.js";
 import {
   findSchedule,
   readScheduleOf,
@@ -182,6 +182,7 @@ export function createChanges(
     payees: readPayees,
     format: async () => budgetFormatFromPrefs(await readPrefs()),
     accountRows: readAccountRows,
+    splitParts: readSplitParts,
     scheduleOf: readScheduleOf,
     async linkOf(id, rowsOf) {
       const schedule = await readScheduleOf(id);

@@ -5,7 +5,7 @@
 
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
-import type { AccountRows, LockedRow } from "../reconcile-rules.js";
+import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
 import type {
   BudgetFormat,
   Linked,
@@ -90,6 +90,8 @@ export interface ChangeCopy {
   format(): Promise<BudgetFormat>;
   /** An account's transactions as reconciling needs them. */
   accountRows(accountId: string): Promise<AccountRows>;
+  /** The parts of every split of the budget, whatever their account. */
+  splitParts(): Promise<readonly MarkedRow[]>;
   scheduleOf(id: string): Promise<ScheduleRef | null>;
   /**
    * What a repeat says of the schedule: the one stored. With none, whether

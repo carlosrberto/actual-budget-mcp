@@ -78,16 +78,33 @@ matching says something that isn't true.
 
 **A split counts as one,** as a bank statement and the app's list show it,
 and is locked with all its parts. A part stored as uncleared in a cleared
-split becomes cleared too, as in the app, so that no locked row is uncleared.
-A part stored with another account than its whole's refuses the call: no row
-of another account is ever written.
+split becomes cleared too, as in the app: a split is locked with every part
+in its whole's state. A part stored with another account than its whole's
+refuses the call, as no row of another account is ever written. The refusal
+names the split by its day, amount and id, as the app shows such a part under
+its whole like any other; any edit of the split there puts it right
+(`makeChild`).
+
+**A split locked already is left alone,** also when a part of it isn't. The
+app looks for rows to lock with their splits (`splits: "grouped"`), so there
+such a part brings its split in and is locked. Here a split is its whole: it
+isn't counted as one to lock, since the person would be asked to agree to
+locking what their list shows as locked. Only data written past the app can be
+so, and it changes no balance.
+
+**The bank's balance comes from the person,** or their statement. Copied from
+the cleared balance it would match by itself, and lock what nobody compared
+with the bank. The server can't tell where it came from, so the parameter,
+both tools and the instructions say never to copy it, and to ask for it.
 
 **The bank's balance is text with a sign,** `"1250.00"` or `"-87.50"`, in the
 currency's units as every amount a tool is given, but with no `direction`: a
 balance has none. Money owed is negative, as Actual has it. A card's
 statement shows it without a sign, so the description says so, and a refusal
-where only the sign differs says that. Decimals are taken in any currency, as
-nothing is stored from it.
+where only the sign differs says that. Decimals of a currency that has none
+are refused, as in every other amount: shown rounded, the difference would be
+wrong. So an account in yen whose cleared balance has a fraction, should one
+ever have it, can't be reconciled here.
 
 **No adjustment.** A difference is most often a payment missing, wrong or not
 marked. If the person agrees to an adjustment, it is a cleared transaction
@@ -107,17 +124,26 @@ number that is out of date. What decides:
 | to lock now | the balance is the bank's | |
 | --- | --- | --- |
 | the number asked | yes | reconciled |
-| 0, but more were asked | yes | done already, if the account has a last date and at least that many locked; nothing is written |
+| 0, but more were asked | yes | `changed: false`, for any number up to as many as are locked, if there is a last date; nothing is written |
 | any other number | yes | refused (`changed-since`) |
 | any | no | refused (`balances-differ`) |
 
-In the second row the account is as the call wanted it, whoever did it: the
-balance is the bank's, and nothing cleared is left unlocked. As nothing is
-written, taking an old number for a repeat can harm nothing; the date in the
-answer says when it was reconciled. With no date, or fewer locked than asked,
-no first call can have landed, so the number is out of date. A repeat after
-someone cleared one more is refused by the last two rows, and the refusal has
-the date, which tells whether the first landed.
+So once nothing is left to lock and the balance is the bank's, the number
+hardly matters: any up to as many as the account has locked is answered, and
+nothing is written. After an account's first reconciling, that is nearly any
+number, and it is no evidence of a first call: one that is merely out of date
+gets the same answer, with a date that may be long past. This is wider than
+"refused if that is no longer the number". The account is as the call wanted
+it, whoever did it: the balance is the bank's, and nothing cleared is left
+unlocked. The date in the answer says when it was reconciled. With no date, or
+fewer locked than asked, no first call can have landed, and it is refused. A
+repeat after someone cleared one more is refused by the last two rows, and the
+refusal has the date, which tells whether the first landed.
+
+**The answer says whether the account still matches,** in `matchesBank`, always
+there. The sync that sends the change also brings what others changed
+meanwhile, so the answer compares the cleared balance after it with the
+bank's, and the client is told to say so when they differ.
 
 **With nothing to lock and 0 asked, only the date is set:** the person checked
 the balance again. Each such call sets it again, so `idempotentHint` is
@@ -134,7 +160,7 @@ each would be thousands of ids long.
 
 | # | choice | to change it |
 | --- | --- | --- |
-| 1 | **A repeat** is answered with `changed: false` when it may be one, as above. | `checkReconcile` in `src/actual/reconcile-rules.ts` |
+| 1 | **Once nothing is left to lock** and the balance is the bank's, any number up to as many as are locked is answered with `changed: false`, not refused. | `checkReconcile` in `src/actual/reconcile-rules.ts` |
 | 2 | **The balance is signed text,** not cents nor a direction. | `src/tools/account-standing.ts` |
 | 3 | **`idempotentHint` is false,** for the date alone. | the tool's module |
 | 4 | **The log** has the account's id, not those of what was locked. | `touched` in `src/actual/change-kinds/reconcile-account.ts` |
@@ -156,8 +182,9 @@ each would be thousands of ids long.
 ## Consequences
 
 - Between the check and the save, about a second, someone may clear or change
-  a transaction in Actual. What was checked is locked, and the answer has the
-  balance as it is after.
+  a transaction in Actual. What was checked is locked, so one marked uncleared
+  in that second ends up locked and uncleared. The answer has the balance as
+  it is after, and `matchesBank`.
 - There is no undo here. The answer has the date as it was before.
 - An error's reason can hold balances of the person's own account. It reaches
   their client alone: the log has its code.

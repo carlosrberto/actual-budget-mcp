@@ -30,7 +30,10 @@ const { readTransaction, readParts, dead } = vi.hoisted(() => ({
   /** What a query for deleted rows finds. */
   dead: { rows: [] as unknown[], id: "", asked: "" },
 }));
-const { readAccountRows } = vi.hoisted(() => ({ readAccountRows: vi.fn() }));
+const { readAccountRows, readSplitParts } = vi.hoisted(() => ({
+  readAccountRows: vi.fn(),
+  readSplitParts: vi.fn(),
+}));
 const { findSchedule, readScheduleOf, whyNotChecked } = vi.hoisted(() => ({
   findSchedule: vi.fn(),
   whyNotChecked: vi.fn(),
@@ -42,7 +45,7 @@ vi.mock("./schedule-link.js", () => ({
   whyNotChecked,
 }));
 vi.mock("./transactions.js", () => ({ readTransaction, readParts }));
-vi.mock("./reconciliation.js", () => ({ readAccountRows }));
+vi.mock("./reconciliation.js", () => ({ readAccountRows, readSplitParts }));
 vi.mock("./categories.js", () => ({
   readCategoryGroups: async () => GROUPS,
   readPayees: async () => budget.payees,
@@ -704,6 +707,7 @@ describe("reconciling an account", () => {
   const marked = (id: string, change: Partial<MarkedRow> = {}): MarkedRow => ({
     id,
     accountId: "checking",
+    date: "2026-10-10",
     amount: -100,
     parentId: null,
     cleared: true,
@@ -712,7 +716,6 @@ describe("reconciling an account", () => {
   });
   const BEFORE: AccountRows = {
     wholes: [marked("w1"), marked("w2"), marked("w3", { cleared: false })],
-    parts: [marked("p1", { parentId: "w2" })],
     lastReconciled: null,
   };
   const AFTER: AccountRows = {
@@ -746,6 +749,9 @@ describe("reconciling an account", () => {
   };
   const reads = (...found: (AccountRows | Error)[]) => {
     readAccountRows.mockReset();
+    readSplitParts
+      .mockReset()
+      .mockResolvedValue([marked("p1", { parentId: "w2" })]);
     for (const item of found) {
       if (item instanceof Error) readAccountRows.mockRejectedValueOnce(item);
       else readAccountRows.mockResolvedValueOnce(item);
@@ -777,6 +783,8 @@ describe("reconciling an account", () => {
       ],
     ]);
     expect(deliver).toHaveBeenCalledTimes(1);
+    // Every split of the budget: read once, for the locks.
+    expect(readSplitParts).toHaveBeenCalledTimes(1);
   });
 
   it("writes the date alone when there is nothing to lock", async () => {

@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 import type { AccountReconciliation, BudgetFormat } from "../actual/index.js";
-import { money, moneySchema } from "./money.js";
+import { money, moneySchema, unsignedCents } from "./money.js";
 
 export const bankBalanceInput = z
   .string()
@@ -14,14 +14,13 @@ export const bankBalanceInput = z
     'Write the balance as digits, with a point before any decimals, and a minus before money owed: "1250.00", "-87.50".',
   )
   .describe(
-    'The account\'s current balance at the bank, as text in the budget\'s currency, not in cents, without symbol or thousands separator. Positive is money in the account: "1250.00". Negative is money owed: a credit card with 87.50 to pay is "-87.50", even if the bank shows it without a sign.',
+    'The account\'s current balance at the bank, as the person says it or their statement shows it. Never copied from `clearedBalance` or any other answer of these tools, which would match by itself with nobody having looked at the bank: if the person hasn\'t given it, ask them. As text in the budget\'s currency, not in cents, without symbol or thousands separator. Positive is money in the account: "1250.00". Negative is money owed: a credit card with 87.50 to pay is "-87.50", even if the bank shows it without a sign.',
   );
 
 /** The cents of a balance, as `bankBalanceInput` lets it through. */
-export function balanceCents(balance: string): number {
+export function balanceCents(balance: string, format: BudgetFormat): number {
   const owed = balance.startsWith("-");
-  const [units = "", decimals = ""] = balance.replace("-", "").split(".");
-  const cents = Number(units) * 100 + Number(decimals.padEnd(2, "0"));
+  const cents = unsignedCents(balance.replace("-", ""), format);
   // Not -0, which is another value to some comparisons.
   return owed && cents !== 0 ? -cents : cents;
 }

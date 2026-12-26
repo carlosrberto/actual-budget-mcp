@@ -28,6 +28,7 @@ interface Standing {
 }
 interface Reconciled extends Standing {
   readonly changed: boolean;
+  readonly matchesBank: boolean;
   readonly lockedCount: number;
   readonly previousLastReconciled: string | null;
 }
@@ -165,6 +166,7 @@ it("locks what is cleared in that account, a split with its parts, and sets the 
   expect(await i.messages()).toBe(stored + 8);
   expect(answer).toMatchObject({
     changed: true,
+    matchesBank: true,
     lockedCount: 5,
     toLockCount: 0,
     previousLastReconciled: null,
@@ -220,6 +222,7 @@ it("changes nothing for the same call again, and says what is there", async () =
   const stored = await i.messages();
   expect(await reconcile(CHECKING)).toMatchObject({
     changed: false,
+    matchesBank: true,
     lockedCount: 0,
     toLockCount: 0,
     lastReconciled,
@@ -307,6 +310,31 @@ it.each([
   },
 );
 
+it("says that the account no longer matches when someone changed it meanwhile", async () => {
+  const [spent] = await i.rows({ account: "Shared", start: "2026-11-12" });
+  const opening = proxy.holdNext(SYNC_PATH);
+  const answering = reconcile({
+    account: "Shared",
+    bankBalance: "15.00",
+    toLockCount: 2,
+  });
+  await heldDuring(opening.held, answering);
+  const sending = proxy.holdNext(SYNC_PATH);
+  proxy.release();
+  await heldDuring(sending.held, answering);
+  // Checked and about to be sent: another copy marks one uncleared.
+  await inActual(() =>
+    api.updateTransaction(spent?.id ?? "", { cleared: false }),
+  );
+  proxy.release();
+  expect(await answering).toMatchObject({
+    changed: true,
+    lockedCount: 2,
+    matchesBank: false,
+    clearedBalance: { cents: 2000 },
+  });
+});
+
 it("gives a split's part its whole's state, and refuses one stored in another account", async () => {
   const parts = await i.rows({ account: "Odd", start: "2026-11-11" });
   const [first] = parts;
@@ -319,12 +347,23 @@ it("gives a split's part its whole's state, and refuses one stored in another ac
     );
   const odd = { account: "Odd", bankBalance: "6.00", toLockCount: 2 };
   await store({ cleared: false, account: idOf("savings") });
-  expect(await refused(odd)).toMatch(/another account/);
-  await store({ account: idOf("odd") });
+  const said = await refused(odd);
+  expect(said).toContain("The split of 2026-11-11 for -$4.00");
+  expect(said).toContain(first?.split?.id);
+  // As it says: any edit of the whole in Actual puts the part back.
+  await inActual(() =>
+    api.updateTransaction(first?.split?.id ?? "", { notes: "checked" }),
+  );
+  await store({ cleared: false });
   expect((await standing("Odd")).clearedBalance.cents).toBe(600);
   expect(await reconcile(odd)).toMatchObject({ lockedCount: 2 });
   expect(await i.rows({ account: "Odd", start: "2026-11-11" })).toEqual(
-    parts.map((part) => ({ ...part, cleared: true, reconciled: true })),
+    parts.map((part) => ({
+      ...part,
+      cleared: true,
+      reconciled: true,
+      split: { ...part.split, notes: "checked" },
+    })),
   );
 });
 
@@ -368,11 +407,12 @@ it("logged each by its account's id, and nothing of what was asked", () => {
     ["failed", [idOf("jar")]],
     ["ok", [idOf("jar")]],
     ["failed", [idOf("tin")]],
+    ["ok", [idOf("shared")]],
     ["ok", [idOf("odd")]],
     ["ok", [idOf("ledger")]],
   ]);
   const said = loggedText(text);
-  for (const word of ["Checking", "916", "9012", "250.00", "25000"]) {
+  for (const word of ["Checking", "916", "9012", "250.00", "25000", "-$4.00"]) {
     expect(said).not.toContain(word);
   }
   expect(leakedSecrets(text, [userI.apiKey])).toEqual([]);

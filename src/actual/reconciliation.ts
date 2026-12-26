@@ -21,6 +21,7 @@ import {
 const FIELDS = [
   "id",
   "account",
+  "date",
   "amount",
   "parent_id",
   "cleared",
@@ -30,6 +31,7 @@ const FIELDS = [
 const toMarked = (row: Row): MarkedRow => ({
   id: String(row.id),
   accountId: String(row.account),
+  date: String(row.date),
   amount: integerOf(row.amount, "An amount was not an integer."),
   parentId: idOrNull(row.parent_id),
   cleared: row.cleared === true,
@@ -48,6 +50,7 @@ async function readMarked(
   return rowsData(answer).map(toMarked);
 }
 
+/** An account's transactions, without their parts: all that its standing takes. */
 export async function readAccountRows(accountId: string): Promise<AccountRows> {
   const [account] = rowsData(
     await read(() =>
@@ -64,9 +67,14 @@ export async function readAccountRows(accountId: string): Promise<AccountRows> {
   }
   return {
     wholes: await readMarked({ account: accountId }, "none"),
-    // Every account's: a part is found by its whole, and one stored with
-    // another account must be seen to be refused.
-    parts: await readMarked({ is_child: true }, "all"),
     lastReconciled: instantOf(account.last_reconciled),
   };
+}
+
+/**
+ * The parts of every split of the budget: one is found by its whole, and one
+ * stored with another account than its whole's must be seen to be refused.
+ */
+export function readSplitParts(): Promise<readonly MarkedRow[]> {
+  return readMarked({ is_child: true }, "all");
 }

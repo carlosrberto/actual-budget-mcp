@@ -47,6 +47,7 @@ export const USER_I: SeedBudget = {
     },
     { key: "ledger", name: "Ledger", startingBalance: start(1000) },
     { key: "odd", name: "Odd", startingBalance: start(1000) },
+    { key: "shared", name: "Shared", startingBalance: start(2000) },
     ...LOST,
     {
       key: "old",
@@ -112,6 +113,13 @@ export const USER_I: SeedBudget = {
       account: "card",
       date: "2026-11-10",
       amount: -5000,
+      payee: "Cinema",
+      category: "fun",
+    },
+    {
+      account: "shared",
+      date: "2026-11-12",
+      amount: -500,
       payee: "Cinema",
       category: "fun",
     },

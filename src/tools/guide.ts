@@ -14,12 +14,12 @@ export const GUIDE: readonly string[] = [
   "What was spent in a period is `get_spending_summary`; don't add up `search_transactions`, which finds single transactions.",
   "One category over several months is `get_category_trend`; what is left to spend in a month, `get_budget_month`; the months side by side, `list_budget_months`.",
   "Balances now are `list_accounts`; what the person has and owes over time, `get_net_worth`; what is due, `list_schedules`.",
-  "Whether an account matches its bank is `get_account_reconciliation`.",
+  "Whether an account matches its bank is `get_account_reconciliation`, with the bank's balance as the person says it: ask, never copy `clearedBalance`.",
   "`list_accounts`, `list_categories` and `list_payees` give the names and ids that other tools take.",
   "Before `create_transaction`, or any other change, look up what it names with those, and a transaction that is there with `search_transactions`; then show the person what will change, and wait for their yes.",
   "A payment is `create_transaction`, once, with `splits` if it is divided among categories; money moved between the person's own accounts is `create_transfer`, once, never two transactions.",
-  "Use the narrowest tool: `update_transaction_category` for a category alone, `update_transactions_cleared` for the cleared state, all of a statement's in one call, `update_transaction` for the account, day, amount, payee or notes. Correct a transaction rather than using `delete_transaction` and `create_transaction` again: a deleted one can't be brought back.",
-  "If the bank's balance matches, `reconcile_account`; if not, only with the person's yes add the difference, a cleared `create_transaction`, first.",
+  "Use the narrowest tool: `update_transaction_category` for a category alone, `update_transactions_cleared` for the cleared state, all of a statement's in one call, `update_transaction` for the account, day, amount, payee or notes. Correct a transaction, don't delete and add it again: `delete_transaction` can't be undone.",
+  "If they match, `reconcile_account`; if not, only with the person's yes add the difference first, a cleared `create_transaction`.",
 ];
 
 const NAME = /`([a-z]+(?:_[a-z]+)+)`/g;

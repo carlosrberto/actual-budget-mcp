@@ -5,6 +5,7 @@
 import * as z from "zod";
 import { formatAmount } from "../actual/format.js";
 import type { BudgetFormat } from "../actual/index.js";
+import { ToolFailure } from "./types.js";
 
 export const moneySchema = z.strictObject({
   cents: z
@@ -23,6 +24,22 @@ export type Money = z.infer<typeof moneySchema>;
 
 export function money(cents: number, format: BudgetFormat): Money {
   return { cents, formatted: formatAmount(cents, format) };
+}
+
+/**
+ * The cents of an amount written in units without a sign, "12.50". Refuses
+ * decimals of a currency that has none.
+ */
+export function unsignedCents(amount: string, format: BudgetFormat): number {
+  const [units = "", decimals = ""] = amount.split(".");
+  const cents = Number(units) * 100 + Number(decimals.padEnd(2, "0"));
+  if (format.currency.decimalPlaces === 0 && cents % 100 !== 0) {
+    throw new ToolFailure(
+      "invalid-request",
+      "The budget's currency has no decimals.",
+    );
+  }
+  return cents;
 }
 
 /** The budget's currency, as a tool states it once per answer. */

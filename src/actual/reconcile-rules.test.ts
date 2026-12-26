@@ -17,6 +17,7 @@ import {
 const row = (id: string, change: Partial<MarkedRow> = {}): MarkedRow => ({
   id,
   accountId: "a",
+  date: "2026-10-10",
   amount: -100,
   parentId: null,
   cleared: true,
@@ -32,16 +33,16 @@ const ROWS: AccountRows = {
     row("open", { amount: -7, cleared: false }),
     row("openSplit", { amount: -9, cleared: false }),
   ],
-  parts: [
-    // They don't add up to the whole: its own amount is what counts.
-    row("p1", { parentId: "split", amount: -200 }),
-    row("p2", { parentId: "split", amount: -200 }),
-    // Marked otherwise than their whole, as nothing stops them being.
-    row("q1", { parentId: "openSplit" }),
-    row("other", { parentId: "elsewhere", accountId: "b" }),
-  ],
   lastReconciled: LAST,
 };
+const PARTS: readonly MarkedRow[] = [
+  // They don't add up to the whole: its own amount is what counts.
+  row("p1", { parentId: "split", amount: -200 }),
+  row("p2", { parentId: "split", amount: -200 }),
+  // Marked otherwise than their whole, as nothing stops them being.
+  row("q1", { parentId: "openSplit" }),
+  row("other", { parentId: "elsewhere", accountId: "b" }),
+];
 const BUDGET = {
   accounts: [
     { id: "a", offBudget: false, closed: false },
@@ -72,7 +73,7 @@ it("counts a split as one, by its own amount, and never its parts", () => {
     toLockCount: 2,
     lastReconciled: LAST,
   });
-  expect(standingOf({ wholes: [], parts: [], lastReconciled: null })).toEqual({
+  expect(standingOf({ wholes: [], lastReconciled: null })).toEqual({
     clearedBalance: 0,
     unclearedBalance: 0,
     toLockCount: 0,
@@ -81,10 +82,11 @@ it("counts a split as one, by its own amount, and never its parts", () => {
 });
 
 describe("what is locked", () => {
-  const ids = (rows: AccountRows) => rowsToLock("a", rows).map(({ id }) => id);
+  const lock = (parts = PARTS, rows = ROWS, account = "a") =>
+    rowsToLock(account, rows, parts, USD);
 
   it("is what is cleared and not locked, with a split's parts, and no other row", () => {
-    expect(rowsToLock("a", ROWS)).toEqual(
+    expect(lock()).toEqual(
       ["plain", "split", "p1", "p2"].map((id) => ({ id, reconciled: true })),
     );
   });
@@ -94,17 +96,38 @@ describe("what is locked", () => {
       row("p1", { parentId: "split", cleared: false }),
       row("p2", { parentId: "split", reconciled: true }),
     ];
-    expect(rowsToLock("a", { ...ROWS, parts }).slice(2)).toEqual([
+    expect(lock(parts).slice(2)).toEqual([
       { id: "p1", reconciled: true, cleared: true },
     ]);
   });
 
   it("is never a row of another account", () => {
     const parts = [row("p1", { parentId: "split", accountId: "b" })];
-    expect(() => rowsToLock("a", { ...ROWS, parts })).toThrow(
-      /part in another account/,
+    // Named by what finds it in Actual, and by its id for the client.
+    expect(() => lock(parts)).toThrow(
+      "The split of 2026-10-10 for -$5.00 (id split) has a part stored in another account.",
     );
-    expect(() => rowsToLock("b", ROWS)).toThrow(ActualError);
+    // Nor a transaction by itself, should a query ever return one.
+    expect(() => lock([], ROWS, "b")).toThrow(/another account's rows/);
+  });
+
+  it("names a split without an id too long to be one, so that its reason crosses", () => {
+    const id = "x".repeat(5000);
+    const rows = { ...ROWS, wholes: [row(id)] };
+    const refused = () =>
+      lock([row("p1", { parentId: id, accountId: "b" })], rows);
+    expect(refused).toThrow(/for -\$1\.00 has a part/);
+    try {
+      refused();
+    } catch (thrown) {
+      const { reason = "" } = thrown as ActualError;
+      expect(reason.length).toBeLessThanOrEqual(MAX_RECONCILE_REASON);
+    }
+  });
+
+  it("leaves a part of a split that is locked already, as nothing is to lock", () => {
+    const parts = [row("p1", { parentId: "locked" })];
+    expect(lock(parts).map(({ id }) => id)).toEqual(["plain", "split"]);
   });
 
   it("is no more than one request to Actual takes", () => {
@@ -115,8 +138,8 @@ describe("what is locked", () => {
       ),
     });
     // 166 bytes each, of 4,000,000.
-    expect(ids(many(24_096))).toHaveLength(24_096);
-    expect(() => ids(many(24_097))).toThrow(/too many/);
+    expect(lock([], many(24_096))).toHaveLength(24_096);
+    expect(() => lock([], many(24_097))).toThrow(/too many/);
   });
 });
 
@@ -159,7 +182,6 @@ describe("whether it is reconciled", () => {
       wholes: Array.from({ length: locked }, (_, i) =>
         row(`${i}`, { amount: -315, reconciled: true }),
       ),
-      parts: [],
       lastReconciled,
     });
 

@@ -33,7 +33,8 @@ With [writes on](writes.md), and only then:
 A split is listed as its parts, each with the whole's own amount
 (`split.amount`), which is what a bank statement shows.
 
-The bank's balance is the one it has now, not a past statement's: every
+The bank's balance is one you give, from your bank: the client is told never to
+take Actual's own. It is the one it has now, not a past statement's: every
 cleared transaction counts, whatever its date, as in Actual's app. Money owed
 is negative, so a credit card with 87.50 to pay is -87.50. A split counts as
 one transaction to lock, however many parts it has.

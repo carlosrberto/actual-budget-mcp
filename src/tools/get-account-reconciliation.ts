@@ -35,7 +35,7 @@ export const getAccountReconciliation = defineTool({
   name: "get_account_reconciliation",
   title: "See where an account's reconciliation stands",
   description:
-    "Compares one account with its bank: its cleared and uncleared balances, how many cleared transactions reconciling would lock (`toLockCount`), and when it was last reconciled. Given the bank's current balance, also the difference. It is the balance now, as in Actual's app: every cleared transaction counts, whatever its date, so not a past statement's closing balance. Read-only: it reconciles nothing.",
+    "Compares one account with its bank: its cleared and uncleared balances, how many cleared transactions reconciling would lock (`toLockCount`), and when it was last reconciled. Given the bank's current balance, which only the person or their statement can say, also the difference. It is the balance now, as in Actual's app: every cleared transaction counts, whatever its date, so not a past statement's closing balance. Read-only: it reconciles nothing.",
   input,
   output,
   hints: READS_ONLY,
@@ -52,7 +52,7 @@ export const getAccountReconciliation = defineTool({
           ? {}
           : {
               difference: money(
-                balanceCents(bankBalance) - standing.clearedBalance,
+                balanceCents(bankBalance, format) - standing.clearedBalance,
                 format,
               ),
             }),
