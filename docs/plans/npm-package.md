@@ -1,9 +1,9 @@
 # An npm package, from the same release as the image
 
-Status: in progress. Steps 1 to 4 built, to be reviewed; the first version
-waits for the maintainer
+Status: in progress. Steps 1 to 4 built and reviewed; step 5 waits for the
+first release with the package
 ([#31](https://github.com/carlosrberto/actual-budget-mcp/issues/31))
-Updated: 2026-12-24
+Updated: 2026-12-26
 
 ## What it builds, and why
 

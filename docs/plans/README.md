@@ -29,4 +29,4 @@ first.
 | --- | --- |
 | [v1-server.md](v1-server.md) | done: every phase released, the three clients answer; kept for the seed budget and the auth modes still to come |
 | [write-tools.md](write-tools.md) | in progress: #11 and #17 built and tried, the cleared state (#28) built; next reconciling (#29); rules, #20 |
-| [npm-package.md](npm-package.md) | in progress: built, to be reviewed; the first version waits for the maintainer (#31) |
+| [npm-package.md](npm-package.md) | in progress: built and reviewed; waits for the first release with the package (#31) |
