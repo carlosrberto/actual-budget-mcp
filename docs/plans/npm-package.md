@@ -1,7 +1,8 @@
 # An npm package, from the same release as the image
 
-Status: in progress. Steps 1 to 4 built and reviewed; step 5 waits for the
-first release with the package
+Status: in progress. Built, reviewed and released: 0.6.0 was staged with the
+token, 0.7.0 by the release itself, without one. Left: starting it with `npx`
+from Claude Code, and seeing `package.yml` refuse a tag that is on npm
 ([#31](https://github.com/carlosrberto/actual-budget-mcp/issues/31))
 Updated: 2026-12-26
 

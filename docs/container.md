@@ -6,7 +6,7 @@ each, or [signing in](auth/oidc.md#set-it-up). For stdio,
 
 Each release is published as `ghcr.io/carlosrberto/actual-budget-mcp`,
 from 0.1.0 on, for amd64 and arm64 (tested on amd64), under its exact
-version (`0.3.0`) and its minor one (`0.3`, which moves to each fix).
+version (`0.7.0`) and its minor one (`0.7`, which moves to each fix).
 There is no `latest`: before 1.0, a new minor version may need a change
 of yours.
 To build one yourself instead, in this repository's folder:
@@ -41,7 +41,7 @@ address *from the container*, where `localhost` is the container itself.
 ```yaml
 services:
   actual-budget-mcp:
-    image: ghcr.io/carlosrberto/actual-budget-mcp:0.3
+    image: ghcr.io/carlosrberto/actual-budget-mcp:0.7
     # Who owns config/ and data/: `id -u` and `id -g` say.
     user: "1000:1000"
     environment:
@@ -90,7 +90,7 @@ abm() {
     --cap-drop ALL --security-opt no-new-privileges \
     -v "$PWD/config:/config:ro" -v "$PWD/data:/data" "$@"
 }
-image=ghcr.io/carlosrberto/actual-budget-mcp:0.3
+image=ghcr.io/carlosrberto/actual-budget-mcp:0.7
 
 abm --rm "$image" token create user-a --name "User A's laptop"
 abm -d --name actual-budget-mcp --restart unless-stopped \
@@ -115,7 +115,7 @@ docker exec actual-budget-mcp node dist/index.js token list
   GitHub built it from this repository's `main`:
 
   ```sh
-  gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.3.0 \
+  gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.7.0 \
     --repo carlosrberto/actual-budget-mcp \
     --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
     --source-ref refs/heads/main

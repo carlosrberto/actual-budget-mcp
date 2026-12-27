@@ -30,7 +30,7 @@ First download the server. This prints Node's version, which must start
 with `v26`:
 
 ```sh
-npx -y -p @carlosrberto/actual-budget-mcp@0.6 node --version
+npx -y -p @carlosrberto/actual-budget-mcp@0.7 node --version
 ```
 
 Then run this, in the same terminal. It asks for the Actual
@@ -47,7 +47,7 @@ key="$key" encryption="$encryption" jq -n \
   --arg bin "$(dirname "$(node -p process.execPath)")" \
   --arg url "$url" --arg sync "$sync" \
   '{type: "stdio", command: ($bin + "/npx"),
-    args: ["-y", "@carlosrberto/actual-budget-mcp@0.6"],
+    args: ["-y", "@carlosrberto/actual-budget-mcp@0.7"],
     env: ({PATH: ($bin + ":/usr/bin:/bin"),
            ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
            ACTUAL_API_KEY: $ENV.key}
@@ -63,7 +63,7 @@ unset key encryption
   `--scope local` makes it available in the current folder only. Don't
   use `--scope project`: it writes the configuration, key included, to
   `.mcp.json` in the folder, a file meant to be committed.
-- `@0.6` is the minor version to run:
+- `@0.7` is the minor version to run:
   [which one to name](../install.md#from-npm), and how to update it.
 - `node -p process.execPath` gives the full path of the Node you run now.
   Its folder has `npx`, and goes first in the server's `PATH`, so Claude
@@ -104,7 +104,7 @@ claude mcp add --scope user actual-budget-mcp \
   -e PATH="$bin:/usr/bin:/bin" \
   -e ACTUAL_PRINCIPALS_FILE="$HOME/actual-budget-mcp-files/principals.json" \
   -e ACTUAL_PRINCIPAL=user-a \
-  -- "$bin/npx" -y @carlosrberto/actual-budget-mcp@0.6
+  -- "$bin/npx" -y @carlosrberto/actual-budget-mcp@0.7
 ```
 
 ## Over HTTP, with a token

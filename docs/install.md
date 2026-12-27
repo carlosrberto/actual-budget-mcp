@@ -21,31 +21,31 @@ from 0.6.0 on. There is nothing to install by hand: `npx`, which comes with
 Node, downloads it the first time and runs it. For Claude Code, go on to
 [its page](clients/claude-code.md#over-stdio-for-yourself).
 
-**Name the minor version,** as in `@carlosrberto/actual-budget-mcp@0.6`:
+**Name the minor version,** as in `@carlosrberto/actual-budget-mcp@0.7`:
 before 1.0, a new minor version may need a change of yours.
 
 | you write | you get |
 | --- | --- |
-| `…/actual-budget-mcp@0.6` | the newest release of 0.6: `npx` asks npm at each start, and downloads a new one |
-| `…/actual-budget-mcp@0.6.0` | that release, always, with nothing to ask npm once it is downloaded |
+| `…/actual-budget-mcp@0.7` | the newest release of 0.7: `npx` asks npm at each start, and downloads a new one |
+| `…/actual-budget-mcp@0.7.0` | that release, always, with nothing to ask npm once it is downloaded |
 | `…/actual-budget-mcp` | the newest one, whatever it changes |
 
 **Download it ahead,** and check your Node at the same time. The first
 download is large, and a client may give up waiting for it:
 
 ```sh
-npx -y -p @carlosrberto/actual-budget-mcp@0.6 node --version
+npx -y -p @carlosrberto/actual-budget-mcp@0.7 node --version
 ```
 
 It should print a version that starts with `v26`.
 
 **To update it** to a new minor version, put it in your client's
-configuration, then restart the client. With `@0.6`, a fix comes by itself
+configuration, then restart the client. With `@0.7`, a fix comes by itself
 at the next start.
 
 **The other commands** are there too: where these docs say
 `node dist/index.js token list`, run
-`npx -y @carlosrberto/actual-budget-mcp@0.6 token list`. To serve several
+`npx -y @carlosrberto/actual-budget-mcp@0.7 token list`. To serve several
 people over HTTP, [the container](container.md) is the better way.
 
 - **Not in a clone of this repository:** there `npx` takes the name for the
@@ -58,7 +58,7 @@ people over HTTP, [the container](container.md) is the better way.
   signatures of what you installed, in an empty folder:
 
   ```sh
-  npm init -y && npm install @carlosrberto/actual-budget-mcp@0.6
+  npm init -y && npm install @carlosrberto/actual-budget-mcp@0.7
   npm audit signatures
   ```
 

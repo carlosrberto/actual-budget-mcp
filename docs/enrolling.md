@@ -182,7 +182,7 @@ With the [compose file](container.md), and
 `config/` and `data/` as there:
 
 ```sh
-image=ghcr.io/carlosrberto/actual-budget-mcp:0.3
+image=ghcr.io/carlosrberto/actual-budget-mcp:0.7
 (umask 077; docker run --rm "$image" enrollment new-key > config/secrets/sealing-key)
 ```
 

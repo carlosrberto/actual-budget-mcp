@@ -87,7 +87,7 @@ After the first one:
 - **The image:**
 
 ```sh
-gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.3.0 \
+gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.7.0 \
   --repo carlosrberto/actual-budget-mcp \
   --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
   --source-ref refs/heads/main
@@ -101,7 +101,7 @@ to run is best named by the digest that passed.
   the provenance of everything installed:
 
 ```sh
-npm init -y && npm install @carlosrberto/actual-budget-mcp@0.6.0
+npm init -y && npm install @carlosrberto/actual-budget-mcp@0.7.0
 npm audit signatures
 ```
 

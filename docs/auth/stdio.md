@@ -22,7 +22,7 @@ the program and its settings are:
 | what | value |
 | --- | --- |
 | command | `npx`, by the full path of the one beside Node 26 |
-| arguments | `-y` and `@carlosrberto/actual-budget-mcp@0.6` ([which version to name](../install.md#from-npm)) |
+| arguments | `-y` and `@carlosrberto/actual-budget-mcp@0.7` ([which version to name](../install.md#from-npm)) |
 | environment | `PATH`, starting with Node 26's folder; `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD` |
 
 This prints that folder: `dirname "$(node -p process.execPath)"`. If you
