@@ -70,6 +70,10 @@ still have money from last month. Both tools that change it take what is
 *budgeted* now, and answer with both, before and after, and in an envelope
 budget with To Budget too.
 
+A transfer between your accounts is not spending, except one with a
+category into an off-budget account. Money in with no category is not
+taken off spending either: the answer says how much there is.
+
 ## A bank statement
 
 Give the client the statement, as a file or pasted, and ask it to check one
@@ -82,9 +86,9 @@ place in the list.
   whole, as the bank shows it; a transfer by this account's side.
 - **A line is doubtful** when it could be more than one transaction, or two
   lines the same one: three equal bus fares, say. The server never picks one;
-  the client shows you the group, and you say which is which. Where there are
-  more lines than transactions, it says how many are missing whichever they
-  are.
+  the client shows you the group, and you say which is which. It also says
+  how many of the group's lines are missing, and how many of its transactions
+  are no line's, whichever pairing is true.
 - **Money out is negative,** also on a card's statement that prints purchases
   without a sign. When more lines would match the other way round, the answer
   says so (`signsLookReversed`).
@@ -99,10 +103,6 @@ place in the list.
 With writes on, the client then adds the missing lines you agree to, in one
 call, each cleared ([how](writes.md#a-bank-statement)), marks cleared what
 matched, and reconciles the account with the bank's balance.
-
-A transfer between your accounts is not spending, except one with a
-category into an off-budget account. Money in with no category is not
-taken off spending either: the answer says how much there is.
 
 ## Filters
 

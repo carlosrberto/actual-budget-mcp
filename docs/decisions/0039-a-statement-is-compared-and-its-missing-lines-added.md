@@ -63,8 +63,10 @@ out, and `leftOut` says so.
 | no line, one transaction in the period | `onlyInActual` |
 | anything else | `doubtful`, the whole group in one entry |
 
-With more lines than candidates, `missingAtLeast` says how many are missing
-whichever they are. Three equal fares and their three transactions are one
+`missingAtLeast` says how many of a group's lines are missing whichever
+pairing is true, and `onlyInActualAtLeast` how many of its candidates are no
+line's: the group's size less the most pairs it can make at once (a maximum
+matching, `mostPairs`). A candidate counted there isn't in `onlyInActual`. Three equal fares and their three transactions are one
 doubtful entry, even when the days pair them up: the maintainer's rule, taken
 literally, and the one function `pairsOf` in `src/tools/statement-match.ts`.
 
@@ -83,8 +85,12 @@ payee, new payee, category and notes, all optional; `applyRules` and one
 request key are for the whole call. No split and no transfer: each has its
 tool, which takes `cleared: true`.
 
-- **Every item is checked before anything is written,** and a refusal names
-  each one at fault by its place (`maxReason` 1500, as in 0033).
+- **Every item is checked before anything is written,** by the tool and by
+  the adapter, and a refusal names those at fault by their place,
+  `transactions[2]` (`lines[2]` in the comparison), grouped by why: ten
+  places for each reason and how many more, as 0038 does, and what doesn't
+  fit in 1500 characters (`maxReason`) counted (`src/actual/places.ts`). A
+  longer reason would reach the client as none.
 - **A new payee is made once,** however many items name it, before any rule
   runs. The rules then run over one item after another, each linked to the
   schedule it pays apart (`ChangeWriter.addEach`): two lines can pay two
@@ -125,13 +131,14 @@ line every read has.
 | 8 | **One request key per call.** | all or none is one request | – |
 | 9 | **The wider duplicate check.** | above | `likelyThere` in `src/tools/statement-match.ts` |
 | 10 | **No splits and no transfers** in the list. | each has its tool | `checkAddList` in `src/actual/change-kinds/create-transactions.ts` |
-| 11 | **100 lines, 100 items, a year.** | the size of the answer, and what `update_transactions_cleared` takes | `MAX_LINES`, `MAX_DAYS`, `MAX_ADDED` |
+| 11 | **100 lines, 100 items, a year.** | the size of the answer, and what `update_transactions_cleared` takes | `MAX_ADDED`, which the comparison's `MAX_LINES` follows, and `MAX_DAYS` |
 | 12 | **`matchedOutsidePeriod`,** a count in the answer, besides `outsidePeriod` on each row. | a client comparing in parts is told to look, in the one answer that can see it | `describeComparison` in `src/tools/get-statement-comparison.ts` |
 | 13 | **The starting balance is never a duplicate,** as it is never a match. | a line the comparison calls missing can be added | `likelyThere` |
 | 14 | **Two new payees whose names differ only in case are one,** with the first one's spelling. | `create_transaction` refuses a new payee whose name an existing one has in another case | `newNames` in `src/actual/change-kinds/create-transactions.ts` |
 | 15 | **A list of which one was deleted since says so,** by its place, before saying that only some are there. | it is the likelier mistake to put right | `make` there |
 | 16 | **The log line has the first `scheduleNotChecked` and `rulesNotUsed`** of the items, as it has room for one. | the answer has each item's | `touched` there |
 | 17 | **The comparison's description doesn't name the tool that adds:** someone without writes hasn't it. The guide's line, given only to who has both, says the way through. | a description names only tools whoever has it has (`guide.test.ts`) | `src/tools/guide.ts` |
+| 18 | **`onlyInActualAtLeast`,** a count on a doubtful group, with `missingAtLeast` from the most pairs the group can make. | a candidate no line can have is otherwise counted nowhere | `mostPairs` in `src/tools/statement-match.ts` |
 
 ## Alternatives
 

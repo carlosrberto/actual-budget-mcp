@@ -119,36 +119,6 @@ which ones and why. The call says each one's day and amount, and is refused
 
 To undo it, ask for the opposite for those that it changed.
 
-### A bank statement
-
-`create_statement_transactions` adds to one account the lines of a statement
-that `get_statement_comparison` found missing, and you said yes to: up to 100
-in one call, all of them or none, each marked cleared. Each takes the same
-payee, category and notes as `create_transaction`, and the same signed amount
-as the comparison. A payee new to the budget is made once, however many lines
-have it; your rules fill in each one's category and notes, and each is linked
-to the schedule it pays, if any.
-
-- **Probably there already** (`possible-duplicate`): the account has a
-  transaction with that amount within 7 days, reconciled ones and transfers
-  too, or an earlier line of the list has its day and amount. That is wider
-  than `create_transaction`'s check, as a statement's day is a few days loose.
-  It also catches the same statement given again in another conversation. Say
-  which ones are others, and the client repeats with `allowDuplicate` on those
-  alone.
-- **All of them are checked first,** and the refusal names each one at fault
-  by its place in the list. Nothing is added then, not even a new payee.
-- **One request key for the whole call.** Asked again after a lost answer, it
-  finds all of them and adds nothing. A key that added some of these and not
-  others, or one of whose transactions was changed or deleted since, is
-  refused.
-- **No splits and no transfers:** those are `create_transaction` and
-  `create_transfer`, each with `cleared: true`.
-- **They are listed in the statement's order,** on a day with several.
-
-A bank file you import into Actual later finds these, and merges into them
-instead of adding them again.
-
 `reconcile_account` does what "Lock transactions" does in Actual's app: it
 locks every cleared transaction of one account and sets when it was last
 reconciled. The call says the bank's current balance and how many
@@ -177,6 +147,38 @@ transactions it will lock, which `get_account_reconciliation` gives.
   out of date gets the same answer once nothing is left to lock.
 
 To undo it, unlock the transactions in Actual, one at a time.
+
+### A bank statement
+
+`create_statement_transactions` adds to one account the lines of a statement
+that `get_statement_comparison` found missing, and you said yes to: up to 100
+in one call, all of them or none, each marked cleared. Each takes the same
+payee, category and notes as `create_transaction`, and the same signed amount
+as the comparison. A payee new to the budget is made once, however many lines
+have it; your rules fill in each one's category and notes, and each is linked
+to the schedule it pays, if any.
+
+- **Probably there already** (`possible-duplicate`): the account has a
+  transaction with that amount within 7 days, reconciled ones and transfers
+  too, or an earlier line of the list has its day and amount. That is wider
+  than `create_transaction`'s check, as a statement's day is a few days loose.
+  It also catches the same statement given again in another conversation. Say
+  which ones are others, and the client repeats with `allowDuplicate` on those
+  alone.
+- **All of them are checked first,** and the refusal names those at fault by
+  their place in the list, `transactions[2]`, grouped by why: ten places for
+  each reason, and how many more. Nothing is added then, not even a new
+  payee.
+- **One request key for the whole call.** Asked again after a lost answer, it
+  finds all of them and adds nothing. A key that added some of these and not
+  others, or one of whose transactions was changed or deleted since, is
+  refused.
+- **No splits and no transfers:** those are `create_transaction` and
+  `create_transfer`, each with `cleared: true`.
+- **They are listed in the statement's order,** on a day with several.
+
+A bank file you import into Actual later finds these, and merges into them
+instead of adding them again.
 
 ### Budgeted amounts
 
