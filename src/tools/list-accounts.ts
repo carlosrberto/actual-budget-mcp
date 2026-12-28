@@ -107,7 +107,7 @@ export const listAccounts = defineTool({
   name: "list_accounts",
   title: "List accounts",
   description:
-    "Lists the budget's accounts with their current balances, as Actual's sidebar shows them: on-budget accounts first, then off-budget (tracking) ones, with the sidebar's totals. Closed accounts are left out unless includeClosed is true; `leftOut` says what was left out. Every amount comes as integer cents and as text in the budget's currency.",
+    "Lists the accounts with their balances now, on-budget first, then off-budget (tracking) ones, and the totals of Actual's sidebar. Use it for how much money there is. Closed accounts are left out unless `includeClosed` is true; `leftOut` says how many. For balances at the end of past months, use get_net_worth.",
   input,
   output,
   hints: READS_ONLY,

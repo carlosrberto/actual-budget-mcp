@@ -8,7 +8,7 @@
 
 import * as z from "zod";
 import type { NewTransfer, Transaction } from "../actual/index.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
@@ -82,9 +82,8 @@ export function checkTransferDuplicate(
 
 export const createTransfer = defineChange({
   name: "create_transfer",
-  title: "Move money between accounts",
-  description:
-    "Adds a transfer between two accounts of the person's budget: both sides, linked, in one call. Answers with both as saved. Only when the person asks for it. It is neither spending nor income, unless it leaves the budget with a category.",
+  title: "Add a transfer between accounts",
+  description: `Adds a transfer between two of the person's accounts: both sides, linked, in one call, and answers with both as saved. It records it in Actual; nothing moves at the bank. ${ON_YES} It is neither spending nor income, unless it leaves the budget with a category. For one that a schedule expects, use create_schedule_payment; for budgeted money between categories, move_budgeted_amount.`,
   input,
   output,
   destructive: false,

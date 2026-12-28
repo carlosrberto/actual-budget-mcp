@@ -258,7 +258,7 @@ export const getCategoryTrend = defineTool({
   name: "get_category_trend",
   title: "Show categories over time",
   description:
-    "Shows one category, or several side by side, month by month: what was spent (or received), what was budgeted, and the balance, with the total and the monthly average. The last twelve months unless given `start` and `end`. Each category's months are as Actual's budget page shows them.",
+    "Shows one category, or several side by side, month by month: what was spent (or received), what was budgeted, and the balance, with the total and the monthly average. The last twelve months unless given `start` and `end`. For one month's categories, use get_budget_month; for spending by payee or account, or without some of it, get_spending_summary.",
   input,
   output,
   hints: READS_ONLY,

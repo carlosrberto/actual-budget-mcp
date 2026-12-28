@@ -30,6 +30,14 @@ import type {
   ToolSpec,
 } from "./types.js";
 
+/**
+ * Said in each change's description, as a client may not read the server's
+ * instructions: what the person asked for isn't yet a yes to what a model
+ * understood.
+ */
+export const ON_YES =
+  "Only when the person asks: show them what will change, then wait for their yes.";
+
 export interface ChangeDeps {
   readonly budget: EditAccess;
   /** The person's log: every line of it names them. */

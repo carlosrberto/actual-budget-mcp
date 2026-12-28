@@ -7,7 +7,7 @@
 import * as z from "zod";
 import { checkList, MAX_CLEARED } from "../actual/cleared-rules.js";
 import { transactionIdInput } from "./current-transaction.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { daySchema } from "./periods.js";
 import { describer, transactionSchema } from "./transaction-row.js";
@@ -57,7 +57,7 @@ const output = z.strictObject({
 export const updateTransactionsCleared = defineChange({
   name: "update_transactions_cleared",
   title: "Mark transactions cleared or uncleared",
-  description: `Marks 1 to ${MAX_CLEARED} transactions of the person's budget as cleared (seen on the bank's side), or all of them as uncleared, and answers with each as saved. All or none: if one can't be changed, none is, and the error says which, by its place in the list from 0, and why. Only when the person asks for it. Not for reconciled transactions. A split is marked as a whole; each side of a transfer has its own state.`,
+  description: `Marks 1 to ${MAX_CLEARED} transactions as cleared (the bank has them), or all of them as uncleared, and answers with each as saved. All or none: if one can't be changed, none is, and the error says which, by its place in the list from 0, and why. ${ON_YES} A split is marked as a whole; each side of a transfer has its own state. Not for reconciled transactions. To lock them once the balance is the bank's, use reconcile_account.`,
   input,
   output,
   destructive: true,

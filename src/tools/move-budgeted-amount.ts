@@ -11,7 +11,7 @@ import {
   describeBudgeted,
   HOW_WRITTEN,
 } from "./budgeted-amounts.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { signedCents, unsignedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { amountInput } from "./transaction-input.js";
@@ -36,9 +36,8 @@ const input = z.strictObject({
 
 export const moveBudgetedAmount = defineChange({
   name: "move_budgeted_amount",
-  title: "Move money between categories",
-  description:
-    "Moves part of what is budgeted for one category to another, in one month of the person's budget, both sides or neither, and adds a line saying so to the month's notes, as Actual's app does. It may leave the first category negative: the answer says so. Only when the person asks for it. Read get_budget_month first for what both have now. To give a category money that is still to budget, use update_budget_month_amounts. Not for money moved between accounts: that is create_transfer.",
+  title: "Move budgeted money between categories",
+  description: `Moves part of what is budgeted for one category to another, in one month, both sides or neither, and adds a line saying so to the month's notes, as Actual's app does. ${ON_YES} Read get_budget_month first for what both have now. It may leave the first category negative: the answer says so. To give a category money that is still to budget, use update_budget_month_amounts; for money between accounts, create_transfer.`,
   input,
   output: budgetedOutput,
   destructive: true,

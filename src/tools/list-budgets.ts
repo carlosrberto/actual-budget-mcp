@@ -26,7 +26,7 @@ const output = z.strictObject({
 export function listBudgets(budgets: readonly BudgetToList[]): Tool {
   return defineTool({
     name: "list_budgets",
-    title: "Budgets",
+    title: "List budgets",
     description:
       "Lists the person's budgets: the name every other tool takes as `budget`, and whether each can be changed or only read.",
     input: z.strictObject({}),

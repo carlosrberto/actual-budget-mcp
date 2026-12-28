@@ -11,13 +11,9 @@ export const moneySchema = z.strictObject({
   cents: z
     .int()
     .describe(
-      "Integer hundredths of the currency unit, as Actual stores every amount, whatever the currency (for the yen too: 71500 is ¥715).",
+      "Integer hundredths of the currency unit, whatever the currency (71500 is ¥715).",
     ),
-  formatted: z
-    .string()
-    .describe(
-      "The amount as Actual's app writes it, in the budget's currency.",
-    ),
+  formatted: z.string().describe("As Actual's app writes it."),
 });
 
 export type Money = z.infer<typeof moneySchema>;

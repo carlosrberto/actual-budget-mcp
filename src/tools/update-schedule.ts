@@ -4,7 +4,7 @@
 
 import * as z from "zod";
 import type { ScheduleUpdate } from "../actual/index.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import {
   amountAsked,
@@ -50,9 +50,8 @@ const output = z.strictObject({
 
 export const updateSchedule = defineChange({
   name: "update_schedule",
-  title: "Change a scheduled payment",
-  description:
-    "Changes how much a schedule of the person's budget expects, when it falls, or both, and answers with it before and after. Only when the person asks for it. Payments already made stay as they are. New dates also make Actual work out its next date again, from today: a skipped day may come back.",
+  title: "Change a schedule's amount or dates",
+  description: `Changes how much a schedule expects, when it falls, or both, from now on, and answers with it before and after. Use it when a bill costs more or less, or comes on another day. ${ON_YES} Payments already made stay as they are. New dates also make Actual work out its next date again, from today: if the coming day was already paid early or skipped, start them after it, or it is due again. To skip one day only, use update_schedule_next_date. No tool deletes a schedule: the person does that in Actual.`,
   input,
   output,
   destructive: true,

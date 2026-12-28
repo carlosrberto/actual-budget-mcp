@@ -204,7 +204,7 @@ export const listSchedules = defineTool({
   name: "list_schedules",
   title: "List scheduled payments",
   description:
-    "Lists the budget's scheduled payments and income: who, how much, how often, the next date, and where each stands (due, upcoming, missed, paid), with the days each falls on and the totals to pay and to receive over the next 30 days, or as many as asked. Scheduled payments are not in any balance until they are posted; this never posts one.",
+    "Lists the scheduled payments and income: who, how much, how often, the next date, and whether each is due, upcoming, missed or paid, with the days each falls on and the totals to pay and to receive over the next 30 days, or as many as asked. Use it for the bills to come, and to see if a payment was expected. They are in no balance until they are posted; this never posts one.",
   input,
   output,
   hints: READS_ONLY,

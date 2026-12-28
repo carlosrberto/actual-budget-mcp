@@ -10,7 +10,7 @@ import { money, moneySchema, signedInput } from "./money.js";
 export const bankBalanceInput = signedInput(
   'Write the balance as digits, with a point before any decimals, and a minus before money owed: "1250.00", "-87.50".',
 ).describe(
-  'The account\'s current balance at the bank, as the person says it or their statement shows it. Never copied from `clearedBalance` or any other answer of these tools, which would match by itself with nobody having looked at the bank: if the person hasn\'t given it, ask them. As text in the budget\'s currency, not in cents, without symbol or thousands separator. Positive is money in the account: "1250.00". Negative is money owed: a credit card with 87.50 to pay is "-87.50", even if the bank shows it without a sign.',
+  'The account\'s balance at the bank now, as the person says it or their statement shows it. Never copied from `clearedBalance` or another answer of these tools, which would match by itself: if the person hasn\'t given it, ask. As text in the budget\'s currency, not in cents, without symbol or thousands separator. Positive is money in the account: "1250.00". Negative is money owed: a credit card with 87.50 to pay is "-87.50", even if the bank shows it without a sign.',
 );
 
 export const lastReconciledSchema = z

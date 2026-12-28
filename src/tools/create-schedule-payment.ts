@@ -16,7 +16,7 @@ import type {
   SchedulePayment,
   Transaction,
 } from "../actual/index.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema, signedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
@@ -125,8 +125,7 @@ function checkDuplicate(
 export const createSchedulePayment = defineChange({
   name: "create_schedule_payment",
   title: "Record a scheduled payment",
-  description:
-    "Adds to the person's budget the transaction that pays a schedule's next day, with its payee and account, linked to it: both sides of a scheduled transfer. Only when the person asks for it, as paid, and it isn't in the account yet: look with search_transactions first, and if it is there, link it with update_transaction_schedule.",
+  description: `Adds the transaction that pays a schedule's next day, with its payee and account, linked to it: both sides of a scheduled transfer. Use it when the person paid something that list_schedules expects, early or late. ${ON_YES} Look with search_transactions first: if the payment is in the account already, link it with update_transaction_schedule instead.`,
   input,
   output,
   destructive: false,

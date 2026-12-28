@@ -55,7 +55,7 @@ export const listBudgetMonths = defineTool({
   name: "list_budget_months",
   title: "List budget months",
   description:
-    "Lists the budget's months with each one's totals: income, budgeted, spent, balance, and what was left to budget (or saved, in a tracking budget). The last twelve unless given `start` and `end`; `first` and `last` say which months the budget has. For one month's categories, use get_budget_month; for one category over time, get_category_trend.",
+    "Lists the budget's months with each one's totals: income, budgeted, spent, balance, and what was left to budget (or saved, in a tracking budget). The last twelve unless given `start` and `end`; `first` and `last` say which months the budget has. For one month's categories, use get_budget_month; for a category over time, get_category_trend.",
   input,
   output,
   hints: READS_ONLY,

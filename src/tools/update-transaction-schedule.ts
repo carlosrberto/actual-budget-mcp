@@ -3,7 +3,7 @@
 // replaces, as update_transaction_category does.
 
 import * as z from "zod";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { pickSchedule, scheduleInput } from "./schedule-input.js";
 import { scheduleDescriber, scheduleLineSchema } from "./schedule-line.js";
@@ -55,8 +55,7 @@ const output = z.strictObject({
 export const updateTransactionSchedule = defineChange({
   name: "update_transaction_schedule",
   title: "Link a transaction to its schedule",
-  description:
-    "Links one transaction of the person's budget to the schedule it paid, or unlinks it, and answers with both as they are now. Only when the person asks for it, and when the payment is in the account already: create_schedule_payment adds one that isn't. It changes nothing else of either.",
+  description: `Links a transaction that is in the account already to the schedule it paid, or unlinks it, and answers with both as they are now. ${ON_YES} It changes nothing else of either, not even the schedule's next date. If the payment isn't in the account yet, use create_schedule_payment.`,
   input,
   output,
   destructive: true,

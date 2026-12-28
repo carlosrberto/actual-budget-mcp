@@ -32,9 +32,9 @@ const output = z.strictObject({
 
 export const getAccountReconciliation = defineTool({
   name: "get_account_reconciliation",
-  title: "See where an account's reconciliation stands",
+  title: "Check an account against its bank",
   description:
-    "Compares one account with its bank: its cleared and uncleared balances, how many cleared transactions reconciling would lock (`toLockCount`), and when it was last reconciled. Given the bank's current balance, which only the person or their statement can say, also the difference. It is the balance now, as in Actual's app: every cleared transaction counts, whatever its date, so not a past statement's closing balance. Read-only: it reconciles nothing.",
+    "Says where one account stands against its bank: its cleared and uncleared balances, how many cleared transactions reconciling would lock (`toLockCount`), and when it was last reconciled. Given the bank's balance, which only the person or their bank can say, also the difference. It is the balance now: every cleared transaction counts, whatever its date, so not a past statement's closing balance. It changes nothing. To find what makes a difference, compare the statement's lines with get_statement_comparison.",
   input,
   output,
   hints: READS_ONLY,

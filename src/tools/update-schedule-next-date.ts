@@ -2,7 +2,7 @@
 // (decision 0040). The call names the day, so a repeat never skips another.
 
 import * as z from "zod";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { daySchema } from "./periods.js";
 import { pickSchedule, scheduleInput } from "./schedule-input.js";
@@ -29,9 +29,8 @@ const output = z.strictObject({
 
 export const updateScheduleNextDate = defineChange({
   name: "update_schedule_next_date",
-  title: "Skip a scheduled payment",
-  description:
-    "Skips the next day of a schedule that repeats, in the person's budget: nothing is paid, and its next date becomes the one after. Only when the person asks for it. Only the next day can be skipped, one per call, and these tools can't undo it.",
+  title: "Skip a schedule's next payment",
+  description: `Skips the next day of a schedule that repeats: nothing is paid, and its next date becomes the one after. ${ON_YES} Only the next day can be skipped, one per call, and these tools can't undo it. If it was paid, use create_schedule_payment; to change its days from now on, update_schedule.`,
   input,
   output,
   destructive: true,

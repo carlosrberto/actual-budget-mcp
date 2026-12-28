@@ -27,7 +27,7 @@ export function namedInput(kind: Kind) {
     .string()
     .min(1)
     .describe(
-      `The ${kind}'s id, or its exact name (upper or lower case). One that matches nothing, or several, is an error.`,
+      `The ${kind}'s id, or its exact name, in upper or lower case. Matching none, or several, is an error.`,
     );
 }
 

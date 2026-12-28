@@ -192,7 +192,7 @@ export const getNetWorth = defineTool({
   name: "get_net_worth",
   title: "Show net worth",
   description:
-    "Shows net worth at the end of each month, with assets, debts and the change, as Actual's net worth report computes it: every account, off-budget and closed ones too; with `byAccount`, each account's balance too. The last twelve months unless given `start` and `end`. For each account's balance now, use list_accounts.",
+    "Shows net worth at the end of each month, with assets, debts and the change: every account, off-budget and closed ones too; with `byAccount`, each account's balance too. The last twelve months unless given `start` and `end`. For balances now, use list_accounts.",
   input,
   output,
   hints: READS_ONLY,

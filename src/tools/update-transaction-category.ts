@@ -5,7 +5,7 @@
 // lost, and an answer has what it takes to put the old one back.
 
 import * as z from "zod";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, namedSchema, namer, pick } from "./named.js";
 import { describer, transactionSchema } from "./transaction-row.js";
@@ -46,8 +46,7 @@ const output = z.strictObject({
 export const updateTransactionCategory = defineChange({
   name: "update_transaction_category",
   title: "Change a transaction's category",
-  description:
-    "Sets the category of one transaction of the person's budget, replacing the one it has if there is one, and answers with the transaction as saved. Only when the person asks for it. No rule is made from it in Actual.",
+  description: `Sets, replaces or clears the category of one transaction, or of one part of a split, and answers with it as saved. ${ON_YES} For anything else of a transaction, use update_transaction. No rule is made from it in Actual.`,
   input,
   output,
   destructive: true,

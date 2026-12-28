@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { silentLog } from "../log/index.js";
+import { ON_YES } from "./define-change.js";
 import { CHANGE_TOOLS, TOOLS, toolsFor } from "./index.js";
 
 const unopened = { edit: () => Promise.reject(new Error("not opened")) };
@@ -47,7 +48,7 @@ describe("the tool registry", () => {
         openWorldHint: false,
       });
       expect(tool.title).not.toBe("");
-      expect(tool.description).toMatch(/Only when the person asks/);
+      expect(tool.description).toContain(ON_YES);
       const refused = tool.input.safeParse({ notAnArgument: true });
       expect(refused.error?.issues.map(({ code }) => code)).toContain(
         "unrecognized_keys",

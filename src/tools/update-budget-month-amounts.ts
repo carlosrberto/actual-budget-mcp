@@ -12,7 +12,7 @@ import {
   describeBudgeted,
   HOW_WRITTEN,
 } from "./budgeted-amounts.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { signedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 
@@ -38,7 +38,7 @@ const input = z.strictObject({
 export const updateBudgetMonthAmounts = defineChange({
   name: "update_budget_month_amounts",
   title: "Set budgeted amounts",
-  description: `Sets how much is budgeted for 1 to ${MAX_BUDGETED} categories in one month of the person's budget, and answers with each before and after. All or none: if one can't be set, none is, and the error says which, by its place in the list from 0, and why. Only when the person asks for it. To take money from one category for another, use move_budgeted_amount. Read get_budget_month first for what each has now. Income has a budgeted amount only in a tracking budget.`,
+  description: `Sets how much is budgeted for 1 to ${MAX_BUDGETED} categories in one month, and answers with each before and after. Use it to budget more or less, also from the money still to budget. All or none: if one can't be set, none is, and the error says which, by its place in the list from 0, and why. ${ON_YES} Read get_budget_month first for what each has now. To take from one category for another, use move_budgeted_amount. Income has a budgeted amount only in a tracking budget.`,
   input,
   output: budgetedOutput,
   destructive: true,

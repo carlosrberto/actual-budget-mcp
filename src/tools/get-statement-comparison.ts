@@ -328,7 +328,7 @@ export function describeComparison(
 export const getStatementComparison = defineTool({
   name: "get_statement_comparison",
   title: "Compare a bank statement with an account",
-  description: `Compares 1 to ${MAX_LINES} lines of a bank statement with one account of the person's budget, and changes nothing. Give each line's day and signed amount only, in the statement's order; keep its description yourself, and find it by the line's place. Each line is matched, missing in Actual, or doubtful, and the account's transactions with no line are listed too. A line matches a transaction with exactly its amount, at most ${MATCH_DAYS} days apart, a split as its whole; with more than one possible pairing it is doubtful: show those to the person, never choose for them.`,
+  description: `Compares 1 to ${MAX_LINES} lines of a bank statement with one account, and changes nothing. Give each line's day and signed amount only, in the statement's order; keep its description yourself, and find it by the line's place. Each line is matched, missing in Actual, or doubtful, and the account's transactions with no line are listed too. A line matches a transaction with exactly its amount, at most 7 days apart, a split as its whole; with more than one possible pairing it is doubtful: show those to the person, never choose for them. For the balance alone, use get_account_reconciliation.`,
   input,
   output,
   hints: READS_ONLY,

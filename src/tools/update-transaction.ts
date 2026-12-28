@@ -10,7 +10,7 @@ import {
   stateOf,
   transactionIdInput,
 } from "./current-transaction.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import {
@@ -86,8 +86,7 @@ function checkChanges(
 export const updateTransaction = defineChange({
   name: "update_transaction",
   title: "Change a transaction",
-  description:
-    "Changes the account, day, amount, payee or notes of one transaction of the person's budget, and answers with it as it was and as saved. Only when the person asks for it. For the category alone use update_transaction_category. Not for transfers between accounts, nor for a split as a whole; of a part of a split only the payee and notes, and of a reconciled transaction only the notes.",
+  description: `Changes the account, day, amount, payee or notes of one transaction, and answers with it as it was and as saved. ${ON_YES} For the category use update_transaction_category; for the cleared state, update_transactions_cleared; to link it to a schedule, update_transaction_schedule. Not for transfers between accounts, nor for a split as a whole; of a part of a split only the payee and notes, and of a reconciled transaction only the notes.`,
   input,
   output,
   destructive: true,

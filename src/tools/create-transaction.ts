@@ -14,7 +14,7 @@ import type {
   NewTransaction,
   Transaction,
 } from "../actual/index.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
@@ -142,8 +142,7 @@ export function checkDuplicate(
 export const createTransaction = defineChange({
   name: "create_transaction",
   title: "Add a transaction",
-  description:
-    "Adds one transaction to one account of the person's budget, and answers with it as saved. Only when the person asks for it. For one payment divided among categories, give `splits`. Not for money moved between accounts: that is create_transfer. It is linked to the schedule it pays, if any. The person's rules in Actual fill in the category and the notes when left out, and nothing else: tell the person what they filled in.",
+  description: `Adds one transaction to one account, and answers with it as saved. ${ON_YES} For one payment divided among categories, give \`splits\`. First see if list_schedules expects this payment: if so, use create_schedule_payment instead, or a schedule paid early may ask for it again. Not for money between the person's accounts: that is create_transfer. Unsure of the category? Leave it out: the person's rules in Actual may fill in the category and the notes, and nothing else. Tell the person what they filled in.`,
   input,
   output,
   destructive: false,

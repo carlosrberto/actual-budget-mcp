@@ -7,7 +7,7 @@
 
 import * as z from "zod";
 import type { NewSchedule, Payee, Schedule } from "../actual/index.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
@@ -117,9 +117,8 @@ function checkDuplicate(
 
 export const createSchedule = defineChange({
   name: "create_schedule",
-  title: "Create a scheduled payment",
-  description:
-    "Creates a scheduled payment, income or transfer in the person's budget, once or repeating, and answers with it as saved. Only when the person asks for it. It is only a plan: nothing is added to an account now. To record a payment of a schedule, use create_schedule_payment.",
+  title: "Create a schedule",
+  description: `Creates a scheduled payment, income or transfer, once or repeating, and answers with it as saved. Use it for something to come that list_schedules doesn't have. ${ON_YES} It is only a plan: nothing is added to an account now. To record a payment of a schedule, use create_schedule_payment.`,
   input,
   output,
   destructive: false,

@@ -177,7 +177,7 @@ export const searchTransactions = defineTool({
   name: "search_transactions",
   title: "Search transactions",
   description:
-    "Finds transactions by date, account, category, payee, text, size, direction or cleared state, newest first; every filter given must match, and in a list any one does. A split is listed as its parts, never as a whole too. A page at a time: `totals` cover every match, and `nextOffset` continues. For how much was spent, use get_spending_summary: these totals also add up transfers.",
+    "Finds single transactions by date, account, category, payee, text, size, direction or cleared state, newest first; every filter given must match, and in a list any one does. Use it to find one to change, or to see if one is there already. A split is listed as its parts, never as a whole too. A page at a time: `totals` cover every match, and `nextOffset` continues. For how much was spent, use get_spending_summary: these totals also add up transfers.",
   input,
   output,
   hints: READS_ONLY,

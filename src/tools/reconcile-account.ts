@@ -11,7 +11,7 @@ import {
   lastReconciledSchema,
   standingFields,
 } from "./account-standing.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema, signedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 
@@ -50,8 +50,7 @@ const output = z.strictObject({
 export const reconcileAccount = defineChange({
   name: "reconcile_account",
   title: "Reconcile an account with its bank",
-  description:
-    "Reconciles one account: if its cleared balance equals the bank's current balance, locks every cleared transaction not reconciled yet, a split with all its parts, and sets the last reconciled date. Otherwise it changes nothing, and the error says the difference. Only when the person asks for it, and with the bank's balance from them or their statement, never from an answer of these tools: ask for it if they haven't said it. First show them get_account_reconciliation with the bank's balance, and how many it will lock, since only Actual's app can unlock them, one at a time. It never makes up a difference: look first for a transaction missing, wrong or not marked cleared; if the person agrees to an adjustment, add it with create_transaction as cleared, read the account again, then reconcile. With nothing to lock (0), only the date is set. If the answer's `matchesBank` is false, say so to the person. Not for closed accounts.",
+  description: `Locks an account's cleared transactions and sets its last reconciled date, only if its cleared balance is the bank's balance now; otherwise nothing changes, and the error says the difference. ${ON_YES} The bank's balance comes from them or their bank, never from an answer of these tools: ask for it. First show them get_account_reconciliation with that balance, and how many it will lock: only Actual's app can unlock them, one at a time. If there is a difference, find it first: compare a statement with get_statement_comparison, or look for a transaction missing, wrong or not marked cleared. Only as the last step, if the person agrees, add the difference as a cleared create_transaction, read the account again, then reconcile. With nothing to lock (0), only the date is set. If the answer's \`matchesBank\` is false, tell the person. Not for closed accounts.`,
   input,
   output,
   destructive: true,

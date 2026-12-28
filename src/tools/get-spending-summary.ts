@@ -320,7 +320,7 @@ export const getSpendingSummary = defineTool({
   name: "get_spending_summary",
   title: "Summarize spending",
   description:
-    "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first, and by month if asked. The current month unless given days. Splits count by their parts, and refunds with a category are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",
+    'Adds up what was spent in a period, by category (the default), category group, payee or account, most spent first, and by month if asked: of everything, only some, or all but some (`exclude`). The current month unless given days. Use it for any "how much did I spend". Refunds with a category are taken off. Transfers are not spending, except one with a category into an off-budget account. Hidden categories and closed accounts do count. `leftOut` says what was not counted, and how much. For spending beside what was budgeted, or a monthly average, use get_category_trend.',
   input,
   output,
   hints: READS_ONLY,

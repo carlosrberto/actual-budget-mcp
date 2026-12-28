@@ -79,7 +79,7 @@ describe("the guide", () => {
     const guide = guideFor(SEVERAL);
     const last = GUIDE.find((line) => line.startsWith("Use the narrowest"));
     if (last === undefined) throw new Error("no such line");
-    expect(guide.indexOf(last) + last.length).toBeLessThan(2048 - 550);
+    expect(guide.indexOf(last) + last.length).toBeLessThan(2048 - 700);
   });
 
   it("stays short, for whoever has every tool", () => {

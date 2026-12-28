@@ -9,7 +9,7 @@ import {
   stateOf,
   transactionIdInput,
 } from "./current-transaction.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { describer, transactionSchema } from "./transaction-row.js";
 
@@ -31,8 +31,7 @@ const output = z.strictObject({
 export const deleteTransaction = defineChange({
   name: "delete_transaction",
   title: "Delete a transaction",
-  description:
-    "Deletes one transaction of the person's budget, and answers with what it was. It can't be brought back, only added again. Only when the person asks for it: show it to them first. To correct one, use update_transaction. Not for transfers between accounts, splits, nor reconciled transactions.",
+  description: `Deletes one transaction, and answers with what it was. It can't be brought back, only added again. ${ON_YES} To correct one, use update_transaction. Not for transfers between accounts, splits, nor reconciled transactions.`,
   input,
   output,
   destructive: true,

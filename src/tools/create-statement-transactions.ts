@@ -24,7 +24,7 @@ import type {
   Transaction,
 } from "../actual/index.js";
 import { type AtFault, byReason, MAX_PLACES } from "../actual/places.js";
-import { defineChange } from "./define-change.js";
+import { defineChange, ON_YES } from "./define-change.js";
 import { currencyOf, currencySchema, signedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
@@ -234,7 +234,7 @@ function wantedOf(
 export const createStatementTransactions = defineChange({
   name: "create_statement_transactions",
   title: "Add a statement's missing transactions",
-  description: `Adds to one account of the person's budget the transactions that a bank statement has and Actual doesn't, 1 to ${MAX_ADDED} in one call, all or none, each marked cleared, and answers with each as saved. Only when the person asks for it: after get_statement_comparison, with the lines it says are missing, once the person has seen them and said yes. For a payment divided among categories use create_transaction, and for money moved between accounts create_transfer, each with \`cleared: true\`. The person's rules in Actual fill in the category and the notes when left out: tell the person what they filled in.`,
+  description: `Adds to one account what a bank statement has and Actual doesn't, 1 to ${MAX_ADDED} transactions in one call, all or none, each marked cleared, and answers with each as saved. Use it after get_statement_comparison, with the lines it says are missing. ${ON_YES} For a payment divided among categories use create_transaction, and for money between the person's accounts create_transfer, each with \`cleared: true\`. The person's rules in Actual fill in the category and the notes when left out: tell the person what they filled in.`,
   input,
   output,
   destructive: false,
