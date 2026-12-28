@@ -57,6 +57,7 @@ describe("errors on the wire", () => {
         ?.length;
     expect(reasonOf(1500, "setCleared")).toBe(1500);
     expect(reasonOf(1501, "setCleared")).toBeUndefined();
+    expect(reasonOf(1500, "setBudgeted")).toBe(1500);
     for (const method of [
       undefined,
       "open",

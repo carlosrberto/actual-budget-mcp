@@ -7,7 +7,10 @@ import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
 import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
 import type {
+  BudgetedAmount,
+  BudgetedMove,
   BudgetFormat,
+  BudgetMonth,
   FoundSchedule,
   Linked,
   NewTransaction,
@@ -91,6 +94,14 @@ export interface ChangeWriter {
    * now. Both are in the copy before anything is sent, or it throws.
    */
   reconcile(accountId: string, rows: readonly LockedRow[]): Promise<void>;
+  /** Sets what is budgeted for each in that month, and nothing else of it. */
+  setBudgeted(month: string, amounts: readonly BudgetedAmount[]): Promise<void>;
+  /**
+   * Moves it from the present amounts, and adds Actual's own line to the
+   * month's notes, all in one message. `currencyCode` is how the line writes
+   * the amount: the budget's, "" for none.
+   */
+  moveBudgeted(move: BudgetedMove, currencyCode: string): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */
@@ -107,6 +118,8 @@ export interface ChangeCopy {
   budget(): Promise<BudgetParts>;
   payees(): Promise<readonly Payee[]>;
   format(): Promise<BudgetFormat>;
+  /** A month of the budget; `not-found` if it has no such month. */
+  budgetMonth(month: string): Promise<BudgetMonth>;
   /** An account's transactions as reconciling needs them. */
   accountRows(accountId: string): Promise<AccountRows>;
   /** The parts of every split of the budget, whatever their account. */

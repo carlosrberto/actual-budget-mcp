@@ -35,7 +35,7 @@ export interface BudgetParts {
 const MAX_NOTES = 500;
 const MAX_NAME = 100;
 /** Ten billion units: past any budget, and far from where numbers get inexact. */
-const MAX_CENTS = 1_000_000_000_000;
+export const MAX_CENTS = 1_000_000_000_000;
 /** One line of printable text. */
 const ONE_LINE = /^[^\p{Cc}\p{Zl}\p{Zp}]*$/u;
 

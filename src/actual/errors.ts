@@ -1,10 +1,12 @@
 // Errors the adapter throws. Their messages are fixed strings chosen
 // here, never text taken from Actual's library or server: those can
 // name a URL, a budget or a file path, and a future release could add a
-// credential. Only the refusal to reconcile an account puts balances, a
-// count and an instant in one (reconcile-rules.ts): the person must see the
-// difference, and the log has an error's code alone. What Actual said is kept only as a short code, and only
-// if it looks like one.
+// credential. Two refusals put numbers of the budget in one, as the person
+// must see the difference: to reconcile an account, its balances, a count and
+// an instant (reconcile-rules.ts); to set or move what is budgeted, the
+// amounts there are (budget-rules.ts). The log has an error's code alone.
+// What Actual said is kept only as a short code, and only if it looks like
+// one.
 
 export type ActualErrorCode =
   /** The connection was refused before reaching Actual. */

@@ -448,6 +448,45 @@ export interface Reconciled {
   readonly now: AccountReconciliation;
 }
 
+/** What a category is to have budgeted in a month, integer cents. */
+export interface BudgetedAmount {
+  readonly categoryId: string;
+  readonly amount: number;
+}
+
+/** Amounts to budget in one month: all of them, or none (decision 0038). */
+export interface BudgetedChange {
+  /** `YYYY-MM`; one that the budget has. */
+  readonly month: string;
+  /** Each category once. */
+  readonly categories: readonly (BudgetedAmount & {
+    /** Refused if it has neither this nor `amount` budgeted by now. */
+    readonly current: number;
+  })[];
+}
+
+/** Part of what is budgeted for one category, to move to another. */
+export interface BudgetedMove {
+  /** `YYYY-MM`; one that the budget has. */
+  readonly month: string;
+  readonly fromId: string;
+  readonly toId: string;
+  /** Integer cents: always positive. */
+  readonly amount: number;
+  /** What each has budgeted before the move: refused if it isn't so by now. */
+  readonly fromBudgeted: number;
+  readonly toBudgeted: number;
+}
+
+/** What setting or moving budgeted amounts left: the month before and after. */
+export interface Budgeted {
+  /** False when a repeat found it done already: nothing was sent. */
+  readonly changed: boolean;
+  readonly before: BudgetMonth;
+  /** The same as `before` when nothing changed. */
+  readonly now: BudgetMonth;
+}
+
 /** What a change left: the transaction as Actual's server has it now. */
 export interface Written {
   readonly transaction: Transaction;

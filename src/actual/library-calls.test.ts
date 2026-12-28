@@ -40,7 +40,13 @@ const ALLOWED: Readonly<
   // through `openToEdit`.
   "changes.ts": {
     calls: [],
-    messages: ["account-update", "payee-create", "transactions-batch-update"],
+    messages: [
+      "account-update",
+      "budget/budget-amount",
+      "budget/transfer-category",
+      "payee-create",
+      "transactions-batch-update",
+    ],
   },
   // Runs the rules over a row to be added: a change may come of it, so only
   // what makes one uses it.

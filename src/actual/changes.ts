@@ -31,6 +31,15 @@
 //   `deliver` gives it. If the second fails, `deliver` is never reached.
 //   `api.batchBudgetUpdates` would make them one database transaction, but
 //   it resolves before the messages are applied, and loses their failure.
+// - What is budgeted for a category is `budget/budget-amount` (`setBudget`,
+//   src/server/budget/actions.ts), which writes that amount alone; each is
+//   a database transaction of the copy, and all leave in the one sync, as
+//   the locks and the date do.
+// - A move is `budget/transfer-category` (`transferCategory`, there too):
+//   both amounts, from those the copy has, and a line at the end of the
+//   month's notes (`addMovementNotes`), in one `batchMessages`, so in one
+//   database transaction. The app sends the currency's code with it, "" for
+//   none, which says the decimals of the amount in the line.
 // - A row's id is what a repeat is found by, not `imported_id`: a file
 //   imported later, whose rows have ids of their own, skips rows with an
 //   `imported_id` when it looks for the ones already there
@@ -42,6 +51,7 @@
 //   `payee_mapping`, with an id of its own.
 
 import * as api from "@actual-app/api";
+import { readBudgetMonth } from "./budget-months.js";
 import { readCategoryGroups, readPayees } from "./categories.js";
 import {
   type BudgetChanges,
@@ -154,6 +164,24 @@ function writerOf(library: Library, now: () => number): ChangeWriter {
         runTransfers: false,
       });
     },
+    async setBudgeted(month, amounts) {
+      for (const { categoryId, amount } of amounts) {
+        await library.send("budget/budget-amount", {
+          category: categoryId,
+          month,
+          amount,
+        });
+      }
+    },
+    async moveBudgeted({ month, amount, fromId, toId }, currencyCode) {
+      await library.send("budget/transfer-category", {
+        month,
+        amount,
+        from: fromId,
+        to: toId,
+        currencyCode,
+      });
+    },
     async remove(id) {
       await library.send("transactions-batch-update", {
         deleted: [{ id }],
@@ -205,6 +233,7 @@ export function createChanges(
     budget: readBudget,
     payees: readPayees,
     format: async () => budgetFormatFromPrefs(await readPrefs()),
+    budgetMonth: readBudgetMonth,
     accountRows: readAccountRows,
     splitParts: readSplitParts,
     scheduleOf: readScheduleOf,

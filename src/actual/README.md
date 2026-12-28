@@ -35,14 +35,16 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   (`writes-off`) unless it was made with `writes`. It returns a
   `BudgetEditor`: the reads, and the `BudgetChanges` (`change-kinds/`:
   `createTransaction`, `createTransfer`, `setCategory`, `setCleared`,
-  `reconcileAccount`, `updateTransaction`, `deleteTransaction`), of which one open takes one
+  `reconcileAccount`, `updateTransaction`, `deleteTransaction`, `setBudgeted`,
+  `moveBudgeted`), of which one open takes one
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
   A new change is a module and one line there ([below](#adding-a-change)).
 - `BudgetList`: the budgets one API key opens, before any is chosen
   (`list-budgets.ts`): their sync ids, names, and which are encrypted. A key
   the server refuses is a failure, never an empty list.
 - `ActualError`: every failure, with a `code` and a fixed message (the
-  refusal to reconcile an account adds its balances).
+  refusals to reconcile an account, and to change what is budgeted, add the
+  amounts there are).
   Three codes are a worker-backed source's (`credential-unreadable`,
   `worker-failed`, `timeout`), so the tools see one kind of error.
   Nothing Actual's library says is passed on except a short code, so no
@@ -70,7 +72,8 @@ A change is made in three steps, the first plain functions over plain data:
 - **What the budget can't hold is refused:** `write-rules.ts` for a new
   transaction and a category, `transfer-rules.ts` for a new transfer,
   `edit-rules.ts` for an update or a delete, `cleared-rules.ts` for marking
-  several cleared, `reconcile-rules.ts` for reconciling an account.
+  several cleared, `reconcile-rules.ts` for reconciling an account,
+  `budget-rules.ts` for what is budgeted.
   `new-rows.ts` says which rows
   a new one becomes.
 - **Its kind makes it** (a module in `change-kinds/`), over the

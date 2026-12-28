@@ -6,6 +6,7 @@
 import type * as api from "@actual-app/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNTS, GROUPS, PAYEES } from "../testing/budget.js";
+import { MONTH, month } from "../testing/months.js";
 import { row } from "../testing/rows.js";
 import type { BudgetChanges } from "./change-kinds/index.js";
 import { createChanges } from "./changes.js";
@@ -39,6 +40,8 @@ const { findSchedule, readScheduleOf, whyNotChecked } = vi.hoisted(() => ({
   whyNotChecked: vi.fn(),
   readScheduleOf: vi.fn(),
 }));
+const { readBudgetMonth } = vi.hoisted(() => ({ readBudgetMonth: vi.fn() }));
+vi.mock("./budget-months.js", () => ({ readBudgetMonth }));
 const { openRules } = vi.hoisted(() => ({ openRules: vi.fn() }));
 vi.mock("./rules-run.js", () => ({ openRules }));
 vi.mock("./schedule-link.js", async (original) => ({
@@ -186,6 +189,72 @@ describe("what is asked of Actual's library", () => {
         },
       ],
     ]);
+  });
+
+  it("sets each budgeted amount, or moves one, and nothing else", async () => {
+    readBudgetMonth
+      .mockReset()
+      .mockResolvedValueOnce(month({ food: 100 }))
+      .mockResolvedValueOnce(month({ food: 300, pets: 50 }));
+    const set = setup();
+    await set.changes.setBudgeted({
+      month: MONTH,
+      categories: [
+        { categoryId: "food", current: 100, amount: 300 },
+        { categoryId: "pets", current: 0, amount: 50 },
+      ],
+    });
+    expect(set.sent).toEqual([
+      ["budget/budget-amount", { category: "food", month: MONTH, amount: 300 }],
+      ["budget/budget-amount", { category: "pets", month: MONTH, amount: 50 }],
+    ]);
+    readBudgetMonth
+      .mockResolvedValueOnce(month({ food: 100 }))
+      .mockResolvedValueOnce(month({ food: 30, pets: 70 }));
+    const move = setup();
+    await move.changes.moveBudgeted({
+      month: MONTH,
+      fromId: "food",
+      toId: "pets",
+      amount: 70,
+      fromBudgeted: 100,
+      toBudgeted: 0,
+    });
+    expect(move.sent).toEqual([
+      [
+        "budget/transfer-category",
+        {
+          month: MONTH,
+          amount: 70,
+          from: "food",
+          to: "pets",
+          currencyCode: "USD",
+        },
+      ],
+    ]);
+  });
+
+  it("sends nothing when one of several amounts can't be written", async () => {
+    readBudgetMonth.mockReset().mockResolvedValue(month({ food: 100 }));
+    const deliver = vi.fn(async () => undefined);
+    let writes = 0;
+    const library = {
+      send: async () => {
+        writes += 1;
+        if (writes === 2) throw new Error("broken");
+      },
+    } as unknown as Library;
+    await expect(
+      createChanges(library, deliver).setBudgeted({
+        month: MONTH,
+        categories: [
+          { categoryId: "food", current: 100, amount: 300 },
+          { categoryId: "pets", current: 0, amount: 50 },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "actual-error" });
+    expect(writes).toBe(2);
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it("changes the category alone", async () => {
