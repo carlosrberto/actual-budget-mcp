@@ -38,6 +38,18 @@ it.each(TOOLS.map((tool) => tool.name))("%s answers", async (name) => {
 });
 
 it.each([
+  ["get_category_trend", { category: ["Groceries", "Rent"] }],
+  ["get_spending_summary", { byMonth: true, exclude: { account: "Checking" } }],
+  ["search_transactions", { categoryGroup: ["Daily"] }],
+  ["get_net_worth", { byAccount: true }],
+])("%s answers %j", async (name, args) => {
+  const result = await server.client.callTool({ name, arguments: args });
+  expect(result.isError).toBeFalsy();
+});
+
+it.each([
+  ["get_category_trend", { category: ["Rent", "Secret Hobby"] }, "not-found"],
+  ["get_spending_summary", { exclude: { payee: "Secret Hobby" } }, "not-found"],
   ["get_category_trend", { category: "Secret Hobby" }, "not-found"],
   ["search_transactions", { payee: "Secret Hobby" }, "not-found"],
   ["search_transactions", { start: "2026-02-31" }, ""],

@@ -213,6 +213,80 @@ describe("get_spending_summary", () => {
     ]);
   });
 
+  it("answers some categories by month without an account, and says so", async () => {
+    const { total, months, leftOut } = USER_C_EXPECTED.foodWithoutCard;
+    const answer = await tools.run<GetSpendingSummaryOutput>(
+      getSpendingSummary,
+      {
+        start: "2026-09-01",
+        end: "2026-11-30",
+        byMonth: true,
+        category: ["Groceries", "Eating Out"],
+        exclude: { account: "Credit Card" },
+      },
+    );
+    expect(answer.total.cents).toBe(total);
+    expect(answer.months?.map((m) => [m.month, m.amount.cents])).toEqual(
+      months,
+    );
+    expect(
+      answer.lines.map((l) => [
+        l.name,
+        l.months?.map((m) => [m.month, m.amount.cents]),
+      ]),
+    ).toEqual([
+      [
+        "Groceries",
+        [
+          ["2026-09", -9234],
+          ["2026-10", -9321],
+          ["2026-11", -9700],
+        ],
+      ],
+      ["Eating Out", [["2026-10", -4600]]],
+    ]);
+    expect(answer.filters).toMatchObject({
+      category: [{ name: "Groceries" }, { name: "Eating Out" }],
+      exclude: {
+        account: [{ id: userC.accountIds.card, name: "Credit Card" }],
+      },
+    });
+    expect(
+      answer.leftOut.map((l) => [l.what, [l.count, cents(l.amount)]]),
+    ).toEqual([["spending the filters leave out", leftOut]]);
+  });
+
+  it("adds up, filtered and left out, to the unfiltered total", async () => {
+    const answer = await tools.run<GetSpendingSummaryOutput>(
+      getSpendingSummary,
+      {
+        ...october,
+        exclude: { category: "Rent", categoryGroup: "Old Things" },
+      },
+    );
+    // -165420 + 100000 + 3000
+    expect(answer.total.cents).toBe(-62420);
+    expect(
+      Object.fromEntries(
+        answer.leftOut.map((l) => [l.what, [l.count, cents(l.amount)]]),
+      ),
+    ).toEqual({
+      "spending the filters leave out": [2, -103000],
+      ...USER_C_EXPECTED.spendingOctober.leftOut,
+    });
+  });
+
+  it("by month covers a year unless given days", async () => {
+    const answer = await tools.run<GetSpendingSummaryOutput>(
+      getSpendingSummary,
+      { byMonth: true },
+    );
+    expect(answer.start).toBe("2026-01-01");
+    expect(answer.months).toHaveLength(12);
+    // -109234 - 165420 - 9700 - 5555
+    expect(answer.total.cents).toBe(-289909);
+  });
+
   it.each([
     ["a 30-day month's last day", "2026-11-30", "2026-11-30", -700],
     ["February's last day", "2027-02-01", "2027-02-28", -222],
@@ -270,6 +344,27 @@ describe("search_transactions", () => {
       [-6000, 3500],
     ],
     [
+      "several categories",
+      { category: ["Eating Out", "Rent"] },
+      [900, -100, -4500, -100000, -100000],
+    ],
+    ["a category group", { categoryGroup: "Old Things" }, [-3000]],
+    [
+      "a category outside an account",
+      { category: "Groceries", exclude: { account: "Checking" } },
+      [-6000, 2500],
+    ],
+    [
+      "an account, all but a category",
+      { account: "Credit Card", exclude: { category: "Groceries" } },
+      [3500, -20000],
+    ],
+    [
+      "uncategorized ones, all but a payee",
+      { uncategorized: true, exclude: { payee: "Unknown Shop" } },
+      [12345, -2000, -25000],
+    ],
+    [
       "days, both ends in",
       { start: "2027-02-28", end: "2027-03-01" },
       [-333, -222],
@@ -311,7 +406,11 @@ describe("search_transactions", () => {
       { payee: userD.payeeIds.Landlord },
     ]) {
       expect(Object.values(args)).not.toContain(undefined);
-      await expect(search(args)).rejects.toMatchObject({ code: "not-found" });
+      for (const asked of [args, { exclude: args }]) {
+        await expect(search(asked)).rejects.toMatchObject({
+          code: "not-found",
+        });
+      }
     }
     await expect(
       tools.run(getCategoryTrend, { category: userD.categoryIds.food }),
@@ -340,6 +439,61 @@ describe("over months", () => {
     // From nothing, before the budget's first day.
     expect(answer.change.cents).toBe(-1168409);
     expect(answer.accounts).toEqual({ counted: 4, offBudget: 2, closed: 0 });
+  });
+
+  it("get_net_worth gives each account's balance, which add up to it", async () => {
+    const answer = await tools.run<GetNetWorthOutput>(getNetWorth, {
+      start: "2026-09",
+      byAccount: true,
+    });
+    const balances = answer.balances ?? [];
+    expect(
+      Object.fromEntries(
+        balances.map((a) => [a.name, a.months.map((m) => m.balance.cents)]),
+      ),
+    ).toEqual(Object.fromEntries(USER_C_EXPECTED.balances));
+    expect(
+      answer.months.map((_, index) =>
+        balances.reduce((s, a) => s + (a.months[index]?.balance.cents ?? 0), 0),
+      ),
+    ).toEqual(USER_C_EXPECTED.netWorth.map(([, , , netWorth]) => netWorth));
+    expect(answer.leftOut).toEqual([]);
+  });
+
+  it("get_category_trend puts several categories side by side, each as when asked alone", async () => {
+    const { eatingOut, together } = USER_C_EXPECTED.foodTrend;
+    const start = "2026-09";
+    const answer = await tools.run<GetCategoryTrendOutput>(getCategoryTrend, {
+      category: ["Groceries", "Eating Out"],
+      start,
+    });
+    const alone = await tools.run<GetCategoryTrendOutput>(getCategoryTrend, {
+      category: "Groceries",
+      start,
+    });
+    const { category, months, total, monthlyAverage } = alone;
+    expect(answer.categories?.[0]).toEqual({
+      ...category,
+      months,
+      total,
+      monthlyAverage,
+    });
+    const second = answer.categories?.[1];
+    expect(second?.months.map((m) => [m.month, m.activity.cents])).toEqual(
+      eatingOut.months,
+    );
+    expect(second?.monthlyAverage?.amount.cents).toBe(eatingOut.monthlyAverage);
+    expect(answer.months.map((m) => [m.month, m.activity.cents])).toEqual(
+      together.months,
+    );
+    // 20000 + 3000; 7945 - 1600
+    expect(answer.months[1]).toMatchObject({
+      budgeted: { cents: 23000 },
+      balance: { cents: 6345 },
+    });
+    expect(answer.total.cents).toBe(together.total);
+    expect(answer.monthlyAverage?.amount.cents).toBe(together.monthlyAverage);
+    expect(answer).not.toHaveProperty("category");
   });
 
   it("get_category_trend gives the budget page's own numbers", async () => {

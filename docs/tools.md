@@ -8,11 +8,11 @@ out, and why.
 | --- | --- |
 | `list_accounts` | Your accounts, their balances and the totals Actual shows. |
 | `get_budget_month` | A month as Actual's budget page shows it: what is left to budget, and each category's budgeted amount, activity and balance. |
-| `get_spending_summary` | What was spent in a period, by category, category group, payee or account. |
-| `search_transactions` | Transactions by date, account, category, payee, text, size or direction, or those with no category. |
+| `get_spending_summary` | What was spent in a period, by category, category group, payee or account, and by month too; of everything, or [only some](#filters). |
+| `search_transactions` | Transactions by date, account, category, category group, payee, text, size or direction, or those with no category. |
 | `list_schedules` | Scheduled payments: when, how much, what is due or missed, and what the next days add up to. |
-| `get_category_trend` | One category month by month, with its monthly average. |
-| `get_net_worth` | Assets, debts and net worth at the end of each month. |
+| `get_category_trend` | One category month by month, with its monthly average, or several side by side and all together. |
+| `get_net_worth` | Assets, debts and net worth at the end of each month, and each account's balance if asked. |
 | `list_categories` | Category groups and their categories. |
 | `list_budget_months` | The months the budget has, with each one's totals. |
 | `list_payees` | Payees, or those whose name contains some text. |
@@ -42,6 +42,41 @@ one transaction to lock, however many parts it has.
 A transfer between your accounts is not spending, except one with a
 category into an off-budget account. Money in with no category is not
 taken off spending either: the answer says how much there is.
+
+## Filters
+
+`get_spending_summary` and `search_transactions` take the same filters, so one
+question can be "groceries and eating out per month this year, without the
+credit card":
+
+```json
+{
+  "category": ["Groceries", "Eating Out"],
+  "exclude": { "account": "Credit Card" },
+  "start": "2026-01-01",
+  "byMonth": true
+}
+```
+
+- `account`, `category`, `categoryGroup` and `payee` each take one id or exact
+  name, or a list. Any in a list matches, and every filter given must.
+- `category` and `categoryGroup` add up: the categories named, and all those of
+  the groups.
+- `exclude` takes the same four, for all but these, and wins over the others.
+  What has no category or payee isn't excluded by one.
+- A name that matches nothing, or several, is an error, never ignored. So is
+  the same thing asked for and excluded.
+
+The answer says which filters were applied, in `filters`. A filtered spending
+total comes with the spending the filters left out, first in `leftOut`: the two
+add up to all the spending in the period. Income, transfers and the rest of
+`leftOut` are then counted only within the filters.
+
+An answer by month can get too long for a client. Spending lines are then cut,
+which `leftOut` says; the balances of many accounts, or many categories side by
+side, are refused, and asking for fewer months helps.
+
+## Which day it is
 
 **"Today" and "this month" are the server's, not yours.** Run from
 Claude Code, the server uses your machine's time zone. In a container it

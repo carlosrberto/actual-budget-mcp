@@ -399,6 +399,19 @@ export const USER_C_EXPECTED = {
       "transactions in off-budget accounts": [2, 65000],
     },
   },
+  /** Groceries and Eating Out by month, all but the Credit Card's. */
+  foodWithoutCard: {
+    // -9234 - 13921 - 9700
+    total: -32855,
+    months: [
+      ["2026-09", -9234],
+      // -4321 - 5000 - 4600
+      ["2026-10", -13921],
+      ["2026-11", -9700],
+    ],
+    // -109234 - 165420 - 9700 is all the spending: 17 transactions, less 8.
+    leftOut: [9, -251499],
+  },
   /** Assets, debts and net worth at the end of each month. */
   netWorth: [
     // Checking 500000 + 300000 - 109234 = 690766, Pension 1000000;
@@ -414,6 +427,39 @@ export const USER_C_EXPECTED = {
     // The 28th counts, though it is still ahead.
     ["2026-12", 1811591, -2980000, -1168409, -5555],
   ],
+  /** What `netWorth` adds up, account by account, for the same months. */
+  balances: [
+    ["Checking", [690766, 805346, 792146, 786591]],
+    // -20000, then -6000 + 2500, then the 3500 that arrives.
+    ["Credit Card", [-20000, -23500, -20000, -20000]],
+    ["Pension", [1000000, 1025000, 1025000, 1025000]],
+    ["Home Loan", [-3000000, -2960000, -2960000, -2960000]],
+  ],
+  /** Groceries and Eating Out side by side; the first is `groceriesTrend`. */
+  foodTrend: {
+    eatingOut: {
+      months: [
+        ["2026-09", 0],
+        ["2026-10", -4600],
+        ["2026-11", 0],
+        ["2026-12", 0],
+      ],
+      // -4600 / 2: its first transaction is October's.
+      monthlyAverage: -2300,
+    },
+    together: {
+      months: [
+        ["2026-09", -9234],
+        // -12821 - 4600
+        ["2026-10", -17421],
+        ["2026-11", -9700],
+        ["2026-12", -5555],
+      ],
+      total: -41910,
+      // (-9234 - 17421 - 9700) / 3
+      monthlyAverage: -12118,
+    },
+  },
   groceriesTrend: {
     months: [
       ["2026-09", -9234],

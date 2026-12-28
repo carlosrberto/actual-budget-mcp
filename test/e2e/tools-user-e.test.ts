@@ -92,6 +92,27 @@ it.each([
   );
 });
 
+it("get_spending_summary by month stays readable, and keeps its total", async () => {
+  const answer = await tools.run<GetSpendingSummaryOutput>(getSpendingSummary, {
+    start: "2025-01-01",
+    end: "2025-12-31",
+    groupBy: "payee",
+    byMonth: true,
+    limit: 200,
+  });
+  expect(JSON.stringify(answer).length).toBeLessThan(50_000);
+  expect(answer.total.cents).toBe(USER_E_EXPECTED.total);
+  const unlisted = answer.leftOut.find(
+    (l) => l.what === "lines past the limit",
+  );
+  expect(answer.lines.length + (unlisted?.count ?? 0)).toBe(
+    USER_E_EXPECTED.payees,
+  );
+  expect(
+    answer.months?.reduce((sum, month) => sum + month.amount.cents, 0),
+  ).toBe(USER_E_EXPECTED.total);
+});
+
 it("list_payees gives every one once, page by page", async () => {
   const names: string[] = [];
   let offset: number | null = 0;

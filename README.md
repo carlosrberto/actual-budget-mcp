@@ -20,13 +20,13 @@ reads, unless whoever runs it turns writes on for a person.
 | tool | returns |
 | --- | --- |
 | `list_accounts` | accounts and their balances |
-| `get_net_worth` | assets, debts and net worth, month by month |
+| `get_net_worth` | assets, debts and net worth, month by month, and each account's balance |
 | `get_budget_month` | one budget month: what's left to budget, and each category's budgeted, spent and balance |
 | `list_budget_months` | the months in the budget, with their totals |
-| `get_category_trend` | one category over time, with its monthly average |
+| `get_category_trend` | one category over time, or several side by side, with monthly averages |
 | `list_categories` | category groups and their categories |
-| `get_spending_summary` | spending over a period, by category, group, payee or account |
-| `search_transactions` | transactions, filtered by date, account, category, payee, text or amount, or the uncategorized ones |
+| `get_spending_summary` | spending over a period, by category, group, payee or account, and by month; all of it, or only some of these |
+| `search_transactions` | transactions, filtered by date, account, category, group, payee, text or amount, or the uncategorized ones |
 | `list_payees` | payees, optionally filtered by name |
 | `list_schedules` | scheduled payments: what's due, missed or coming up |
 | `get_account_reconciliation` | whether an account matches its bank: cleared and uncleared balances, what isn't reconciled yet, and when it last was |
