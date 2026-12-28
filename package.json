@@ -1,7 +1,7 @@
 {
   "name": "@carlosrberto/actual-budget-mcp",
   "version": "0.7.0",
-  "description": "A multi-person MCP server for Actual Budget, read-only by default",
+  "description": "MCP server for Actual Budget: ask your AI client about your money, and have it make changes once you turn them on. For one person or several",
   "license": "MIT",
   "homepage": "https://github.com/carlosrberto/actual-budget-mcp#readme",
   "repository": {

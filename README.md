@@ -9,9 +9,11 @@
 An [MCP](https://modelcontextprotocol.io) server for
 [Actual Budget](https://actualbudget.org) that several people can share.
 You ask your AI client about your money, and it answers from your budget.
-Each person reaches only their own budgets, with their own Actual
-credentials, and a separate process opens each person's budget. It only
-reads, unless whoever runs it turns writes on for a person.
+It can also change the budget for you, such as adding a transaction,
+moving budgeted money or reconciling an account, once whoever runs the
+server turns that on: until then, it only reads. Each person reaches only
+their own budgets, with their own Actual credentials, and a separate
+process opens each person's budget.
 
 ## What it can do
 
