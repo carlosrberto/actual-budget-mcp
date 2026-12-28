@@ -132,6 +132,37 @@ describe("create_schedule_payment", () => {
     }).call(ARGS);
   });
 
+  it("looks around the day it was paid for an unlinked one", async () => {
+    const late = { ...ARGS, dueDate: "2026-12-01" };
+    const withOne = (date: string) =>
+      setup(createSchedulePayment, {
+        schedules: async () => [schedule({ nextDate: "2026-12-01" })],
+        transactions: async () => [row({ date, amount: -9000 })],
+      });
+    // Near the day it was due, and long before it was paid.
+    await withOne("2026-12-12").call(late);
+    const { code } = await withOne("2026-12-13").refused(late);
+    expect(code).toBe("possible-duplicate");
+  });
+
+  it("refuses the day again when a linked one paid it with another amount", async () => {
+    const { refused, paid } = setup(createSchedulePayment, {
+      transactions: async () => [
+        row({
+          id: "early",
+          date: "2027-01-02",
+          amount: -9500,
+          schedule: { id: SCHEDULE_ID, name: "Rent" },
+        }),
+      ],
+    });
+    // Without an amount: the schedule's own, 90.00.
+    const { code, message } = await refused(ARGS);
+    expect(code).toBe("possible-duplicate");
+    expect(message).toContain("the id early");
+    expect(paid).toEqual([]);
+  });
+
   it("refuses the day again when an early payment of it is linked", async () => {
     const early = row({
       id: "early",

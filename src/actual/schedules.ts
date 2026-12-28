@@ -30,6 +30,7 @@ import { ActualError } from "./errors.js";
 import { isRecord } from "./plain-data.js";
 import { idOrNull, type Row, read, readPrefs, rowsData } from "./query.js";
 import type { StoredSchedule } from "./schedule-rules.js";
+import { DAYS_BEFORE } from "./schedule-status.js";
 import {
   amountOf,
   configOf,
@@ -251,7 +252,7 @@ async function weekBefore(
   try {
     const days = await read(() =>
       api.getScheduleDates(expandable(date), {
-        start: addDays(nextDate, -7),
+        start: addDays(nextDate, -DAYS_BEFORE),
         end: addDays(nextDate, -1),
       }),
     );

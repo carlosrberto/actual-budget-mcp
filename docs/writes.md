@@ -247,7 +247,8 @@ isn't in the account yet.
   one. Or it has a payment linked to this schedule in the week before the day,
   which may be that day's, paid early: skip the day instead. If neither is this
   payment, say that this is another. When the schedule falls on another day of
-  that week too, an early payment is only noticed if that day has its own.
+  that week too, an early payment is only noticed if that day has its own; and
+  when Actual can't work out the schedule's days, it isn't noticed.
 - **A schedule that divides its payment** among categories is paid with
   `create_transaction` and `splits`.
 - **Paid after several missed days,** it counts for all of them, as in Actual.

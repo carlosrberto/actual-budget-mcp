@@ -119,8 +119,9 @@ it("has one payment of each, but for an early one that is only linked", async ()
 });
 
 it("doesn't add a payment that is there already, linked to its schedule", async () => {
-  // Paid yesterday for a day still to come, and only linked.
-  const early = await paidOn(YESTERDAY, "20.01");
+  // Paid yesterday for a day still to come, not what was expected, and only
+  // linked.
+  const early = await paidOn(YESTERDAY, "23.50");
   const lastWeek = await paidOn(addDays(TODAY, -7), "20.02");
   const lastDay = await paidOn(YESTERDAY, "20.03");
   const repeats = (frequency: string, start: string) => ({
@@ -158,5 +159,5 @@ it("doesn't add a payment that is there already, linked to its schedule", async 
   const rows = await q.rows({ start: addDays(TODAY, -7), account: "Checking" });
   const times = (cents: number) =>
     rows.filter(({ amount }) => amount.cents === cents).length;
-  expect([-2001, -2002, -2003].map(times)).toEqual([2, 2, 2]);
+  expect([-2350, -2001, -2002, -2003].map(times)).toEqual([1, 1, 2, 2]);
 });

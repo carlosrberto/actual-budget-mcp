@@ -48,6 +48,9 @@ export interface Standing {
  */
 export const STANDING_DAYS = 366;
 
+/** How many days before its next date a schedule's earlier days are read. */
+export const DAYS_BEFORE = 7;
+
 const DEFAULT_DAYS = 7;
 
 /** How many days ahead a schedule shows as upcoming. */

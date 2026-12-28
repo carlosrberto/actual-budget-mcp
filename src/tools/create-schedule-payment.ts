@@ -136,7 +136,7 @@ function checkDuplicate(
   if (nextDate !== dueDate || status === "paid" || status === "completed") {
     return;
   }
-  const early = earlyPaymentOf(planned, { dueDate, amount }, rows);
+  const early = earlyPaymentOf(planned, dueDate, rows);
   if (early === undefined) return;
   const over =
     planned.recurrence === null

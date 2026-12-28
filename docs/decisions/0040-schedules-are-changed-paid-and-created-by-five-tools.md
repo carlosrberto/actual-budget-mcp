@@ -132,12 +132,24 @@ stored date is past the day named.
 
 **An early payment that is linked is a likely duplicate.** The link leaves the
 schedule expecting the day, so paying it would add the payment twice. It is one
-in the week before the day, with the amount paid or one that the schedule
-could expect, which Actual doesn't count for the day. A schedule that falls on
-another day of that week too, as a daily or weekly one does, has that day's
-payment there as well: the first since then is taken for it, and only another is
-early. With one alone, a late payment and an early one look the same, and a
-normal next payment must not be refused, so it goes through.
+in the week before the day, which Actual doesn't count for the day, whatever
+its amount: a bill that changed is a common reason to link by hand. A schedule
+that falls on another day of that week too, as a daily or weekly one does, has
+that day's payment there as well: the first since then is taken for it, and
+only another is early.
+
+A late payment and an early one can look the same, when only one is linked in
+that week:
+
+- **with another day in that week,** it goes through: refusing it would refuse
+  every normal next payment;
+- **with no other day in it,** as for a monthly schedule, it is refused, so one
+  paid more than three weeks late makes the next a likely duplicate, and
+  `allowDuplicate` is the way on.
+
+**When the days of that week can't be told,** as for a repetition that Actual
+can't work out, nothing is looked for: an early payment that is linked can then
+be added again.
 
 **Not refused, only shown:** a linked transaction whose payee, account or
 amount isn't the schedule's. Actual looks at none of them, and a bill that

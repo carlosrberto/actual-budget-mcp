@@ -5,7 +5,6 @@ import { refOf, schedule } from "../testing/schedules.js";
 import { earlyPaymentOf } from "./early-payment.js";
 
 const DUE = "2027-01-05";
-const PAID = { dueDate: DUE, amount: -9000 };
 
 const linked = (id: string, date: string, amount = -9000) =>
   row({ id, date, amount, schedule: refOf(schedule()) });
@@ -14,8 +13,7 @@ const linked = (id: string, date: string, amount = -9000) =>
 const found = (
   rows: ReturnType<typeof row>[],
   fields: Partial<Schedule> = {},
-  paid = PAID,
-) => earlyPaymentOf(schedule(fields), paid, rows)?.id;
+) => earlyPaymentOf(schedule(fields), DUE, rows)?.id;
 
 it("finds one linked within the week before the day", () => {
   expect(found([linked("early", "2026-12-29")])).toBe("early");
@@ -33,14 +31,8 @@ it("leaves out what another schedule has, or none", () => {
   expect(found(rows)).toBeUndefined();
 });
 
-it("takes the amount paid, or one that the schedule could expect", () => {
-  const amount = { kind: "approximate", from: -9000, to: -9000 } as const;
-  const near = [linked("near", "2027-01-02", -9675)];
-  expect(found(near, { amount })).toBe("near");
-  expect(found(near)).toBeUndefined();
-  expect(found(near, {}, { ...PAID, amount: -9675 })).toBe("near");
-  const beyond = [linked("beyond", "2027-01-02", -9676)];
-  expect(found(beyond, { amount })).toBeUndefined();
+it("finds one of any amount", () => {
+  expect(found([linked("early", "2027-01-02", -9500)])).toBe("early");
 });
 
 it("takes the first since the day before for that day's", () => {
