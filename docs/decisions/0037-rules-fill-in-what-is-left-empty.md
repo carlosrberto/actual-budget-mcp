@@ -3,9 +3,8 @@
 Date: 2026-12-28
 Status: accepted; that rules fill only what is empty, on by default, with
 `applyRules: false` per call, was decided by the user on 2026-12-22 (#20).
-The choices under "To confirm" are not confirmed yet; 1 was
-decided by the session that leads the work, and is open to change. Supersedes, for
-`create_transaction`, what
+The choices under "To confirm" were confirmed by the user on 2026-12-28.
+Supersedes, for `create_transaction`, what
 [0030](0030-a-new-transaction-is-linked-to-its-schedule.md) says of
 everything but the schedule, and row 6 of
 [0019](0019-writes-are-off-and-one-at-a-time.md)

@@ -2,7 +2,8 @@
 
 Date: 2026-12-28
 Status: accepted; what to build was decided by the user on 2026-12-28 (#37).
-The choices under "To confirm" were taken while building it. Adds to
+The choices under "To confirm", taken while building it, were confirmed by
+the user on the same day. Adds to
 [0015](0015-what-the-tools-count.md)
 
 ## Context

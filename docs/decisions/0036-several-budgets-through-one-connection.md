@@ -2,8 +2,9 @@
 
 Date: 2026-12-28
 Status: accepted; what is under "Decided by the maintainer" was decided on
-2026-12-28 (#34), and the choices under "To confirm" were taken while
-building. Refines [0007](0007-a-worker-per-person.md),
+2026-12-28 (#34), and the choices under "To confirm", taken while
+building, were confirmed by the user on the same day. Refines
+[0007](0007-a-worker-per-person.md),
 [0010](0010-a-worker-per-read.md),
 [0019](0019-writes-are-off-and-one-at-a-time.md) and
 [0025](0025-the-file-and-the-database-together.md): what they say of a

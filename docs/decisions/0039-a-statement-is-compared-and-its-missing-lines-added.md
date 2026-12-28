@@ -4,8 +4,9 @@ Date: 2026-12-28
 Status: accepted; the comparison and adding several, a line matched on
 exactly its amount at most 7 days apart, several candidates doubtful and
 never a guess, and what is added marked cleared, were decided by the user on
-2026-12-28 (#36). The choices under "To confirm" are not confirmed yet: 1 to
-11 are the design's, on the issue; 12 to 17 were decided while building.
+2026-12-28 (#36). The choices under "To confirm" were confirmed by the user on
+the same day: 1 to 11 are the design's, on the issue; the rest were taken
+while building.
 Adds tools to [0019](0019-writes-are-off-and-one-at-a-time.md), a kind of
 name to [0018](0018-a-tool-is-named-verb-first.md), and comes before
 [0033](0033-several-are-marked-cleared-in-one-call.md) and

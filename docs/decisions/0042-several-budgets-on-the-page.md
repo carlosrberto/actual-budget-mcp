@@ -2,7 +2,8 @@
 
 Date: 2026-12-28
 Status: accepted; what is under "To confirm" was decided while building
-(#34, step 2). Refines [0021](0021-keys-at-rest-are-sealed.md),
+(#34, step 2), and confirmed by the user on 2026-12-28. Refines
+[0021](0021-keys-at-rest-are-sealed.md),
 [0023](0023-who-may-enroll.md), [0024](0024-the-admin-view.md) and
 [0036](0036-several-budgets-through-one-connection.md): what they say of an
 enrolled person's budget, key and writes is now of each of their budgets

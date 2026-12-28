@@ -5,7 +5,7 @@ client: the first two tools (#11), updating, deleting, splits, transfers and the
 link to a schedule (#17), the cleared state (#28) and reconciling an account
 (#29). Left, for the maintainer: trying the rest from a real client, which is
 what rules fill in (#20), budgeted amounts (#35), a bank statement (#36) and
-schedules (#38), and confirming [their choices](#to-confirm)
+schedules (#38)
 Updated: 2026-12-28
 
 ## Why a phase of its own
@@ -376,13 +376,12 @@ which says where to change each:
    [0033](../decisions/0033-several-are-marked-cleared-in-one-call.md),
    and those of #29 in
    [0035](../decisions/0035-an-account-is-reconciled-with-the-banks-balance.md),
-   both confirmed on 2026-12-26. Those of #35 are in
+   both confirmed on 2026-12-26. Confirmed on 2026-12-28: those of #35, in
    [0038](../decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md),
-   and those of #38 in
+   those of #38, in
    [0040](../decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md),
-   and those of #36 in
-   [0039](../decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md),
-   to confirm.
+   and those of #36, in
+   [0039](../decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md).
 2. **Opt-in:** per person, and per budget for someone with several, on or
    off, set by whoever runs the server; off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the
@@ -396,7 +395,7 @@ which says where to change each:
    ([0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md))
    and an empty category or notes filled in
    ([0037](../decisions/0037-rules-fill-in-what-is-left-empty.md), whose own
-   choices are to confirm); none is learned.
+   choices were confirmed on 2026-12-28); none is learned.
 7. **Limits:** a day at most ten years back and one ahead (a mistyped
    year within that still adds its empty months to the budget); a likely
    duplicate (same account, day, amount and payee) refused until the

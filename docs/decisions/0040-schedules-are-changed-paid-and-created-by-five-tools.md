@@ -4,8 +4,8 @@ Date: 2026-12-28
 Status: accepted; linking an existing transaction, changing a schedule's
 amount or dates, creating one, skipping a day, recording a payment, and
 leaving out deleting one were decided by the user on 2026-12-28; the choices
-under "To confirm" were taken in the design and while building, and wait for
-the user. Extends
+under "To confirm", taken in the design and while building, were confirmed by
+the user on the same day. Extends
 [0004](0004-opening-a-budget-never-writes.md) and
 [0019](0019-writes-are-off-and-one-at-a-time.md)
 

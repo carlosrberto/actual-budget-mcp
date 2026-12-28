@@ -3,8 +3,8 @@
 Date: 2026-12-28
 Status: accepted; setting one or several amounts, moving one, allowing more
 than a category has left, and the line in the month's notes were decided by
-the user on 2026-12-28; the choices under "To confirm" were taken while
-building, and wait for the user. Adds a verb to
+the user on 2026-12-28; the choices under "To confirm", taken while
+building, were confirmed by the user on the same day. Adds a verb to
 [0018](0018-a-tool-is-named-verb-first.md), and two tools to
 [0019](0019-writes-are-off-and-one-at-a-time.md)
 
