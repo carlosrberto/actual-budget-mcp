@@ -55,8 +55,8 @@ export interface ToolHints {
  *   adds with it. A repeat finds what the first added. In another budget
  *   nothing could tell, so the key is refused there (used-keys.ts).
  * - `expected-state`: the call says what it expects to find, in these
- *   required arguments, and is refused if it isn't so. That holds in any
- *   budget, as another one doesn't have it.
+ *   required arguments, and is refused if it isn't so. In another budget
+ *   it is refused too, unless that one happens to have all of it (0038).
  */
 export type SafeRepeat<Input> =
   | { readonly by: "request-key"; readonly key: (input: Input) => string }
@@ -105,10 +105,10 @@ export interface Tool {
 
 /**
  * A tool's refusal or failure, as the client may see it: a short code
- * and a fixed message, never text from Actual, from the input or from the
- * budget: a model would take it for the server's own words. It may have the
- * budget's numbers, where the person must see them. Someone with several
- * budgets is told, in it, the names of their own.
+ * and a fixed message, never text from Actual, from the input or from
+ * inside a budget: a model would take it for the server's own words. It may
+ * have the budget's numbers, where the person must see them, and someone
+ * with several budgets is told what their own are called.
  */
 export class ToolFailure extends Error {
   override readonly name = "ToolFailure";

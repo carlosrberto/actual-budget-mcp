@@ -4,6 +4,12 @@ End-to-end tests against a real Actual server, run by `pnpm test` with
 the unit tests (Vitest project `e2e`; Docker needed). `pnpm test:unit`
 runs the unit tests only, without Docker.
 
+Vitest runs a file per core, and each starts workers and some a container.
+On a machine short of memory that is too much: tests that have nothing
+wrong fail with `network-failure`, `write-unconfirmed` or a timeout. Run
+fewer at once, `pnpm exec vitest run --project e2e --maxWorkers=5`, before
+looking further.
+
 - `global-setup.ts` compiles the server into a directory of the
   run's own, `.e2e-dist-<pid>/` (as `pnpm build` does; gitignored, and
   removed at the end), so two runs don't disturb each other, then starts
