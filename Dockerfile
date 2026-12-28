@@ -43,7 +43,7 @@ FROM scratch
 COPY --from=system /system/ /
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LABEL org.opencontainers.image.title="actual-budget-mcp" \
-      org.opencontainers.image.description="MCP server for Actual Budget: ask your AI client about your money, and have it make changes once you turn them on. For one person or several" \
+      org.opencontainers.image.description="MCP server for Actual Budget: ask about your money, record payments and plan your month from Claude, ChatGPT and other AI apps." \
       org.opencontainers.image.source="https://github.com/carlosrberto/actual-budget-mcp" \
       org.opencontainers.image.licenses="MIT"
 ENV NODE_ENV=production \
