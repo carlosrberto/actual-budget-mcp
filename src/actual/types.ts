@@ -343,6 +343,8 @@ export interface NewTransaction {
   readonly cleared: boolean;
   /** Makes it a split, divided in these; they add up to `amount`. */
   readonly parts?: readonly NewPart[];
+  /** The person's rules fill in its category and notes, if null here (decision 0037). */
+  readonly fillFromRules?: true;
 }
 
 /** A part of a split to add; its account, day and payee are the whole's. */
@@ -465,6 +467,15 @@ export interface ScheduleRef {
  */
 export type ScheduleNotChecked = "may-make-payee" | "split" | "failed";
 
+/**
+ * The schedule found, if any, or why it couldn't be looked for: null when
+ * it was, or when no rule names one.
+ */
+export interface FoundSchedule {
+  readonly scheduleId: string | null;
+  readonly notChecked: ScheduleNotChecked | null;
+}
+
 /** The schedule something added pays, by the person's rules (decision 0030). */
 export interface Linked {
   readonly schedule: ScheduleRef | null;
@@ -472,9 +483,34 @@ export interface Linked {
   readonly scheduleNotChecked: ScheduleNotChecked | null;
 }
 
+/** What a rule can change of a transaction, by Actual's names. */
+export type RuledField =
+  "account" | "date" | "amount" | "payee" | "category" | "notes" | "cleared";
+
+/** What the rules may fill in, when it was left empty. */
+export type FilledField = Extract<RuledField, "category" | "notes">;
+
+/**
+ * Why nothing was taken from the rules: one may make a payee, so none was
+ * run; they failed; or they split the transaction, delete it or make it a
+ * transfer.
+ */
+export type RulesNotUsed =
+  "may-make-payee" | "failed" | "split" | "delete" | "transfer";
+
+/** What the person's rules did for a new transaction, never what they say. */
+export interface RulesReport {
+  readonly filled: readonly FilledField[];
+  /** What they would have changed too, and wasn't. */
+  readonly leftOut: readonly RuledField[];
+  readonly notUsed: RulesNotUsed | null;
+}
+
 /** What adding a transaction left: a split's parts too, in their order. */
 export interface Created extends Written, Linked {
   readonly parts: readonly Transaction[];
+  /** Only when the rules were to fill it in. */
+  readonly rules?: RulesReport;
 }
 
 /** What adding a transfer left: its two sides. */

@@ -6,7 +6,7 @@
 import type * as api from "@actual-app/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewRow } from "./new-rows.js";
-import { findSchedule, mayMakePayee, whyNotChecked } from "./schedule-link.js";
+import { findSchedule, whyNotChecked } from "./schedule-link.js";
 import type { Payee } from "./types.js";
 
 const { rules } = vi.hoisted(() => ({
@@ -159,33 +159,5 @@ describe("whyNotChecked", () => {
     const reads = [PAYEES, [...PAYEES, ...PAYEES]];
     const why = await setup({}).why([ROW], async () => reads.shift() ?? []);
     expect(why).toBe("may-make-payee");
-  });
-});
-
-describe("mayMakePayee", () => {
-  const set = (value: unknown, options?: object) => [
-    { op: "set", field: "payee_name", value, ...(options && { options }) },
-  ];
-
-  it("takes a name a payee has, in any case, and every other action", () => {
-    expect(mayMakePayee(set("corner MARKET"), PAYEES)).toBe(false);
-    const others = [
-      { op: "set", field: "payee", value: "p1" },
-      { op: "set", field: "notes", value: "x", options: { template: "x" } },
-      { op: "link-schedule", field: null, value: "s1" },
-      { op: "delete-transaction", field: null, value: null },
-    ];
-    expect(mayMakePayee(others, PAYEES)).toBe(false);
-  });
-
-  it.each([
-    ["nobody has", set("Nobody")],
-    ["with a space too many", set("Corner Market ")],
-    ["of an account, whose payee is stored without one", set("Savings")],
-    ["that is empty", set(null)],
-    ["from a template", set("Corner Market", { template: "{{notes}}" })],
-    ["from a formula", set("Corner Market", { formula: "=notes" })],
-  ])("finds a name %s", (_, actions) => {
-    expect(mayMakePayee(actions, PAYEES)).toBe(true);
   });
 });

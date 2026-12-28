@@ -42,9 +42,9 @@ const ALLOWED: Readonly<
     calls: [],
     messages: ["account-update", "payee-create", "transactions-batch-update"],
   },
-  // Runs the rules over a row to be added, to find its schedule: a change
-  // may come of it, so changes.ts alone uses it.
-  "schedule-link.ts": { calls: ["getRules"], messages: ["rules-run"] },
+  // Runs the rules over a row to be added: a change may come of it, so only
+  // what makes one uses it.
+  "rules-run.ts": { calls: ["getRules"], messages: ["rules-run"] },
   "deliver-change.ts": { calls: ["sync"], messages: ["subscribe-set-token"] },
 };
 
@@ -156,14 +156,22 @@ it("has no kind of change call the library itself", () => {
   }
 });
 
-it("has the rules run by changes.ts alone", () => {
+it("has the rules run for a change alone", () => {
   const run = 'await lib.send("rules-run", { transaction });';
-  expect(leftOver("schedule-link.ts", run)).toEqual([]);
+  expect(leftOver("rules-run.ts", run)).toEqual([]);
   expect(leftOver("transactions.ts", run)).toEqual([run]);
-  const using = modules.filter(({ source }) =>
-    /from "[./]+\/schedule-link\.js"/.test(source),
-  );
-  expect(using.map(({ name }) => name)).toEqual(["changes.ts"]);
+  // As a value: a type runs nothing.
+  const using = (name: string) =>
+    modules
+      .filter(({ source }) =>
+        new RegExp(`^import (?!type)[^;]*from "[./]+/${name}\\.js"`, "m").test(
+          source,
+        ),
+      )
+      .map((module) => module.name)
+      .sort();
+  expect(using("rules-run")).toEqual(["changes.ts", "schedule-link.ts"]);
+  expect(using("schedule-link")).toEqual(["changes.ts"]);
 });
 
 it("has the changes made and sent by local.ts alone, for openToEdit", () => {

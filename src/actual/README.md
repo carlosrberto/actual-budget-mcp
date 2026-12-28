@@ -75,14 +75,16 @@ A change is made in three steps, the first plain functions over plain data:
   a new one becomes.
 - **Its kind makes it** (a module in `change-kinds/`), over the
   `ChangeCopy` that `changes.ts` gives it: reading the copy, writing one
-  change in it, and reading it back. For a new transaction,
-  `schedule-link.ts` finds the schedule it pays.
+  change in it, and reading it back. For a new transaction, `rules-run.ts`
+  runs the person's rules over it, saving nothing; `schedule-link.ts` takes
+  the schedule it pays from what they say, and `rule-fill.ts`, plain code, an
+  empty category or notes, and what to report.
 - **`deliver-change.ts` sends it,** and resolves only once Actual's server
   has it.
 
 `library-calls.test.ts` keeps the library's calls that write to `changes.ts`
-and `deliver-change.ts`, and running the rules to `schedule-link.ts`, for
-`changes.ts` alone.
+and `deliver-change.ts`, and running the rules to `rules-run.ts`, for
+`changes.ts` and `schedule-link.ts` alone.
 
 ### Adding a change
 

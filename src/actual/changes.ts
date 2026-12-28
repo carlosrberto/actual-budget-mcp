@@ -10,7 +10,8 @@
 //   as given: `added` with the id they bring, `updated` with the given
 //   fields alone. Unlike `api.addTransactions`, it runs none of the
 //   person's rules, which could change the category or the amount asked
-//   for; the schedule they name is found apart (schedule-link.ts).
+//   for; what is taken from them is found apart (rules-run.ts,
+//   schedule-link.ts, rule-fill.ts).
 //   `learnCategories` left out, it learns no rule either; with
 //   `runTransfers: false` it touches no other row. `deleted` marks the
 //   row, and the parts of a split.
@@ -47,15 +48,22 @@ import {
   changeKind,
   changesThrough,
 } from "./change-kinds/index.js";
-import type { ChangeCopy, ChangeWriter } from "./change-kinds/kind.js";
+import type {
+  ChangeCopy,
+  ChangeWriter,
+  RulesSay,
+} from "./change-kinds/kind.js";
 import { ActualError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
 import { linkedTo, payingRows } from "./new-rows.js";
 import { read, readPrefs, rowsData } from "./query.js";
 import { readAccountRows, readSplitParts } from "./reconciliation.js";
+import type { RuleOutcome } from "./rule-fill.js";
+import { openRules, type PersonRules } from "./rules-run.js";
 import {
   findSchedule,
   readScheduleOf,
+  scheduleFrom,
   whyNotChecked,
 } from "./schedule-link.js";
 import { readParts, readTransaction } from "./transactions.js";
@@ -96,15 +104,28 @@ async function wasDeleted(id: string): Promise<boolean> {
   return rows.some((row) => row.tombstone === true);
 }
 
+function saidOf(rules: PersonRules, outcome: RuleOutcome): RulesSay {
+  return {
+    outcome,
+    // With no rule that links one there is nothing to find, nor to warn of.
+    found: rules.linkSchedules
+      ? scheduleFrom(outcome)
+      : { scheduleId: null, notChecked: null },
+  };
+}
+
 /** What a change may write, and the only messages that do. */
 function writerOf(library: Library, now: () => number): ChangeWriter {
   return {
-    async add(rows) {
-      const { scheduleId, notChecked } = await findSchedule(
-        library,
-        payingRows(rows),
-        readPayees,
-      );
+    async askRules(row) {
+      const rules = await openRules(library, readPayees);
+      const outcome = await rules.run(row);
+      await rules.checkMadeNoPayee();
+      return saidOf(rules, outcome);
+    },
+    async add(rows, found) {
+      const { scheduleId, notChecked } =
+        found ?? (await findSchedule(library, payingRows(rows), readPayees));
       await library.send("transactions-batch-update", {
         added: linkedTo(scheduleId, rows),
         runTransfers: false,
@@ -192,6 +213,16 @@ export function createChanges(
       const rows = payingRows(await rowsOf());
       const scheduleNotChecked = await whyNotChecked(library, rows, readPayees);
       return { schedule, scheduleNotChecked };
+    },
+    async askRulesAgain(row) {
+      // As above: a payee they made stays in this copy.
+      used = true;
+      const rules = await openRules(library, readPayees);
+      const outcome = await rules.run(row);
+      return saidOf(
+        rules,
+        (await rules.madePayee()) ? { notRun: "may-make-payee" } : outcome,
+      );
     },
     commit,
     async change(id, make) {

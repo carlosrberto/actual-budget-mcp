@@ -4,7 +4,9 @@ Date: 2026-12-22
 Status: accepted; the choices under "To confirm" were confirmed by the
 user on 2026-12-22. Changes one thing in
 [0019](0019-writes-are-off-and-one-at-a-time.md), row 6: rules are run,
-for the schedule alone
+for the schedule alone. Superseded in part by
+[0037](0037-rules-fill-in-what-is-left-empty.md): they also fill in an
+empty category or notes of `create_transaction`
 
 ## Context
 

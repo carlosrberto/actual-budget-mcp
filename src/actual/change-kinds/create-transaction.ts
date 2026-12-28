@@ -1,20 +1,24 @@
-// Adds a transaction, or a split with its parts.
+// Adds a transaction, or a split with its parts, filled in by the person's
+// rules if asked (rule-fill.ts).
 
 import { ActualError } from "../errors.js";
-import { rowsOfTransaction } from "../new-rows.js";
+import { type NewRow, payingRows, rowsOfTransaction } from "../new-rows.js";
 import { isRecord, isTextOrNull, MALFORMED } from "../plain-data.js";
+import { fillFromRules, reportOfRepeat } from "../rule-fill.js";
 import type {
   Created,
   NewPart,
   NewTransaction,
+  RulesReport,
   ScheduleNotChecked,
 } from "../types.js";
 import {
   checkNewTransaction,
   checkRepeat,
   deletedKey,
+  type StoredRow,
 } from "../write-rules.js";
-import type { ChangeKind } from "./kind.js";
+import type { ChangeCopy, ChangeKind } from "./kind.js";
 import { payeeOf } from "./stored.js";
 import { idsOf, makesPayee } from "./touched.js";
 
@@ -36,11 +40,43 @@ function partsOf(value: unknown): readonly NewPart[] | typeof MALFORMED {
   return parts.length === value.length ? parts : MALFORMED;
 }
 
+/** The row the rules are run over: of a split, the whole as a plain one. */
+function ruledRow(asked: NewTransaction, payeeId: string | null): NewRow {
+  const [row] = payingRows(rowsOfTransaction(asked, payeeId));
+  if (row === undefined) throw new ActualError("actual-error");
+  return row;
+}
+
+/**
+ * What a repeat says of the schedule and the rules: as the first answer did,
+ * which may have been lost, unless anything changed since.
+ */
+async function repeated(
+  asked: NewTransaction,
+  { transaction }: StoredRow,
+  copy: ChangeCopy,
+): Promise<Pick<Created, "schedule" | "scheduleNotChecked" | "rules">> {
+  const { payeeId } = transaction;
+  if (asked.fillFromRules === undefined) {
+    return copy.linkOf(asked.id, async () => rowsOfTransaction(asked, payeeId));
+  }
+  const schedule = await copy.scheduleOf(asked.id);
+  const row = ruledRow(asked, payeeId);
+  const { outcome, found } = await copy.askRulesAgain(row);
+  const filling = fillFromRules(asked, row, outcome, await copy.budget());
+  return {
+    schedule,
+    scheduleNotChecked: schedule === null ? found.notChecked : null,
+    rules: reportOfRepeat(filling, transaction),
+  };
+}
+
 export const createTransaction: ChangeKind<NewTransaction, Created> = {
   parse(value) {
     if (!isRecord(value)) return MALFORMED;
     const { id, accountId, date, amount, categoryId, notes, cleared } = value;
     const payee = payeeOf(value.payee);
+    const { fillFromRules: fill } = value;
     const parts = value.parts === undefined ? undefined : partsOf(value.parts);
     if (
       typeof id !== "string" ||
@@ -51,7 +87,8 @@ export const createTransaction: ChangeKind<NewTransaction, Created> = {
       !isTextOrNull(categoryId) ||
       !isTextOrNull(notes) ||
       payee === MALFORMED ||
-      parts === MALFORMED
+      parts === MALFORMED ||
+      (fill !== undefined && fill !== true)
     ) {
       return MALFORMED;
     }
@@ -65,6 +102,7 @@ export const createTransaction: ChangeKind<NewTransaction, Created> = {
       notes,
       cleared,
       ...(parts === undefined ? {} : { parts }),
+      ...(fill === undefined ? {} : { fillFromRules: fill }),
     };
   },
 
@@ -87,17 +125,28 @@ export const createTransaction: ChangeKind<NewTransaction, Created> = {
         transaction: stored.transaction,
         parts,
         changed: false,
-        ...(await copy.linkOf(asked.id, async () =>
-          rowsOfTransaction(asked, stored.transaction.payeeId),
-        )),
+        ...(await repeated(asked, stored, copy)),
       };
     }
     if (await copy.wasDeleted(asked.id)) throw deletedKey();
-    checkNewTransaction(asked, await copy.budget());
+    const budget = await copy.budget();
+    checkNewTransaction(asked, budget);
+    let rules: RulesReport | undefined;
     let scheduleNotChecked: ScheduleNotChecked | null = null;
     const written = await copy.change(asked.id, async (write) => {
       const payeeId = await write.payeeIdOf(asked.payee);
-      scheduleNotChecked = await write.add(rowsOfTransaction(asked, payeeId));
+      if (asked.fillFromRules === undefined) {
+        scheduleNotChecked = await write.add(rowsOfTransaction(asked, payeeId));
+        return;
+      }
+      const row = ruledRow(asked, payeeId);
+      const { outcome, found } = await write.askRules(row);
+      const filling = fillFromRules(asked, row, outcome, budget);
+      rules = filling.report;
+      scheduleNotChecked = await write.add(
+        rowsOfTransaction(filling.transaction, payeeId),
+        found,
+      );
     });
     const schedule = await copy.readBack(() => copy.scheduleOf(asked.id));
     const parts =
@@ -107,6 +156,12 @@ export const createTransaction: ChangeKind<NewTransaction, Created> = {
     if (parts.length !== (asked.parts?.length ?? 0)) {
       throw new ActualError("write-unconfirmed");
     }
-    return { ...written, parts, schedule, scheduleNotChecked };
+    return {
+      ...written,
+      parts,
+      schedule,
+      scheduleNotChecked,
+      ...(rules === undefined ? {} : { rules }),
+    };
   },
 };

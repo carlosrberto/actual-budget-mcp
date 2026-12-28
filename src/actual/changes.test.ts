@@ -39,7 +39,11 @@ const { findSchedule, readScheduleOf, whyNotChecked } = vi.hoisted(() => ({
   whyNotChecked: vi.fn(),
   readScheduleOf: vi.fn(),
 }));
-vi.mock("./schedule-link.js", () => ({
+const { openRules } = vi.hoisted(() => ({ openRules: vi.fn() }));
+vi.mock("./rules-run.js", () => ({ openRules }));
+vi.mock("./schedule-link.js", async (original) => ({
+  scheduleFrom: (await original<typeof import("./schedule-link.js")>())
+    .scheduleFrom,
   findSchedule,
   readScheduleOf,
   whyNotChecked,
@@ -445,6 +449,93 @@ describe("the schedule it pays", () => {
       expect(sent).toEqual([]);
     },
   );
+});
+
+describe("what the rules fill in", () => {
+  const ASKED = { ...NEW, categoryId: null, fillFromRules: true } as const;
+  const rules = (change = {}) => ({
+    linkSchedules: true,
+    run: vi.fn(async (asked: object) => ({
+      ruled: { ...asked, category: "food", schedule: "s1" },
+    })),
+    madePayee: async () => false,
+    checkMadeNoPayee: async () => undefined,
+    ...change,
+  });
+
+  it("is sent with the row, and its schedule, from one run of them", async () => {
+    finding(null, stored());
+    const opened = rules();
+    openRules.mockResolvedValue(opened);
+    const { changes, sent } = setup();
+    expect(await changes.createTransaction(ASKED)).toMatchObject({
+      rules: { filled: ["category"], leftOut: [], notUsed: null },
+    });
+    expect(sent).toEqual([
+      [
+        "transactions-batch-update",
+        {
+          added: [
+            expect.objectContaining({
+              category: "food",
+              notes: "bread",
+              schedule: "s1",
+            }),
+          ],
+          runTransfers: false,
+        },
+      ],
+    ]);
+    expect(opened.run).toHaveBeenCalledTimes(1);
+    expect(findSchedule).not.toHaveBeenCalled();
+  });
+
+  it("doesn't warn of a schedule when no rule links one", async () => {
+    finding(null, stored());
+    const run = async () => ({ notRun: "failed" });
+    openRules.mockResolvedValue(rules({ run, linkSchedules: false }));
+    expect(await setup().changes.createTransaction(ASKED)).toMatchObject({
+      scheduleNotChecked: null,
+      rules: { notUsed: "failed" },
+    });
+  });
+
+  it("sends nothing when they made a payee", async () => {
+    finding(null);
+    const checkMadeNoPayee = () =>
+      Promise.reject(new ActualError("actual-error"));
+    openRules.mockResolvedValue(rules({ checkMadeNoPayee }));
+    const deliver = vi.fn(async () => undefined);
+    const { changes, sent } = setup(deliver);
+    await expect(changes.createTransaction(ASKED)).rejects.toMatchObject({
+      code: "actual-error",
+    });
+    expect(sent).toEqual([]);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("is said again to a repeat, after which the copy takes no change", async () => {
+    const there = stored({ ...NEW, payeeId: "p1" });
+    finding(there, there, null);
+    openRules.mockResolvedValueOnce(rules());
+    const { changes, sent } = setup();
+    expect(await changes.createTransaction(ASKED)).toMatchObject({
+      changed: false,
+      schedule: null,
+      scheduleNotChecked: null,
+      rules: { filled: ["category"] },
+    });
+    // A payee they made can't be sent: it is only said.
+    openRules.mockResolvedValue(rules({ madePayee: async () => true }));
+    expect(await changes.createTransaction(ASKED)).toMatchObject({
+      scheduleNotChecked: "may-make-payee",
+      rules: { filled: [], notUsed: "may-make-payee" },
+    });
+    await expect(
+      changes.createTransaction({ ...ASKED, id: ID.replace("7c", "8c") }),
+    ).rejects.toMatchObject({ code: "invalid-request" });
+    expect(sent).toEqual([]);
+  });
 });
 
 /** A stored row, and a call that says exactly what it is. */

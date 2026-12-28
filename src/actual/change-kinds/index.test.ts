@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { row } from "../../testing/rows.js";
+import { MALFORMED } from "../plain-data.js";
 import { changeKind, changesThrough, isChangeMethod } from "./index.js";
 
 describe("the list of changes", () => {
@@ -21,6 +22,29 @@ describe("the list of changes", () => {
       expect(isChangeMethod(name)).toBe(false);
     },
   );
+});
+
+describe("a new transaction from another process", () => {
+  const { parse } = changeKind("createTransaction");
+  const asked = {
+    id: "t",
+    accountId: "a",
+    date: "2026-12-01",
+    amount: -5,
+    payee: null,
+    categoryId: null,
+    notes: null,
+    cleared: false,
+  };
+
+  it("is filled in by the rules only when it says so", () => {
+    expect(parse(asked)).toEqual(asked);
+    const filled = { ...asked, fillFromRules: true };
+    expect(parse(filled)).toEqual(filled);
+    for (const fillFromRules of [false, "yes", null, 1]) {
+      expect(parse({ ...asked, fillFromRules })).toBe(MALFORMED);
+    }
+  });
 });
 
 describe("what a change touched", () => {

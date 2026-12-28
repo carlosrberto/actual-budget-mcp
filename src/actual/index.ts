@@ -51,6 +51,7 @@ export type {
   Reconciled,
   Recurrence,
   Removed,
+  RulesReport,
   Schedule,
   ScheduleAmount,
   ScheduleNotChecked,

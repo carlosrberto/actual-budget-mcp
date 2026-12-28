@@ -6,8 +6,10 @@
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
 import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
+import type { RuleOutcome } from "../rule-fill.js";
 import type {
   BudgetFormat,
+  FoundSchedule,
   Linked,
   NewTransaction,
   Payee,
@@ -58,13 +60,27 @@ export interface RowChange {
   readonly cleared?: boolean;
 }
 
+/** What the person's rules make of a row, and the schedule they name for it. */
+export interface RulesSay {
+  readonly outcome: RuleOutcome;
+  readonly found: FoundSchedule;
+}
+
 /** What can be written in the copy, only while a change is being made. */
 export interface ChangeWriter {
   /**
-   * Adds the rows, linked to the schedule they pay. Resolves to why it
-   * couldn't be looked for, if so.
+   * Runs the person's rules over a row to be added, and saves nothing. Throws
+   * if they made a payee: it would be sent with the row.
    */
-  add(rows: readonly NewRow[]): Promise<ScheduleNotChecked | null>;
+  askRules(row: NewRow): Promise<RulesSay>;
+  /**
+   * Adds the rows, linked to the schedule they pay: the one found already, if
+   * given. Resolves to why it couldn't be looked for, if so.
+   */
+  add(
+    rows: readonly NewRow[],
+    found?: FoundSchedule,
+  ): Promise<ScheduleNotChecked | null>;
   /** Changes the rows given, all in one message: all of them, or none. */
   update(...rows: readonly RowChange[]): Promise<void>;
   /**
@@ -99,6 +115,8 @@ export interface ChangeCopy {
    * one found only now isn't linked. `rowsOf` gives the rows as first added.
    */
   linkOf(id: string, rowsOf: () => Promise<readonly NewRow[]>): Promise<Linked>;
+  /** What the rules say by now of a row that is saved already. */
+  askRulesAgain(row: NewRow): Promise<RulesSay>;
   /** Makes the one change, sends it, and resolves once the server has it. */
   commit(make: (write: ChangeWriter) => Promise<unknown>): Promise<void>;
   /** `commit` for one transaction, read back. */

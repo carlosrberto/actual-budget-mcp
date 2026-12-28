@@ -141,9 +141,6 @@ function checkParts(asked: NewTransaction, parts: BudgetParts): void {
   if (asked.parts.length < 2) {
     throw invalid("A split has at least two parts.");
   }
-  if (asked.categoryId !== null) {
-    throw invalid("A split has no category of its own: its parts have theirs.");
-  }
   for (const part of asked.parts) {
     if (!isUuid(part.id)) throw invalid("A part's id must be a UUID.");
     checkAmount(part.amount);
@@ -158,6 +155,27 @@ function checkParts(asked: NewTransaction, parts: BudgetParts): void {
   }
 }
 
+/** Throws unless it can have the category it has, or its parts theirs. */
+export function checkCategory(
+  {
+    accountId,
+    categoryId,
+    parts: split,
+  }: Pick<NewTransaction, "accountId" | "categoryId" | "parts">,
+  parts: BudgetParts,
+): void {
+  if (categoryId !== null) checkCategoryExists(categoryId, parts);
+  if (
+    accountOf(accountId, parts).offBudget &&
+    (categoryId !== null || split !== undefined)
+  ) {
+    throw invalid(OFF_BUDGET);
+  }
+  if (split !== undefined && categoryId !== null) {
+    throw invalid("A split has no category of its own: its parts have theirs.");
+  }
+}
+
 /** Throws unless the transaction can be stored as it is asked. */
 export function checkNewTransaction(
   asked: NewTransaction,
@@ -168,13 +186,7 @@ export function checkNewTransaction(
   if (account.closed) throw invalid("That account is closed.");
   checkDate(asked.date);
   checkAmount(asked.amount);
-  if (asked.categoryId !== null) checkCategoryExists(asked.categoryId, parts);
-  if (
-    account.offBudget &&
-    (asked.categoryId !== null || asked.parts !== undefined)
-  ) {
-    throw invalid(OFF_BUDGET);
-  }
+  checkCategory(asked, parts);
   checkParts(asked, parts);
   checkPayee(asked.payee, parts);
   checkNotes(asked.notes);
@@ -183,7 +195,9 @@ export function checkNewTransaction(
 /**
  * Throws unless the transaction found under a request's id is the one
  * that request asks for, in every field it sets. Else a key used twice
- * would answer another transaction as if it were this one.
+ * would answer another transaction as if it were this one. A category or
+ * notes it leaves out may be anything: the person's rules may have filled
+ * them in (decision 0037), and be others by now.
  */
 export function checkRepeat(
   found: Transaction,
@@ -196,8 +210,8 @@ export function checkRepeat(
     found.date !== asked.date ||
     found.amount !== asked.amount ||
     !isPayee(found.payeeId, asked.payee, payees) ||
-    found.categoryId !== asked.categoryId ||
-    found.notes !== asked.notes ||
+    (asked.categoryId !== null && found.categoryId !== asked.categoryId) ||
+    (asked.notes !== null && found.notes !== asked.notes) ||
     found.cleared !== asked.cleared ||
     !sameParts(foundParts, asked.parts ?? [])
   ) {

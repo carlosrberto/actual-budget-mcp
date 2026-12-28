@@ -352,6 +352,14 @@ describe("checkRepeat", () => {
     ).not.toThrow();
   });
 
+  it("takes any category and notes where the request left them out", () => {
+    const left = { categoryId: null, notes: null };
+    expect(() => check(left)).not.toThrow();
+    // What it gave is still compared.
+    expect(() => check({ categoryId: null }, { notes: "x" })).toThrow();
+    expect(() => check({ notes: null }, { categoryId: "clubs" })).toThrow();
+  });
+
   // One field at a time: each comparison is needed.
   it.each<[string, Partial<NewTransaction>]>([
     ["another account", { accountId: "card" }],
@@ -366,9 +374,7 @@ describe("checkRepeat", () => {
     ],
     ["no payee", { payee: null }],
     ["another category", { categoryId: "clubs" }],
-    ["no category", { categoryId: null }],
     ["other notes", { notes: "for the month" }],
-    ["no notes", { notes: null }],
     ["another cleared state", { cleared: true }],
   ])("refuses the same key with %s", (_, asked) => {
     const refused = refusal(() => check(asked));
