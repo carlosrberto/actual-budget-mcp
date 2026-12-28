@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { silentLog } from "../log/index.js";
 import { toolsFor } from "./index.js";
+import { listBudgets } from "./list-budgets.js";
 import type { Tool, ToolHints } from "./types.js";
 
 type VerbHints = Pick<ToolHints, "readOnlyHint" | "destructiveHint">;
@@ -53,11 +54,14 @@ function problems({ name, hints }: Pick<Tool, "name" | "hints">): string[] {
   ];
 }
 
-/** Reads and changes alike. */
-const ALL = toolsFor({
-  budget: { edit: () => Promise.reject(new Error("not opened")) },
-  log: silentLog,
-});
+/** Reads and changes alike, and the one for several budgets. */
+const ALL = [
+  listBudgets([]),
+  ...toolsFor({
+    budget: { edit: () => Promise.reject(new Error("not opened")) },
+    log: silentLog,
+  }),
+];
 
 it.each(ALL.map((tool) => [tool.name, tool] as const))(
   "%s follows the rule",

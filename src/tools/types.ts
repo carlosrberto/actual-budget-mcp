@@ -68,13 +68,19 @@ export interface Tool {
   readonly input: z.ZodType;
   readonly output: z.ZodType;
   readonly hints: ToolHints;
+  /**
+   * Which budget a call is about, for the log: only the tools of someone
+   * with several say it (several-budgets.ts).
+   */
+  readonly budgetId?: (input: unknown) => string;
   /** Takes input already parsed by `input`; the transport parses it. */
   run(input: unknown, context: ToolContext): Promise<unknown>;
 }
 
 /**
  * A tool's refusal or failure, as the client may see it: a short code
- * and a fixed message, never text from Actual or from the input.
+ * and a fixed message, never text from Actual or from the input. Someone
+ * with several budgets is told, in it, the names of their own.
  */
 export class ToolFailure extends Error {
   override readonly name = "ToolFailure";

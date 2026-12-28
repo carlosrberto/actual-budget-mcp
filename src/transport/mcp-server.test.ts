@@ -113,6 +113,21 @@ describe("the instructions", () => {
   });
 });
 
+describe("the instructions as a whole", () => {
+  it("fit in what Claude Code reads, whatever the guide has", async () => {
+    const all: Tool[] = [
+      ...TOOLS,
+      {
+        ...fake("w", async () => ({ value: 0 })),
+        hints: { ...HINTS, readOnlyHint: false },
+      },
+    ];
+    const { client } = await connect(all);
+    // With the guide's own limit (guide.test.ts), under its 4,096.
+    expect(client.getInstructions()?.length).toBeLessThan(700);
+  });
+});
+
 describe("tools/list", () => {
   it("doesn't promise to announce changes: it never does", async () => {
     const { client } = await connect();
@@ -187,6 +202,25 @@ describe("tools/call", () => {
         outcome: "failed",
         code: "not-found",
       }),
+    ]);
+  });
+
+  it("logs which budget a call was about, when the tool says", async () => {
+    const about = (name: string, run: () => Promise<{ value: number }>) => ({
+      ...fake(name, run),
+      budgetId: () => "b-shop",
+    });
+    const { client, logged } = await connect([
+      about("works", async () => ({ value: 1 })),
+      about("fails", async () => {
+        throw new ToolFailure("not-found", "The budget has no such item.");
+      }),
+    ]);
+    await client.callTool({ name: "works", arguments: {} });
+    await client.callTool({ name: "fails", arguments: {} });
+    expect(logged).toEqual([
+      expect.objectContaining({ budget: "b-shop", outcome: "ok" }),
+      expect.objectContaining({ budget: "b-shop", outcome: "failed" }),
     ]);
   });
 

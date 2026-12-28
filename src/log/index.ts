@@ -41,6 +41,11 @@ export interface LogEntry {
   readonly event: LogEvent;
   /** The principal's id, from the principal map: a name, never a credential. */
   readonly principal?: string;
+  /**
+   * Which of the person's budgets: a short hash of its Sync ID
+   * (src/principals/budget-names.ts), never what the person calls it.
+   */
+  readonly budget?: string;
   /** The id of the admin who changed something for that person. */
   readonly by?: string;
   readonly tool?: string;
@@ -128,4 +133,9 @@ export const silentLog: Log = { write: () => undefined };
 /** A log whose every entry names `principal`. */
 export function withPrincipal(log: Log, principal: string): Log {
   return { write: (entry) => log.write({ ...entry, principal }) };
+}
+
+/** A log whose every entry is about one budget, by its id. */
+export function withBudget(log: Log, budget: string): Log {
+  return { write: (entry) => log.write({ ...entry, budget }) };
 }

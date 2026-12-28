@@ -4,12 +4,34 @@
 import { describe, expect, it } from "vitest";
 import { silentLog } from "../log/index.js";
 import { GUIDE, guideFor, toolsNamedIn } from "./guide.js";
-import { TOOLS, toolsFor } from "./index.js";
+import {
+  createUsedKeys,
+  TOOLS,
+  type Tool,
+  toolsFor,
+  toolsOfSeveral,
+} from "./index.js";
 
 const ALL = toolsFor({
   budget: { edit: () => Promise.reject(new Error("not opened")) },
   log: silentLog,
 });
+/** Someone with two budgets has these: every tool there is. */
+const severalWith = (tools: readonly Tool[]) =>
+  toolsOfSeveral(
+    ["Home", "Shop"].map((name) => ({
+      id: name,
+      name,
+      writes: tools === ALL,
+      tools,
+      context: {
+        budget: { read: () => Promise.reject(new Error("not opened")) },
+        today: () => "2026-12-28",
+      },
+    })),
+    createUsedKeys(),
+  );
+const SEVERAL = severalWith(ALL);
 const names = (tools: readonly { name: string }[]) =>
   tools.map(({ name }) => name).sort();
 const namedIn = (text: string) => [...new Set(toolsNamedIn(text))].sort();
@@ -19,6 +41,14 @@ describe("the guide", () => {
     expect(namedIn(guideFor(ALL))).toEqual(names(ALL));
   });
 
+  it("names every tool of someone with several budgets, and how to choose one", () => {
+    expect(namedIn(guideFor(SEVERAL))).toEqual(names(SEVERAL));
+    expect(guideFor(SEVERAL)).toMatch(/^The person has several budgets/);
+    expect(guideFor(ALL)).not.toContain("several budgets");
+    const reads = severalWith(TOOLS);
+    expect(namedIn(guideFor(reads))).toEqual(names(reads));
+  });
+
   it("names every tool of someone who only reads, and none that writes", () => {
     const guide = guideFor(TOOLS);
     expect(namedIn(guide)).toEqual(names(TOOLS));
@@ -26,7 +56,7 @@ describe("the guide", () => {
   });
 
   it("has every line for someone, so a stale name can't hide by dropping its line", () => {
-    for (const line of GUIDE) expect(guideFor(ALL)).toContain(line);
+    for (const line of GUIDE) expect(guideFor(SEVERAL)).toContain(line);
   });
 
   it("writes a tool's name only in backticks, where it is checked", () => {
@@ -41,8 +71,12 @@ describe("the guide", () => {
     expect(guideFor([])).toBe("");
   });
 
-  it("stays short: every client reads it on every connection", () => {
-    expect(guideFor(ALL).length).toBeLessThan(1500);
+  // Every client reads it on every connection. Claude Code cuts a server's
+  // instructions at 4,096 characters
+  // (https://code.claude.com/docs/en/mcp.md, read 2026-12-28), and what
+  // comes before the guide takes under 700 (mcp-server.test.ts).
+  it("stays short, for whoever has every tool", () => {
+    expect(guideFor(SEVERAL).length).toBeLessThan(2500);
   });
 });
 

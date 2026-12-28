@@ -11,6 +11,7 @@
 import type { Tool } from "./types.js";
 
 export const GUIDE: readonly string[] = [
+  "The person has several budgets: every tool but `list_budgets` takes one, by its name, as `budget`. If they didn't say which, ask, never guess; and don't add up amounts of two budgets unless they ask.",
   "What was spent in a period is `get_spending_summary`; don't add up `search_transactions`, which finds single ones.",
   "Categories over several months are `get_category_trend`; what is left to spend in a month, `get_budget_month`; months side by side, `list_budget_months`.",
   "Balances now are `list_accounts`; what the person has and owes over time, `get_net_worth`; what is due, `list_schedules`.",

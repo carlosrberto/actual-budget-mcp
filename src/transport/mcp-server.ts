@@ -1,7 +1,8 @@
 // Builds the MCP server from the tool registry. Knows MCP, nothing
 // about people or Actual: it registers each tool with its schemas and
 // hints, runs it, and turns its answer or its ToolFailure into an MCP
-// tool result. It logs each call's tool, outcome and duration, never
+// tool result. It logs each call's tool, outcome and duration, and which
+// budget's id when the person has several, never
 // its arguments or its answer.
 //
 // Read in @modelcontextprotocol/server 2.6.0 (dist/mcp-*.mjs,
@@ -25,7 +26,7 @@
 //   text); a tool's own limits keep it small.
 
 import { McpServer } from "@modelcontextprotocol/server";
-import type { Log } from "../log/index.js";
+import type { Log, LogEntry } from "../log/index.js";
 import {
   guideFor,
   type Tool,
@@ -85,12 +86,17 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
       async (input: unknown) => {
         const started = deps.clock();
         const durationMs = () => Math.round(deps.clock() - started);
+        let about: Pick<LogEntry, "budget"> = {};
         try {
+          if (tool.budgetId !== undefined) {
+            about = { budget: tool.budgetId(input) };
+          }
           const answer = await tool.run(input, deps.context);
           log.write({
             level: "info",
             event: "tool",
             tool: tool.name,
+            ...about,
             outcome: "ok",
             durationMs: durationMs(),
           });
@@ -110,6 +116,7 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
             level: "warn",
             event: "tool",
             tool: tool.name,
+            ...about,
             outcome: "failed",
             code: failure.code,
             durationMs: durationMs(),

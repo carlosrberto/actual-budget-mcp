@@ -50,8 +50,9 @@ export const CHANGE_TOOLS: readonly ChangeTool[] = [
 ];
 
 /**
- * One person's tools. `changes` is what the tools that change the budget
- * need, null when this person's writes are off: then there are none.
+ * One budget's tools. `changes` is what the tools that change the budget
+ * need, null when its writes are off: then there are none. Someone with
+ * several budgets has these for each, as one list (several-budgets.ts).
  */
 export function toolsFor(changes: ChangeDeps | null): readonly Tool[] {
   if (changes === null) return TOOLS;
@@ -60,6 +61,7 @@ export function toolsFor(changes: ChangeDeps | null): readonly Tool[] {
 
 export { budgetAccess, editAccess } from "./budget-access.js";
 export { guideFor } from "./guide.js";
+export { type BudgetTools, toolsOfSeveral } from "./several-budgets.js";
 export type {
   BudgetAccess,
   BudgetView,
@@ -68,3 +70,4 @@ export type {
   ToolHints,
 } from "./types.js";
 export { ToolFailure } from "./types.js";
+export { createUsedKeys, type UsedKeys } from "./used-keys.js";
