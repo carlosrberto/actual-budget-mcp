@@ -79,15 +79,25 @@ export const accountsOf = async (client: Client) =>
     await client.callTool({ name: "list_accounts", arguments: {} }),
   );
 
-/** Whether an answer has a person's accounts, and none of the others'. */
-export const isOnlyOf = (
+/**
+ * What an answer of `list_accounts` is: a person's accounts and none of the
+ * others', or, for a test that fails, what it was instead. A refusal's text
+ * is this server's own, and has no secret.
+ */
+export const whoseAccounts = (
   answer: string,
   person: SeededPerson,
   ...others: readonly SeededPerson[]
-) => {
+): string => {
+  const { isError, content } = JSON.parse(answer) as {
+    isError?: boolean;
+    content?: { text?: string }[];
+  };
+  if (isError === true) return `refused: ${content?.[0]?.text}`;
   const has = ({ accountIds }: SeededPerson) =>
     Object.values(accountIds).some((id) => answer.includes(id));
-  return has(person) && !others.some(has);
+  if (others.some(has)) return "another person's";
+  return has(person) ? "theirs" : "nobody's";
 };
 
 export function itEnrollsPeople(
@@ -167,7 +177,9 @@ export function itEnrollsPeople(
       expect(a.page.html).toContain("You are connected");
       expect(a.page.html).toContain(running().publicUrl);
       clientA = await connect("user-a");
-      expect(isOnlyOf(await accountsOf(clientA), userA, userB)).toBe(true);
+      expect(whoseAccounts(await accountsOf(clientA), userA, userB)).toBe(
+        "theirs",
+      );
     });
 
     it("user B's encrypted budget needs its password, the right one", async () => {
@@ -187,8 +199,12 @@ export function itEnrollsPeople(
       expect(rows()).toHaveLength(1);
       expect(await pick(userB.encryptionPassword ?? "")).toBe(200);
       clientB = await connect("user-b");
-      expect(isOnlyOf(await accountsOf(clientB), userB, userA)).toBe(true);
-      expect(isOnlyOf(await accountsOf(clientA), userA, userB)).toBe(true);
+      expect(whoseAccounts(await accountsOf(clientB), userB, userA)).toBe(
+        "theirs",
+      );
+      expect(whoseAccounts(await accountsOf(clientA), userA, userB)).toBe(
+        "theirs",
+      );
     });
 
     it("a request with one check failing changes nothing", async () => {
@@ -286,8 +302,8 @@ export function itEnrollsPeople(
       expect(admin.page.html).toContain("already connected");
       expect(admin.page.html).not.toContain("api_key");
       const client = await connect("admin-d");
-      expect(isOnlyOf(await accountsOf(client), userD, userA, userB)).toBe(
-        true,
+      expect(whoseAccounts(await accountsOf(client), userD, userA, userB)).toBe(
+        "theirs",
       );
       const { issuer, claim } = rows()[0] ?? { issuer: "?", claim: "?" };
       const who = { issuer, claim, identity: idOf("admin-d") };
@@ -300,11 +316,15 @@ export function itEnrollsPeople(
         }),
       );
       await expect(accountsOf(client)).rejects.toThrow();
-      expect(isOnlyOf(await accountsOf(clientB), userB, userA)).toBe(true);
+      expect(whoseAccounts(await accountsOf(clientB), userB, userA)).toBe(
+        "theirs",
+      );
       await admin.open(pageUrl);
       expect(admin.page.html).toContain("You have access twice");
       await admin.submit({}, "/remove");
-      expect(isOnlyOf(await accountsOf(client), userD, userA)).toBe(true);
+      expect(whoseAccounts(await accountsOf(client), userD, userA)).toBe(
+        "theirs",
+      );
     });
 
     it("a budget's name, and a person's, are shown as text", async () => {
@@ -341,19 +361,23 @@ export function itEnrollsPeople(
       await enroll(a, userD.apiKey, userD);
       expect(await tools()).not.toContain("create_transaction");
       // The client that was connected already, at its next request.
-      expect(isOnlyOf(await accountsOf(clientA), userD, userA, userB)).toBe(
-        true,
-      );
+      expect(
+        whoseAccounts(await accountsOf(clientA), userD, userA, userB),
+      ).toBe("theirs");
     });
 
     it("someone who removes their key is refused at the next request", async () => {
       await a.submit({}, "/remove");
       expect(a.page.html).toContain("You aren't connected yet");
       await expect(accountsOf(clientA)).rejects.toThrow();
-      expect(isOnlyOf(await accountsOf(clientB), userB, userA)).toBe(true);
+      expect(whoseAccounts(await accountsOf(clientB), userB, userA)).toBe(
+        "theirs",
+      );
       // And may come back.
       await enroll(a, userA.apiKey, userA);
-      expect(isOnlyOf(await accountsOf(clientA), userA, userD)).toBe(true);
+      expect(whoseAccounts(await accountsOf(clientA), userA, userD)).toBe(
+        "theirs",
+      );
     });
 
     it("every answer has the page's headers", () => {

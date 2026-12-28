@@ -84,7 +84,16 @@ export async function startHoldProxy(
         answer.pipe(outgoing);
       },
     );
-    upstream.on("error", () => outgoing.destroy());
+    upstream.on("error", (error: NodeJS.ErrnoException) => {
+      // To whoever asked, this is a server that can't be reached: said here,
+      // so that a test that fails with `network-failure` has its cause.
+      if (!outgoing.destroyed) {
+        process.stderr.write(
+          `hold proxy: ${error.code} from ${incoming.method} ${incoming.url?.split("?")[0]}, on ${upstream.reusedSocket ? "a kept" : "a new"} connection\n`,
+        );
+      }
+      outgoing.destroy();
+    });
     incoming.pipe(upstream);
   };
 

@@ -10,7 +10,7 @@ import type { Browser } from "./browser.js";
 import { context, heldDuring } from "./helpers.js";
 import { leakedSecrets, logLines } from "./mcp.js";
 import { type PageServer, signedIn } from "./page.js";
-import { accountsOf, clientOf, enroll, isOnlyOf } from "./page-enroll.js";
+import { accountsOf, clientOf, enroll, whoseAccounts } from "./page-enroll.js";
 
 export function itAdministers(running: () => PageServer): void {
   describe("an admin", () => {
@@ -63,7 +63,9 @@ export function itAdministers(running: () => PageServer): void {
       a = await enter("user-a");
       expect(a.page.html).toContain("stopped your access");
       await act("enable");
-      expect(isOnlyOf(await accountsOf(client), userA, userB)).toBe(true);
+      expect(whoseAccounts(await accountsOf(client), userA, userB)).toBe(
+        "theirs",
+      );
     });
 
     it("allows changes, and stops someone in the middle of one", async () => {
@@ -101,7 +103,9 @@ export function itAdministers(running: () => PageServer): void {
       await isRefused();
       a = await enter("user-a");
       await enroll(a, userA.apiKey, userA);
-      expect(isOnlyOf(await accountsOf(client), userA, userB)).toBe(true);
+      expect(whoseAccounts(await accountsOf(client), userA, userB)).toBe(
+        "theirs",
+      );
     });
 
     it("leaves a log line for each, with both ids and no secret", () => {

@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { Authentication, RequestHeaders } from "./auth/types.js";
 import { createAccess } from "./http-access.js";
+import { createDirectory } from "./principals/directory.js";
 import { createPrincipalPool } from "./principals/pool.js";
 import type { WorkerSource } from "./principals/worker-source.js";
 import { fakeList, fakePerson, found } from "./testing/fake-people.js";
@@ -132,4 +133,84 @@ describe("access over HTTP", () => {
       expect(handlers).toEqual([]);
     },
   );
+});
+
+// Someone in the principals file who also has a row in the database is
+// refused until it goes (decision 0025). The page changes the row and calls
+// `drop` with the row's id: these ask at each point between the two.
+describe("someone in two lists, until one lets them go", () => {
+  function inTwo() {
+    const stops: string[] = [];
+    const file = fakeList();
+    const rows = fakeList();
+    const inFile = found(fakePerson("in-file"));
+    const inRows = found(fakePerson("in-rows", { id: "b-other" }));
+    for (const key of ["who", "in-file"]) file.answers.set(key, inFile);
+    const enroll = () => {
+      for (const key of ["who", "in-rows"]) rows.answers.set(key, inRows);
+    };
+    const leave = () => rows.answers.clear();
+    const people = createDirectory([file, rows]);
+    const pool = createPrincipalPool(people, (of) => (budget) => ({
+      open: () => Promise.reject(new Error("not opened here")),
+      openToEdit: () => Promise.reject(new Error("not opened here")),
+      dispose: () => undefined,
+      stop: async () => {
+        stops.push(`${of}'s ${budget.id}`);
+      },
+    }));
+    const access = createAccess({
+      authenticator: {
+        // As the oidc mode does.
+        authenticate: async () => {
+          const who = people.find({ issuer: "i", claim: "c", value: "who" });
+          return who.kind === "person"
+            ? { kind: "person", principalId: who.person.id }
+            : { kind: "forbidden", code: "ambiguous", challenge: "Bearer" };
+        },
+      },
+      pool,
+      makeHandler: (id, budgets) => {
+        const over = `${id} over ${budgets.map(({ budget }) => budget.id)}`;
+        return Object.assign(
+          { handle: async () => undefined, close: async () => undefined },
+          { over },
+        );
+      },
+    });
+    const ask = async () => {
+      const answer = await access({});
+      return answer.kind === "allowed" ? answer.handler : answer.kind;
+    };
+    return { ask, enroll, leave, pool, stops };
+  }
+
+  it("is served from the file alone, before and after, and by neither between", async () => {
+    const { ask, enroll, leave, pool, stops } = inTwo();
+    const before = await ask();
+    expect(before).toMatchObject({ over: "in-file over b-0" });
+    enroll();
+    expect(await ask()).toBe("forbidden");
+    leave();
+    // The row is gone, and `drop` hasn't been called.
+    expect(await ask()).toBe(before);
+    const dropped = pool.drop("in-rows");
+    // It has been, and hasn't ended.
+    expect(await ask()).toBe(before);
+    await dropped;
+    expect(await ask()).toBe(before);
+    // Their work in the file's budget was never cut, whoever asked when.
+    expect(stops).toEqual([]);
+  });
+
+  it("isn't given the row's budget by a request that found it just before", () => {
+    const { enroll, leave, pool } = inTwo();
+    enroll();
+    expect(pool.sourcesFor("in-rows")).toMatchObject({ ok: true });
+    leave();
+    expect(pool.sourcesFor("in-rows")).toEqual({
+      ok: false,
+      reason: "unknown",
+    });
+  });
 });
