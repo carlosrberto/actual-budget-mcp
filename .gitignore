@@ -19,6 +19,9 @@ secrets/
 # the token database
 data/
 *.sqlite
+# Except the database 0.7.0 made, with invented people, which the tests
+# migrate (src/testing/released/README.md)
+!src/testing/released/people-0.7.0.sqlite
 *.sqlite-journal
 *.db
 
