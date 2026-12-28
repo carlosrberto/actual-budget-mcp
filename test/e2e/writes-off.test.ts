@@ -91,6 +91,26 @@ const CALLS = [
     name: "delete_transaction",
     arguments: { transactionId: "t", current: CURRENT },
   },
+  {
+    name: "update_budget_month_amounts",
+    arguments: {
+      month: "2026-10",
+      categories: [
+        { category: "Groceries", currentAmount: "0", amount: "1.00" },
+      ],
+    },
+  },
+  {
+    name: "move_budgeted_amount",
+    arguments: {
+      month: "2026-10",
+      from: "Groceries",
+      to: "Rent",
+      amount: "1",
+      fromBudgeted: "0",
+      toBudgeted: "0",
+    },
+  },
 ];
 
 it("offers the tools that change a budget to whoever has writes on, and no one else", async () => {
