@@ -53,6 +53,11 @@ export interface PageDeps {
   readonly checks: Pick<BudgetChecks, "list" | "open">;
   /** Stops what a person has running, and waits for it. */
   readonly drop: (id: string) => Promise<void>;
+  /**
+   * Stops what a person has running in a budget that went or changed, and
+   * waits for it; the others go on.
+   */
+  readonly refresh: (id: string) => Promise<void>;
   readonly random: RandomBytes;
   readonly now: () => Date;
   readonly log: Log;
@@ -95,6 +100,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
                 budgets: sessions.budgetsOf(session),
                 address: publicUrl,
                 details: deps.details,
+                serverUrl: deps.serverUrl,
               }),
             };
           },

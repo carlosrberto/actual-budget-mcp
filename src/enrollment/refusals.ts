@@ -4,6 +4,7 @@
 
 import type { SignInRefusal } from "../auth/oidc-sign-in.js";
 import type { ProviderProblem } from "../auth/provider-keys.js";
+import { NAME_RULE } from "../principals/budget-names.js";
 import type { LimitCode } from "./limits.js";
 import type { CheckCode } from "./request-checks.js";
 import type { JudgedRefusal } from "./rule.js";
@@ -23,6 +24,10 @@ export type RefusalCode =
   | "nothing-to-allow"
   | "person-damaged"
   | "no-key-checked"
+  | "no-such-budget"
+  | "bad-budget-name"
+  | "needs-budget-name"
+  | "same-budget-name"
   | "not-an-api-key"
   | "key-refused"
   | "key-opens-nothing"
@@ -170,6 +175,27 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     status: 409,
     title: "That can't be changed",
     text: "Their record was changed or damaged outside this server. Remove them; then they can enroll again.",
+  },
+
+  "no-such-budget": {
+    status: 409,
+    title: "That budget isn't here any more",
+    text: "It was removed after the page was opened. Reload the page.",
+  },
+  "bad-budget-name": {
+    status: 422,
+    title: "That name can't be used",
+    text: `A budget's name must be ${NAME_RULE}. Go back and type another.`,
+  },
+  "needs-budget-name": {
+    status: 422,
+    title: "Name your budgets",
+    text: "With more than one, each needs a name, which your AI client calls it by. Go back, and type a name for each.",
+  },
+  "same-budget-name": {
+    status: 422,
+    title: "You have a budget by that name",
+    text: "Each of your budgets needs a name of its own, one that doesn't differ from another only in capitals or spaces. Go back and type another.",
   },
 
   "too-many-keys": {

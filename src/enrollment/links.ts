@@ -14,6 +14,8 @@ const PARTS = {
   signOut: "/sign-out",
   key: "/key",
   budget: "/budget",
+  rename: "/rename",
+  removeBudget: "/remove-budget",
   remove: "/remove",
   admin: "/admin",
   disable: "/admin/disable",

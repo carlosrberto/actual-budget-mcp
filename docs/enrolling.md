@@ -2,7 +2,9 @@
 
 An optional part of the server in the [`oidc`](auth/oidc.md) mode. Someone
 opens a page of yours in a browser, signs in, pastes their Actual API key and
-picks a budget; from then on their AI client reads it, with no restart. You
+picks a budget; from then on their AI client reads it, with no restart. They
+can add more budgets the same way, and their client then names one in each
+call. You
 say who may, and never see their key on its way.
 
 Without it, whoever runs the server collects each person's key and writes
@@ -10,7 +12,7 @@ their entry in the
 [principals file](principals.md). The two work
 side by side.
 
-- [If you were told to enroll](#enrolling)
+- [If you were told to enroll](#enrolling), and [several budgets](#several-budgets)
 - [Set it up](#set-it-up), for whoever runs the server
 - [Stopping someone, and allowing changes](#what-an-admin-does)
 - [Backups](#backing-up) and [changing the sealing key](#changing-the-sealing-key)
@@ -33,14 +35,40 @@ the provider it signs you in at.
    [claude.ai and the Claude apps](clients/claude.md#signing-in-with-oauth),
    [ChatGPT](clients/chatgpt.md).
 
-Come back to the same page to use another key or budget, or to remove your
-key. Each takes effect at your client's next question. Then delete the old key
+Come back to the same page to add a budget, give one a new key, rename or
+remove one, or remove them all. Each takes effect at your client's next
+question. After a new key, delete the old one
 [in Actual](actual-key.md#what-to-know-about-the-key).
 
-**Your client can only read,** until an admin of the server lets it change
-your budget; the page says which it is. Picking another budget turns that off
-again. You are signed out of the page after 15 minutes without using it, and
-after an hour in any case; your AI client isn't.
+**Your client can only read,** until an admin of the server lets it change a
+budget; the page says which it is for each. A budget you add starts read-only.
+Giving a budget a new key keeps what it had. You are signed out of the page
+after 15 minutes without using it, and after an hour in any case; your AI
+client isn't.
+
+### Several budgets
+
+Actual makes a key for the budget that is open, so each budget needs a key of
+its own: open the other budget in Actual, make a key there, and paste it on
+the page. The budgets the key opens are listed, each with a button: one you
+have already gets the new key; another is added beside yours. A key that opens
+more than one stays on the page for ten minutes, so you can add the others
+without pasting it again.
+
+- **Each needs a name** once you have two: what your AI client calls it, up to
+  50 characters on one line. The page asks for both when you add the second,
+  and calls the first "First budget" unless you type another. Only you and
+  your AI client see the names; the log and the admins have an id instead.
+- **Your AI client then says which budget** each question is about. It is told
+  the names, and `list_budgets` gives them; a question that names none is
+  refused, never answered from one of them. A chat that was already open may
+  need to start again to see the names.
+- **Renaming one** takes effect at once: the old name is refused, with the
+  names there are.
+- **Removing one** stops what your client was doing in it at once, and nothing
+  in the others. With one budget left, your client names none again.
+- **Write tools are turned on for each budget alone,** by an admin. Your page
+  shows each budget's id, `b-` and 12 characters, to tell them which.
 
 ## Set it up
 
@@ -246,15 +274,15 @@ Why it is built this way: decisions
 
 Admins have a **People** link on the page. It lists who enrolled: the name the
 provider gives, their id (the one in the server's log), whether they are
-disabled, whether their write tools are on, and since when. It never shows
-a key, a budget's name or a Sync ID. People of the principals file are listed
-by id, and changed there.
+disabled, each of their budgets by its id in the log, whether write tools are
+on in each, and since when. It never shows a key, a budget's name or a Sync
+ID. People of the principals file are listed by id, and changed there.
 
 | button | what it does |
 | --- | --- |
 | Disable | stops the person at once, their AI client included. They can't enroll again until enabled, though they can remove their key |
 | Enable | lets them back in, with the key they had. If they removed it, they enroll again |
-| Enable write tools, Disable write tools | turns [writes](writes.md) on or off for them |
+| Enable write tools, Disable write tools | turns [writes](writes.md) on or off in one of their budgets, and stops only what runs in that one. Every budget added starts with them off |
 | Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
 
 A question being answered is cut short. A change being made may be saved or
@@ -302,15 +330,19 @@ Don't copy the database yourself while the server runs: it may be in the middle
 of a change.
 
 **The keys in it are encrypted,** but it says who is enrolled, with their Sync
-IDs. With the sealing key beside it, it is everyone's budget, so **keep the two
-apart.**
+IDs and the names they gave their budgets. With the sealing key beside it, it
+is everyone's budgets, so **keep the two apart.**
 
 **To restore,** stop the server, put the backup in the database's place, as
 the same user, with the sealing key it was made under among the lines of the
 key file, and start it. Give the file mode `600`, and if there is a
 `people.sqlite-journal` beside it, delete that first: it belongs to the
-database you replaced, and would be written into this one. Whoever was disabled or removed after the backup is
-back as they were: look at the People list.
+database you replaced, and would be written into this one. Whoever was
+disabled or removed after the backup is back as they were, and so is every
+budget added, renamed or removed since: look at the People list. A backup made
+by an older version is updated when the server starts on it; an older version
+refuses a database this one has opened, so to go back to it, restore a backup
+made before.
 
 ## Changing the sealing key
 
@@ -319,14 +351,22 @@ first encrypts, all of them decrypt.
 
 1. Make a new one with `enrollment new-key`, and put it as the **first line**,
    above the old.
-2. Restart. Before it serves anyone, the server encrypts every key again with
-   the new one.
+2. Restart. Before it serves anyone, the server encrypts every key of every
+   budget again with the new one.
 3. Take the old line out, and restart again. Backups made before need the old
    key: keep it with nothing else, or make a new backup and delete them.
 
 If the old line goes too early, the server refuses to start and says so; put
 it back. If someone may have had the database **and** the sealing key, changing
 it isn't enough: everyone has to revoke their key in Actual.
+
+## In the log
+
+Each change made on the page is a line `"event":"enroll"`, `"outcome":"ok"`,
+with the person's id and a `code`: `enrolled`, `budget-added`, `key-changed`,
+`budget-renamed`, `budget-removed` and `left` by the person; `disabled`,
+`enabled`, `removed`, `writes-on` and `writes-off` by an admin, whose id is in
+`by`. A line about one budget has its id in `budget`, never its name.
 
 ## When it refuses
 
@@ -348,9 +388,11 @@ with a `code`, and the person's id once they are known:
 | `not-allowed` | they aren't in `ACTUAL_ENROLL_ALLOWED`: check the claim, and that the provider puts it **in the ID token** |
 | `in-the-file` | they are in the principals file |
 | `person-disabled` | an admin stopped them |
+| `needs-budget-name`, `same-budget-name`, `bad-budget-name` | adding a second budget needs a name for each, unique among theirs, of one line and up to 50 characters |
+| `no-such-budget` | the budget they changed was removed meanwhile, in another window |
 | `key-refused`, `budget-not-there`, `wrong-encryption-password` | what they gave doesn't open the budget |
 | `actual-unreachable`, `actual-too-slow` | check `ACTUAL_ENROLL_SERVER_URL`, from this server |
-| `row-broken`, `seal-broken`, `person-damaged` | the person's row was changed outside the server, or damaged: remove them, and they enroll again |
+| `row-broken`, `seal-broken`, `person-damaged` | the person's row, or one of their budgets', was changed outside the server, or damaged: remove them, and they enroll again |
 | `enrollment-unreadable` | the database can't be read or written: check its folder, and the disk |
 
 For their AI client's requests, the codes are those

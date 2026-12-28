@@ -32,19 +32,25 @@ const HEADERS = {
   "x-frame-options": "DENY",
 };
 
-/** Pastes a key, and picks the budget of `person`. */
+/**
+ * Pastes a key, and picks the budget of `person`, with the names it needs
+ * when it is another.
+ */
 export async function enroll(
   browser: Browser,
   apiKey: string,
   person: SeededPerson,
+  names: { readonly name?: string; readonly first_name?: string } = {},
 ): Promise<void> {
   await browser.submit({ api_key: apiKey }, "/key");
   await browser.submit(
     {
       sync_id: person.syncId,
       encryption_password: person.encryptionPassword ?? "",
+      ...names,
     },
     "/budget",
+    (form) => form.includes(`value="${person.syncId}"`),
   );
 }
 
@@ -348,19 +354,61 @@ export function itEnrollsPeople(
       await b.open(running().pageUrl);
     });
 
-    it("writes are absent, there once on, and gone with another budget", async () => {
-      const tools = async () =>
+    it("writes are absent, there once on, and of one budget when there are two", async () => {
+      const { pageUrl, files } = running();
+      const names = async () =>
         (await clientA.listTools()).tools.map(({ name }) => name);
-      expect(await tools()).not.toContain("create_transaction");
-      const id = rows().find(({ stored }) => stored?.syncId === userA.syncId)
-        ?.id as string;
-      running().files.withPeople((people) => people.setWrites(id, true));
-      expect(await tools()).toContain("create_transaction");
-      await a.open(running().pageUrl);
+      expect(await names()).not.toContain("create_transaction");
+      const id = rows().find(({ budgets }) =>
+        budgets.some(({ syncId }) => syncId === userA.syncId),
+      )?.id as string;
+      files.withPeople((people) => people.setWrites(id, userA.syncId, true));
+      expect(await names()).toContain("create_transaction");
+      await a.open(pageUrl);
       expect(a.page.html).toContain("and change it");
-      await enroll(a, userD.apiKey, userD);
-      expect(await tools()).not.toContain("create_transaction");
-      // The client that was connected already, at its next request.
+      // A second budget: each tool then takes which, and changes stay the
+      // first one's.
+      await enroll(a, userD.apiKey, userD, {
+        name: "Other",
+        first_name: "Mine",
+      });
+      expect(a.page.html).toContain("Your budgets");
+      expect(await names()).toEqual(
+        expect.arrayContaining(["list_budgets", "create_transaction"]),
+      );
+      const listed = await clientA.callTool({
+        name: "list_budgets",
+        arguments: {},
+      });
+      expect(listed.structuredContent).toEqual({
+        budgets: [
+          { name: "Mine", canChange: true },
+          { name: "Other", canChange: false },
+        ],
+      });
+      // The client that was connected already is told to say which.
+      expect(whoseAccounts(await accountsOf(clientA), userA)).toMatch(
+        /^refused: .*"Mine", "Other"/,
+      );
+      const accountsIn = async (budget: string) =>
+        JSON.stringify(
+          await clientA.callTool({
+            name: "list_accounts",
+            arguments: { budget },
+          }),
+        );
+      expect(whoseAccounts(await accountsIn("Mine"), userA, userD)).toBe(
+        "theirs",
+      );
+      expect(whoseAccounts(await accountsIn("Other"), userD, userA)).toBe(
+        "theirs",
+      );
+      // The first removed, they have one again, D's, which can't be changed.
+      await a.submit({}, "/remove-budget", (form) =>
+        form.includes(`value="${userA.syncId}"`),
+      );
+      expect(await names()).not.toContain("create_transaction");
+      expect(await names()).not.toContain("list_budgets");
       expect(
         whoseAccounts(await accountsOf(clientA), userD, userA, userB),
       ).toBe("theirs");

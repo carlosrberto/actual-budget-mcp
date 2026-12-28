@@ -15,6 +15,7 @@ import {
 import { freePort } from "./http.js";
 import { type PageServer, signedIn, startPageServer } from "./page.js";
 import { itAdministers } from "./page-admin.js";
+import { itServesSeveralBudgets } from "./page-budgets.js";
 import { itEnrollsPeople } from "./page-enroll.js";
 import { itSignsPeopleIn } from "./page-sign-in.js";
 
@@ -32,7 +33,11 @@ beforeAll(async () => {
       [OIDC_ENV.oidcScopes]: "openid federated:id",
       [ENROLL_ENV.scopes]: "openid profile email federated:id",
       [ENROLL_ENV.claim]: "email",
-      [ENROLL_ENV.allowed]: `${emailOf("user-a")}, ${emailOf("user-b")}`,
+      [ENROLL_ENV.allowed]: [
+        emailOf("user-a"),
+        emailOf("user-b"),
+        emailOf("user-p"),
+      ].join(", "),
       [ENROLL_ENV.admins]: emailOf("admin-d"),
     }),
   );
@@ -51,4 +56,5 @@ describe("the page, signed in to at Dex", () => {
 
   itEnrollsPeople(() => page, []);
   itAdministers(() => page);
+  itServesSeveralBudgets(() => page);
 });

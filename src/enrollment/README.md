@@ -12,19 +12,23 @@ arguments.
   and itself loaded only when the page is on. `backupDatabase` copies the
   file while a server uses it, in memory before to disk. `problems.ts` has what can be wrong with it,
   for whoever mustn't load it.
-- `people.ts`: the rows: find, enroll, change, remove. Gives plain data,
-  the credential still sealed. Every change is a transaction and one
-  revision more; one that touches what is sealed opens the row first, and
-  isn't made when it doesn't open.
-- `seal.ts`: a credential sealed to its row, and opened
+- `people.ts`: the people and each of their budgets, a row each
+  ([decision 0042](../../docs/decisions/0042-several-budgets-on-the-page.md)):
+  find, enroll, add a budget, give one a new key, rename, remove. Gives plain
+  data, the credentials still sealed. Every change is a transaction and one
+  revision more of the budget it changes; one that touches what is sealed
+  opens that budget's key first, and isn't made when it doesn't open.
+- `seal.ts`: a credential sealed to its person, its budget and the budget's
+  name, and opened
   ([decision 0021](../../docs/decisions/0021-keys-at-rest-are-sealed.md)).
 - `key-file.ts`: the sealing keys, one a line, each known by its id.
   `place.ts`: whether a file is in the same folder as they are.
 - `list.ts`: the enrolled people as one of the directory's lists
   ([decision 0025](../../docs/decisions/0025-the-file-and-the-database-together.md)),
-  read at each request. A stored key is opened only as that person's worker
-  starts; the person's stamp digests all that its seal covers, so that a row
-  changed in the file is never served by a worker of the row before. A row
+  read at each request. A stored key is opened only as that budget's worker
+  starts; each budget's stamp digests all that its seal covers, so that a row
+  changed in the file is never served by a worker of the row before, and a
+  change to one budget stops that budget's work alone. A row
   whose id isn't made from who it is of is nobody's.
 - `open.ts`: all of it as the server starts: what refuses to start, what is
   sealed again, and what is only warned of.
@@ -40,10 +44,14 @@ arguments.
     remembered meanwhile in the visitor's cookie; `cookies.ts` is both
     cookies.
   - `enroll-routes.ts`: a pasted key is checked, one of its budgets picked and
-    opened, and only then is anything stored; and leaving. `standing.ts` says
+    opened, and only then is anything stored: added to the person's budgets,
+    or given to one of them as its new key. Renaming and removing one, and
+    leaving. A change to one budget asks the pool for the person again
+    (`refresh`), which stops what ran in it and nothing else. `standing.ts` says
     how someone stands here, and so whether any of it is for them. Actual is
     asked through `../principals/budget-checks.ts`.
-  - `admin-routes.ts`: the list of people, and what an admin can do to one
+  - `admin-routes.ts`: the list of people, and what an admin can do to one,
+    and writes in each of their budgets
     ([decision 0024](../../docs/decisions/0024-the-admin-view.md)).
   - `rule.ts`: claims to who someone is, whether they may enroll, and
     whether they are an admin

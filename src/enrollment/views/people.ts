@@ -1,5 +1,6 @@
 // What an admin sees: the people, and a button for each thing they can do.
-// Never a key, a budget's name or a Sync ID: the data here has none.
+// Never a key, a budget's name or a Sync ID: the data here has none. A
+// budget is the id the log has for it, which the person sees on their page.
 
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
@@ -14,8 +15,11 @@ export interface Listed {
     | "person-disabled"
     | "server-changed"
     | "in-the-file-too";
-  readonly hasKey: boolean;
-  readonly writes: boolean;
+  /** Each budget by the log's id, and whether it may be changed. */
+  readonly budgets: readonly {
+    readonly id: string;
+    readonly writes: boolean;
+  }[];
   readonly createdAt: string;
   readonly changedAt: string;
 }
@@ -37,7 +41,7 @@ const STATES: Readonly<Record<Listed["state"], string>> = {
 
 // A column's name, and the same beside its value where the table has no room.
 const STATE = "State";
-const WRITES = "Write tools";
+const BUDGETS = "Budgets and write tools";
 const ENROLLED = "Enrolled";
 const CHANGED = "Last changed";
 
@@ -52,14 +56,16 @@ export function peoplePage(
     html`<p>Disabling someone cuts them off at once, and they can't enroll again until
 you enable them. Removing someone also deletes their key, but if they're still
 allowed to enroll, they can come back. The name comes from the sign-in service;
-the id is the one in this server's log.</p>`,
+the id is the one in this server's log. Write tools are turned on for each
+budget alone, which is named by its id in the log: the person sees it on their
+page. Every budget added starts with them off.</p>`,
     people.length === 0
       ? html`<p class="note">Nobody has enrolled yet.</p>`
       : html`<div class="people"><table>
 <thead><tr>
 <th scope="col">Person</th>
 <th scope="col">${STATE}</th>
-<th scope="col">${WRITES}</th>
+<th scope="col">${BUDGETS}</th>
 <th scope="col">${ENROLLED}</th>
 <th scope="col">${CHANGED}</th>
 <th scope="col">Actions</th>
@@ -81,18 +87,35 @@ ${fileIds.map((id) => html`<li><code>${id}</code></li>\n`)}</ul>`,
 const when = (at: string) => `${at.slice(0, 16).replace("T", " ")} UTC`;
 
 function entry(links: Links, token: string, person: Listed): Html {
-  const { id, label, state, hasKey, writes } = person;
+  const { id, label, state, budgets } = person;
+  const hidden = (more: Html | null = null) =>
+    html`<input type="hidden" name="id" value="${id}">${more}`;
   const button = (action: string, text: string, kind = "quiet") =>
     form(
       action,
       token,
-      html`<input type="hidden" name="id" value="${id}">
+      html`${hidden()}
 <button class="${kind}">${text}</button>`,
     );
   return html`<tr>
 <th scope="row">${label === "" ? "(no name)" : label}<br><code>${id}</code></th>
-<td data-label="${STATE}">${STATES[state]}${hasKey ? null : ", and they removed their key"}</td>
-<td data-label="${WRITES}">${writes ? "On" : "Off"}</td>
+<td data-label="${STATE}">${STATES[state]}${budgets.length > 0 ? null : ", and they removed their key"}</td>
+<td data-label="${BUDGETS}">${
+    budgets.length === 0
+      ? "None"
+      : html`<ul class="writes" role="list">
+${budgets.map(
+  (budget) => html`<li><code>${budget.id}</code> ${budget.writes ? "On" : "Off"}
+${form(
+  budget.writes ? links.writesOff : links.writesOn,
+  token,
+  hidden(html`<input type="hidden" name="budget" value="${budget.id}">`),
+  html`
+<button class="quiet">${budget.writes ? "Disable write tools" : "Enable write tools"}<span class="visually-hidden"> for ${budget.id}</span></button>`,
+)}</li>
+`,
+)}</ul>`
+  }</td>
 <td class="when" data-label="${ENROLLED}">${when(person.createdAt)}</td>
 <td class="when" data-label="${CHANGED}">${when(person.changedAt)}</td>
 <td><div class="actions">
@@ -100,13 +123,6 @@ ${
   state === "person-disabled"
     ? button(links.enable, "Enable")
     : button(links.disable, "Disable")
-}
-${
-  hasKey
-    ? writes
-      ? button(links.writesOff, "Disable write tools")
-      : button(links.writesOn, "Enable write tools")
-    : null
 }
 </div>
 <details><summary>Remove</summary>

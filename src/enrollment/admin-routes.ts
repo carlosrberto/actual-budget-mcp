@@ -1,9 +1,12 @@
 // The admin's view: who is enrolled, and stopping, starting and removing
-// them, and allowing changes (decision 0024). An admin sees no key and no
-// budget, and names a person by the id in the form, never by their name.
-// Each action is over at once: what the person has running is stopped.
+// them, and allowing changes in each of their budgets (decisions 0024 and
+// 0042). An admin sees no key, and a budget only by the id the log has,
+// never its name or Sync ID; a person by the id in the form, never by their
+// name. Each action is over at once: what the person has running is
+// stopped, or, for one budget's writes, what runs in that budget.
 
 import type { Log } from "../log/index.js";
+import { budgetId } from "../principals/budget-names.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { Links } from "./links.js";
 import { PATHS } from "./links.js";
@@ -18,7 +21,7 @@ export interface AdminRoutesDeps {
   readonly links: Links;
   readonly people: Pick<
     People,
-    "all" | "disable" | "enable" | "remove" | "setWrites"
+    "all" | "byId" | "disable" | "enable" | "remove" | "setWrites"
   >;
   /** The people of the principals file: shown, not changed here. */
   readonly file: Pick<PeopleList, "find">;
@@ -27,6 +30,8 @@ export interface AdminRoutesDeps {
   readonly sessions: Pick<Sessions, "endAllOf">;
   /** Stops what a person has running, and waits for it. */
   readonly drop: (id: string) => Promise<void>;
+  /** Stops what a person has running in a budget that changed, and waits. */
+  readonly refresh: (id: string) => Promise<void>;
   readonly log: Log;
 }
 
@@ -42,6 +47,10 @@ const NOT_CHANGED: Readonly<Record<NotChanged, RefusalCode>> = {
   "no-such-person": "no-such-person",
   disabled: "nothing-to-allow",
   "seal-broken": "person-damaged",
+  "no-such-budget": "no-such-budget",
+  // Not of an admin's changes.
+  "needs-name": "page-failed",
+  "same-name": "page-failed",
 };
 
 const adminsOnly = ({ visitor }: Session): RefusalCode | null =>
@@ -61,8 +70,10 @@ export function adminRoutes(deps: AdminRoutesDeps): Map<string, Route> {
       state:
         refusalOf(person, deps.serverUrl) ??
         (inFile.kind === "none" ? "enrolled" : "in-the-file-too"),
-      hasKey: person.stored !== null,
-      writes: person.writes,
+      budgets: person.budgets.map(({ syncId, writes }) => ({
+        id: budgetId(syncId),
+        writes,
+      })),
       createdAt: person.createdAt,
       changedAt: person.changedAt,
     };
@@ -89,6 +100,40 @@ export function adminRoutes(deps: AdminRoutesDeps): Map<string, Route> {
     await deps.drop(id);
     return { kind: "go", to: links.admin };
   };
+
+  /** Writes on or off for one budget, named by the log's id for it. */
+  const writes = (on: boolean): Route => ({
+    post: {
+      fields: ["id", "budget"],
+      notFor: adminsOnly,
+      async run({ session }, form) {
+        const id = form.id ?? "";
+        const person = people.byId(id);
+        if (person === null) return { kind: "refused", code: "no-such-person" };
+        const budget = person.budgets.find(
+          ({ syncId }) => budgetId(syncId) === form.budget,
+        );
+        if (budget === undefined) {
+          return { kind: "refused", code: "no-such-budget" };
+        }
+        const changed = people.setWrites(id, budget.syncId, on);
+        if (changed !== "ok") {
+          return { kind: "refused", code: NOT_CHANGED[changed] };
+        }
+        log.write({
+          level: "info",
+          event: "enroll",
+          outcome: "ok",
+          code: on ? "writes-on" : "writes-off",
+          principal: id,
+          budget: budgetId(budget.syncId),
+          by: session.personId,
+        });
+        await deps.refresh(id);
+        return { kind: "go", to: links.admin };
+      },
+    },
+  });
 
   const route = (action: Action): Route => ({
     post: {
@@ -129,21 +174,7 @@ export function adminRoutes(deps: AdminRoutesDeps): Map<string, Route> {
       PATHS.adminRemove,
       route({ code: "removed", change: people.remove, signsOut: true }),
     ],
-    [
-      PATHS.writesOn,
-      route({
-        code: "writes-on",
-        change: (id) => people.setWrites(id, true),
-        signsOut: false,
-      }),
-    ],
-    [
-      PATHS.writesOff,
-      route({
-        code: "writes-off",
-        change: (id) => people.setWrites(id, false),
-        signsOut: false,
-      }),
-    ],
+    [PATHS.writesOn, writes(true)],
+    [PATHS.writesOff, writes(false)],
   ]);
 }

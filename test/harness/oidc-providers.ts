@@ -48,8 +48,11 @@ export const PAGE_CLIENT_ID = "enrollment-page";
 /** Nobody's either: it is the same each run, for a realm that lives as long. */
 export const PAGE_CLIENT_SECRET = "the page's own: secret";
 
-/** The people both providers know. The principals file has only the first two. */
-const PEOPLE = ["user-a", "user-b", "user-c", "admin-d"] as const;
+/**
+ * The people both providers know. The principals file has only the first two.
+ * User P has several budgets on the page (test/e2e/page-budgets.ts).
+ */
+const PEOPLE = ["user-a", "user-b", "user-c", "admin-d", "user-p"] as const;
 /**
  * What Dex calls user C, to see it shown as text. Keycloak takes no such
  * name.
@@ -65,6 +68,7 @@ const GROUP_OF: Readonly<Partial<Record<PersonName, string>>> = {
   "user-a": ENROLLERS,
   "user-b": ENROLLERS,
   "admin-d": ADMINS,
+  "user-p": ENROLLERS,
 };
 
 /** A person's id at the provider: invented, and the same each run. */

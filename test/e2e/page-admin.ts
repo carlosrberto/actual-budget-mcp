@@ -33,7 +33,10 @@ export function itAdministers(running: () => PageServer): void {
 
     beforeAll(async () => {
       const { files } = running();
-      files.withPeople((_, database) => database.run("DELETE FROM people"));
+      files.withPeople((_, database) => {
+        database.run("DELETE FROM budgets");
+        database.run("DELETE FROM people");
+      });
       a = await enter("user-a");
       await enroll(a, userA.apiKey, userA);
       id = files.withPeople((people) => people.all()[0]?.id ?? "");

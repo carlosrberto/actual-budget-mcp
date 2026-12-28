@@ -37,22 +37,23 @@ changes.
 
 [Enrolling](enrolling.md) stores these in a database on the server:
 
-- **your Actual key,** and your budget's encryption password if it has one,
-  encrypted with a key kept in another file;
+- **your Actual key for each budget,** and the budget's encryption password if
+  it has one, encrypted with a key kept in another file;
 - **who you are at the provider** you sign in at: its address, your id there,
   and the name it gives (your name, username or email address);
-- your budget's Sync ID, whether your write tools are on, and when you enrolled
-  and last changed something.
+- each budget's Sync ID, the name you gave it, whether write tools are on in
+  it, and when you added it and last changed something.
 
 | who has | gets |
 | --- | --- |
-| the database, or a backup of it | who enrolled, and their Sync IDs; no Actual key |
+| the database, or a backup of it | who enrolled, their Sync IDs and what they call their budgets; no Actual key |
 | the encryption key alone | nothing |
 | both, as whoever runs the server does | everyone's Actual key, and so their budgets |
-| an admin, on the page | your name and id, whether you are disabled, whether your write tools are on, and since when. Not your key, your budget's name or its Sync ID; but they can turn your write tools on or off, and stop you |
+| an admin, on the page | your name and id, whether you are disabled, each budget's id in the log and whether its write tools are on, and since when. Not your key, a budget's name or its Sync ID; but they can turn write tools on or off in each, and stop you |
 
-**Removing your key on the page deletes all of it,** at once, unless an admin
-disabled you: then only the key and the Sync ID go. A backup made before still
+**Removing a budget on the page deletes its key, name and Sync ID** at once.
+Removing all of them deletes everything, unless an admin disabled you: then
+only the budgets go. A backup made before still
 has it, encrypted, so revoke the key in Actual as well. The log has the id
 that the server made for you, and never your name or who you are at the
 provider.

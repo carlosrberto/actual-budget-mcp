@@ -2,13 +2,21 @@
 // put together: by an admin, by someone who isn't one, and by nobody.
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { budgetId } from "../principals/budget-names.js";
 import { fakePerson, found } from "../testing/fake-people.js";
 import {
   ISSUER,
   type SigningKey,
   signingKey,
 } from "../testing/oidc-provider.js";
-import { ADMIN, ALLOWED, HOME, pageTests, SERVER } from "../testing/page.js";
+import {
+  ADMIN,
+  ALLOWED,
+  HOME,
+  pageTests,
+  SERVER,
+  SHOP,
+} from "../testing/page.js";
 import { personId } from "./people.js";
 
 const setup = pageTests();
@@ -44,8 +52,12 @@ async function administered(label = "User A") {
   });
   await admin.get("/enroll/admin");
   made.logged.length = 0;
-  const act = (action: string, id = ID_A) =>
-    admin.post(`/enroll/admin/${action}`, { id });
+  /** Writes are of one budget, Home unless said. */
+  const act = (action: string, id = ID_A, budget = budgetId(HOME.syncId)) =>
+    admin.post(
+      `/enroll/admin/${action}`,
+      action.startsWith("writes") ? { id, budget } : { id },
+    );
   const list = async () => (await admin.get("/enroll/admin")).body;
   return { ...made, admin, act, list, enroll };
 }
@@ -57,8 +69,8 @@ describe("the list", () => {
     for (const shown of ["User A", ID_A, "Enrolled", "user-in-file"]) {
       expect(body).toContain(shown);
     }
-    const { stored } = people.find(A) ?? {};
-    for (const hidden of [HOME.syncId, "key-of-a", stored?.sealed.keyId]) {
+    const keyId = people.find(A)?.budgets[0]?.sealed.keyId;
+    for (const hidden of [HOME.syncId, "key-of-a", keyId]) {
       expect(body).not.toContain(hidden);
     }
   });
@@ -77,7 +89,7 @@ describe("the list", () => {
     expect(heads.map(([, text]) => text)).toEqual([
       "Person",
       "State",
-      "Write tools",
+      "Budgets and write tools",
       "Enrolled",
       "Last changed",
       "Actions",
@@ -90,17 +102,33 @@ describe("the list", () => {
       heads.slice(1, -1).map(([, text]) => text),
     );
     expect(row.match(/<td/g)).toHaveLength(heads.length - 1);
-    expect(row).toContain('<td data-label="Write tools">Off</td>');
+    expect(row).toContain(`<li><code>${budgetId(HOME.syncId)}</code> Off`);
     expect(row).toContain("Enable write tools");
   });
 
-  it("shows write tools on, and the button to turn them off", async () => {
+  it("shows each budget by its id in the log, never its name, with its own button", async () => {
     const { list, people } = await administered();
-    people.setWrites(ID_A, true);
+    people.enroll(A, {
+      label: "User A",
+      serverUrl: SERVER,
+      syncId: SHOP.syncId,
+      credential: { apiKey: "key-of-shop" },
+      name: "Secret shop",
+      firstName: "Secret home",
+    });
+    people.setWrites(ID_A, SHOP.syncId, true);
     const body = await list();
-    expect(body).toContain('<td data-label="Write tools">On</td>');
+    expect(body).toContain(`<li><code>${budgetId(HOME.syncId)}</code> Off`);
+    expect(body).toContain(`<li><code>${budgetId(SHOP.syncId)}</code> On`);
     expect(body).toContain("Disable write tools");
-    expect(body).not.toContain("Enable write tools");
+    expect(body).toContain("Enable write tools");
+    for (const hidden of ["Secret", SHOP.syncId]) {
+      expect(body).not.toContain(hidden);
+    }
+    const sent = [...body.matchAll(/name="budget" value="([^"]*)"/g)];
+    expect(sent.map(([, id]) => id)).toEqual(
+      [HOME, SHOP].map(({ syncId }) => budgetId(syncId)),
+    );
   });
 
   it("shows a name as text", async () => {
@@ -142,14 +170,11 @@ describe("what an admin does", () => {
     ["disable", "disabled", { disabled: true }],
     ["enable", "enabled", { disabled: false }],
     ["remove", "removed", null],
-    ["writes-on", "writes-on", { writes: true }],
-    ["writes-off", "writes-off", { writes: false }],
   ])(
     "%s: is done and logged with both ids, and stops their worker",
     async (action, code, after) => {
       const { act, people, logged, dropped } = await administered();
       if (action === "enable") people.disable(ID_A);
-      if (action === "writes-off") people.setWrites(ID_A, true);
       const answer = await act(action);
       expect([answer.status, answer.location]).toEqual([303, "/enroll/admin"]);
       const row = people.find(A);
@@ -163,6 +188,44 @@ describe("what an admin does", () => {
           outcome: "ok",
           code,
           principal: ID_A,
+          by: ID_ADMIN,
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    ["writes-on", true],
+    ["writes-off", false],
+  ])(
+    "%s: is of one budget, logged with its id, and stops what runs in it",
+    async (action, writes) => {
+      const { act, people, logged, dropped, refreshed } = await administered();
+      people.enroll(A, {
+        label: "User A",
+        serverUrl: SERVER,
+        syncId: SHOP.syncId,
+        credential: { apiKey: "key-of-shop" },
+        name: "Shop",
+        firstName: "Home",
+      });
+      if (!writes) people.setWrites(ID_A, SHOP.syncId, true);
+      const answer = await act(action, ID_A, budgetId(SHOP.syncId));
+      expect([answer.status, answer.location]).toEqual([303, "/enroll/admin"]);
+      expect(people.find(A)?.budgets).toMatchObject([
+        { writes: false },
+        { writes },
+      ]);
+      expect(refreshed).toEqual([ID_A]);
+      expect(dropped).toEqual([]);
+      expect(logged).toEqual([
+        {
+          level: "info",
+          event: "enroll",
+          outcome: "ok",
+          code: action,
+          principal: ID_A,
+          budget: budgetId(SHOP.syncId),
           by: ID_ADMIN,
         },
       ]);
@@ -215,22 +278,29 @@ describe("what an admin does", () => {
     expect(people.byId(ID_ADMIN)?.disabled).toBe(false);
   });
 
-  it("says when there is nobody, nothing to allow, or a damaged row", async () => {
-    const { act, people, database, logged, dropped } = await administered();
+  it("says when there is nobody, no such budget, or a damaged row", async () => {
+    const { act, people, database, logged, dropped, refreshed } =
+      await administered();
     expect((await act("disable", "u-nobody")).status).toBe(409);
-    database.run("UPDATE people SET sync_id = 'another'");
+    expect((await act("writes-on", "u-nobody")).status).toBe(409);
+    expect((await act("writes-on", ID_A, "b-000000000000")).status).toBe(409);
+    database.run(
+      "UPDATE budgets SET server_url = 'https://other.example.test'",
+    );
     expect((await act("writes-on")).status).toBe(409);
-    expect(people.find(A)?.writes).toBe(false);
+    expect(people.find(A)?.budgets[0]?.writes).toBe(false);
     people.disable(ID_A);
     people.leave(ID_A);
     expect((await act("writes-on")).status).toBe(409);
     expect(logged.map(({ code }) => code)).toEqual([
       "no-such-person",
+      "no-such-person",
+      "no-such-budget",
       "person-damaged",
-      "nothing-to-allow",
+      "no-such-budget",
     ]);
     expect(JSON.stringify(logged)).not.toContain("u-nobody");
-    expect(dropped).toEqual([]);
+    expect([...dropped, ...refreshed]).toEqual([]);
   });
 });
 
@@ -252,17 +322,21 @@ describe("someone who isn't an admin", () => {
   });
 
   it.each(ACTIONS)("can't %s, not even themselves", async (action) => {
-    const { signIn, people, dropped, logged } = await administered();
+    const { signIn, people, dropped, refreshed, logged } = await administered();
     const { browser } = await signIn({ sub: "subject-a", ...ALLOWED });
     const before = people.all();
     const { body } = await browser.get("/enroll");
     expect(body).not.toContain("/enroll/admin");
     logged.length = 0;
-    const answer = await browser.post(`/enroll/admin/${action}`, { id: ID_A });
+    const budget = budgetId(HOME.syncId);
+    const answer = await browser.post(`/enroll/admin/${action}`, {
+      id: ID_A,
+      budget,
+    });
     expect(answer.status).toBe(403);
     expect((await browser.get("/enroll/admin")).status).toBe(403);
     expect(people.all()).toEqual(before);
-    expect(dropped).toEqual([]);
+    expect([...dropped, ...refreshed]).toEqual([]);
     expect(logged.map(({ code }) => code)).toEqual([
       "admins-only",
       "admins-only",

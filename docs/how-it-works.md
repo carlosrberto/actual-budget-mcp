@@ -100,10 +100,13 @@ flowchart TD
   others go on.
 - **A change with a request key used in another of their budgets is
   refused.** The main process remembers, while it runs, a hash of each key and
-  the budget it was for.
+  the budget it was for, also while the person has one budget, so that one
+  added later refuses it too.
 
 With one budget there is nothing to choose, and its tools are used as they
-are. Why it is built this way:
+are. Someone who enrolled on the page adds, renames and removes their budgets
+there; a change to one stops what ran in it at once, and nothing in the
+others ([0042](decisions/0042-several-budgets-on-the-page.md)). Why it is built this way:
 [0036](decisions/0036-several-budgets-through-one-connection.md).
 
 ## A worker's life, for one read
@@ -257,7 +260,7 @@ flowchart LR
         SK[("sealing key's file")]
         PS[("page's client secret")]
         M["main process<br/>the sealing key; user A's key only<br/>while enrolling, and as a worker starts"]
-        DB[("database<br/>each key, encrypted<br/>for that person's row")]
+        DB[("database<br/>each key, encrypted<br/>for its person and budget")]
         WA["user A's worker<br/>key, and a copy of the budget"]
     end
     A[(Actual server)]
@@ -271,10 +274,11 @@ flowchart LR
     WA -- "user A's key" --> A
 ```
 
-A key is encrypted together with whose it is, the Actual server, the budget
-and whether writes are on. Someone who can change the database, without the
-sealing key, can't move it to another person or point it elsewhere: it no
-longer opens. No worker gets the sealing key
+A key is encrypted together with whose it is, the Actual server, the budget,
+whether writes are on in it, and the name its person gave it. A person has a
+key for each of their budgets. Someone who can change the database, without the
+sealing key, can't move it to another person or budget, give it another
+budget's name, or point it elsewhere: it no longer opens. No worker gets the sealing key
 ([decision 0021](decisions/0021-keys-at-rest-are-sealed.md)).
 
 One person over stdio, with the settings in the environment:

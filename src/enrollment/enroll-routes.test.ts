@@ -3,6 +3,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { ActualError, type ActualErrorCode } from "../actual/errors.js";
+import { budgetId } from "../principals/budget-names.js";
 import type { Found } from "../principals/directory.js";
 import { fakePerson, found } from "../testing/fake-people.js";
 import {
@@ -16,6 +17,7 @@ import {
   HOME,
   pageTests,
   SERVER,
+  SHOP,
   VAULT,
   VAULT_PASSWORD,
 } from "../testing/page.js";
@@ -39,10 +41,17 @@ const ID_A = personId(A);
 
 const paste = (browser: PageBrowser, apiKey: string) =>
   browser.post("/enroll/key", { api_key: apiKey });
-const pick = (browser: PageBrowser, syncId: string, password = "") =>
+const pick = (
+  browser: PageBrowser,
+  syncId: string,
+  password = "",
+  names: { name?: string; first_name?: string } = {},
+) =>
   browser.post("/enroll/budget", {
     sync_id: syncId,
     encryption_password: password,
+    name: names.name ?? "",
+    first_name: names.first_name ?? "",
   });
 
 /** What is read on a page: an apostrophe is escaped where it is a value. */
@@ -57,14 +66,16 @@ async function visiting(
   await browser.get("/enroll");
   made.logged.length = 0;
   const codes = () => made.logged.map(({ code }) => code);
+  /** Their first budget, or null when they have none. */
   const stored = () => {
     const row = made.people.find(A);
-    return row === null
+    const [budget] = row?.budgets ?? [];
+    return row === null || budget === undefined
       ? null
       : {
-          syncId: row.stored?.syncId,
-          credential: credentialOf(row, made.sealer),
-          writes: row.writes,
+          syncId: budget.syncId,
+          credential: credentialOf(row, budget, made.sealer),
+          writes: budget.writes,
         };
   };
   return { ...made, visitor: browser, codes, stored };
@@ -78,12 +89,13 @@ async function enrolled(settings: Parameters<typeof setup>[2] = {}) {
   await made.visitor.get("/enroll");
   made.logged.length = 0;
   made.dropped.length = 0;
+  made.refreshed.length = 0;
   return made;
 }
 
 describe("enrolling", () => {
   it("checks the key, then opens the budget picked, then stores", async () => {
-    const { visitor, checks, stored, logged, dropped } = await visiting({
+    const { visitor, checks, stored, logged, refreshed } = await visiting({
       ...ALLOWED,
       name: "User A",
     });
@@ -106,7 +118,7 @@ describe("enrolling", () => {
       credential: { apiKey: "key-both" },
       writes: false,
     });
-    expect(dropped).toEqual([ID_A]);
+    expect(refreshed).toEqual([ID_A]);
     expect(logged).toEqual([
       {
         level: "info",
@@ -114,6 +126,7 @@ describe("enrolling", () => {
         outcome: "ok",
         code: "enrolled",
         principal: ID_A,
+        budget: budgetId(HOME.syncId),
       },
     ]);
     const after = (await visitor.get("/enroll")).body;
@@ -359,20 +372,27 @@ describe("who it isn't for", () => {
 });
 
 describe("someone enrolled", () => {
-  it("replaces their key, keeping writes for the same budget only", async () => {
-    const { visitor, people, stored, dropped } = await enrolled();
-    people.setWrites(ID_A, true);
+  it("gives a budget of theirs a new key, keeping its writes", async () => {
+    const { visitor, people, stored, refreshed, dropped, codes } =
+      await enrolled();
+    people.setWrites(ID_A, HOME.syncId, true);
     expect((await visitor.get("/enroll")).body).toContain("and change it");
     await paste(visitor, "key-both");
-    await pick(visitor, HOME.syncId);
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("Budgets this key opens");
+    expect(body).toContain(
+      "You have it here. This gives it the key you pasted.",
+    );
+    // A name typed for it changes nothing: it has one, or needs none.
+    await pick(visitor, HOME.syncId, "", { name: "Ignored" });
     expect(stored()).toMatchObject({
       credential: { apiKey: "key-both" },
       writes: true,
     });
-    await paste(visitor, "key-both");
-    await pick(visitor, VAULT.syncId, VAULT_PASSWORD);
-    expect(stored()).toMatchObject({ syncId: VAULT.syncId, writes: false });
-    expect(dropped).toEqual([ID_A, ID_A]);
+    expect(people.find(A)?.budgets).toMatchObject([{ name: null }]);
+    expect(refreshed).toEqual([ID_A]);
+    expect(dropped).toEqual([]);
+    expect(codes()).toEqual(["key-changed"]);
   });
 
   it("leaves, and may come back", async () => {
@@ -405,7 +425,7 @@ describe("someone enrolled", () => {
     const { visitor, people } = await enrolled();
     people.disable(ID_A);
     await visitor.post("/enroll/remove");
-    expect(people.find(A)).toMatchObject({ disabled: true, stored: null });
+    expect(people.find(A)).toMatchObject({ disabled: true, budgets: [] });
     const { body } = await visitor.get("/enroll");
     expect(body).not.toContain("Remove my key");
     expect(body).not.toContain("api_key");
@@ -446,7 +466,217 @@ describe("someone enrolled", () => {
     expect(body).toContain("api_key");
     await paste(visitor, "key-home");
     await pick(visitor, HOME.syncId);
-    expect(people.find(A)?.serverUrl).toBe(SERVER);
+    expect(people.find(A)?.budgets).toMatchObject([{ serverUrl: SERVER }]);
+  });
+});
+
+describe("several budgets", () => {
+  /** User A with Home, and a key for Shop pasted. */
+  async function withShopKey() {
+    const made = await enrolled();
+    await paste(made.visitor, "key-shop");
+    return made;
+  }
+  const namesOf = (made: Awaited<ReturnType<typeof enrolled>>) =>
+    made.people.find(A)?.budgets.map(({ name }) => name);
+
+  it("are two once one is added, with a name for each", async () => {
+    const { visitor, people, refreshed, dropped, codes, logged } =
+      await withShopKey();
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("What to call it");
+    expect(body).toContain('value="First budget"');
+    expect(body).toContain("must say which budget each question is about");
+    await pick(visitor, SHOP.syncId, "", {
+      name: "Shop",
+      first_name: "Home",
+    });
+    expect(people.find(A)?.budgets).toMatchObject([
+      { syncId: HOME.syncId, name: "Home" },
+      { syncId: SHOP.syncId, name: "Shop", writes: false },
+    ]);
+    expect(refreshed).toEqual([ID_A]);
+    expect(dropped).toEqual([]);
+    expect(codes()).toEqual(["budget-added"]);
+    // The log has the budget's id, and never a name.
+    expect(JSON.stringify(logged)).not.toContain("Shop");
+    expect(logged[0]?.budget).toBe(budgetId(SHOP.syncId));
+    const after = (await visitor.get("/enroll")).body;
+    expect(after).toContain("Your budgets");
+    expect(after).toContain(budgetId(SHOP.syncId));
+    expect(after).toContain("Remove this budget");
+  });
+
+  it.each<[string, { name?: string; first_name?: string }, string]>([
+    ["no name", { first_name: "Home" }, "needs-budget-name"],
+    ["no name for the first", { name: "Shop" }, "needs-budget-name"],
+    [
+      "the same name twice",
+      { name: "Home", first_name: "HOME" },
+      "same-budget-name",
+    ],
+    [
+      "a name of two lines",
+      { name: "Shop\nNow", first_name: "Home" },
+      "bad-budget-name",
+    ],
+    [
+      "a name too long",
+      { name: "x".repeat(51), first_name: "Home" },
+      "bad-budget-name",
+    ],
+    [
+      "a name with spaces around",
+      { name: " Shop", first_name: "Home" },
+      "bad-budget-name",
+    ],
+    [
+      "a name with a hidden character",
+      { name: "Sh\u200bop", first_name: "Home" },
+      "bad-budget-name",
+    ],
+  ])("aren't two with %s, and nothing is opened", async (_, names, code) => {
+    const { visitor, people, checks, codes } = await withShopKey();
+    const opened = checks.opened.length;
+    const before = people.find(A);
+    expect((await pick(visitor, SHOP.syncId, "", names)).status).toBe(422);
+    expect(codes()).toEqual([code]);
+    expect(checks.opened).toHaveLength(opened);
+    expect(people.find(A)).toEqual(before);
+    // The key is still there, to try again.
+    await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
+    expect(namesOf({ people } as never)).toEqual(["Home", "Shop"]);
+  });
+
+  it("need no name for the first once it has one", async () => {
+    const made = await withShopKey();
+    const { visitor } = made;
+    await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
+    await paste(visitor, "key-both");
+    const { body } = await visitor.get("/enroll");
+    expect(body).not.toContain("First budget");
+    expect(body).toContain("You have it here, as <strong>Home</strong>");
+    await pick(visitor, VAULT.syncId, VAULT_PASSWORD, { name: "Vault" });
+    expect(namesOf(made)).toEqual(["Home", "Shop", "Vault"]);
+  });
+
+  it("are added from one key without pasting it again", async () => {
+    const made = await visiting();
+    const { visitor, checks } = made;
+    await paste(visitor, "key-all");
+    await pick(visitor, HOME.syncId);
+    // The key opens more, so it is still there.
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("Budgets this key opens");
+    await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
+    await pick(visitor, VAULT.syncId, VAULT_PASSWORD, { name: "Vault" });
+    expect(namesOf(made)).toEqual(["Home", "Shop", "Vault"]);
+    expect(checks.listed).toEqual(["key-all"]);
+    // Each is theirs now: the key is forgotten.
+    expect((await visitor.get("/enroll")).body).not.toContain(
+      "Budgets this key opens",
+    );
+    expect((await pick(visitor, HOME.syncId)).status).toBe(409);
+  });
+
+  it("are renamed, one at a time, with the same rules", async () => {
+    const made = await withShopKey();
+    const { visitor, people, refreshed, codes } = made;
+    await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
+    refreshed.length = 0;
+    const rename = (syncId: string, name: string) =>
+      visitor.post("/enroll/rename", { sync_id: syncId, name });
+    expect((await rename(SHOP.syncId, "Business")).status).toBe(303);
+    expect(namesOf(made)).toEqual(["Home", "Business"]);
+    expect((await rename(SHOP.syncId, "home")).status).toBe(422);
+    expect((await rename(SHOP.syncId, "")).status).toBe(422);
+    expect((await rename(SHOP.syncId, "a\tb")).status).toBe(422);
+    expect((await rename("sync-other", "Other")).status).toBe(409);
+    expect(namesOf(made)).toEqual(["Home", "Business"]);
+    expect(codes().slice(1)).toEqual([
+      "budget-renamed",
+      "same-budget-name",
+      "bad-budget-name",
+      "bad-budget-name",
+      "no-such-budget",
+    ]);
+    expect(refreshed).toEqual([ID_A]);
+    expect(people.find(A)?.budgets[1]?.writes).toBe(false);
+  });
+
+  it("are removed one at a time, and the last is leaving", async () => {
+    const made = await withShopKey();
+    const { visitor, people, refreshed, dropped, codes } = made;
+    await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
+    refreshed.length = 0;
+    const remove = (syncId: string) =>
+      visitor.post("/enroll/remove-budget", { sync_id: syncId });
+    expect((await remove(HOME.syncId)).status).toBe(303);
+    expect(people.find(A)?.budgets).toMatchObject([{ name: "Shop" }]);
+    expect(refreshed).toEqual([ID_A]);
+    expect(dropped).toEqual([]);
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("Your budget<");
+    expect(body).not.toContain("Remove this budget");
+    expect((await remove(HOME.syncId)).status).toBe(409);
+    expect((await remove(SHOP.syncId)).status).toBe(303);
+    expect(people.find(A)).toBeNull();
+    expect(codes().slice(1)).toEqual([
+      "budget-removed",
+      "no-such-budget",
+      "budget-removed",
+    ]);
+  });
+
+  it("are each person's own: another's can't be changed", async () => {
+    const made = await withShopKey();
+    const { signIn, people } = made;
+    await pick(made.visitor, SHOP.syncId, "", {
+      name: "Shop",
+      first_name: "Home",
+    });
+    const { browser } = await signIn({ sub: "subject-b", ...ALLOWED });
+    await browser.get("/enroll");
+    await paste(browser, "key-home");
+    await pick(browser, HOME.syncId);
+    const before = people.find(A);
+    const renamed = await browser.post("/enroll/rename", {
+      sync_id: SHOP.syncId,
+      name: "Mine",
+    });
+    const removed = await browser.post("/enroll/remove-budget", {
+      sync_id: SHOP.syncId,
+    });
+    expect([renamed.status, removed.status]).toEqual([409, 409]);
+    expect(people.find(A)).toEqual(before);
+    // B's page has B's budget alone.
+    const { body } = await browser.get("/enroll");
+    expect(body).not.toContain("Shop");
+  });
+
+  it("show their names as text", async () => {
+    const made = await withShopKey();
+    const name = `<b>"x"</b> & 'y'`;
+    await pick(made.visitor, SHOP.syncId, "", { name, first_name: "Home" });
+    const { body } = await made.visitor.get("/enroll");
+    expect(body).toContain(
+      "&#60;b&#62;&#34;x&#34;&#60;/b&#62; &#38; &#39;y&#39;",
+    );
+    expect(body).not.toContain("<b>");
+  });
+
+  it("can't be renamed by someone disabled, who may still remove them", async () => {
+    const made = await withShopKey();
+    const { visitor, people } = made;
+    await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
+    people.disable(ID_A);
+    const renamed = await visitor.post("/enroll/rename", {
+      sync_id: SHOP.syncId,
+      name: "Other",
+    });
+    expect(renamed.status).toBe(403);
+    await visitor.post("/enroll/remove-budget", { sync_id: SHOP.syncId });
+    expect(people.find(A)?.budgets).toMatchObject([{ name: "Home" }]);
   });
 });
 
@@ -469,7 +699,7 @@ describe("the steps", () => {
     const { visitor } = await enrolled();
     await paste(visitor, "key-both");
     const { body } = await visitor.get("/enroll");
-    expect(body).toContain("Pick your budget");
+    expect(body).toContain("Budgets this key opens");
     expect(now(body)).toBe("Connected");
   });
 
@@ -530,12 +760,12 @@ describe("the connection details", () => {
       details: [box("Claude", "id-1"), box("ChatGPT", "id-2")],
     });
     const { body } = await visitor.get("/enroll");
-    const names = [...body.matchAll(/<h3 id="[^"]*">([^<]*)<\/h3>/g)].map(
-      ([, n]) => n,
-    );
+    const names = [
+      ...body.matchAll(/class="client"[^>]*>\s*<h3 id="[^"]*">([^<]*)<\/h3>/g),
+    ].map(([, n]) => n);
     expect(names).toEqual(["Claude", "ChatGPT"]);
     expect(body.indexOf("https://mcp.example.com/mcp")).toBeLessThan(
-      body.indexOf("<h3"),
+      body.indexOf(`class="client"`),
     );
   });
 });

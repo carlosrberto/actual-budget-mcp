@@ -5,8 +5,8 @@ Off by default, and per person. Turn it on for yourself with
 `"writes": true` in their entry (or in each budget that may be changed, if
 they have [several](principals.md#several-budgets-for-one-person)), then
 restart the server. For someone who
-[enrolled themselves](enrolling.md), an admin does it on the page, with
-no restart. Your client may
+[enrolled themselves](enrolling.md), an admin does it on the page, for
+each of their budgets, with no restart. Your client may
 need to read the tools again. To turn it off, take the setting out and
 restart.
 

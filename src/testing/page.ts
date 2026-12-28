@@ -41,6 +41,11 @@ export const VAULT: ListedBudget = {
   encrypted: true,
 };
 export const VAULT_PASSWORD = "vault password";
+export const SHOP: ListedBudget = {
+  syncId: "sync-shop",
+  name: "Shop",
+  encrypted: false,
+};
 
 /** Actual, as far as the page asks it: what each key opens. */
 export interface FakeChecks extends Pick<BudgetChecks, "list" | "open"> {
@@ -58,6 +63,8 @@ function fakeChecks(): FakeChecks {
     keys: new Map([
       ["key-home", [HOME]],
       ["key-both", [HOME, VAULT]],
+      ["key-shop", [SHOP]],
+      ["key-all", [HOME, SHOP, VAULT]],
       ["key-none", []],
     ]),
     listed: [],
@@ -110,6 +117,7 @@ export function pageTests() {
     const logged: LogEntry[] = [];
     const file = fakeList();
     const dropped: string[] = [];
+    const refreshed: string[] = [];
     const checks = fakeChecks();
     const page = startPage(
       {
@@ -140,6 +148,9 @@ export function pageTests() {
         drop: async (id) => {
           dropped.push(id);
         },
+        refresh: async (id) => {
+          refreshed.push(id);
+        },
         fetch: provider.fetch,
         now: provider.now,
         random: randomBytes,
@@ -169,6 +180,7 @@ export function pageTests() {
       logged,
       file,
       dropped,
+      refreshed,
       checks,
       browser,
       signIn,

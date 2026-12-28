@@ -1,9 +1,15 @@
 // What someone signed in sees: how they stand, and the forms for it.
 
 import type { ListedBudget } from "../../actual/types.js";
+import { budgetId } from "../../principals/budget-names.js";
 import type { Details } from "../details.js";
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
+import {
+  budgetOf,
+  type EnrolledBudget,
+  type EnrolledPerson,
+} from "../people.js";
 import type { InFile, Standing } from "../standing.js";
 import { connect } from "./connect.js";
 import { form, type Layout, page } from "./layout.js";
@@ -22,22 +28,38 @@ export interface Home {
   /** This server's, for their AI client. */
   readonly address: string;
   readonly details: Details;
+  /** The Actual server keys are given for now. */
+  readonly serverUrl: string;
 }
+
+/**
+ * What the one budget someone has is called once they add another, unless
+ * they type a name for it: shown in the form, so they see it (decision 0042).
+ */
+export const FIRST_NAME = "First budget";
 
 export function homePage(layout: Layout, home: Home): Html {
   const { links } = layout;
   const { standing, mayEnroll, isAllowed, budgets, formToken } = home;
   const isAdmin = layout.signedIn?.isAdmin === true;
   const step = stepOf(home);
+  const { row } = standing;
+  const hasBudgets =
+    (standing.kind === "enrolled" || standing.kind === "server-changed") &&
+    row !== null &&
+    row.budgets.length > 0;
   return page(
     layout,
     TITLE,
     step === null ? null : steps(step),
     how(standing, mayEnroll, isAdmin && isAllowed),
-    mayEnroll && budgets !== null ? pick(links, formToken, budgets) : null,
+    hasBudgets ? yours(links, formToken, row, home.serverUrl) : null,
+    mayEnroll && budgets !== null
+      ? pick(links, formToken, budgets, hasBudgets ? row : null)
+      : null,
     isServed(standing) ? connect(home.address, home.details) : null,
     mayEnroll ? keyForm(links, formToken, standing, budgets !== null) : null,
-    standing.row === null ? null : leave(links, formToken, standing),
+    row === null ? null : leave(links, formToken, standing),
   );
 }
 
@@ -103,24 +125,87 @@ out of the server's configuration, then enroll.`
       return problem(
         "This server now uses an Actual server at a different address, so your key no longer works here. Paste a key from that server below.",
       );
-    case "enrolled": {
-      const { stored, writes, createdAt } = standing.row;
+    case "enrolled":
       return html`<p class="note good">You are connected${
         mayEnroll
           ? null
           : ", though you couldn't enroll again with the account you signed in with"
-      }.</p>
-<dl>
-<dt>Budget</dt><dd>Sync ID <code>${stored?.syncId ?? ""}</code></dd>
-<dt>What your AI client can do</dt><dd>${
-        writes
-          ? "Read this budget, and change it with the write tools."
-          : "Read this budget. Write tools are off; only an admin of this server can turn them on."
-      }</dd>
-<dt>Since</dt><dd>${createdAt.slice(0, 10)}</dd>
-</dl>`;
-    }
+      }.</p>`;
   }
+}
+
+/** Their budgets, and what they can do to each. */
+function yours(
+  links: Links,
+  token: string,
+  person: EnrolledPerson,
+  serverUrl: string,
+): Html {
+  const several = person.budgets.length > 1;
+  return html`<h2>${several ? "Your budgets" : "Your budget"}</h2>
+${
+  several
+    ? html`<p>Your AI client says which budget each question is about, by these names.</p>`
+    : null
+}<ul class="budgets" role="list">
+${person.budgets.map(
+  (budget, index) =>
+    html`${budgetItem(links, token, budget, index, several, serverUrl)}\n`,
+)}</ul>`;
+}
+
+function budgetItem(
+  links: Links,
+  token: string,
+  budget: EnrolledBudget,
+  index: number,
+  several: boolean,
+  serverUrl: string,
+): Html {
+  const { syncId, name, writes, createdAt } = budget;
+  const id = `budget-${index + 1}`;
+  const hidden = html`<input type="hidden" name="sync_id" value="${syncId}">`;
+  return html`<li class="budget" aria-labelledby="${id}">
+<h3 id="${id}">${name ?? "No name yet"}</h3>
+${
+  budget.serverUrl === serverUrl
+    ? null
+    : html`<p class="note problem">Its key is for an Actual server this server no longer uses. Give it a new key below, or remove it.</p>\n`
+}<dl>
+<dt>Sync ID</dt><dd><code>${syncId}</code></dd>
+<dt>What your AI client can do</dt><dd>${
+    writes
+      ? "Read this budget, and change it with the write tools."
+      : "Read this budget. Write tools are off; only an admin of this server can turn them on."
+  }</dd>
+<dt>Its id, for an admin of this server</dt><dd><code>${budgetId(syncId)}</code></dd>
+<dt>Since</dt><dd>${createdAt.slice(0, 10)}</dd>
+</dl>
+<details><summary>Rename</summary>
+${form(
+  links.rename,
+  token,
+  html`${hidden}
+<label for="${id}-name">New name</label>
+<input id="${id}-name" name="name" type="text" required autocomplete="off" spellcheck="false" value="${name ?? ""}">
+<button class="quiet">Rename</button>`,
+)}
+</details>${
+    several
+      ? html`
+<details><summary>Remove</summary>
+<p>Your AI client stops reaching this budget at once; the others stay. Delete its
+key in Actual too.</p>
+${form(
+  links.removeBudget,
+  token,
+  html`${hidden}
+<button class="danger">Remove this budget</button>`,
+)}
+</details>`
+      : null
+  }
+</li>`;
 }
 
 // Both secrets are typed as a new password: a browser ignores `off` for one,
@@ -132,18 +217,18 @@ function keyForm(
   { kind }: Standing,
   waiting: boolean,
 ): Html {
-  const again = kind === "enrolled";
+  const again = kind === "enrolled" || kind === "server-changed";
   return html`<h2>${
     waiting
       ? "Another key"
       : again
-        ? "Another key or budget"
+        ? "Add a budget, or give one a new key"
         : "Your Actual key"
   }</h2>
-<p>In Actual, signed in as yourself, open Settings, General, Security, API keys.
-Make a key and choose only the budget you want your AI client to read.${
+<p>In Actual, signed in as yourself, open the budget, then Settings, General,
+Security, API keys, and make a key. It opens that budget only.${
     again
-      ? " The new key replaces the one here; delete the old one in Actual afterwards."
+      ? " Paste it here and pick the budget: one you have here gets the new key, so delete its old one in Actual afterwards; another is added beside yours."
       : null
   }</p>
 ${form(
@@ -155,48 +240,104 @@ ${form(
 )}`;
 }
 
+/**
+ * A form for each budget the key opens: one of theirs gets the key, another
+ * is added, with the names that needs. `person` is null for whoever has no
+ * budget yet.
+ */
 function pick(
   links: Links,
   token: string,
   budgets: readonly ListedBudget[],
+  person: EnrolledPerson | null,
 ): Html {
-  const encrypted = budgets.some((budget) => budget.encrypted);
-  return html`<h2>Pick your budget</h2>
-${form(
-  links.budget,
-  token,
-  html`<fieldset>
-<legend>Budgets this key opens</legend>
+  return html`<h2>${person === null ? "Pick your budget" : "Budgets this key opens"}</h2>
 ${budgets.map(
-  (
-    budget,
-  ) => html`<label class="choice"><input type="radio" name="sync_id" value="${budget.syncId}" required${
-    budgets.length === 1 ? html` checked` : null
-  }> ${budget.name === "" ? "(no name)" : budget.name}${budget.encrypted ? " (encrypted)" : null}</label>
-`,
-)}</fieldset>
-${
-  encrypted
-    ? html`<label for="encryption_password">Encryption password, for an encrypted budget</label>
-<input id="encryption_password" name="encryption_password" type="password" autocomplete="new-password">`
-    : html`<input type="hidden" name="encryption_password" value="">`
-}
-<button>Use this budget</button>`,
-)}
-<p>This server opens the budget once to check that it works, which can take a
+  (budget, index) => html`${pickOne(links, token, budget, index, person)}\n`,
+)}<p>This server opens the budget once to check that it works, which can take a
 moment. Then it keeps your key and password encrypted, and uses them only for you.</p>`;
 }
 
+function pickOne(
+  links: Links,
+  token: string,
+  budget: ListedBudget,
+  index: number,
+  person: EnrolledPerson | null,
+): Html {
+  const id = `pick-${index + 1}`;
+  const theirs = person === null ? undefined : budgetOf(person, budget.syncId);
+  const has = person?.budgets ?? [];
+  const isNew = theirs === undefined && has.length > 0;
+  const needsFirst = isNew && has.length === 1 && has[0]?.name === null;
+  const empty = (name: string) =>
+    html`<input type="hidden" name="${name}" value="">\n`;
+  return html`<section class="pick" aria-labelledby="${id}">
+<h3 id="${id}">${budget.name === "" ? "(no name)" : budget.name}${budget.encrypted ? " (encrypted)" : null}</h3>
+${
+  theirs === undefined
+    ? null
+    : html`<p>You have it here${
+        theirs.name === null ? null : html`, as <strong>${theirs.name}</strong>`
+      }. This gives it the key you pasted.</p>\n`
+}${form(
+  links.budget,
+  token,
+  html`<input type="hidden" name="sync_id" value="${budget.syncId}">
+${
+  isNew
+    ? html`<label for="${id}-name">What to call it</label>
+<input id="${id}-name" name="name" type="text" required autocomplete="off" spellcheck="false">
+`
+    : empty("name")
+}${
+  needsFirst
+    ? html`<label for="${id}-first">And the budget you have now</label>
+<input id="${id}-first" name="first_name" type="text" required autocomplete="off" spellcheck="false" value="${FIRST_NAME}">
+`
+    : empty("first_name")
+}${
+  budget.encrypted
+    ? html`<label for="${id}-password">Its encryption password</label>
+<input id="${id}-password" name="encryption_password" type="password" autocomplete="new-password">
+`
+    : empty("encryption_password")
+}${
+  isNew
+    ? html`<p class="hint">Up to 50 characters. Only you and your AI client see it here.${
+        has.length === 1
+          ? " From then on your AI client must say which budget each question is about: it is told the names, and a question that names none is refused, never answered from one of them. A chat that is already open may need to start again to see them."
+          : null
+      }</p>
+`
+    : null
+}<button>${
+    theirs !== undefined
+      ? "Give it this key"
+      : person === null
+        ? "Use this budget"
+        : "Add this budget"
+  }</button>`,
+)}
+</section>`;
+}
+
 function leave(links: Links, token: string, standing: Standing): Html | null {
-  if (standing.kind === "disabled" && standing.row.stored === null) return null;
-  return html`<h2>Remove your key</h2>
-<p>This server forgets your key and your AI client stops working at once. Delete
-the key in Actual too.${
+  const count = standing.row?.budgets.length ?? 0;
+  if (count === 0) return null;
+  const several = count > 1;
+  return html`<h2>${several ? "Remove all your budgets" : "Remove your key"}</h2>
+<p>This server forgets your ${several ? "keys" : "key"} and your AI client stops working at once. Delete
+${several ? "them" : "the key"} in Actual too.${
     standing.kind === "disabled"
       ? " You will still need an admin to enroll again."
       : null
   }</p>
 <details><summary>I want to remove it</summary>
-${form(links.remove, token, html`<button class="danger">Remove my key</button>`)}
+${form(
+  links.remove,
+  token,
+  html`<button class="danger">${several ? "Remove them all" : "Remove my key"}</button>`,
+)}
 </details>`;
 }

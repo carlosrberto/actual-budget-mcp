@@ -159,7 +159,7 @@ header :focus-visible { outline-color: var(--on-band); }
 
 /* Forms. */
 label { display: block; font-weight: 600; margin: 1.25rem 0 .4rem; }
-input[type="password"] {
+input[type="password"], input[type="text"] {
   width: 100%;
   min-height: 2.75rem;
   padding: .5rem .75rem;
@@ -205,6 +205,23 @@ button:hover, .button:hover { text-decoration: underline; text-underline-offset:
 button.quiet, button.danger { color: inherit; background: none; border-color: var(--edge); }
 button.danger { color: var(--danger); border-color: currentColor; }
 summary { width: fit-content; padding: .35rem 0; color: var(--accent); cursor: pointer; }
+.hint { margin: .75rem 0 0; color: var(--muted); font-size: .9rem; }
+
+/* A person's budgets, and those a key opens: a box each. */
+.budgets { margin: 1rem 0 0; padding: 0; list-style: none; }
+.budget, .pick {
+  margin: 1rem 0 0;
+  padding: 1rem clamp(.75rem, 4vw, 1.25rem);
+  border: 1px solid var(--edge);
+  border-radius: .5rem;
+}
+.budget h3, .pick h3 { margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.budget .note { margin: .75rem 0 0; }
+.budget dl { margin: 0 0 .5rem; }
+.budget dt:first-of-type { margin-top: .75rem; }
+.budget details form, .pick form { margin-bottom: .25rem; }
+.pick p:not(.hint) { margin: .5rem 0 0; }
+.pick + p { margin-top: 1rem; }
 
 /* What to read, and what to copy: one click selects all of a value. */
 code { padding: .1rem .35rem; background: var(--soft); border-radius: .25rem; font-size: .925em; }
@@ -242,7 +259,10 @@ tbody th { font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
 tbody th code { font-weight: 400; font-size: .8rem; white-space: nowrap; }
 .when { min-width: 7.25rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.actions button, td details button { min-height: 2.5rem; margin: 0; padding: .4rem .8rem; }
+.actions button, td details button, .writes button { min-height: 2.5rem; margin: 0; padding: .4rem .8rem; }
+.writes { margin: 0; padding: 0; list-style: none; }
+.writes li + li { margin-top: .75rem; }
+.writes form { margin-top: .35rem; }
 td details { margin-top: .35rem; }
 @container (width < 54rem) {
   table, tbody, tr, th, td { display: block; }
