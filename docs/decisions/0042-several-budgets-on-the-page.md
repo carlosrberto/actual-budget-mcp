@@ -37,8 +37,17 @@ its name, the Actual server its key was given for, the key sealed, its writes
 and its own revision. `people` keeps who someone is, the label, whether they
 are disabled, and their revision. This is migration 2: released migrations
 are never changed. Each budget of 0.7.0's comes over as it was, without a
-name, its sealed bytes unchanged; the file is then made again (`VACUUM`), so
-that nothing of the old table is left in it.
+name, its sealed bytes unchanged. The old table's pages are zeroed as it is
+dropped (`secure_delete`), and left free; `VACUUM` then gives them back, so
+that the file is as small as its rows. It needs room for a copy of the file,
+which is whole and updated without it, so one that fails is a warning in the
+log (`database-not-compacted`), not a refusal to start.
+
+**A start that updates the file says so** in the log, `database-updated`,
+with the versions of its format before and after, and no path or name. A
+server of 0.7.0 refuses the file from then on (`newer`), so the docs ask for a
+backup before upgrading (docs/enrolling.md, "Before upgrading"), and the
+release notes say it, as a breaking change.
 
 **A budget's key is sealed to its row and its name.** The sealed text is
 bound to what it was (person, server, Sync ID, writes) and, for a budget with
@@ -65,15 +74,29 @@ key: the budgets the pasted key opens each have a form. One of theirs gets
 the key, and keeps its name, and its writes if they were on and the server
 is the same, as 0023 had it. Another is added, with writes off.
 
+**Someone whose only budget has a key for another server** has the budget
+they pick in its place, as 0.7.0 did for everyone: there a person had one
+budget, and picking another replaced it, writes kept only for the same
+server, Sync ID and a key that opened, so off here. A budget imported into the
+server they use now has another Sync ID, so this is how a person with one
+budget gets out of `server-changed` by doing what the page says. The budget
+keeps the old one's name, if it had one; the log says `budget-replaced`. With
+several, nothing is replaced: the page names each budget whose key is for the
+old server, and says to give it a key from the new one or remove it, and the
+admin's list names them by their ids.
+
 **A key that opens more is kept** after a budget is added from it, for the 10
 minutes and the tries a pasted key has, while it opens a budget they could
-still add: so it isn't asked for twice. Once every budget it opens is
-theirs, it is forgotten.
+still add: so it isn't asked for twice. A budget given the key is no longer
+offered for it, as picking it again would only download it again. Once every
+budget it opens is theirs, it is forgotten.
 
 **A name is needed from the second budget on.** The first needs none, and
 someone who enrolls has one budget as before, without a name. Adding a second
 asks for its name, and for the first one's if it has none, in the same form,
-filled in with "First budget", which the person sees and may change. Names
+filled in with "First budget", which the person sees and may change. Naming
+the first seals its key again (below), so what runs in it stops then; the
+page says so beside the names. Names
 follow 0036: one line of up to 50 characters, no space around it, no hidden
 character, unique among the person's own budgets whatever the case and the
 spacing; checked before the budget is downloaded, and again where they are
@@ -85,18 +108,24 @@ instructions say how to choose. A call that names none is refused with the
 names, and opens nothing: what it did before isn't done in either budget
 without being asked. The page says so beside the name. Removing down to one
 takes `budget` away again; a call that still names one is refused as any
-argument a tool doesn't have.
+argument a tool doesn't have. The server says its tools don't change
+(`listChanged: false`), so a client learns of either only when it reads them
+again: the page says, beside the name and beside "Remove", that a chat already
+open may need to start again.
 
 **One budget's request keys are kept too** (`keysKept` in `src/main.ts`), as
 the tools of several keep theirs (`src/tools/used-keys.ts`), in the same
 per-person memory. So someone who adds a budget while the server runs has
 the keys they used before it: a call repeated with one of them in the new
 budget is refused there. What 0036 says a restart, 10,000 keys and two
-servers don't cover is still so.
+servers don't cover is still so. A unit test fails if the server's tools for
+one budget don't go through it, and an end-to-end one repeats a key used
+before the second budget there.
 
 **A key for another Actual server stops all of the person's budgets**
-(`server-changed`), until each is given a key for the server now, or removed.
-Serving the others would take one from their client's list without a word.
+(`server-changed`), until each is given a key for the server now, or removed
+(or, with one, replaced, above). Serving the others would take one from their
+client's list without a word.
 
 **An admin turns writes on and off per budget,** named in the form by the
 log's id for it (`b-` and 12 characters), never its name or Sync ID, which
@@ -105,12 +134,15 @@ page, to say which. Every budget added starts with writes off, and the person
 has no way to turn them on.
 
 **The log** names a budget by that id on every line about one: added, given
-a key, renamed, removed, writes on or off. Never a name.
+a key, replaced, renamed, removed, writes on or off. Never a name. Removing
+the last one is leaving, and is logged as `left`.
 
 **Backups and the sealing key** need nothing new: `enrollment backup` copies
 the whole file, and a new sealing key seals every budget's key again at the
 start. A backup made by 0.7.0 is updated when a server of this version
-starts on it.
+starts on it. The server makes no copy of its own before updating: it would
+be a second file with everyone's sealed keys, which whoever runs it would
+have to know of and look after.
 
 ## To confirm
 
@@ -119,9 +151,10 @@ starts on it.
 | 1 | **The first budget is called "First budget"** when a second is added, unless the person types another name for it in that form. | `FIRST_NAME` in `src/enrollment/views/home.ts` |
 | 2 | **Names that read as instructions, and letters that look alike, are accepted.** A page's person is always one person (0023), never a group, so a name reaches that person's own client alone. | `budgetName` in `src/principals/budget-names.ts` |
 | 3 | **A rename restarts that budget's work:** its key is sealed again to the new name, which is another stamp. A read under way there ends, as the old name is refused at once anyway. | `rename` in `src/enrollment/people.ts` |
-| 4 | **A budget's key for another server refuses the person,** not only that budget. | `refusalOf` in `src/enrollment/list.ts` |
+| 4 | **A budget's key for another server refuses the person,** not only that budget. With one budget, the one they pick replaces it, writes off, as in 0.7.0; with several, the page names each and they give it a key or remove it. | `refusalOf` in `src/enrollment/list.ts`, `replacedBy` in `src/enrollment/people.ts` |
 | 5 | **Names are kept as text in the database,** as labels and Sync IDs are: what is sealed is the key and the password. A backup says what people call their budgets. | `budgets.name` |
 | 6 | **One budget's request keys are kept,** so that a key used in a budget since removed is refused in the one left. | `keysKept` in `src/main.ts` |
+| 7 | **The server makes no backup by itself** before updating the database: the docs and the release notes ask for one, and the log says when it was updated. | `migrate` in `src/enrollment/database.ts` |
 
 ## Alternatives
 

@@ -18,7 +18,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { tempDirs } from "../testing/temp-dir.js";
-import { backupDatabase, openDatabase, SCHEMA_VERSION } from "./database.js";
+import {
+  backupDatabase,
+  compact,
+  openDatabase,
+  SCHEMA_VERSION,
+  type Updated,
+} from "./database.js";
 import {
   BackupDamagedError,
   BackupExistsError,
@@ -124,7 +130,9 @@ describe("opening the database", () => {
       .prepare("SELECT id, sync_id, key_id, sealed, writes FROM people")
       .all();
     before.close();
-    const db = openDatabase(path);
+    const updates: Updated[] = [];
+    const db = openDatabase(path, (update) => updates.push(update));
+    expect(updates).toEqual([{ from: 1, to: SCHEMA_VERSION, compacted: true }]);
     expect(db.get("PRAGMA user_version")).toEqual({
       user_version: SCHEMA_VERSION,
     });
@@ -138,9 +146,28 @@ describe("opening the database", () => {
     );
     expect(db.all("SELECT id FROM people")).toHaveLength(rows.length);
     db.close();
-    // Nothing of the old table is left in the file.
+    // Made again, without the old table's pages.
     const bytes = readFileSync(path, "latin1");
     expect(bytes).not.toContain("CHECK ((sync_id IS NULL)");
+    // Updated once: the next start has nothing to say.
+    openDatabase(path, (update) => updates.push(update)).close();
+    expect(updates).toHaveLength(1);
+  });
+
+  it("says nothing of a database it makes", () => {
+    const updates: Updated[] = [];
+    openDatabase(newPath(), (update) => updates.push(update)).close();
+    expect(updates).toEqual([]);
+  });
+
+  it("goes on when the file can't be made smaller, which only costs room", () => {
+    const db = new DatabaseSync(":memory:");
+    // VACUUM can't run inside a transaction: as it fails on a full disk.
+    db.exec("BEGIN");
+    expect(compact(db)).toBe(false);
+    db.exec("ROLLBACK");
+    expect(compact(db)).toBe(true);
+    db.close();
   });
 
   it("refuses a newer schema, and leaves it as it is", () => {

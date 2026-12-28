@@ -3,6 +3,7 @@
 // start or is only warned of.
 
 import { randomBytes } from "node:crypto";
+import { copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { OidcAuthConfig } from "../auth/oidc-config.js";
@@ -209,6 +210,39 @@ describe("the start", () => {
 
   it("is fine with nobody enrolled", () => {
     expect(setup().logged).toEqual([]);
+  });
+
+  it("says once that it updated a database 0.7.0 made, which that version now refuses", () => {
+    const released = new URL("../testing/released/", import.meta.url).pathname;
+    const path = join(newDir(), "people.sqlite");
+    copyFileSync(join(released, "people-0.7.0.sqlite"), path);
+    const keys = sealingKeysFrom(
+      readFileSync(join(released, "sealing-key"), "utf8"),
+    );
+    const change = {
+      sealerWith: (random: RandomBytes) => createSealer(keys, random),
+      serverUrl: "https://actual.example.com",
+    };
+    const first = setup(path, change);
+    const updated = first.logged.filter(
+      ({ code }) => code === "database-updated",
+    );
+    expect(updated).toEqual([
+      {
+        level: "info",
+        event: "start",
+        code: "database-updated",
+        message: expect.stringMatching(
+          /from version 1 to 2 .*An older version of this server refuses it now: to go back to one, restore a backup made before\.$/,
+        ),
+      },
+    ]);
+    // No path, no name: the version numbers only.
+    expect(updated[0]?.message).not.toContain(path);
+    first.close();
+    expect(setup(path, change).logged.map(({ code }) => code)).not.toContain(
+      "database-updated",
+    );
   });
 
   it("refuses a database another server has, naming the variable", () => {

@@ -196,8 +196,20 @@ function inTransaction<T>(db: DatabaseSync, work: () => T): T {
   }
 }
 
-/** Refuses a file that isn't ours or is newer, and updates an older one. */
-function migrate(db: DatabaseSync): void {
+/** What a start did to a database an older version made. */
+export interface Updated {
+  /** The versions of its format, before and now. */
+  readonly from: number;
+  readonly to: number;
+  /** Whether the pages it no longer uses were given back. */
+  readonly compacted: boolean;
+}
+
+/**
+ * Refuses a file that isn't ours or is newer, and updates an older one;
+ * what it did to one that had rows, or null.
+ */
+function migrate(db: DatabaseSync): Updated | null {
   const application = pragma(db, "application_id");
   const version = pragma(db, "user_version");
   const isNew =
@@ -208,19 +220,40 @@ function migrate(db: DatabaseSync): void {
     throw new DatabaseError("not-ours");
   }
   if (version > SCHEMA_VERSION) throw new DatabaseError("newer");
-  if (version === SCHEMA_VERSION) return;
+  if (version === SCHEMA_VERSION) return null;
   inTransaction(db, () => {
     for (const change of MIGRATIONS.slice(version)) db.exec(change);
     db.exec(`PRAGMA application_id = ${APPLICATION_ID}`);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
-  // A table that a migration replaced leaves free pages: the file is made
-  // again without them, as small as the rows it has.
-  db.exec("VACUUM");
+  const compacted = compact(db);
+  return isNew ? null : { from: version, to: SCHEMA_VERSION, compacted };
 }
 
-/** Opens the database, made if it isn't there; throws a DatabaseError. */
-export function openDatabase(path: string): Database {
+/**
+ * A table that a migration replaced leaves its pages free, zeroed as
+ * `secure_delete` is on, in a new file as in an old one: VACUUM gives them
+ * back, so that the file is as small as the rows it has. It needs room for
+ * a copy of the file, and the file is whole and updated without it, so one
+ * that fails is only said. Exported for its test.
+ */
+export function compact(db: DatabaseSync): boolean {
+  try {
+    db.exec("VACUUM");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Opens the database, made if it isn't there; throws a DatabaseError.
+ * `updated` hears of a file an older version made, once it is updated.
+ */
+export function openDatabase(
+  path: string,
+  updated: (update: Updated) => void = () => undefined,
+): Database {
   const open: DatabaseSync[] = [];
   const close = () => {
     // The lock last.
@@ -236,7 +269,8 @@ export function openDatabase(path: string): Database {
     db.exec("PRAGMA journal_mode = DELETE");
     db.exec("PRAGMA secure_delete = ON");
     db.exec("PRAGMA synchronous = FULL");
-    migrate(db);
+    const update = migrate(db);
+    if (update !== null) updated(update);
     return over(db, close);
   } catch (thrown) {
     close();

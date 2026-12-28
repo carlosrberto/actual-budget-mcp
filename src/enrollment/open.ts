@@ -10,7 +10,7 @@ import type { PeopleList } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
 import { ConfigError } from "../variables.js";
 import type { EnrollConfig } from "./config.js";
-import { type Database, openDatabase } from "./database.js";
+import { type Database, openDatabase, type Updated } from "./database.js";
 import type { RandomBytes } from "./key-file.js";
 import { enrolledList } from "./list.js";
 import { createPeople, type People } from "./people.js";
@@ -51,7 +51,9 @@ export function openEnrolled(
 ): Enrolled {
   let database: Database;
   try {
-    database = openDatabase(config.databasePath);
+    database = openDatabase(config.databasePath, (update) =>
+      tellUpdated(update, log),
+    );
   } catch (thrown) {
     if (!(thrown instanceof DatabaseError)) throw thrown;
     throw new ConfigError(
@@ -75,6 +77,28 @@ export function openEnrolled(
     throw new ConfigError(
       `${ENROLL_ENV.database} is wrong. The database could not be read or written; it may be damaged.`,
     );
+  }
+}
+
+/**
+ * A start updated the file an older version made: that version refuses it
+ * now, so going back is to a backup made before (docs/enrolling.md).
+ */
+function tellUpdated({ from, to, compacted }: Updated, log: Log): void {
+  log.write({
+    level: "info",
+    event: "start",
+    code: "database-updated",
+    message: `The enrollment database was updated from version ${from} to ${to} of its format. An older version of this server refuses it now: to go back to one, restore a backup made before.`,
+  });
+  if (!compacted) {
+    log.write({
+      level: "warn",
+      event: "start",
+      code: "database-not-compacted",
+      message:
+        "The enrollment database was updated, but not made smaller, which needs room for a copy of it. It works as it is.",
+    });
   }
 }
 

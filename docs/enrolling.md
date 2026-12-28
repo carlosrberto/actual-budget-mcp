@@ -15,7 +15,8 @@ side by side.
 - [If you were told to enroll](#enrolling), and [several budgets](#several-budgets)
 - [Set it up](#set-it-up), for whoever runs the server
 - [Stopping someone, and allowing changes](#what-an-admin-does)
-- [Backups](#backing-up) and [changing the sealing key](#changing-the-sealing-key)
+- [Before upgrading](#before-upgrading), [backups](#backing-up) and
+  [changing the sealing key](#changing-the-sealing-key)
 
 ## Enrolling
 
@@ -53,12 +54,14 @@ its own: open the other budget in Actual, make a key there, and paste it on
 the page. The budgets the key opens are listed, each with a button: one you
 have already gets the new key; another is added beside yours. A key that opens
 more than one stays on the page for ten minutes, so you can add the others
-without pasting it again.
+without pasting it again; a budget that has it is no longer offered.
 
 - **Each needs a name** once you have two: what your AI client calls it, up to
   50 characters on one line. The page asks for both when you add the second,
   and calls the first "First budget" unless you type another. Only you and
   your AI client see the names; the log and the admins have an id instead.
+  Naming the first stops what your client was doing in it right then: ask
+  again if something was under way.
 - **Your AI client then says which budget** each question is about. It is told
   the names, and `list_budgets` gives them; a question that names none is
   refused, never answered from one of them. A chat that was already open may
@@ -66,7 +69,14 @@ without pasting it again.
 - **Renaming one** takes effect at once: the old name is refused, with the
   names there are.
 - **Removing one** stops what your client was doing in it at once, and nothing
-  in the others. With one budget left, your client names none again.
+  in the others. With one budget left, your client names none again, and a
+  chat that was already open may need to start again.
+- **If the server moves to another Actual server,** the page asks for a key
+  from there. With one budget, pick yours there: it takes the place of the one
+  you had, keeps its name, and starts read-only, until an admin turns write
+  tools on again. With several, the page names those whose key is for the old
+  server: give each a key from the new one, or remove it. Your client is
+  refused until then.
 - **Write tools are turned on for each budget alone,** by an admin. Your page
   shows each budget's id, `b-` and 12 characters, to tell them which.
 
@@ -310,6 +320,19 @@ the log warns at start. So, one after the other:
 3. They delete the old key in Actual, and you delete its file. If their writes
    were on, an admin allows changes again.
 
+## Before upgrading
+
+**Back the database up first** ([below](#backing-up)). A new version may
+update the database when it starts, and says so in the log, with the versions
+before and after (`"code":"database-updated"`). An older version refuses the
+file from then on, so the only way back to it is the backup made before,
+which also undoes every change made on the page since. A database made by
+0.7.0 is updated by the first version where people have several budgets.
+
+If the log also says `database-not-compacted`, the update is done and the
+file works; making it smaller needs free room for a copy of it, and is tried
+again at no later start.
+
 ## Backing up
 
 While the server runs, with `ACTUAL_ENROLL_DATABASE` set as the server has it:
@@ -340,9 +363,8 @@ key file, and start it. Give the file mode `600`, and if there is a
 database you replaced, and would be written into this one. Whoever was
 disabled or removed after the backup is back as they were, and so is every
 budget added, renamed or removed since: look at the People list. A backup made
-by an older version is updated when the server starts on it; an older version
-refuses a database this one has opened, so to go back to it, restore a backup
-made before.
+by an older version is updated when the server starts on it
+([before upgrading](#before-upgrading)).
 
 ## Changing the sealing key
 
@@ -364,9 +386,14 @@ it isn't enough: everyone has to revoke their key in Actual.
 
 Each change made on the page is a line `"event":"enroll"`, `"outcome":"ok"`,
 with the person's id and a `code`: `enrolled`, `budget-added`, `key-changed`,
-`budget-renamed`, `budget-removed` and `left` by the person; `disabled`,
-`enabled`, `removed`, `writes-on` and `writes-off` by an admin, whose id is in
-`by`. A line about one budget has its id in `budget`, never its name.
+`budget-replaced` (their only budget, whose key was for the Actual server
+before), `budget-renamed`, `budget-removed` and `left` (also for the last
+budget removed) by the person; `disabled`, `enabled`, `removed`, `writes-on`
+and `writes-off` by an admin, whose id is in `by`. A line about one budget
+has its id in `budget`, never its name.
+
+At the start, `"event":"start"` with `database-updated` says the database was
+updated to this version's format ([before upgrading](#before-upgrading)).
 
 ## When it refuses
 
