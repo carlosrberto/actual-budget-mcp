@@ -5,7 +5,7 @@ import * as z from "zod";
 import { defineChange } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { daySchema } from "./periods.js";
-import { pickSchedule, readThrough, scheduleInput } from "./schedule-input.js";
+import { pickSchedule, scheduleInput } from "./schedule-input.js";
 import { scheduleDescriber, scheduleLineSchema } from "./schedule-line.js";
 
 const input = z.strictObject({
@@ -43,7 +43,7 @@ export const updateScheduleNextDate = defineChange({
       const accounts = await open.accounts();
       const payees = await open.payees();
       const format = await open.format();
-      const schedules = await open.schedules(readThrough(now));
+      const schedules = await open.schedules(now);
       // Nothing is read after the change: a failure then would look like
       // one of the change.
       const { changed, schedule } = await open.skipSchedule({

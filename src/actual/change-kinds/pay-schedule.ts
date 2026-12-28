@@ -3,7 +3,6 @@
 // itself (decision 0040). Both are in the copy before the one sync: a repeat
 // that finds the transaction knows that the date was moved with it.
 
-import { addDays } from "../days.js";
 import { ActualError } from "../errors.js";
 import {
   linkedTo,
@@ -19,6 +18,7 @@ import {
   existingSchedule,
   movesOn,
   type StoredSchedule,
+  UNKNOWN_LATER_DAY,
 } from "../schedule-rules.js";
 import { standingOf } from "../schedule-status.js";
 import { checkNewTransfer } from "../transfer-rules.js";
@@ -34,6 +34,7 @@ import {
   type BudgetParts,
   checkNewTransaction,
   deletedKey,
+  invalid,
   usedKey,
 } from "../write-rules.js";
 import type { ChangeCopy, ChangeKind } from "./kind.js";
@@ -200,9 +201,9 @@ export const paySchedule: ChangeKind<SchedulePayment, SchedulePaid> = {
     const { payeeId } = schedule;
     const otherAccountId = transferAccountOf(payeeId, budget);
     const moves = movesOn(stored, asked, today);
-    const isLast =
-      terms.dates === null ||
-      (await copy.nextDay(terms.dates, addDays(dueDate, 1))) === null;
+    const later = await copy.laterDay(terms.actualDate, dueDate);
+    // Neither moved on nor completed on a guess.
+    if (moves && later.kind === "unknown") throw invalid(UNKNOWN_LATER_DAY);
 
     const wanted = transactionOf(asked, accountId, payeeId);
     let rows: readonly NewRow[];
@@ -231,7 +232,7 @@ export const paySchedule: ChangeKind<SchedulePayment, SchedulePaid> = {
       }
       await write.add(rows, found);
       if (!moves) return;
-      if (isLast) await write.completeSchedule(scheduleId);
+      if (later.kind === "none") await write.completeSchedule(scheduleId);
       else await write.skipSchedule(scheduleId, dueDate);
     });
     return copy.readBack(async () => {

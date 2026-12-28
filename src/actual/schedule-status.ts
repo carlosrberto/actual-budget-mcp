@@ -42,6 +42,12 @@ export interface Standing {
   readonly unpaid: readonly string[];
 }
 
+/**
+ * How many days ahead a schedule's days are read to know where it stands: one
+ * paid long ago still finds its next date.
+ */
+export const STANDING_DAYS = 366;
+
 const DEFAULT_DAYS = 7;
 
 /** How many days ahead a schedule shows as upcoming. */

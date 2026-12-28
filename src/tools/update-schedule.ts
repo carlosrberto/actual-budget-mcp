@@ -12,7 +12,6 @@ import {
   datesAsked,
   datesInput,
   pickSchedule,
-  readThrough,
   scheduleInput,
 } from "./schedule-input.js";
 import { scheduleDescriber, scheduleLineSchema } from "./schedule-line.js";
@@ -71,7 +70,7 @@ export const updateSchedule = defineChange({
       const accounts = await open.accounts();
       const payees = await open.payees();
       const format = await open.format();
-      const schedules = await open.schedules(readThrough(now));
+      const schedules = await open.schedules(now);
       const update: ScheduleUpdate = {
         scheduleId: pickSchedule(schedules, wanted).id,
         current: {

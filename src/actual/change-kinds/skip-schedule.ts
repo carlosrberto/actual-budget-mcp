@@ -8,11 +8,16 @@ import {
   checkNextDay,
   existingSchedule,
   NO_LATER_DAY,
+  UNKNOWN_LATER_DAY,
 } from "../schedule-rules.js";
 import { standingOf } from "../schedule-status.js";
+import type { LaterDay } from "../schedule-terms.js";
 import type { ScheduleChanged, ScheduleSkip } from "../types.js";
 import { checkDate, invalid } from "../write-rules.js";
 import type { ChangeKind } from "./kind.js";
+
+const isOn = (later: LaterDay, day: string) =>
+  later.kind === "on" && later.day === day;
 
 export const skipSchedule: ChangeKind<ScheduleSkip, ScheduleChanged> = {
   parse(value) {
@@ -32,28 +37,24 @@ export const skipSchedule: ChangeKind<ScheduleSkip, ScheduleChanged> = {
     const { schedule, terms } = existingSchedule(
       await copy.schedule(scheduleId),
     );
-    const { dates } = terms;
+    const { actualDate } = terms;
+    const before = () => copy.laterDay(actualDate, addDays(day, -1));
     const standing = standingOf(schedule, copy.today());
-    const { nextDate, status } = standing;
+    const { status } = standing;
     // Later already, and that day was one of its days: a repeat.
     if (
       status !== "completed" &&
       schedule.nextDate !== null &&
       schedule.nextDate > day &&
-      dates !== null &&
-      (await copy.nextDay(dates, day)) === day
+      isOn(await before(), day)
     ) {
       return { changed: false, previous: schedule, schedule };
     }
     checkNextDay(schedule, standing, day);
     // With nothing after it, Actual would leave it as it is.
-    if (
-      nextDate === null ||
-      dates === null ||
-      (await copy.nextDay(dates, addDays(nextDate, 1))) === null
-    ) {
-      throw invalid(NO_LATER_DAY);
-    }
+    const later = await copy.laterDay(actualDate, day);
+    if (later.kind === "none") throw invalid(NO_LATER_DAY);
+    if (later.kind === "unknown") throw invalid(UNKNOWN_LATER_DAY);
     await copy.commit((write) => write.skipSchedule(scheduleId, day));
     return copy.readBack(async () => {
       const now = (await copy.schedule(scheduleId))?.schedule;

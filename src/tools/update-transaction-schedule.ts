@@ -5,7 +5,7 @@
 import * as z from "zod";
 import { defineChange } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
-import { pickSchedule, readThrough, scheduleInput } from "./schedule-input.js";
+import { pickSchedule, scheduleInput } from "./schedule-input.js";
 import { scheduleDescriber, scheduleLineSchema } from "./schedule-line.js";
 import { describer, transactionSchema } from "./transaction-row.js";
 
@@ -72,7 +72,7 @@ export const updateTransactionSchedule = defineChange({
       const groups = await open.categoryGroups();
       const payees = await open.payees();
       const format = await open.format();
-      const schedules = await open.schedules(readThrough(now));
+      const schedules = await open.schedules(now);
       const idOf = (wanted: string | null) =>
         wanted === null ? null : pickSchedule(schedules, wanted).id;
       const from = idOf(asked.currentSchedule);

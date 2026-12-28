@@ -102,6 +102,7 @@ const stored = (change = {}): StoredRow => ({
 function setup(deliver: () => Promise<void> = async () => undefined) {
   const sent: unknown[] = [];
   const library = {
+    on: () => undefined,
     send: async (name: string, args: unknown) => {
       sent.push([name, args]);
       return name === "payee-create" ? "made-payee" : undefined;
@@ -239,6 +240,7 @@ describe("what is asked of Actual's library", () => {
     const deliver = vi.fn(async () => undefined);
     let writes = 0;
     const library = {
+      on: () => undefined,
       send: async () => {
         writes += 1;
         if (writes === 2) throw new Error("broken");
@@ -897,6 +899,7 @@ describe("reconciling an account", () => {
     const sent: unknown[] = [];
     const deliver = vi.fn(async () => undefined);
     const library = {
+      on: () => undefined,
       send: async (name: string, args: unknown) => {
         if (name === failing) throw new Error("https://secret.example.test");
         sent.push([name, args]);
@@ -1069,6 +1072,7 @@ describe("a failure once the change was sent", () => {
     let delivered = false;
     const changes = createChanges(
       {
+        on: () => undefined,
         send: () => Promise.reject(new Error("broken")),
       } as unknown as Library,
       async () => {
@@ -1101,6 +1105,7 @@ describe("several transactions added at once", () => {
   const adding = (clock: () => number = () => NOW) => {
     const sent: unknown[] = [];
     const library = {
+      on: () => undefined,
       send: async (name: string, args: unknown) => {
         sent.push([name, args]);
         return name === "payee-create" ? "made-payee" : undefined;
@@ -1159,7 +1164,8 @@ describe("several transactions added at once", () => {
 
   it("keeps their order however long each takes, the clock read once", async () => {
     finding(null, null, null, ...madeAll(THREE));
-    let ticks = 0;
+    // The first read is the opening's.
+    let ticks = -1;
     // Five seconds between two reads: more than a place's step.
     const { changes, sent } = adding(() => NOW + 5000 * ticks++);
     await changes.createTransactions({ transactions: THREE });

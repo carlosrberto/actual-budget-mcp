@@ -96,6 +96,37 @@ const currentOf = ({ amount, repeats, nextDate }: ScheduleLine) => {
   };
 };
 
+/** The conditions of a schedule's rule, read and changed as in the app. */
+function ruleOf(scheduleId: string) {
+  const find = async () => {
+    const rule = (await api.getRules()).find((it) =>
+      it.actions.some((action) => action.value === scheduleId),
+    );
+    if (rule === undefined) throw new Error("No rule");
+    return rule;
+  };
+  return {
+    edited: (edit: (conditions: Args[]) => Args[]) =>
+      inActual(
+        userQ,
+        async () => {
+          const rule = await find();
+          await api.updateRule({
+            ...rule,
+            conditions: edit(rule.conditions as never),
+          } as never);
+        },
+        { asleep: true },
+      ),
+    conditions: () =>
+      inActual(
+        userQ,
+        async () => (await find()).conditions as unknown as Args[],
+        { asleep: true },
+      ),
+  };
+}
+
 const exact = (amount: string) => ({ kind: "exact", amount });
 
 describe("Actual's schedule service, once a schedule that posts by itself is changed", () => {
@@ -182,7 +213,7 @@ describe("Actual's schedule service, once a schedule that posts by itself is cha
   it("stays asleep when this server sends the change, which leaves alone", async () => {
     const before = await q.messages();
     const { woken, made, after } = await sentBy(-5000, (library) =>
-      deliverChange(library, userQ.apiKey),
+      deliverChange(library, userQ.apiKey, () => undefined),
     );
     expect(woken).toBeUndefined();
     expect(after).toEqual(made);
@@ -420,32 +451,7 @@ describe("update_schedule", () => {
   });
 
   it("keeps what the person wrote in the rule, and refuses what it can't replace", async () => {
-    const { id } = await line("Power");
-    /** Changes the rule's conditions as the app's rule editor does. */
-    const edited = (edit: (conditions: Args[]) => Args[]) =>
-      inActual(
-        userQ,
-        async () => {
-          const rule = (await api.getRules()).find((it) =>
-            it.actions.some((action) => action.value === id),
-          );
-          if (rule === undefined) throw new Error("No rule");
-          await api.updateRule({
-            ...rule,
-            conditions: edit(rule.conditions as never),
-          } as never);
-        },
-        { asleep: true },
-      );
-    const conditions = () =>
-      inActual(
-        userQ,
-        async () =>
-          (await api.getRules()).find((it) =>
-            it.actions.some((action) => action.value === id),
-          )?.conditions as unknown as Args[],
-        { asleep: true },
-      );
+    const { edited, conditions } = ruleOf((await line("Power")).id);
     await edited((all) => [
       { field: "notes", op: "contains", value: "meter" },
       ...all,
@@ -615,6 +621,80 @@ describe("create_schedule_payment", () => {
     await refuses("create_schedule_payment", [
       [paying("Insurance", "2031-01-15"), /possible-duplicate/],
     ]);
+  });
+});
+
+it("answers the first payment to its key, though asked for another day", async () => {
+  const args = {
+    schedule: "Rent",
+    dueDate: "2031-02-06",
+    date: today(),
+    category: "Home",
+    requestKey: "q-pay-Rent",
+  };
+  const again = await leavingNoTrace(() =>
+    q.call<Paid>("create_schedule_payment", args),
+  );
+  expect(again).toMatchObject({
+    created: false,
+    schedule: { nextDate: "2031-02-06" },
+  });
+});
+
+describe("a rule with a second date condition, added in Actual", () => {
+  const START = "2031-04-01";
+  const SINCE = { field: "date", op: "gte", value: "2020-01-01" };
+  const planned = async (name: string) => {
+    const { schedule } = await q.call<{ schedule: ScheduleLine }>(
+      "create_schedule",
+      {
+        name,
+        account: "Checking",
+        newPayee: `Payee of ${name}`,
+        amount: exact("-31"),
+        dates: { repeats: { frequency: "weekly", start: START } },
+        requestKey: `q-plan-${name}`,
+      },
+    );
+    return schedule.id;
+  };
+  const paying = (schedule: string) => ({
+    schedule,
+    dueDate: START,
+    date: today(),
+    allowDuplicate: true,
+    requestKey: `q-early-${schedule}`,
+  });
+
+  it.each([
+    ["before", (all: Args[]) => [SINCE, ...all]],
+    ["after", (all: Args[]) => [...all, SINCE]],
+  ])("%s its own: it is moved on, and not completed", async (where, edit) => {
+    const name = `Class ${where}`;
+    await ruleOf(await planned(name)).edited(edit);
+    const paid = await q.call<Paid>("create_schedule_payment", paying(name));
+    expect(paid.schedule).toMatchObject({ nextDate: "2031-04-08" });
+    expect(paid.schedule.status).not.toBe("completed");
+    const skipped = await q.call<Rescheduled>("update_schedule_next_date", {
+      schedule: name,
+      skipDate: "2031-04-08",
+    });
+    expect(skipped.schedule.nextDate).toBe("2031-04-15");
+  });
+
+  it("is neither paid early nor skipped when its days can't be told", async () => {
+    const { edited } = ruleOf(await planned("Class unknown"));
+    await edited((all) =>
+      all.map((one) =>
+        one.field === "date" ? { ...one, op: "gte", value: START } : one,
+      ),
+    );
+    const said = /changed by hand/;
+    await refuses("create_schedule_payment", [[paying("Class unknown"), said]]);
+    await refuses("update_schedule_next_date", [
+      [{ schedule: "Class unknown", skipDate: START }, said],
+    ]);
+    expect((await line("Class unknown")).status).not.toBe("completed");
   });
 });
 

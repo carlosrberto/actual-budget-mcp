@@ -7,6 +7,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { ACCOUNTS, GROUPS, PAYEES } from "../testing/budget.js";
 import { monthly, SCHEDULE_ID, storedSchedule } from "../testing/schedules.js";
 import { createChanges } from "./changes.js";
+import { ActualError } from "./errors.js";
 import type { StoredSchedule } from "./schedule-rules.js";
 import type { NewSchedule, Payee } from "./types.js";
 
@@ -28,6 +29,10 @@ vi.mock("./schedules.js", () => ({
   readScheduleRefs: async () => [],
   scheduleWasDeleted: async () => false,
   nextDayOf: async () => reads.laterDay,
+  laterDayOf: async () =>
+    reads.laterDay === null
+      ? { kind: "none" }
+      : { kind: "on", day: reads.laterDay },
   readStoredNextDate: async () =>
     reads.nextDates.length > 1 ? reads.nextDates.shift() : reads.nextDates[0],
 }));
@@ -54,6 +59,7 @@ function setup(...schedules: (StoredSchedule | null)[]) {
   const sent: unknown[] = [];
   const deliver = vi.fn(async () => undefined);
   const library = {
+    on: () => undefined,
     send: async (name: string, args: unknown) => {
       sent.push([name, args]);
       if (name !== "payee-create") return undefined;
@@ -196,4 +202,79 @@ it("creates one with the four conditions Actual's API gives it, its payee first"
       },
     ],
   ]);
+});
+
+/** A sync of the library's own that ends at some point of a change. */
+function interrupted(event: string, at: "schedule/update" | "delivery") {
+  reads.schedules = [storedSchedule(), storedSchedule({ amount: DEARER })];
+  let tell: (event: unknown) => void = () => undefined;
+  let sent = false;
+  const library = {
+    on: (_: string, listener: typeof tell) => {
+      tell = listener;
+    },
+    send: async (name: string) => {
+      if (name === at) tell({ type: event });
+    },
+  } as unknown as Library;
+  const deliver = async (check: () => void) => {
+    check();
+    if (at === "delivery") tell({ type: event });
+    sent = true;
+  };
+  const changes = createChanges(library, deliver, () => NOW);
+  return {
+    // As the open's own, before any change.
+    before: () => tell({ type: event }),
+    change: () => changes.updateSchedule(updating({ amount: DEARER })),
+    sent: () => sent,
+  };
+}
+
+it.each(["success", "error", "unauthorized"])(
+  "sends nothing when Actual's schedules may have run in the copy: %s",
+  async (event) => {
+    const { change, sent } = interrupted(event, "schedule/update");
+    await expect(change()).rejects.toEqual(new ActualError("actual-error"));
+    expect(sent()).toBe(false);
+  },
+);
+
+it("minds no sync that starts, came before the change, or is the delivery's", async () => {
+  const starting = interrupted("start", "schedule/update");
+  await starting.change();
+  const delivering = interrupted("success", "delivery");
+  delivering.before();
+  await delivering.change();
+  expect([starting.sent(), delivering.sent()]).toEqual([true, true]);
+});
+
+it.each([
+  ["the same day", NOW, true],
+  ["past midnight", NOW + 24 * 3_600_000, false],
+])("minds a sync during any other change only %s", async (_, later, sends) => {
+  reads.schedules = [
+    storedSchedule(),
+    storedSchedule({ nextDate: "2027-02-05" }),
+  ];
+  reads.nextDates = ["2027-01-05", "2027-02-05"];
+  let clock = NOW;
+  let tell: (event: unknown) => void = () => undefined;
+  const library = {
+    on: (_: string, listener: typeof tell) => {
+      tell = listener;
+    },
+    send: async () => {
+      clock = later;
+      tell({ type: "unauthorized" });
+    },
+  } as unknown as Library;
+  let sent = false;
+  const deliver = async (check: () => void) => {
+    check();
+    sent = true;
+  };
+  const changes = createChanges(library, deliver, () => clock);
+  await changes.skipSchedule(skipping).catch(() => undefined);
+  expect(sent).toBe(sends);
 });

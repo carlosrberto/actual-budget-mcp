@@ -272,6 +272,10 @@ export function checkNextDay(
 export const NO_LATER_DAY =
   "It has no later day. To end it, complete it in Actual.";
 
+/** Its days can't be told, which isn't to have none. */
+export const UNKNOWN_LATER_DAY =
+  "This schedule's rule was changed by hand in Actual so that its later days can't be told here. Nothing was changed: do it in Actual.";
+
 /** Whether a payment is dated early enough, or for a day far enough, to move the next date on. */
 export function movesOn(
   { schedule, terms }: StoredSchedule,

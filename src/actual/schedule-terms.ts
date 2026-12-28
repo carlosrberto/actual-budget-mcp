@@ -25,10 +25,25 @@ export interface RuleCondition {
   readonly value: unknown;
 }
 
+/**
+ * The next day a schedule falls on after another. Not to be able to tell
+ * isn't to have none: only a schedule that surely has none is over.
+ */
+export type LaterDay =
+  | { readonly kind: "on"; readonly day: string }
+  | { readonly kind: "none" }
+  | { readonly kind: "unknown" };
+
 /** What the conditions of a schedule's rule say. */
 export interface ScheduleTerms {
   readonly amount: ScheduleAmount | null;
   readonly dates: ScheduleDates | null;
+  /**
+   * The value of the date condition Actual works the next date out from: the
+   * first it recognizes, whatever else the rule says of the date. As stored,
+   * to be given back to Actual; null with none.
+   */
+  readonly actualDate: unknown;
   /**
    * Whether a change of it replaces what is there: not when the rule was
    * changed by hand to say it in a way that a schedule doesn't.
@@ -65,7 +80,7 @@ export function isRecurring(date: unknown): date is Record<string, unknown> {
   return isRecord(date) && "frequency" in date;
 }
 
-const FREQUENCIES = ["daily", "weekly", "monthly", "yearly"] as const;
+export const FREQUENCIES = ["daily", "weekly", "monthly", "yearly"] as const;
 
 export function recurrenceOf(date: unknown): Recurrence | null {
   if (!isRecurring(date)) return null;
@@ -123,6 +138,8 @@ function datesOf(value: unknown): ScheduleDates | null {
   return repeats === null ? null : { repeats };
 }
 
+const DATE_OPS = ["is", "isapprox"];
+
 /** The one condition on a field, if it is one that a schedule has. */
 function only(
   conditions: readonly RuleCondition[],
@@ -137,7 +154,7 @@ function only(
 
 export function termsOf(conditions: readonly RuleCondition[]): ScheduleTerms {
   const paid = only(conditions, "amount", ["is", "isapprox", "isbetween"]);
-  const day = only(conditions, "date", ["is", "isapprox"]);
+  const day = only(conditions, "date", DATE_OPS);
   const options = (paid as { options?: unknown } | undefined)?.options;
   const oneWay = isRecord(options) && (options.inflow || options.outflow);
   const amount =
@@ -146,6 +163,10 @@ export function termsOf(conditions: readonly RuleCondition[]): ScheduleTerms {
   return {
     amount,
     dates,
+    actualDate:
+      conditions.find(
+        ({ field, op }) => field === "date" && DATE_OPS.includes(op),
+      )?.value ?? null,
     canChange: { amount: amount !== null, dates: dates !== null },
     approximateDay:
       conditions.find((cond) => cond.field === "date")?.op !== "is",

@@ -63,6 +63,13 @@ midnight too. The preference is the copy's own file: Actual syncs none of
 them but the budget's name, so nothing of it reaches the budget. If it can't
 be set, nothing was sent, and it is a plain failure.
 
+**A copy where the service may have run isn't sent.** Each change plans a sync
+of the library's own a second later. It has no session, so it fails, but the
+service runs after it too, posting nothing and moving the dates of schedules
+that are paid. It could only do so if the process froze between the change and
+the delivery, or past midnight. So `changes.ts` notes a sync that ended while
+the service was awake, and the delivery then refuses, with nothing sent.
+
 **The payment is a transaction of our own,** made as `create_transaction`
 makes one, with an id from the request key, and linked. The next date is moved
 in the same sync when a link isn't enough:
@@ -73,6 +80,16 @@ in the same sync when a link isn't enough:
 | it was paid too early to count for that day | moved on |
 | otherwise | left: it is paid by the link, and Actual moves it when it next runs |
 | to be moved on, with no later day | the schedule is completed, as the app does |
+| to be moved on, and its later days can't be told | refused, before anything is saved |
+
+**Not to be able to tell isn't to have no later day.** A person can add a date
+condition to a schedule's rule, or change the one it has. The later day is
+worked out from the condition that Actual goes by, the first on the date that
+`is` or `isapprox` (`extractScheduleConds`), given back to Actual as it is
+stored (`getNextDateAfter`, the same function that moves the date). Only an
+answer of none completes the schedule. With no such condition, or one Actual
+can't work out, a payment that has to move the date is refused, and a skip
+always: done in Actual, the person sees what becomes of it.
 
 **A link never moves the next date:** linking last year's rent must not skip
 next month's. The answer says whether it pays the next one (`paysNextDate`),
@@ -109,6 +126,7 @@ stored date is past the day named.
 | skipping a payment made once, or the last day | `invalid-request` |
 | paying one with no account or a closed one, one whose rule splits it, or one with no exact amount without saying it | `invalid-request` |
 | paying what may be there: an unlinked transaction of that amount within 7 days | `possible-duplicate` |
+| skipping, or paying with the date to be moved, when its later days can't be told | `invalid-request` |
 | creating one with a name that is taken | `invalid-request` |
 | creating one like another that isn't completed: payee, account and amount | `possible-duplicate` |
 
@@ -136,6 +154,9 @@ payee made, and the schedule that a link replaced.
 | 8 | **Names are unique whatever the case.** Actual's own check tells `Rent` from `rent`; the tools find a schedule by its name. | `checkScheduleName` there |
 | 9 | **Limits:** an interval up to 1,000, up to 10,000 times, a start up to 50 years ago, a first day up to ten years ahead, a name of 100 characters. | the constants there |
 | 10 | **A payment dated later than tomorrow is refused:** it isn't made yet. Tomorrow is taken, as the person's day may be ahead of the server's. | `create-schedule-payment.ts` |
+| 11 | **A payment going the other way than its schedule is refused:** money in for a schedule of money out, or the reverse. | `checkPayable` in `src/actual/schedule-rules.ts` |
+| 12 | **A schedule's name is one line,** with no spaces around it, and at most 100 characters. | `checkScheduleName` there |
+| 13 | **A key used for another `dueDate` answers the first payment,** and isn't refused (below). | `repeated` in `src/actual/change-kinds/pay-schedule.ts` |
 
 ## Alternatives
 
@@ -156,7 +177,15 @@ payee made, and the schedule that a link replaced.
 - **A payment made after several missed days** counts for all of them, as in
   the app: Actual moves the date past the day of the last linked payment.
 - **A request key repeated with another `dueDate`** gets the first payment
-  back: the budget doesn't keep which day a payment was for.
+  back, and nothing is added: the budget doesn't keep which day a payment was
+  for. Refusing a key whose call names the present, unpaid next day would tell
+  most of these apart, and also refuse a true repeat: when a day is paid early
+  and the schedule's dates are changed after, or in the same second on another
+  device, that day is next and unpaid again. The client would then ask with a
+  new key, and pay twice.
+- **A schedule that posts by itself, due the day it is created or changed here,**
+  may be posted a day late by an Actual that ran its schedules already that day:
+  only the copy that makes the change is told to run them again.
 - **Two devices at once:** if the app posts a schedule in the second its
   payment is recorded here, there are two, as between two devices of Actual's
   own.

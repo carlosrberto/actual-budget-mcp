@@ -241,6 +241,13 @@ isn't in the account yet.
 - **A schedule that divides its payment** among categories is paid with
   `create_transaction` and `splits`.
 - **Paid after several missed days,** it counts for all of them, as in Actual.
+- **Each payment has a request key of its own.** With the key of an earlier one,
+  nothing is added, and the answer is that earlier payment (`created: false`),
+  even if the call says another day: Actual doesn't keep which day a payment
+  was for.
+- **If you changed the schedule's rule by hand** so that its later days can't be
+  told, a payment that has to move the date is refused, and so is a skip: do it
+  in Actual. A schedule is completed only when it surely has no later day.
 
 `update_schedule` changes the amount, the dates, or both. Payments already made
 stay as they are.
@@ -264,7 +271,9 @@ day of one, can't be skipped.
 accounts. Nothing is added to an account by the call.
 
 - **It posts by itself only if you ask for that.** Actual then adds each payment
-  on its day, when it is opened.
+  on its day, when it is opened. One due the very day that the schedule is
+  created or changed here can come a day late: an Actual that is open runs its
+  schedules once a day, and may have done so already.
 - **A name that another schedule has** is refused, and so is one with the payee,
   account and amount of another that isn't completed (`possible-duplicate`),
   unless you say that it is another.

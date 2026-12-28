@@ -16,7 +16,6 @@ import {
   amountInput,
   datesAsked,
   datesInput,
-  readThrough,
 } from "./schedule-input.js";
 import { scheduleDescriber, scheduleLineSchema } from "./schedule-line.js";
 import {
@@ -120,7 +119,7 @@ export const createSchedule = defineChange({
   name: "create_schedule",
   title: "Create a scheduled payment",
   description:
-    "Creates a scheduled payment, income or transfer in the person's budget, once or repeating, and answers with it as saved. Only when the person asks for it. It is only a plan: nothing is added to an account now. To record a payment, use create_transaction, which links it to the schedule it fits.",
+    "Creates a scheduled payment, income or transfer in the person's budget, once or repeating, and answers with it as saved. Only when the person asks for it. It is only a plan: nothing is added to an account now. To record a payment of a schedule, use create_schedule_payment.",
   input,
   output,
   destructive: false,
@@ -155,7 +154,7 @@ export const createSchedule = defineChange({
         postsAutomatically: asked.postsAutomatically,
       };
       if (!asked.allowDuplicate) {
-        checkDuplicate(wanted, await open.schedules(readThrough(now)));
+        checkDuplicate(wanted, await open.schedules(now));
       }
       // Nothing is read after the change: a failure then would look like
       // one of the change.

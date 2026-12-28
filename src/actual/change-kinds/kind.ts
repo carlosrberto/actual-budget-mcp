@@ -7,6 +7,7 @@ import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
 import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
 import type { StoredSchedule } from "../schedule-rules.js";
+import type { LaterDay } from "../schedule-terms.js";
 import type {
   BudgetedAmount,
   BudgetedMove,
@@ -178,6 +179,11 @@ export interface ChangeCopy {
    * for a repetition that Actual finds no day for.
    */
   nextDay(dates: ScheduleDates, from: string): Promise<string | null>;
+  /**
+   * The day after `day` that a stored schedule falls on, by the `actualDate`
+   * of its terms.
+   */
+  laterDay(actualDate: unknown, day: string): Promise<LaterDay>;
   /**
    * What a repeat says of the schedule: the one stored. With none, whether
    * it could be looked for, as the answer that said so may have been lost;

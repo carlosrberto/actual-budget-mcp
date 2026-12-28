@@ -196,7 +196,9 @@ class LocalBudgetSource implements EditableSource {
     const { key } = this.#connection.credential;
     return editorOver(
       new LocalBudgetReader(copy),
-      createChanges(copy.library, () => deliverChange(copy.library, key)),
+      createChanges(copy.library, (check) =>
+        deliverChange(copy.library, key, check),
+      ),
     );
   }
 

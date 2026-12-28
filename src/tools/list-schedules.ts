@@ -5,11 +5,14 @@
 import * as z from "zod";
 import { addDays } from "../actual/days.js";
 import type { Schedule } from "../actual/index.js";
-import { type Standing, standingOf } from "../actual/schedule-status.js";
+import {
+  STANDING_DAYS,
+  type Standing,
+  standingOf,
+} from "../actual/schedule-status.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
 import { leftOutOf, leftOutSchema } from "./left-out.js";
 import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
-import { readThrough } from "./schedule-input.js";
 import {
   expectedOf,
   type SchedulesBudget,
@@ -210,7 +213,7 @@ export const listSchedules = defineTool({
     return budget.read(async (reader) =>
       describeSchedules(
         {
-          schedules: await reader.schedules(readThrough(now)),
+          schedules: await reader.schedules(addDays(now, STANDING_DAYS)),
           accounts: await reader.accounts(),
           payees: await reader.payees(),
           format: await reader.format(),

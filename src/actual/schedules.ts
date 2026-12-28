@@ -25,7 +25,7 @@
 //   or `{ num1, num2 }` for a range.
 
 import * as api from "@actual-app/api";
-import { isDay } from "./days.js";
+import { addDays, isDay } from "./days.js";
 import { ActualError } from "./errors.js";
 import { isRecord } from "./plain-data.js";
 import { idOrNull, type Row, read, readPrefs, rowsData } from "./query.js";
@@ -35,6 +35,7 @@ import {
   configOf,
   countsFrom,
   isRecurring,
+  type LaterDay,
   type RuleCondition,
   recurrenceOf,
   termsOf,
@@ -140,6 +141,32 @@ export async function nextDayOf(
       reason:
         "Actual finds no day for that repetition: check its start, its interval and its chosen days.",
     });
+  }
+}
+
+/**
+ * The first day after `day` for a schedule whose rule has that date condition
+ * (`actualDate` of its terms). It is given to Actual as it is stored, so the
+ * day is the one that `schedule/skip-next-date` moves it to
+ * (`getNextDateAfter`, for both).
+ */
+export async function laterDayOf(
+  actualDate: unknown,
+  day: string,
+): Promise<LaterDay> {
+  const isOnce = typeof actualDate === "string" && isDay(actualDate);
+  if (!isOnce && !isRecurring(actualDate)) return { kind: "unknown" };
+  try {
+    const [later] = await read(() =>
+      api.getScheduleDates(actualDate as unknown as DateConfig, {
+        start: addDays(day, 1),
+        count: 1,
+      }),
+    );
+    return later === undefined ? { kind: "none" } : { kind: "on", day: later };
+  } catch {
+    // A repetition that Actual can't work out either.
+    return { kind: "unknown" };
   }
 }
 

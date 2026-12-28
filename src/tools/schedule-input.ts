@@ -4,7 +4,6 @@
 // said back.
 
 import * as z from "zod";
-import { addDays } from "../actual/days.js";
 import type {
   BudgetFormat,
   Schedule,
@@ -16,11 +15,6 @@ import { namedInput, pick } from "./named.js";
 import { daySchema } from "./periods.js";
 import { repeatsSchema } from "./schedule-line.js";
 import { ToolFailure } from "./types.js";
-
-/** Read this far, so a schedule paid long ago still finds its next date. */
-const READ_DAYS = 366;
-
-export const readThrough = (today: string) => addDays(today, READ_DAYS);
 
 export const scheduleInput = namedInput("schedule").describe(
   "The schedule's id, or its exact name (list_schedules).",

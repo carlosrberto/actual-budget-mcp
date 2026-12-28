@@ -61,6 +61,7 @@ describe("termsOf", () => {
     expect(terms).toEqual({
       amount,
       dates: { once: "2027-01-05" },
+      actualDate: "2027-01-05",
       canChange: { amount: true, dates: true },
       approximateDay: true,
     });
@@ -87,6 +88,22 @@ describe("termsOf", () => {
   ])("doesn't change a date set by hand to %s", (_, day) => {
     expect(termsOf([day]).canChange.dates).toBe(false);
   });
+});
+
+it("has the date Actual goes by, whatever else is asked of the date", () => {
+  const since = { field: "date", op: "gte", value: "2020-01-01" };
+  const { value } = dateCondition({ repeats: monthly("2027-01-05") }, true);
+  const day = { field: "date", op: "isapprox", value };
+  for (const conditions of [
+    [since, day],
+    [day, since],
+  ]) {
+    expect(termsOf(conditions)).toMatchObject({
+      dates: null,
+      actualDate: value,
+    });
+  }
+  expect(termsOf([since]).actualDate).toBeNull();
 });
 
 it("counts a payment from two days before, unless the day is exact", () => {

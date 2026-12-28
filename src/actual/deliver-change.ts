@@ -39,13 +39,17 @@ type Library = Awaited<ReturnType<typeof api.init>>;
 
 /**
  * Resolves once Actual's server has the change. Else throws
- * `write-unconfirmed`, or another error only when nothing was sent.
+ * `write-unconfirmed`, or another error only when nothing was sent. `check`
+ * throws if the copy may hold more than the change.
  */
 export async function deliverChange(
   library: Library,
   sessionToken: string,
+  check: () => void,
 ): Promise<void> {
   await keepSchedulesAsleep(library);
+  // After it: from here on the service can't run, so what it says stays true.
+  check();
   let sent = false;
   library.on("sync", (event: { type?: unknown; syncDisabled?: unknown }) => {
     if (event?.type === "success" && event.syncDisabled === false) sent = true;

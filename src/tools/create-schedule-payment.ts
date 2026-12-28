@@ -27,7 +27,6 @@ import {
 } from "./rules-applied.js";
 import {
   pickSchedule,
-  readThrough,
   scheduledAmountInput,
   scheduleInput,
 } from "./schedule-input.js";
@@ -66,7 +65,9 @@ const input = z.strictObject({
     .default(false)
     .describe("Whether the bank has it already."),
   applyRules: applyRulesInput,
-  requestKey: requestKeyInput,
+  requestKey: requestKeyInput.describe(
+    "A new unique text for each payment to add, such as a UUID. Repeating the same call with the same key never adds a second one. Each `dueDate` needs a new key: with a key used for another one, nothing is added, and the answer is the first payment, with `created` false.",
+  ),
   allowDuplicate: allowDuplicateInput,
 });
 
@@ -147,7 +148,7 @@ export const createSchedulePayment = defineChange({
       const groups = await open.categoryGroups();
       const payees = await open.payees();
       const format = await open.format();
-      const schedules = await open.schedules(readThrough(now));
+      const schedules = await open.schedules(now);
       const planned = pickSchedule(schedules, asked.schedule);
       const { date, requestKey } = asked;
       const wanted: SchedulePayment = {

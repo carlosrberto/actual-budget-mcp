@@ -14,6 +14,7 @@ import {
 } from "../../testing/schedules.js";
 import { MALFORMED } from "../plain-data.js";
 import type { StoredSchedule } from "../schedule-rules.js";
+import type { LaterDay } from "../schedule-terms.js";
 import type {
   NewSchedule,
   Schedule,
@@ -37,7 +38,9 @@ let rows: Map<string, Transaction>;
 let stored: StoredSchedule | null;
 /** What the schedule is once the change is made. */
 let after: StoredSchedule | null;
+let unpaid: StoredSchedule | null;
 let nextDay: string | null;
+let unknown: boolean;
 let written: unknown[];
 let deleted: boolean;
 
@@ -99,9 +102,18 @@ function copyOf(): ChangeCopy {
     wasDeleted: async () => deleted,
     scheduleWasDeleted: async () => deleted,
     today: () => TODAY,
-    schedule: async (id: string) => (id === SCHEDULE_ID ? stored : null),
+    schedule: async (id: string, without: readonly string[] = []) => {
+      if (id !== SCHEDULE_ID || stored === null) return null;
+      return without.length > 0 && unpaid !== null ? unpaid : stored;
+    },
     scheduleRefs: async () => [{ id: "other", name: "Gym " }],
     nextDay: async () => nextDay,
+    laterDay: async (): Promise<LaterDay> =>
+      unknown
+        ? { kind: "unknown" }
+        : nextDay === null
+          ? { kind: "none" }
+          : { kind: "on", day: nextDay },
     payees: async () => PAYEES,
     budget: async () => ({
       accounts: ACCOUNTS,
@@ -132,6 +144,8 @@ beforeEach(() => {
   rows = new Map();
   stored = storedSchedule();
   after = stored;
+  unpaid = null;
+  unknown = false;
   nextDay = "2027-02-05";
   written = [];
   deleted = false;
@@ -195,6 +209,16 @@ describe("linking a transaction", () => {
     written = [];
     expect((await link(null, SCHEDULE_ID)).changed).toBe(false);
     expect(written).toEqual([]);
+  });
+
+  it("answers a repeat as the first, by the schedule without that payment", async () => {
+    there({ date: DUE, schedule: refOf(schedule()) });
+    having({ nextDate: "2027-02-05" });
+    unpaid = storedSchedule();
+    expect(await link(null, SCHEDULE_ID)).toMatchObject({
+      changed: false,
+      paysNextDate: true,
+    });
   });
 
   it("refuses another link, a schedule that isn't there, and rows that pay none", async () => {
@@ -352,6 +376,11 @@ describe("skipping a day", () => {
     await refused(skip("2027-01-06"), "changed-since", /2027-02-05, not/);
   });
 
+  it("says that the later days can't be told, not that there is none", async () => {
+    unknown = true;
+    await refused(skip(), "invalid-request", /changed by hand/);
+  });
+
   it("is unconfirmed when the date is still there after", async () => {
     await expect(skip()).rejects.toMatchObject({ code: "write-unconfirmed" });
   });
@@ -429,6 +458,15 @@ describe("paying a schedule", () => {
     after = storedSchedule({ completed: true });
     await pay();
     expect(names()).toEqual(["add", "completeSchedule"]);
+  });
+
+  it("completes nothing when its later days can't be told", async () => {
+    unknown = true;
+    await refused(pay(), "invalid-request", /changed by hand/);
+    // Paid on the day, the date isn't moved, and nothing needs telling.
+    dueOn(TODAY);
+    expect((await pay({ dueDate: TODAY })).changed).toBe(true);
+    expect(names()).toEqual(["add"]);
   });
 
   it("is unconfirmed when the date wasn't moved", async () => {

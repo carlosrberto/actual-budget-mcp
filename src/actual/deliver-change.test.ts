@@ -5,6 +5,7 @@
 import type * as api from "@actual-app/api";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deliverChange } from "./deliver-change.js";
+import { ActualError } from "./errors.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
@@ -12,6 +13,7 @@ const { sync } = vi.hoisted(() => ({ sync: vi.fn() }));
 vi.mock("@actual-app/api", () => ({ sync }));
 
 const happened: string[] = [];
+const check = vi.fn();
 const failing = new Set<string>();
 let tell: (event: unknown) => void;
 const library = {
@@ -28,6 +30,7 @@ const library = {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 28, 23, 59) });
+  check.mockReset();
   happened.length = 0;
   failing.clear();
 });
@@ -43,7 +46,7 @@ function syncing(events: readonly unknown[], failure?: Error) {
     for (const event of events) tell(event);
     if (failure !== undefined) throw failure;
   });
-  return deliverChange(library, "key");
+  return deliverChange(library, "key", check);
 }
 
 // The day the schedule service last ran, so that it doesn't after the sync.
@@ -114,4 +117,14 @@ it.each<[string, string[], string, string[]]>([
   expect(thrown).toMatchObject({ code });
   expect(String(thrown.message)).not.toContain("secret");
   expect(happened).toEqual(steps);
+});
+
+it("gives no session when the copy may hold more than the change", async () => {
+  check.mockImplementation(() => {
+    // Once the service can't run any more, or it could after the check.
+    expect(happened).toEqual([ASLEEP]);
+    throw new ActualError("actual-error");
+  });
+  await expect(syncing(SENT)).rejects.toMatchObject({ code: "actual-error" });
+  expect(happened).toEqual([ASLEEP]);
 });

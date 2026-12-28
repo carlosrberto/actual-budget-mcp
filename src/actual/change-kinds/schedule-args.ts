@@ -2,6 +2,7 @@
 // checked: what the changes of a schedule share.
 
 import { isRecord, isTextOrNull, MALFORMED } from "../plain-data.js";
+import { FREQUENCIES } from "../schedule-terms.js";
 import type { Recurrence, ScheduleAmount, ScheduleDates } from "../types.js";
 
 export function amountFrom(value: unknown): ScheduleAmount | typeof MALFORMED {
@@ -14,7 +15,6 @@ export function amountFrom(value: unknown): ScheduleAmount | typeof MALFORMED {
     : MALFORMED;
 }
 
-const FREQUENCIES = ["daily", "weekly", "monthly", "yearly"] as const;
 const WEEKENDS = ["kept", "moved-before", "moved-after"] as const;
 
 function chosenDays(value: unknown): Recurrence["on"] | typeof MALFORMED {

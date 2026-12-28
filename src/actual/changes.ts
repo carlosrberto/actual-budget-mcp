@@ -85,8 +85,10 @@ import {
   scheduleFrom,
   whyNotChecked,
 } from "./schedule-link.js";
+import { STANDING_DAYS } from "./schedule-status.js";
 import { amountCondition, dateCondition } from "./schedule-terms.js";
 import {
+  laterDayOf,
   nextDayOf,
   readSchedule,
   readScheduleRefs,
@@ -98,9 +100,6 @@ import type { RuleOutcome, ScheduleNotChecked } from "./types.js";
 import type { BudgetParts } from "./write-rules.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
-
-/** As far as a schedule is read: one paid long ago still finds its next date. */
-const SCHEDULE_DAYS = 366;
 
 /** The most times a stored next date is moved on: a year of a daily one, and more. */
 const MAX_SKIPS = 400;
@@ -168,7 +167,11 @@ function saidOf(rules: PersonRules, outcome: RuleOutcome): RulesSay {
 }
 
 /** What a change may write, and the only messages that do. */
-function writerOf(library: Library, now: () => number): ChangeWriter {
+function writerOf(
+  library: Library,
+  now: () => number,
+  wakeSchedules: () => void,
+): ChangeWriter {
   let opened: Promise<PersonRules> | undefined;
   const linkedGroup = async ({ rows, found }: RowGroup) => {
     const { scheduleId, notChecked } =
@@ -249,6 +252,7 @@ function writerOf(library: Library, now: () => number): ChangeWriter {
       });
     },
     async updateSchedule(id, { amount, dates }, approximateDay) {
+      wakeSchedules();
       await library.send("schedule/update", {
         schedule: { id },
         // Its types name each weekday; schedule-rules.ts has checked them.
@@ -277,12 +281,14 @@ function writerOf(library: Library, now: () => number): ChangeWriter {
       }
     },
     async completeSchedule(id) {
+      wakeSchedules();
       await library.send("schedule/update", {
         schedule: { id, completed: true },
       });
     },
     async createSchedule(asked, payeeId) {
       const { id, name, postsAutomatically, accountId, amount, dates } = asked;
+      wakeSchedules();
       await library.send("schedule/create", {
         schedule: { id, name, posts_transaction: postsAutomatically },
         // As the API's own `createSchedule` makes them (`scheduleModel`).
@@ -308,18 +314,53 @@ function writerOf(library: Library, now: () => number): ChangeWriter {
 }
 
 /**
+ * Tells whether Actual's schedule service may have run in the copy: what it
+ * changed would leave with ours (decision 0040). `wake` is called before a
+ * message that may let it run; `check` throws if it may have.
+ *
+ * Read in @actual-app/api 26.12.0: a change plans a sync of the library's own
+ * a second later (`scheduleFullSync`). With no session it fails, and the
+ * service still runs after it, moving the dates of schedules that are paid,
+ * unless `lastScheduleRun` is today (`advanceSchedulesAfterSync`): it isn't
+ * from a `schedule/create` or `schedule/update` until the delivery sets it, nor
+ * past midnight. The two are milliseconds apart, so only a process that froze
+ * between them meets it.
+ */
+function watchSchedules(library: Library, today: () => string) {
+  const openedOn = today();
+  let awake = false;
+  let ran = false;
+  library.on("sync", (event: { type?: unknown }) => {
+    const ended = ["success", "error", "unauthorized"].includes(
+      String(event?.type),
+    );
+    if (ended && (awake || today() !== openedOn)) ran = true;
+  });
+  return {
+    wake() {
+      awake = true;
+    },
+    check() {
+      if (ran) throw new ActualError("actual-error");
+    },
+  };
+}
+
+/**
  * The changes over an open copy. `deliver` sends what was made in it, and
  * resolves only once Actual's server has it (deliver-change.ts); an
  * `ActualError` of it other than `write-unconfirmed` means nothing was sent.
- * `now` is the time in milliseconds.
+ * It calls `check` before anything can be sent, which throws if the copy may
+ * hold more than the change. `now` is the time in milliseconds.
  */
 export function createChanges(
   library: Library,
-  deliver: () => Promise<void>,
+  deliver: (check: () => void) => Promise<void>,
   now: () => number = Date.now,
 ): BudgetChanges {
-  const writer = writerOf(library, now);
   const today = () => dayOf(new Date(now()));
+  const service = watchSchedules(library, today);
+  const writer = writerOf(library, now, service.wake);
   let used = false;
 
   const commit: ChangeCopy["commit"] = async (make) => {
@@ -332,7 +373,7 @@ export function createChanges(
     await read(() => make(writer));
     // `deliver` says itself when nothing was sent; anything it didn't
     // foresee may have come after.
-    await deliver().catch((thrown) => {
+    await deliver(service.check).catch((thrown) => {
       throw thrown instanceof ActualError
         ? thrown
         : new ActualError("write-unconfirmed");
@@ -352,10 +393,11 @@ export function createChanges(
     today,
     scheduleOf: readScheduleOf,
     schedule: (id, without) =>
-      readSchedule(id, addDays(today(), SCHEDULE_DAYS), without),
+      readSchedule(id, addDays(today(), STANDING_DAYS), without),
     scheduleRefs: readScheduleRefs,
     scheduleWasDeleted,
     nextDay: nextDayOf,
+    laterDay: laterDayOf,
     async linkOf(id, rowsOf) {
       const schedule = await readScheduleOf(id);
       if (schedule !== null) return { schedule, scheduleNotChecked: null };
