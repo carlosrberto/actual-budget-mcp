@@ -94,6 +94,8 @@ what each answer leaves out.
 | connect by signing in | [Claude Code](docs/clients/claude-code.md#over-http-signing-in), [claude.ai and the Claude apps](docs/clients/claude.md#signing-in-with-oauth), [ChatGPT](docs/clients/chatgpt.md) |
 | work out which auth mode I need | [How the server knows who's asking](docs/auth/README.md) |
 
+The same docs, in order and with a search, are at
+<https://actual-budget-mcp.carlosroberto.dev>, for the latest release.
 Every setting is in [Settings](docs/settings.md).
 [docs/](docs/README.md) indexes every page, and
 [the plans](docs/plans/README.md) cover what's still being built.
