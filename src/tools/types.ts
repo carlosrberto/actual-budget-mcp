@@ -105,8 +105,10 @@ export interface Tool {
 
 /**
  * A tool's refusal or failure, as the client may see it: a short code
- * and a fixed message, never text from Actual or from the input. Someone
- * with several budgets is told, in it, the names of their own.
+ * and a fixed message, never text from Actual, from the input or from the
+ * budget: a model would take it for the server's own words. It may have the
+ * budget's numbers, where the person must see them. Someone with several
+ * budgets is told, in it, the names of their own.
  */
 export class ToolFailure extends Error {
   override readonly name = "ToolFailure";

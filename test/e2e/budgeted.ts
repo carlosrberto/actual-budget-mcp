@@ -17,7 +17,7 @@ export interface BudgetedAnswer {
     readonly changed: boolean;
     readonly budgeted: BeforeAndNow;
     readonly balance: BeforeAndNow;
-    readonly negative: boolean;
+    readonly negative?: boolean;
   }[];
   readonly toBudget?: BeforeAndNow;
   readonly totals: GetBudgetMonthOutput["totals"];

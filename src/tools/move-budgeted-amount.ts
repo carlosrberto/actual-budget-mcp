@@ -10,7 +10,6 @@ import {
   budgetedOutput,
   describeBudgeted,
   HOW_WRITTEN,
-  namingRefused,
 } from "./budgeted-amounts.js";
 import { defineChange } from "./define-change.js";
 import { signedCents, unsignedCents } from "./money.js";
@@ -58,17 +57,14 @@ export const moveBudgetedAmount = defineChange({
       if (amount === 0) {
         throw new ToolFailure("invalid-request", "The amount can't be 0.");
       }
-      const done = await namingRefused(
-        open.moveBudgeted({
-          month: asked.month,
-          fromId: from.id,
-          toId: to.id,
-          amount,
-          fromBudgeted: signedCents(asked.fromBudgeted, format),
-          toBudgeted: signedCents(asked.toBudgeted, format),
-        }),
-        { "`from`": from, "`to`": to },
-      );
+      const done = await open.moveBudgeted({
+        month: asked.month,
+        fromId: from.id,
+        toId: to.id,
+        amount,
+        fromBudgeted: signedCents(asked.fromBudgeted, format),
+        toBudgeted: signedCents(asked.toBudgeted, format),
+      });
       return describeBudgeted(done, [from.id, to.id], format);
     }),
 });

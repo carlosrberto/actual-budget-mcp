@@ -56,6 +56,16 @@ it("sets income too, and a hidden category, which no total counts", async () => 
   });
 });
 
+it("doesn't call income negative when more came in than planned", async () => {
+  const { categories } = await call("update_budget_month_amounts", {
+    month: "2026-10",
+    categories: [{ category: "Salary", currentAmount: "0", amount: "1000" }],
+  });
+  // Actual's balance: what was planned less the 3000 received.
+  expect(categories).toMatchObject([{ balance: from(-300000, -200000) }]);
+  expect(categories[0]).not.toHaveProperty("negative");
+});
+
 it("moves an amount once, with the line in the month's notes in whole yen", async () => {
   const args = {
     month: MONTH,
@@ -99,7 +109,7 @@ it("refuses to move income, and decimals of a yen, and saves nothing", async () 
     toBudgeted: "40000",
   };
   expect(await m.refused("move_budgeted_amount", move)).toMatch(
-    /Salary \(`from`\) is income/,
+    /`from` is income/,
   );
   expect(
     await m.refused("move_budgeted_amount", {

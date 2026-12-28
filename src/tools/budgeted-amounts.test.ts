@@ -1,10 +1,10 @@
 // update_budget_month_amounts and move_budgeted_amount over a fake budget:
-// what the arguments become, what the answer says, the names in a refusal,
-// and the one line in the log. What is refused for the amounts there are is
+// what the arguments become, what the answer says, and the one line in the
+// log. What is refused for the amounts there are is
 // the adapter's (src/actual/budget-rules.test.ts).
 
 import { describe, expect, it } from "vitest";
-import { MAX_BUDGETED } from "../actual/budget-rules.js";
+import { checkAmounts, MAX_BUDGETED } from "../actual/budget-rules.js";
 import type { ChangeCopy, ChangeWriter } from "../actual/change-kinds/kind.js";
 import { moveBudgeted } from "../actual/change-kinds/move-budgeted.js";
 import { setBudgeted } from "../actual/change-kinds/set-budgeted.js";
@@ -122,19 +122,38 @@ describe("update_budget_month_amounts", () => {
     expect(logged).toEqual([]);
   });
 
-  it("names the categories in a refusal, whatever they are called", async () => {
+  it("doesn't call income negative when more came in than planned", async () => {
+    // 0 budgeted and 3000.00 received: Actual's balance is the difference.
+    const now = month(
+      { salary: 100000 },
+      { type: "tracking", carried: { salary: -300000 } },
+    );
+    const { call } = setup(updateBudgetMonthAmounts, {
+      setBudgeted: async () => ({
+        changed: true,
+        before: month({}, { type: "tracking", carried: { salary: -300000 } }),
+        now,
+      }),
+    });
+    const { categories } = (await call({
+      month: MONTH,
+      categories: [{ category: "Salary", amount: "1000", currentAmount: "0" }],
+    })) as { categories: object[] };
+    expect(categories).toMatchObject([{ balance: cents(-300000, -200000) }]);
+    expect(categories[0]).not.toHaveProperty("negative");
+  });
+
+  it("says a refusal by the place in the call, with nothing of the budget's text", async () => {
     const { refused, logged } = setup(updateBudgetMonthAmounts, {
-      setBudgeted: () =>
-        Promise.reject(
-          new ActualError("changed-since", {
-            reason: "categories[1] has less. categories[7] too.",
-          }),
-        ),
+      setBudgeted: async (asked) => {
+        checkAmounts(asked, month({ food: 30000, clubs: 700 }), USD);
+        throw new Error("not refused");
+      },
     });
     const { code, message } = await refused(SET);
     expect(code).toBe("changed-since");
-    expect(message).toContain("Clubs (categories[1]) has less.");
-    expect(message).toContain(" categories[7] too.");
+    expect(message).toContain("categories[1] has $7.00 (700 cents) budgeted");
+    expect(message).not.toMatch(/clubs|food/i);
     expect(logged).toEqual([]);
   });
 
@@ -228,18 +247,6 @@ describe("move_budgeted_amount", () => {
         {},
       ],
     });
-  });
-
-  it("names both in a refusal", async () => {
-    const { refused } = setup(moveBudgetedAmount, {
-      moveBudgeted: () =>
-        Promise.reject(
-          new ActualError("changed-since", { reason: "`from` x; `to` y." }),
-        ),
-    });
-    expect((await refused(MOVE)).message).toContain(
-      "Food (`from`) x; Pets (`to`) y.",
-    );
   });
 
   it("refuses 0, a sign, and a name that is no category's", async () => {

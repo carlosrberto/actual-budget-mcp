@@ -1,11 +1,9 @@
 // What update_budget_month_amounts and move_budgeted_amount share: how a
-// call says an amount that is budgeted, what both answer, and the names in a
-// refusal.
+// call says an amount that is budgeted, and what both answer.
 
 import * as z from "zod";
 import { categoryIn } from "../actual/budget-rules.js";
-import { ActualError } from "../actual/errors.js";
-import type { Budgeted, BudgetFormat, Category } from "../actual/index.js";
+import type { Budgeted, BudgetFormat } from "../actual/index.js";
 import { budgetTotals, budgetTotalsSchema } from "./budget-totals.js";
 import {
   currencyOf,
@@ -16,7 +14,6 @@ import {
 } from "./money.js";
 import { namedSchema } from "./named.js";
 import { monthSchema } from "./periods.js";
-import { ToolFailure } from "./types.js";
 
 /** Always said: a change never falls back to the current month. */
 export const budgetedMonthInput = monthSchema.describe(
@@ -52,12 +49,13 @@ export const budgetedOutput = z.strictObject({
         changed: z.boolean(),
         budgeted: beforeAndNow,
         balance: beforeAndNow.describe(
-          "What it has left, carried-over money included.",
+          "What it has left, carried-over money included. Of income, in a tracking budget, what was budgeted less what came in: below 0 is more than planned.",
         ),
         negative: z
           .boolean()
+          .optional()
           .describe(
-            "Whether it has less than nothing left now: tell the person. In an envelope budget, what is still overspent at the end of the month is taken from next month's To Budget, unless the category rolls its overspending over.",
+            "Not for income, which has nothing left to spend. Whether it has less than nothing left now: tell the person. In an envelope budget, what is still overspent at the end of the month is taken from next month's To Budget, unless the category rolls its overspending over.",
           ),
       }),
     )
@@ -97,7 +95,7 @@ export function describeBudgeted(
           changed: was.budgeted !== is.budgeted,
           budgeted: both(was.budgeted ?? 0, is.budgeted ?? 0),
           balance: both(was.balance ?? 0, balance),
-          negative: balance < 0,
+          ...(is.income ? {} : { negative: balance < 0 }),
         },
       ];
     }),
@@ -106,29 +104,4 @@ export function describeBudgeted(
       : {}),
     totals: budgetTotals(now, format),
   };
-}
-
-const PLACE = /categories\[\d+\]|`(?:from|to)`/g;
-
-/**
- * Makes the change, and has a refusal name the categories. The adapter says
- * only their places in the call, which `named` turns into what was named
- * there. The person's client alone is told: the log has the code.
- */
-export async function namingRefused<T>(
-  change: Promise<T>,
-  named: Readonly<Record<string, Pick<Category, "name">>>,
-): Promise<T> {
-  try {
-    return await change;
-  } catch (thrown) {
-    if (!(thrown instanceof ActualError) || thrown.reason === undefined) {
-      throw thrown;
-    }
-    const message = thrown.message.replace(PLACE, (place) => {
-      const category = Object.hasOwn(named, place) ? named[place] : undefined;
-      return category === undefined ? place : `${category.name} (${place})`;
-    });
-    throw new ToolFailure(thrown.code, message);
-  }
 }

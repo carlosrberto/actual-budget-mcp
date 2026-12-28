@@ -144,13 +144,13 @@ it.each<[string, string, Args, RegExp]>([
     "a list with one stale amount",
     SET,
     set(NOVEMBER, ["Fun", "120", "1"], ["Food", "1", "2"]),
-    /changed-since.*Food \(categories\[1\]\) has \$430\.00/,
+    /changed-since.*categories\[1\] has \$430\.00/,
   ],
   [
     "income",
     SET,
     set(NOVEMBER, ["Fun", "120", "1"], ["Salary", "0", "5"]),
-    /invalid-request.*Salary \(categories\[1\]\) is income/,
+    /invalid-request.*categories\[1\] is income/,
   ],
   [
     "a month past the last one",
@@ -169,7 +169,7 @@ it.each<[string, string, Args, RegExp]>([
       fromBudgeted: "120",
       toBudgeted: "400",
     },
-    /changed-since.*Food \(`to`\) has \$430\.00/,
+    /changed-since.*`to` has \$430\.00/,
   ],
   [
     "a move from income",
@@ -200,7 +200,10 @@ it.each<[string, string, Args, RegExp]>([
 ])("refuses %s, and saves nothing", async (_, tool, args, why) => {
   const months = () => inActual(userM, () => api.getBudgetMonths());
   const before = await months();
-  expect(await refused(tool, args)).toMatch(why);
+  const said = await refused(tool, args);
+  expect(said).toMatch(why);
+  // Which one by its place, never by the budget's own text.
+  expect(said).not.toMatch(/Food|Fun|Salary/);
   expect(await months()).toEqual(before);
 });
 

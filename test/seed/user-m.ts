@@ -76,7 +76,16 @@ export const USER_M_TRACKING: SeedBudget = {
       startingBalance: { amount: 10000000, date: "2026-10-01" },
     },
   ],
-  transactions: [],
+  transactions: [
+    // With nothing budgeted for income that month.
+    {
+      account: "wallet",
+      date: "2026-10-25",
+      amount: 300000,
+      payee: "Payroll",
+      category: "salary",
+    },
+  ],
   budgeted: [
     { month: "2026-11", category: "food", amount: 4000000 },
     { month: "2026-11", category: "gifts", amount: 100000 },

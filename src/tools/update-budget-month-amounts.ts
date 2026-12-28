@@ -11,7 +11,6 @@ import {
   budgetedOutput,
   describeBudgeted,
   HOW_WRITTEN,
-  namingRefused,
 } from "./budgeted-amounts.js";
 import { defineChange } from "./define-change.js";
 import { signedCents } from "./money.js";
@@ -39,7 +38,7 @@ const input = z.strictObject({
 export const updateBudgetMonthAmounts = defineChange({
   name: "update_budget_month_amounts",
   title: "Set budgeted amounts",
-  description: `Sets how much is budgeted for 1 to ${MAX_BUDGETED} categories in one month of the person's budget, and answers with each before and after. All or none: if one can't be set, none is, and the error says which and why. Only when the person asks for it. To take money from one category for another, use move_budgeted_amount. Read get_budget_month first for what each has now. Income has a budgeted amount only in a tracking budget.`,
+  description: `Sets how much is budgeted for 1 to ${MAX_BUDGETED} categories in one month of the person's budget, and answers with each before and after. All or none: if one can't be set, none is, and the error says which, by its place in the list from 0, and why. Only when the person asks for it. To take money from one category for another, use move_budgeted_amount. Read get_budget_month first for what each has now. Income has a budgeted amount only in a tracking budget.`,
   input,
   output: budgetedOutput,
   destructive: true,
@@ -52,23 +51,15 @@ export const updateBudgetMonthAmounts = defineChange({
         (group) => group.categories,
       );
       const format = await open.format();
-      const picked = categories.map(({ category }) =>
-        pick(all, category, "category"),
-      );
       const asked = categories.map((item) => ({
         categoryId: pick(all, item.category, "category").id,
         current: signedCents(item.currentAmount, format),
         amount: signedCents(item.amount, format),
       }));
-      const done = await namingRefused(
-        open.setBudgeted({ month, categories: asked }),
-        Object.fromEntries(
-          picked.map((category, index) => [`categories[${index}]`, category]),
-        ),
-      );
+      const done = await open.setBudgeted({ month, categories: asked });
       return describeBudgeted(
         done,
-        picked.map(({ id }) => id),
+        asked.map(({ categoryId }) => categoryId),
         format,
       );
     }),
