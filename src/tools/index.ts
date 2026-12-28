@@ -3,6 +3,7 @@
 // is its own module, built with defineTool, and knows nothing of its
 // neighbours, MCP or auth.
 
+import { createStatementTransactions } from "./create-statement-transactions.js";
 import { createTransaction } from "./create-transaction.js";
 import { createTransfer } from "./create-transfer.js";
 import type { ChangeDeps, ChangeTool } from "./define-change.js";
@@ -12,6 +13,7 @@ import { getBudgetMonth } from "./get-budget-month.js";
 import { getCategoryTrend } from "./get-category-trend.js";
 import { getNetWorth } from "./get-net-worth.js";
 import { getSpendingSummary } from "./get-spending-summary.js";
+import { getStatementComparison } from "./get-statement-comparison.js";
 import { listAccounts } from "./list-accounts.js";
 import { listBudgetMonths } from "./list-budget-months.js";
 import { listCategories } from "./list-categories.js";
@@ -38,11 +40,13 @@ export const TOOLS: readonly Tool[] = [
   listBudgetMonths,
   listPayees,
   getAccountReconciliation,
+  getStatementComparison,
 ];
 
 /** The tools that change the budget: only for a person whose writes are on. */
 export const CHANGE_TOOLS: readonly ChangeTool[] = [
   createTransaction,
+  createStatementTransactions,
   createTransfer,
   updateTransactionCategory,
   updateTransactionsCleared,

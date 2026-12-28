@@ -21,6 +21,14 @@ const ARGS: Record<string, Record<string, unknown>> = {
     direction: "out",
     requestKey: KEY,
   },
+  create_statement_transactions: {
+    account: "Account checking",
+    transactions: [
+      { date: "2026-12-20", amount: "-12.5" },
+      { date: "2026-12-21", amount: "30" },
+    ],
+    requestKey: KEY,
+  },
   create_transfer: {
     from: "Account checking",
     to: "Account card",

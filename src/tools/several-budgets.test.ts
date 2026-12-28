@@ -148,6 +148,24 @@ describe("every tool that changes the budget", () => {
     );
   });
 
+  // What makes a repeat safe is that the ids come from the key alone: the
+  // same key makes the same ones, and another key none of them.
+  each("%s makes the ids it adds from its request key", async (name, tool) => {
+    if (tool.repeat?.by !== "request-key") return;
+    const idsWith = async (requestKey: string) => {
+      const budget = fakeBudgetToChange();
+      const made = toolIn(toolsFor(budget.deps), name);
+      await call(made, { ...changeArgsOf(name), requestKey });
+      return budget.logged.flatMap(({ ids = [] }) => ids);
+    };
+    const first = await idsWith("one-key-for-it");
+    expect(first.length).toBeGreaterThan(0);
+    expect(await idsWith("one-key-for-it")).toEqual(first);
+    const other = await idsWith("another-key-for-it");
+    expect(other).toHaveLength(first.length);
+    expect(other.filter((id) => first.includes(id))).toEqual([]);
+  });
+
   each(
     "%s, repeated in the other budget, has its key refused",
     async (name, tool) => {

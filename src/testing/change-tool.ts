@@ -10,6 +10,7 @@ import type {
   CategoryChange,
   ClearedChange,
   NewTransaction,
+  NewTransactions,
   NewTransfer,
   ReconcileChange,
   TransactionRemoval,
@@ -33,6 +34,7 @@ export const ROW_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const logged: LogEntry[] = [];
   const created: NewTransaction[] = [];
+  const createdMany: NewTransactions[] = [];
   const categorized: CategoryChange[] = [];
   const marked: ClearedChange[] = [];
   const reconciled: ReconcileChange[] = [];
@@ -59,6 +61,23 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
         scheduleNotChecked: null,
         parts: [],
         changed: true,
+      };
+    },
+    createTransactions: async (asked) => {
+      createdMany.push(asked);
+      return {
+        changed: true,
+        transactions: asked.transactions.map(({ payee, ...rest }) => ({
+          transaction: row({
+            ...rest,
+            payeeId:
+              payee === null ? null : "id" in payee ? payee.id : PAYEE_ID,
+          }),
+          schedule: null,
+          scheduleNotChecked: null,
+          parts: [],
+          changed: true,
+        })),
       };
     },
     setCategory: async (asked) => {
@@ -186,6 +205,7 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     },
     logged,
     created,
+    createdMany,
     categorized,
     marked,
     reconciled,

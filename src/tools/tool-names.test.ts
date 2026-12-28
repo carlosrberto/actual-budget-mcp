@@ -44,7 +44,8 @@ function problems({ name, hints }: Pick<Tool, "name" | "hints">): string[] {
   // The thing an update changes comes before the field, which may be plural.
   const thing = (verb === "update" ? noun[0] : noun.at(-1)) ?? "";
   // One field of several things at once (decision 0033): only with the field.
-  const several = verb === "update" && noun.length > 1;
+  // Adding several, all or none (decision 0039): either.
+  const several = (verb === "update" && noun.length > 1) || verb === "create";
   return [
     ...(several || isPlural(thing) === rule.plural
       ? []
@@ -88,6 +89,7 @@ describe("the rule", () => {
     ["update_transactions_cleared", REPLACES],
     ["delete_transaction", REPLACES],
     ["create_transaction", ADDS],
+    ["create_statement_transactions", ADDS],
     ["reconcile_account", REPLACES],
     ["update_budget_month_amounts", REPLACES],
     ["move_budgeted_amount", REPLACES],
@@ -111,6 +113,7 @@ describe("the rule", () => {
     ["delete_transaction", READS],
     ["update_transaction", ADDS],
     ["create_transaction", READS],
+    ["create_statement_transactions", REPLACES],
     ["list_accounts", ADDS],
     ["reconcile_accounts", REPLACES],
     ["reconcile_account", ADDS],

@@ -22,9 +22,10 @@ export const GUIDE: readonly string[] = [
   "Before `create_transaction`, or any other change, look up what it names with those, and an existing transaction with `search_transactions`; then show the person what will change, and wait for their yes.",
   "A payment is `create_transaction`, once, with `splits` if it is divided among categories; money moved between the person's own accounts is `create_transfer`, once, never two transactions.",
   "Use the narrowest tool: `update_transaction_category` for a category alone, `update_transactions_cleared` for the cleared state, all of a statement's in one call, `update_transaction` for the account, day, amount, payee or notes. Correct a transaction, don't delete and add it again: `delete_transaction` can't be undone.",
+  "A bank statement is `get_statement_comparison`, then, with the person's yes, `create_statement_transactions` for what is missing, all in one call: never line by line.",
   "Categories over several months are `get_category_trend`; what is left to spend in a month, `get_budget_month`; months side by side, `list_budget_months`.",
   "Balances now are `list_accounts`; what the person has and owes over time, `get_net_worth`; what is due, `list_schedules`.",
-  "Whether an account matches its bank is `get_account_reconciliation`, with the bank's balance as the person says it: ask, never copy `clearedBalance`.",
+  "Whether an account matches its bank is `get_account_reconciliation`, with the bank's balance as the person says it: ask, never copy `clearedBalance`. A statement's lines are compared with `get_statement_comparison`.",
   "If the account matches its bank, `reconcile_account`; if not, only with the person's yes add the difference first, a cleared `create_transaction`.",
   "What is budgeted is changed by `update_budget_month_amounts`, or `move_budgeted_amount` from one category to another.",
 ];

@@ -11,7 +11,7 @@
 import * as z from "zod";
 import { addDays } from "../actual/days.js";
 import type { BudgetFormat, NewTransaction, Payee } from "../actual/index.js";
-import { unsignedCents } from "./money.js";
+import { signedInput, unsignedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { daySchema } from "./periods.js";
 import { ToolFailure } from "./types.js";
@@ -32,6 +32,17 @@ export const amountInput = z
   .describe(
     'In the budget\'s currency, as text, without sign, symbol or thousands separator: "12.50", or "1000" for ¥1,000. Not in cents.',
   );
+
+/**
+ * A signed amount as a bank statement has it: the comparison and the tool
+ * that adds what it found missing take the same, so a line is copied from
+ * one to the other, not converted.
+ */
+export const statementAmountInput = signedInput(
+  'Write the amount as digits, with a minus for money out and a point before any decimals: "-12.50".',
+).describe(
+  'In the budget\'s currency, as text, without symbol or thousands separator: "-12.50" for money out of the account, "12.50" for money in. Not in cents. On a card\'s statement that prints purchases without a sign, a purchase is negative too.',
+);
 
 export const directionInput = z
   .enum(["in", "out"])
