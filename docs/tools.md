@@ -65,7 +65,8 @@ one transaction to lock, however many parts it has.
 
 What is budgeted for a category isn't what it has left: with 0 budgeted, it can
 still have money from last month. Both tools that change it take what is
-*budgeted* now, and answer with both, before and after, and with To Budget.
+*budgeted* now, and answer with both, before and after, and in an envelope
+budget with To Budget too.
 
 A transfer between your accounts is not spending, except one with a
 category into an off-budget account. Money in with no category is not

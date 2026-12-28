@@ -156,13 +156,15 @@ categories, up to 100, in one month. It is all of them or none.
 month, both sides or neither.
 
 - **The call says what each category has budgeted now.** If one has another
-  amount by then, nothing changes (`changed-since`), and the answer says what
-  there is.
+  amount by then, nothing changes (`changed-since`), and the answer says which,
+  by its place in the call, and what there is.
 - **A move is never made twice** by repeating the call: the amounts show that
   it was made. Only if someone put both back exactly as they were would the
   same call move it again.
 - **A move adds a line to the month's notes,** the one Actual's app adds:
-  "Reassigned 20.00 from Fun → Food on December 28". Setting an amount doesn't.
+  `- Reassigned 20.00 from Fun → Food on December 28`. The amount is always
+  written `1,000.50`, whatever number format the budget has. Setting an amount
+  doesn't add one.
 - **You can go below zero,** as in Actual: moving more than a category has, or
   budgeting more than there is. The answer says so (`negative`, and To Budget).
 - **Income** has a budgeted amount only in a tracking budget, where it can be

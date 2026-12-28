@@ -79,16 +79,31 @@ or is refused with the amounts there are.
 | a move from or to income, in either kind of budget | `invalid-request` |
 | the same category twice, or on both sides; a move of 0 | `invalid-request` |
 | decimals of a currency that has none | `invalid-request` |
+| a move that would leave ten billion or more on a side: no later call could say it | `invalid-request` |
 | an amount that isn't what the call says | `changed-since` |
 
 **Allowed, and said in the answer:** more than the category has left
-(`negative`), a To Budget below 0, a hidden category, an earlier month.
+(`negative`), a To Budget below 0, a hidden category, an earlier month. Income
+has no `negative`: in a tracking budget its balance is what was budgeted less
+what came in, so below 0 is more than planned.
 
 **A refusal says the amounts there are,** as the person must see them, and
-which category each is of. The adapter gives only the place in the call; the
-tool puts the name in, for the person's client alone. The log has the code. A
-refusal names ten categories at most and counts the rest: the reason of a
-worker's error is dropped whole when it is too long.
+which category each is of by its place in the call: `categories[3]`, `from`,
+`to`. The client knows what it named there. It never has the category's name:
+that is the budget's text, and in a refusal a model would read it as the
+server's own words. The log has the code alone. A refusal says ten categories
+at most and counts the rest: the reason of a worker's error is dropped whole
+when it is too long.
+
+**Repeated by mistake in another budget** of the same person
+([0036](0036-several-budgets-through-one-connection.md)), a call is refused
+there unless that budget has the same categories with the very amounts it says.
+What is left of the risk: where it does, the change is made there too. Two
+months that nobody planned yet are so, with 0 everywhere, if the categories
+have the same names. Naming them by id doesn't rule it out: Actual makes every
+budget from one file (`default-db.sqlite`), so the categories that it starts
+with, such as Food and Bills, have the same ids in all of them. The answer
+names the budget and has the amounts before, to put back.
 
 **The log's `write` line has the ids of the categories changed,** or of all
 those asked for when it isn't confirmed; no month and no amount.
@@ -104,7 +119,7 @@ those asked for when it isn't confirmed; no month and no amount.
 | 5 | **To Budget isn't a side of a move:** giving a category money still to budget is setting its amount. | the move's `from` and `to` |
 | 6 | **Hidden categories** can be changed; the answer says that they are hidden. | `refusalOf` and `checkMove` there |
 | 7 | **Any month the budget has,** past ones too. | `src/actual/change-kinds/` |
-| 8 | **At most 100 categories,** and ten named in a refusal. | `MAX_BUDGETED`, `MAX_REFUSED` in `budget-rules.ts` |
+| 8 | **At most 100 categories,** and ten said in a refusal. | `MAX_BUDGETED`, `MAX_REFUSED` in `budget-rules.ts` |
 
 ## Alternatives
 
@@ -123,7 +138,12 @@ those asked for when it isn't confirmed; no month and no amount.
   what to do.
 - The month's notes are one text. If someone edits them in the app in the same
   second, the later write wins, as between two devices of Actual's own.
-- The line's day is the server's, and its words English.
+- The line's day is the server's, and its words English. Its amount is always
+  written `1,000.50`, also in a budget with another number format or with
+  decimals hidden; the currency's code decides the decimals. The app's own is
+  the same: it sends the same message and the same code (`mutations.ts`), and
+  only its client sets the number format (`setNumberFormat`, `prefsSlice.ts`),
+  not the process that writes the line.
 - In a currency without decimals, an amount stored with a fraction can't be
   said, so it can't be changed here.
 - Both are messages of the library, not functions it documents. The end-to-end
