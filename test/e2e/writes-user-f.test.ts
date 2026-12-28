@@ -5,6 +5,7 @@
 import { rm } from "node:fs/promises";
 import * as api from "@actual-app/api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { budgetId } from "../../src/principals/budget-names.js";
 import type { SearchTransactionsOutput } from "../../src/tools/search-transactions.js";
 import { today } from "../seed/apply.js";
 import { USER_F_DUE } from "../seed/user-f.js";
@@ -431,9 +432,22 @@ it("logged each change once, with its ids, and nothing of what was asked", async
   expect(count("create_transaction")).toBe(7);
   expect(count("update_transaction_category")).toBe(5);
   for (const line of writes) {
-    expect(line).toMatchObject({ outcome: "ok", principal: "default" });
+    expect(line).toMatchObject({
+      outcome: "ok",
+      principal: "default",
+      budget: budgetId(userF.syncId),
+    });
     expect(Object.keys(line).sort()).toEqual(
-      ["event", "ids", "level", "outcome", "principal", "time", "tool"].sort(),
+      [
+        "budget",
+        "event",
+        "ids",
+        "level",
+        "outcome",
+        "principal",
+        "time",
+        "tool",
+      ].sort(),
     );
   }
   const made = await only({

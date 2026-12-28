@@ -23,6 +23,21 @@ returns plain data. It knows nothing about MCP, auth or people.
   changed, in `current-transaction.ts`.
 - What the two reconciling tools share, the bank's balance as they take it
   and where an account stands, is in `account-standing.ts`.
+- **Several budgets come by themselves.** A tool is written for one budget, the
+  one its context reaches. For someone with several, `several-budgets.ts` adds
+  a `budget` argument to every tool of the registry, runs the call with that
+  budget's own tools, and puts its name in the answer
+  ([decision 0036](../../docs/decisions/0036-several-budgets-through-one-connection.md)).
+  A new tool gets all of it by being in `TOOLS` or `CHANGE_TOOLS`. It must:
+  - have an object for its input and its output, with no field called
+    `budget`;
+  - if it adds something, take its key as `requestKey: requestKeyInput`:
+    `used-keys.ts` refuses that key in another budget, and knows it by that
+    name;
+  - say `write-unconfirmed` for a change that may have been saved, and refuse
+    before the change for everything else, as the adapter's changes do: after
+    any other failure the key can be used in another budget.
+  `list_budgets` is the one tool made there, and not in the registry.
 - `guide.ts` tells the client which tool is for what, in the server's
   instructions. A new tool needs a mention there: a test fails without it.
 - Input is `z.strictObject`: an unknown argument is an error, never

@@ -48,6 +48,10 @@ runs the unit tests only, without Docker.
   for each thing a rule can do. `writes-off.test.ts` has
   writes on for one of two people over HTTP. No other test may use these
   budgets, and no other budget may be changed.
+- `seed/several.ts` has four small budgets, for users K and L, who have two
+  each (0036): `e2e/several-budgets.test.ts` alone reads and changes them. Both
+  people call theirs by the same names. User K has one key for both, one of
+  them encrypted and only read; user L has a key each, and changes both.
 - `e2e/tools-user-*.test.ts` run the tools over real workers on those
   budgets, on a day the test chooses (`e2e/tools.ts`).
   `e2e/mcp-tools.test.ts` asks every tool of the registry once through

@@ -6,18 +6,41 @@ import type {
   Identity,
   PeopleList,
   Person,
+  PersonBudget,
 } from "../principals/directory.js";
 
-/** A person nothing is opened for: their spec fails the test that asks. */
-export function fakePerson(id: string, more: Partial<Person> = {}): Person {
+/** A budget nothing is opened for: its spec fails the test that asks. */
+export function fakeBudget(more: Partial<PersonBudget> = {}): PersonBudget {
   return {
-    id,
+    id: "b-0",
+    name: null,
     writes: false,
     stamp: "0",
     workerSpec: () => {
       throw new Error("no worker is started in this test");
     },
     ...more,
+  };
+}
+
+/** A person with one such budget. */
+export function fakePerson(
+  id: string,
+  more: Partial<PersonBudget> = {},
+): Person {
+  return { id, budgets: [fakeBudget(more)] };
+}
+
+/** A person with several, each called `<its id> of <the person's>`. */
+export function fakePersonWith(
+  id: string,
+  budgets: readonly (Partial<PersonBudget> & { readonly id: string })[],
+): Person {
+  return {
+    id,
+    budgets: budgets.map((more) =>
+      fakeBudget({ name: `${more.id} of ${id}`, ...more }),
+    ),
   };
 }
 

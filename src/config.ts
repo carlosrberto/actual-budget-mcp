@@ -402,15 +402,22 @@ function onePersonMap(env: Env): PrincipalMap {
     principals: [
       {
         id: ONE_PERSON_ID,
-        serverUrl: connection.serverUrl,
-        syncId: connection.syncId,
-        // Held by the main process, which got them from its environment
-        // anyway, and sent to the one worker (decision 0007).
-        apiKey: { value: connection.credential.key },
-        ...(connection.encryptionPassword === undefined
-          ? {}
-          : { encryptionPassword: { value: connection.encryptionPassword } }),
-        writes: writesFromEnv(env),
+        budgets: [
+          {
+            name: null,
+            serverUrl: connection.serverUrl,
+            syncId: connection.syncId,
+            // Held by the main process, which got them from its environment
+            // anyway, and sent to the one worker (decision 0007).
+            apiKey: { value: connection.credential.key },
+            ...(connection.encryptionPassword === undefined
+              ? {}
+              : {
+                  encryptionPassword: { value: connection.encryptionPassword },
+                }),
+            writes: writesFromEnv(env),
+          },
+        ],
       },
     ],
   };

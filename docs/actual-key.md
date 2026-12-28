@@ -10,7 +10,7 @@ it. This server is tested with 26.12.0.
 
 Make it while signed in to Actual as **you**, with **your** budget open:
 a key reaches only the budget it was made for, and the Actual server
-enforces that.
+enforces that. For a second budget, open that one and make another key.
 
 1. Open Actual in a browser, sign in, and open your budget.
 2. Go to **Settings**, then **General**. Under **Security**, find

@@ -1,4 +1,4 @@
-// The check at start: open the person's budget once and close it,
+// The check at start: open each of the person's budgets once and close it,
 // before serving, so a wrong URL, key, sync id or encryption password
 // stops the server with a message that says which variable to look at,
 // instead of failing every tool call later. An MCP client shows a
@@ -17,6 +17,8 @@ export interface CheckFailure {
   readonly code: ActualErrorCode;
   /** The adapter's fixed message, then what to check. No value from the configuration. */
   readonly message: string;
+  /** Which of the budgets given, by its place in the list. */
+  readonly index: number;
 }
 
 /** What to check, per failure, in one configuration form. */
@@ -67,7 +69,7 @@ function timeoutMessage(timeoutMs: number, hints: Hints): string {
 export function checkFailureOf(
   thrown: unknown,
   hints: Hints = HINTS,
-): CheckFailure {
+): Omit<CheckFailure, "index"> {
   if (!(thrown instanceof ActualError)) {
     return {
       code: "actual-error",
@@ -82,23 +84,35 @@ export function checkFailureOf(
 }
 
 /**
- * Opens the budget and closes it. Resolves with null when it opened,
- * or with why not; never rejects. On a timeout the open may still be
- * running: the caller is about to exit and disposes the source.
+ * Opens each budget and closes it, one after another. Resolves with null
+ * when all of them opened, or with why the first that didn't; never rejects.
+ * `timeoutMs` is for all of them together: a client waits for the start as
+ * long as it does, however many there are. On a timeout the open may still
+ * be running: the caller is about to exit and disposes the sources.
  */
-export async function checkBudget(
-  source: BudgetSource,
+export async function checkBudgets(
+  sources: readonly BudgetSource[],
   timeoutMs: number,
   hints: Hints = HINTS,
 ): Promise<CheckFailure | null> {
+  /** Which entry of the file's list it is, when there is a list. */
+  const inList = (index: number, message: string) =>
+    sources.length === 1
+      ? message
+      : `${message} It is budgets[${index}] in the entry.`;
+  let index = 0;
   // Never rejects, so nothing is left unhandled if the timeout wins.
   const opened = (async (): Promise<CheckFailure | null> => {
     try {
-      const reader = await source.open();
-      await reader.close();
+      for (const source of sources) {
+        const reader = await source.open();
+        await reader.close();
+        index += 1;
+      }
       return null;
     } catch (thrown) {
-      return checkFailureOf(thrown, hints);
+      const { code, message } = checkFailureOf(thrown, hints);
+      return { code, message: inList(index, message), index };
     }
   })();
   let timer: NodeJS.Timeout | undefined;
@@ -107,7 +121,8 @@ export async function checkBudget(
       () =>
         resolve({
           code: "timeout",
-          message: timeoutMessage(timeoutMs, hints),
+          message: inList(index, timeoutMessage(timeoutMs, hints)),
+          index,
         }),
       timeoutMs,
     );

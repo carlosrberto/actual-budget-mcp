@@ -6,7 +6,8 @@ user on 2026-12-22, but for 6 (rules), which moved to #20: there the user
 decided that rules filling in what is empty is on by default, to be built
 after #17. Until then, [0030](0030-a-new-transaction-is-linked-to-its-schedule.md)
 says what is taken from them; since then
-[0037](0037-rules-fill-in-what-is-left-empty.md) does
+[0037](0037-rules-fill-in-what-is-left-empty.md) does. Refined by
+[0036](0036-several-budgets-through-one-connection.md): writes are per budget
 
 ## Context
 

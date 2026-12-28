@@ -15,7 +15,8 @@ changes.
 - **What is asked and answered is never in the server's log.** It names
   the event, the person (their id in the principals file, the one made for
   them when they [enrolled](#if-you-enrolled-on-the-servers-page), or
-  `default`), the tool, the outcome and how long it took; never a key, a token or a
+  `default`), which of their budgets (a short code made from its Sync ID,
+  never its name), the tool, the outcome and how long it took; never a key, a token or a
   password. A change has a line of its own (`write`), with the ids of the
   transaction (of a transfer it made, both sides; of several marked cleared or
   uncleared, each one that changed), of an account it reconciled, of the
@@ -76,7 +77,9 @@ are off for everyone by default. With them on, through this server:
   when the call leaves them out, and nothing else they would do is done.
   What a rule writes in the notes comes back in the answer, and so reaches
   your AI provider: an account's balance too, if the rule puts it there.
-- **Only in your own budget,** with your own key.
+- **Only in your own budget,** with your own key. With [several
+  budgets](principals.md#several-budgets-for-one-person), only in those that
+  whoever runs the server allowed, and only in the one the call names.
 - **What you ask it to save is sent to Actual,** and seen by everyone who
   shares that budget, as if you had typed it in the app.
 - **Whether you are asked first is up to your client.** The server tells

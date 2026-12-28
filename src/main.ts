@@ -21,7 +21,6 @@ import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
 import { sweepStaleCopies } from "./actual/copies.js";
 import { dayOf } from "./actual/days.js";
-import type { EditableSource } from "./actual/editable.js";
 import { ActualError } from "./actual/errors.js";
 import type { BudgetSource } from "./actual/types.js";
 import { createAuth } from "./auth/modes.js";
@@ -47,6 +46,7 @@ import {
   type LogEntry,
   lineOf,
   streamLog,
+  withBudget,
   withPrincipal,
 } from "./log/index.js";
 import { nonBlockingStderr, syncStderr } from "./log/stderr.js";
@@ -61,10 +61,28 @@ import {
 } from "./principals/directory.js";
 import { forkWorker } from "./principals/fork.js";
 import type { PrincipalMap } from "./principals/map.js";
-import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
-import { createWorkerSource } from "./principals/worker-source.js";
-import { checkBudget, type Hints, hintsFor } from "./startup-check.js";
-import { budgetAccess, editAccess, toolsFor } from "./tools/index.js";
+import {
+  createPrincipalPool,
+  type PrincipalPool,
+  type ServedBudget,
+} from "./principals/pool.js";
+import { createTurns } from "./principals/turns.js";
+import {
+  createWorkerSource,
+  DEFAULT_MAX_WAITING,
+} from "./principals/worker-source.js";
+import { checkBudgets, type Hints, hintsFor } from "./startup-check.js";
+import {
+  type BudgetAccess,
+  budgetAccess,
+  createUsedKeys,
+  editAccess,
+  type Tool,
+  type ToolContext,
+  toolsFor,
+  toolsOfSeveral,
+  type UsedKeys,
+} from "./tools/index.js";
 import { createHttpHandler, serveOverHttp } from "./transport/http.js";
 import { createMcpServer } from "./transport/mcp-server.js";
 import type { Pages } from "./transport/pages.js";
@@ -110,13 +128,10 @@ export interface HttpConfigured {
   readonly config: HttpConfig;
 }
 
-/** One person's budget, and whether they may change it (decision 0019). */
-export interface Served {
-  readonly source: EditableSource;
-  readonly writes: boolean;
-}
+/** One person's budgets, each with whether they may change it (decision 0019). */
+export type Served = readonly ServedBudget[];
 
-/** Over stdio: the pool, the served principal's source, and the check's settings. */
+/** Over stdio: the pool, the served principal's sources, and the check's settings. */
 export interface StdioConfigured {
   readonly transport: "stdio";
   readonly pool: PrincipalPool;
@@ -128,13 +143,14 @@ export interface StdioConfigured {
 
 /** Over stdio, where the people are the configuration's own. */
 const REFUSED: Readonly<Record<string, string>> = {
+  "budgets-unclear": `The budgets of ${ENV.principal}'s entry in ${ENV.principalsFile} can't be told apart.`,
   unknown: `${ENV.principal} names no principal in ${ENV.principalsFile}.`,
   ambiguous: `${ENV.principal} matches more than one principal; each id must be unique.`,
 };
 
 /**
  * Reads the configuration, makes the pool and, over stdio, finds the
- * served principal's source; or logs why not and returns null. Touches
+ * served principal's sources; or logs why not and returns null. Touches
  * no network and starts no worker.
  */
 export async function configure(
@@ -169,15 +185,16 @@ export async function configure(
   if (config.transport === "http") {
     return { transport: "http", people, enrolled, pool, config };
   }
-  const answer = pool.sourceFor(config.principalId);
+  const answer = pool.sourcesFor(config.principalId);
   if (!answer.ok) {
-    return failed(REFUSED[answer.reason] ?? "The person can't be served.");
+    const why = "code" in answer ? answer.code : answer.reason;
+    return failed(REFUSED[why] ?? "The person can't be served.");
   }
   return {
     transport: "stdio",
     pool,
     principalId: answer.person.id,
-    served: { source: answer.source, writes: answer.person.writes },
+    served: answer.budgets,
     checkTimeoutMs: config.checkTimeoutMs,
     hints: hintsFor(config.form),
   };
@@ -210,8 +227,10 @@ export interface LaunchDeps {
   readonly clock: () => number;
   /** The time it is, for the tools' "today". */
   readonly now: () => Date;
-  /** The startup check: `checkBudget` with the configured limit in production. */
-  readonly check: (source: BudgetSource) => ReturnType<typeof checkBudget>;
+  /** The startup check: `checkBudgets` with the configured limit in production. */
+  readonly check: (
+    sources: readonly BudgetSource[],
+  ) => ReturnType<typeof checkBudgets>;
 }
 
 export interface Started {
@@ -219,7 +238,7 @@ export interface Started {
 }
 
 /**
- * Checks that the budget opens, then serves; or logs why not and
+ * Checks that every budget opens, then serves; or logs why not and
  * returns null, having served nothing.
  */
 export async function launch(
@@ -228,43 +247,85 @@ export async function launch(
 ): Promise<Started | null> {
   const { log } = deps;
   const began = deps.clock();
-  const failure = await deps.check(served.source);
+  const failure = await deps.check(served.map(({ source }) => source));
   const durationMs = Math.round(deps.clock() - began);
   if (failure !== null) {
+    const budget = served[failure.index]?.budget.id;
     log.write({
       level: "error",
       event: "start",
       outcome: "failed",
       code: failure.code,
+      ...(budget === undefined ? {} : { budget }),
       durationMs,
       message: failure.message,
     });
     return null;
   }
-  const handle = deps.serve(serverFactory(served, deps), log);
+  const handle = deps.serve(serverFactory(served, createUsedKeys(), deps), log);
   log.write({ level: "info", event: "start", outcome: "ok", durationMs });
   return { close: () => handle.close() };
 }
 
-/** Makes MCP servers whose tools reach one budget source, and no other. */
-function serverFactory(
-  { source, writes }: Served,
-  deps: Pick<LaunchDeps, "log" | "version" | "clock" | "now">,
-) {
-  const context = {
-    budget: budgetAccess(source),
-    today: () => dayOf(deps.now()),
+type FactoryDeps = Pick<LaunchDeps, "log" | "version" | "clock" | "now">;
+
+/** What a tool of someone with several budgets has before it names one. */
+const NO_BUDGET: BudgetAccess = {
+  read: () => Promise.reject(new Error("no budget was named")),
+};
+
+/** One budget's tools, which reach it and no other. */
+function toolsOver(
+  { budget, source }: ServedBudget,
+  { log, now }: FactoryDeps,
+): { readonly tools: readonly Tool[]; readonly context: ToolContext } {
+  return {
+    context: {
+      budget: budgetAccess(source),
+      today: () => dayOf(now()),
+    },
+    tools: toolsFor(
+      budget.writes
+        ? { budget: editAccess(source), log: withBudget(log, budget.id) }
+        : null,
+    ),
   };
-  const tools = toolsFor(
-    writes ? { budget: editAccess(source), log: deps.log } : null,
-  );
+}
+
+/**
+ * Makes MCP servers whose tools reach one person's budgets, and no other.
+ * With one budget the tools are its own; with several, each tool also takes
+ * the name of one (decision 0036).
+ */
+function serverFactory(served: Served, keys: UsedKeys, deps: FactoryDeps) {
+  const each = served.map((one) => ({ ...one, ...toolsOver(one, deps) }));
+  const [first, ...others] = each;
+  const { tools, context } =
+    first !== undefined && others.length === 0
+      ? first
+      : {
+          tools: toolsOfSeveral(
+            each.map(({ budget: { id, name, writes }, tools, context }) => {
+              // The pool gives none like this (`budgetsProblem`).
+              if (name === null) throw new Error("a budget has no name");
+              return { id, name, writes, tools, context };
+            }),
+            keys,
+          ),
+          context: { budget: NO_BUDGET, today: () => dayOf(deps.now()) },
+        };
+  // With several, each tool says which one a call is about.
+  const log =
+    first !== undefined && others.length === 0
+      ? withBudget(deps.log, first.budget.id)
+      : deps.log;
   return () =>
     createMcpServer({
       name: NAME,
       version: deps.version,
       tools,
       context,
-      log: deps.log,
+      log,
       clock: deps.clock,
     });
 }
@@ -286,13 +347,21 @@ export async function launchHttp(
   deps: LaunchHttpDeps,
 ): Promise<Started | null> {
   const { log } = deps;
+  // For as long as the server runs, not the handler: a person whose budgets
+  // change gets another one, and a key used before stays used.
+  const usedKeys = new Map<string, UsedKeys>();
+  const keysOf = (personId: string): UsedKeys => {
+    const keys = usedKeys.get(personId) ?? createUsedKeys();
+    usedKeys.set(personId, keys);
+    return keys;
+  };
   const access = createAccess({
     authenticator: deps.auth.authenticator,
     pool,
-    makeHandler: ({ id, writes }, source) => {
+    makeHandler: (id, budgets) => {
       const named = withPrincipal(log, id);
       return createHttpHandler(
-        serverFactory({ source, writes }, { ...deps, log: named }),
+        serverFactory(budgets, keysOf(id), { ...deps, log: named }),
         named,
       );
     },
@@ -441,17 +510,24 @@ export async function main(): Promise<void> {
     },
     createPool: (config, people) => {
       ({ log, flush } = servingLog(config.transport, startLog));
-      return createPrincipalPool(people, (person, after) =>
-        createWorkerSource({
-          spawn,
-          spec: () => ({ ...person.workerSpec(), tempRoot }),
-          after,
-          writes: person.writes,
-          requestTimeoutMs: config.readTimeoutMs,
-          sweep,
-          log: withPrincipal(log, person.id),
-        }),
-      );
+      return createPrincipalPool(people, (personId) => {
+        // One line for all of a person's budgets (decision 0036).
+        const turns = createTurns({
+          timeoutMs: config.readTimeoutMs,
+          maxWaiting: DEFAULT_MAX_WAITING,
+        });
+        return (budget, after) =>
+          createWorkerSource({
+            spawn,
+            spec: () => ({ ...budget.workerSpec(), tempRoot }),
+            after,
+            writes: budget.writes,
+            turns,
+            requestTimeoutMs: config.readTimeoutMs,
+            sweep,
+            log: withBudget(withPrincipal(log, personId), budget.id),
+          });
+      });
     },
   });
   if (configured === null) {
@@ -539,7 +615,7 @@ export async function main(): Promise<void> {
       ...common,
       log: withPrincipal(log, principalId),
       serve: serveOverStdio,
-      check: (checking) => checkBudget(checking, checkTimeoutMs, hints),
+      check: (sources) => checkBudgets(sources, checkTimeoutMs, hints),
     });
   }
   // A check that timed out may still hold its worker.

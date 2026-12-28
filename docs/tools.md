@@ -30,6 +30,28 @@ With [writes on](writes.md), and only then:
 | `update_transaction` | Changes the account, day, amount, payee or notes of one transaction. |
 | `delete_transaction` | Deletes one transaction. It can't be brought back. |
 
+## With several budgets
+
+Someone who has [more than one](principals.md#several-budgets-for-one-person)
+gets the same tools, and one more:
+
+| tool | what it answers |
+| --- | --- |
+| `list_budgets` | Your budgets: each one's name, and whether it can be changed. |
+
+Every other tool then takes `budget`, the name of the one you mean, and says
+it in its answer. Say which when you ask: without one the call is refused with
+your budgets' names, and your client should ask you. There is no default.
+
+- **A question is about one budget.** For both, the client asks twice.
+- **The tools that change a budget** are there if one of yours may be changed.
+  For the others they are refused (`writes-off`).
+- **Your questions take turns,** whichever budget they are about.
+
+With one budget there is no `list_budgets`, and no tool takes a `budget`.
+
+## Reading the answers
+
 A split is listed as its parts, each with the whole's own amount
 (`split.amount`), which is what a bank statement shows.
 

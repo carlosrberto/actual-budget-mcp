@@ -2,7 +2,9 @@
 
 Off by default, and per person. Turn it on for yourself with
 `ACTUAL_WRITES=true`, or for a person of a principals file with
-`"writes": true` in their entry, then restart the server. For someone who
+`"writes": true` in their entry (or in each budget that may be changed, if
+they have [several](principals.md#several-budgets-for-one-person)), then
+restart the server. For someone who
 [enrolled themselves](enrolling.md), an admin does it on the page, with
 no restart. Your client may
 need to read the tools again. To turn it off, take the setting out and
@@ -41,6 +43,11 @@ restart.
   first one. The same key with anything different is refused, also when
   you changed the first one in Actual since. A category or notes that the
   call left out may be any: your rules may have filled them in.
+- **A request key used in another of your budgets,** if you have several
+  (`request-key-used`): a call repeated with the wrong budget would add it
+  twice. The server remembers the keys only while it runs. After a restart, a
+  repeat in the same budget still finds the first, and one in another budget
+  is added.
 - **A split whose parts don't add up** to the amount, exactly.
 
 ### What your rules fill in

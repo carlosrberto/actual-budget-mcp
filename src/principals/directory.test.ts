@@ -4,13 +4,14 @@
 
 import { describe, expect, it } from "vitest";
 import { fakeList, fakePerson, found } from "../testing/fake-people.js";
+import { budgetId } from "./budget-names.js";
 import {
   createDirectory,
   type Found,
   fileList,
   type Identity,
 } from "./directory.js";
-import type { Principal } from "./map.js";
+import type { Principal, PrincipalBudget } from "./map.js";
 
 const identity = (value: string | readonly string[]): Identity => ({
   issuer: "https://id.example.test",
@@ -50,12 +51,20 @@ describe("the directory", () => {
 });
 
 describe("the principals file as a list", () => {
+  const budget = (
+    syncId: string,
+    more: Partial<PrincipalBudget> = {},
+  ): PrincipalBudget => ({
+    name: null,
+    serverUrl: "https://actual.example.test",
+    syncId,
+    apiKey: { file: "/secrets/key" },
+    writes: false,
+    ...more,
+  });
   const principal = (id: string, more: Partial<Principal> = {}): Principal => ({
     id,
-    serverUrl: "https://actual.example.test",
-    syncId: `sync-${id}`,
-    apiKey: { file: `/secrets/${id}` },
-    writes: false,
+    budgets: [budget(`sync-${id}`)],
     ...more,
   });
   const list = fileList({
@@ -63,8 +72,14 @@ describe("the principals file as a list", () => {
       principal("user-a", { oidcIdentity: "subject-a" }),
       principal("user-b", {
         oidcIdentity: "subject-b",
-        encryptionPassword: { file: "/secrets/b-password" },
-        writes: true,
+        budgets: [
+          budget("sync-home", {
+            name: "Home",
+            encryptionPassword: { file: "/secrets/b-password" },
+            writes: true,
+          }),
+          budget("sync-shop", { name: "Shop", apiKey: { file: "/other" } }),
+        ],
       }),
       principal("user-c"),
       principal("user-d"),
@@ -108,15 +123,30 @@ describe("the principals file as a list", () => {
     expect(list.byId("user-z")).toEqual(NONE);
   });
 
-  it("gives a worker the person's own, the secrets still as paths", () => {
+  it("gives a worker each budget's own, the secrets still as paths", () => {
     const answer = list.byId("user-b");
     if (answer.kind !== "person") throw new Error("not found");
-    expect(answer.person.writes).toBe(true);
-    expect(answer.person.workerSpec()).toEqual({
+    const [home, shop] = answer.person.budgets;
+    expect(home).toMatchObject({ name: "Home", writes: true });
+    expect(home?.workerSpec()).toEqual({
       serverUrl: "https://actual.example.test",
-      syncId: "sync-user-b",
-      apiKey: { file: "/secrets/user-b" },
+      syncId: "sync-home",
+      apiKey: { file: "/secrets/key" },
       encryptionPassword: { file: "/secrets/b-password" },
     });
+    expect(shop).toMatchObject({ name: "Shop", writes: false });
+    expect(shop?.workerSpec()).toEqual({
+      serverUrl: "https://actual.example.test",
+      syncId: "sync-shop",
+      apiKey: { file: "/other" },
+    });
+  });
+
+  it("calls each budget something that says neither its name nor its Sync ID", () => {
+    const answer = list.byId("user-b");
+    if (answer.kind !== "person") throw new Error("not found");
+    const ids = answer.person.budgets.map(({ id }) => id);
+    expect(ids).toEqual([budgetId("sync-home"), budgetId("sync-shop")]);
+    expect(ids.join()).not.toMatch(/home|shop|sync/i);
   });
 });

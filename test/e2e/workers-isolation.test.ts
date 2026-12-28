@@ -118,32 +118,34 @@ async function poolOf(
   const started: Started[] = [];
   const logged: LogEntry[] = [];
   const log = { write: (entry: LogEntry) => logged.push(entry) };
-  const pool = createPrincipalPool(fileList(map), (person, after) =>
-    createWorkerSource({
-      spawn: () => {
-        const handle = forkWorker(WORKER_ENTRY, {
-          PATH: process.env.PATH,
-          NODE_ENV: "production",
-          // As a client may pass its environment on: never reaches a worker.
-          ACTUAL_API_KEY: userA.apiKey,
-        });
-        const sent: ToWorker[] = [];
-        started.push({ principal: person.id, handle, sent });
-        return {
-          ...handle,
-          pid: handle.pid,
-          send: (message) => {
-            sent.push(message);
-            return handle.send(message);
-          },
-        };
-      },
-      spec: () => ({ ...person.workerSpec(), tempRoot }),
-      after,
-      requestTimeoutMs: options.requestTimeoutMs ?? 120_000,
-      sweep: () => sweepStaleCopies(tempRoot),
-      log: withPrincipal(log, person.id),
-    }),
+  const pool = createPrincipalPool(
+    fileList(map),
+    (personId) => (budget, after) =>
+      createWorkerSource({
+        spawn: () => {
+          const handle = forkWorker(WORKER_ENTRY, {
+            PATH: process.env.PATH,
+            NODE_ENV: "production",
+            // As a client may pass its environment on: never reaches a worker.
+            ACTUAL_API_KEY: userA.apiKey,
+          });
+          const sent: ToWorker[] = [];
+          started.push({ principal: personId, handle, sent });
+          return {
+            ...handle,
+            pid: handle.pid,
+            send: (message) => {
+              sent.push(message);
+              return handle.send(message);
+            },
+          };
+        },
+        spec: () => ({ ...budget.workerSpec(), tempRoot }),
+        after,
+        requestTimeoutMs: options.requestTimeoutMs ?? 120_000,
+        sweep: () => sweepStaleCopies(tempRoot),
+        log: withPrincipal(log, personId),
+      }),
   );
   const fixture = { pool, started, logged, tempRoot };
   fixtures.push(fixture);
@@ -156,10 +158,12 @@ interface Answer {
 
 /** list_accounts for a principal, through the pool and BudgetAccess. */
 async function accountsOf(pool: PrincipalPool, id: string): Promise<Answer> {
-  const answer = pool.sourceFor(id);
+  const answer = pool.sourcesFor(id);
   if (!answer.ok) throw new Error(`refused: ${answer.reason}`);
   if (listAccounts === undefined) throw new Error("no list_accounts");
-  const budget = budgetAccess(answer.source);
+  const [served] = answer.budgets;
+  if (served === undefined) throw new Error("no budget");
+  const budget = budgetAccess(served.source);
   return (await listAccounts.run(listAccounts.input.parse({}), {
     budget,
     today: () => dayOf(new Date()),
@@ -231,10 +235,10 @@ describe("a principal that matches no one, or two", () => {
       // A map with a twin, built without the file's own duplicate check.
       () => {
         const map = twoPeople();
-        const [first] = map.principals;
-        if (first === undefined) throw new Error("no principal");
+        const [first, second] = map.principals;
+        if (!first || !second) throw new Error("no principals");
         return {
-          principals: [...map.principals, { ...first, syncId: userB.syncId }],
+          principals: [...map.principals, { ...second, id: first.id }],
         };
       },
       "user-a",
@@ -244,7 +248,7 @@ describe("a principal that matches no one, or two", () => {
     "matching %s is refused before any worker starts",
     async (_, map, id, reason) => {
       const { pool, started, tempRoot } = await poolOf(map());
-      expect(pool.sourceFor(id)).toEqual({ ok: false, reason });
+      expect(pool.sourcesFor(id)).toEqual({ ok: false, reason });
       expect(started).toEqual([]);
       expect(await readdir(tempRoot)).toEqual([]);
     },

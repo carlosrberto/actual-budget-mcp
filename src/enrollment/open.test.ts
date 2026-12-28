@@ -113,15 +113,22 @@ const personIn = (found: Found) => {
   if (found.kind !== "person") throw new Error(`it was ${found.kind}`);
   return found.person;
 };
+/** Someone who enrolled has one budget, without a name. */
+const budgetIn = (found: Found) => {
+  const [budget, ...others] = personIn(found).budgets;
+  if (budget?.name !== null || others.length > 0) throw new Error("not one");
+  return budget;
+};
 
 describe("an enrolled person", () => {
   it("is found by who they are and by id, with their worker's spec", () => {
     const { list, people, logged } = setup();
     people.enroll(A, ENROLLMENT);
-    const person = personIn(list.find(asking(A)));
-    expect(person).toMatchObject({ id: ID_A, writes: false });
-    expect(personIn(list.byId(ID_A)).stamp).toBe(person.stamp);
-    expect(person.workerSpec()).toEqual({
+    expect(personIn(list.find(asking(A))).id).toBe(ID_A);
+    const budget = budgetIn(list.find(asking(A)));
+    expect(budget.writes).toBe(false);
+    expect(budgetIn(list.byId(ID_A)).stamp).toBe(budget.stamp);
+    expect(budget.workerSpec()).toEqual({
       serverUrl: SERVER,
       syncId: "sync-a",
       apiKey: { value: PLAIN },
@@ -143,15 +150,15 @@ describe("an enrolled person", () => {
   it("is as they are at each question", () => {
     const { list, people } = setup();
     people.enroll(A, ENROLLMENT);
-    const before = personIn(list.byId(ID_A)).stamp;
+    const before = budgetIn(list.byId(ID_A)).stamp;
     people.setWrites(ID_A, true);
-    const after = personIn(list.byId(ID_A));
+    const after = budgetIn(list.byId(ID_A));
     expect(after.writes).toBe(true);
     expect(after.stamp).not.toBe(before);
     // Stopped and let back in is another, though nothing sealed changed.
     people.disable(ID_A);
     people.enable(ID_A);
-    expect(personIn(list.byId(ID_A)).stamp).not.toBe(after.stamp);
+    expect(budgetIn(list.byId(ID_A)).stamp).not.toBe(after.stamp);
     people.disable(ID_A);
     const disabled = { kind: "refused", code: "person-disabled" };
     expect(list.find(asking(A))).toEqual(disabled);
@@ -165,8 +172,8 @@ describe("an enrolled person", () => {
     const path = withUserA();
     tamper(path, "UPDATE people SET writes = 1");
     const { list, logged } = setup(path);
-    const person = personIn(list.byId(ID_A));
-    expect(() => person.workerSpec()).toThrow(
+    const budget = budgetIn(list.byId(ID_A));
+    expect(() => budget.workerSpec()).toThrow(
       expect.objectContaining({ code: "credential-unreadable" }),
     );
     expect(logged).toEqual([
@@ -223,7 +230,7 @@ describe("the start", () => {
     const path = withUserA();
     setup(path, sealerWith(2, 1)).close();
     const { list, logged } = setup(path, sealerWith(2));
-    expect(personIn(list.byId(ID_A)).workerSpec().apiKey).toEqual({
+    expect(budgetIn(list.byId(ID_A)).workerSpec().apiKey).toEqual({
       value: PLAIN,
     });
     expect(logged).toEqual([]);
@@ -242,7 +249,7 @@ describe("the start", () => {
     expect(logged).toEqual([
       expect.objectContaining({ code: "seal-broken", principal: ID_A }),
     ]);
-    expect(personIn(list.find(asking(B))).workerSpec().syncId).toBe("sync-a");
+    expect(budgetIn(list.find(asking(B))).workerSpec().syncId).toBe("sync-a");
   });
 
   it("refuses, and says how many, whose key was for another Actual server", () => {
@@ -267,10 +274,15 @@ describe("the start", () => {
     const path = withUserA();
     const inFile = (id: string, oidcIdentity?: string) => ({
       id,
-      serverUrl: SERVER,
-      syncId: "sync",
-      apiKey: { file: "/x" },
-      writes: false,
+      budgets: [
+        {
+          name: null,
+          serverUrl: SERVER,
+          syncId: "sync",
+          apiKey: { file: "/x" },
+          writes: false,
+        },
+      ],
       ...(oidcIdentity === undefined ? {} : { oidcIdentity }),
     });
     const { logged } = setup(

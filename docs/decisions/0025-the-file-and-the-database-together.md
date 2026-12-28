@@ -1,7 +1,9 @@
 # 0025. The file and the database serve side by side, and neither wins
 
 Date: 2026-12-22
-Status: accepted; taken by default, and confirmed by the user on #21
+Status: accepted; taken by default, and confirmed by the user on #21.
+Refined by [0036](0036-several-budgets-through-one-connection.md): each of a
+person's budgets has a stamp
 
 ## Context
 

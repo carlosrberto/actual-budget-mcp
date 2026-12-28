@@ -1,13 +1,15 @@
-// One person's BudgetSource, served by worker processes: the adapter's
+// One budget's BudgetSource, for one person, served by worker processes: the adapter's
 // interface, so BudgetAccess and the tools don't change (decision
 // 0007).
 //
 // - One read at a time per person, whoever asks: `open` waits its turn
 //   (`turns.ts`): at the head of the line for at most `requestTimeoutMs`
 //   (`timeout`), with at most `maxWaiting` in line (`busy`). Every
-//   access over this source shares the line, so concurrent requests for
-//   one person queue here, not in the caller. A turn is given up only
-//   once its worker is gone, so two copies of one budget never coexist.
+//   access over this source shares the line, and so do the sources of
+//   the person's other budgets, which are given the same one (decision
+//   0036): concurrent requests for one person queue here, not in the
+//   caller. A turn is given up only once its worker is gone, so two
+//   copies of one budget never coexist.
 // - A worker per read (decision 0010): each `open` starts one, and its
 //   reader's `close` ends with that worker's exit, which also removes
 //   the copy. So nothing a read left under way in Actual's library can
@@ -49,7 +51,7 @@ import {
   type ReadMethod,
   type WorkerSpec,
 } from "./protocol.js";
-import { createTurns } from "./turns.js";
+import { createTurns, type Turns } from "./turns.js";
 
 export interface WorkerSourceDeps {
   readonly spawn: () => WorkerHandle;
@@ -65,7 +67,9 @@ export interface WorkerSourceDeps {
   readonly writes?: boolean;
   /** How long one request (the start, an open, a read, a wait for the reader before) may take. */
   readonly requestTimeoutMs: number;
-  /** How many reads may wait their turn; one past it is refused (`busy`). */
+  /** The person's line, shared by all their budgets; its own without one. */
+  readonly turns?: Turns;
+  /** How many reads may wait in its own line; one past it is refused (`busy`). */
   readonly maxWaiting?: number;
   /** How long a worker asked to end gets before SIGKILL. */
   readonly stopGraceMs?: number;
@@ -122,10 +126,12 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
   const graceMs = deps.stopGraceMs ?? DEFAULT_STOP_GRACE_MS;
   /** Every worker not yet gone. */
   const alive = new Set<Running>();
-  const turns = createTurns({
-    timeoutMs: deps.requestTimeoutMs,
-    maxWaiting: deps.maxWaiting ?? DEFAULT_MAX_WAITING,
-  });
+  const turns =
+    deps.turns ??
+    createTurns({
+      timeoutMs: deps.requestTimeoutMs,
+      maxWaiting: deps.maxWaiting ?? DEFAULT_MAX_WAITING,
+    });
   let disposed = false;
   let nextId = 0;
 

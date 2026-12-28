@@ -43,6 +43,7 @@ that reads that person's budget reads them.
 - `writes` (`true` or `false`, without quotes; `false` if left out):
   whether this person may [change their
   budget](writes.md) through the server.
+- `budgets`: for a person with [more than one](#several-budgets-for-one-person).
 - Any other field is refused, a key written into the file included: so
   is an empty list, or two entries with one id. A refusal names the
   entry and the field, never a value.
@@ -52,14 +53,64 @@ Over stdio, set `ACTUAL_PRINCIPALS_FILE` to the file's path and
 `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID`, `ACTUAL_ENCRYPTION_PASSWORD` and
 `ACTUAL_WRITES`: the server refuses to start with both forms.
 
-**How it runs** (drawn in [How it works](how-it-works.md)).
-Whichever form, the server never loads Actual's
-library itself. For each read, or change, it starts a separate process for the
+## Several budgets for one person
+
+Someone with a budget for the household and another for a business can use
+both through one connection. Their entry has a `budgets` list instead of
+`syncId`, `encryptionPasswordFile` and `writes`, which go in each budget:
+
+```json
+{
+  "id": "user-a",
+  "serverUrl": "https://actual.example.com",
+  "budgets": [
+    {
+      "name": "Household",
+      "syncId": "the first budget's Sync ID",
+      "apiKeyFile": "secrets/user-a-household-key",
+      "writes": true
+    },
+    {
+      "name": "Shop",
+      "syncId": "the second budget's Sync ID",
+      "apiKeyFile": "secrets/user-a-shop-key",
+      "encryptionPasswordFile": "secrets/user-a-shop-password"
+    }
+  ]
+}
+```
+
+- `name`: what the person will call it when they ask, in one line of up to
+  50 characters. It doesn't have to be its name in Actual. Two of one
+  person's can't have the same, not even in upper and lower case; another
+  person's can. The person's AI provider sees it, and the log never has it.
+- `apiKeyFile`: a key made in Actual's app opens [one budget
+  only](actual-key.md#make-an-api-key-as-yourself), so each budget usually has
+  its own. If you have one key that opens all of them, put it once, beside
+  `serverUrl`.
+- `serverUrl` can be in a budget too, when it is on another Actual server.
+  That budget then needs its own `apiKeyFile`.
+- `writes` is each budget's: one can be changed and another only read.
+
+The server doesn't start with an empty list, a budget without a name, the
+same name or `syncId` twice, or `writes`, `syncId` or
+`encryptionPasswordFile` beside the list. It says which budget by its place:
+`budgets[0]` is the first.
+
+What changes for the person is in [the tools](tools.md#with-several-budgets).
+To rename a budget, change its `name` and restart: the old name is then
+refused, and the client told the current ones. Someone with one budget
+needs no list, and sees no difference if they have one.
+
+## How it runs
+
+It is drawn in [How it works](how-it-works.md). Whichever form, the server
+never loads Actual's library itself. For each read, or change, it starts a separate process for the
 person, which reads the key, downloads the budget, answers and ends,
 removing its copy of the budget as it goes: over stdio, the first one at
 the check the server makes as it starts, then one per question. A person's
-questions are read one at a time, up to 20 waiting (one more gets
-`busy`); one whose turn is held longer than
+questions are read one at a time, whichever of their budgets they are about,
+up to 20 waiting (one more gets `busy`); one whose turn is held longer than
 `ACTUAL_READ_TIMEOUT_SECONDS` by the one before it fails with
 `timeout`, as does a read that takes longer (its process is then
 stopped). A process killed or crashed has its copy removed by the

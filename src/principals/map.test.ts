@@ -48,18 +48,28 @@ describe("principalsFromFile", () => {
       principals: [
         {
           id: "user-a",
-          serverUrl: "https://actual.example.test",
-          syncId: "sync-user-a",
-          apiKey: { file: "/secrets/user-a-key" },
-          writes: false,
+          budgets: [
+            {
+              name: null,
+              serverUrl: "https://actual.example.test",
+              syncId: "sync-user-a",
+              apiKey: { file: "/secrets/user-a-key" },
+              writes: false,
+            },
+          ],
         },
         {
           id: "user-b",
-          serverUrl: "https://actual.example.test/",
-          syncId: "sync-user-b",
-          apiKey: { file: "/etc/actual-mcp/user-b-key" },
-          encryptionPassword: { file: "/etc/actual-mcp/user-b-password" },
-          writes: false,
+          budgets: [
+            {
+              name: null,
+              serverUrl: "https://actual.example.test/",
+              syncId: "sync-user-b",
+              apiKey: { file: "/etc/actual-mcp/user-b-key" },
+              encryptionPassword: { file: "/etc/actual-mcp/user-b-password" },
+              writes: false,
+            },
+          ],
         },
       ],
     });
@@ -107,14 +117,16 @@ describe("principalsFromFile", () => {
     },
   );
 
+  const writesOf = ({ budgets }: Principal) => budgets[0]?.writes;
+
   it("turns writes on for whoever's entry says so, and no one else", () => {
     const { principals } = principalsFromFile(
       fileOf({ ...USER_A, writes: true }, USER_B),
       deps,
     );
-    expect(principals.map(({ writes }) => writes)).toEqual([true, false]);
+    expect(principals.map(writesOf)).toEqual([true, false]);
     const off = principalsFromFile(fileOf({ ...USER_A, writes: false }), deps);
-    expect(off.principals[0]?.writes).toBe(false);
+    expect(off.principals.map(writesOf)).toEqual([false]);
   });
 
   it.each(["true", "false", 1, 0, null, "", []])(
@@ -200,15 +212,128 @@ describe("principalsFromFile", () => {
   });
 });
 
+describe("an entry with several budgets", () => {
+  const HOME = { name: "Our Home", syncId: "sync-home" };
+  const SHOP = { name: "The Shop", syncId: "sync-shop" };
+  const SHARED = {
+    id: "user-a",
+    serverUrl: "https://actual.example.test",
+    apiKeyFile: "key",
+  };
+  const read = (entry: unknown) =>
+    principalsFromFile(fileOf(entry), deps).principals[0]?.budgets;
+  /** A refusal goes to the log: it never has a name or a Sync ID. */
+  const refused = (entry: unknown) => {
+    const { message } = refusal(fileOf(entry));
+    expect(message).not.toMatch(/our|home|shop|sync-/i);
+    return message;
+  };
+
+  it("gives each the entry's server and key, and what is its own", () => {
+    const budgets = [
+      { ...HOME, writes: true, encryptionPasswordFile: "home-password" },
+      SHOP,
+    ];
+    const common = {
+      serverUrl: "https://actual.example.test",
+      apiKey: { file: "/etc/actual-mcp/key" },
+    };
+    expect(read({ ...SHARED, budgets })).toEqual([
+      {
+        ...common,
+        ...HOME,
+        writes: true,
+        encryptionPassword: { file: "/etc/actual-mcp/home-password" },
+      },
+      { ...common, ...SHOP, writes: false },
+    ]);
+  });
+
+  it("takes a key, or a server and its key, from the budget itself", () => {
+    const { id, serverUrl } = SHARED;
+    const other = "https://other.example.test";
+    const budgets = [
+      { ...HOME, apiKeyFile: "/keys/home" },
+      { ...SHOP, serverUrl: other, apiKeyFile: "/keys/shop" },
+    ];
+    expect(read({ id, serverUrl, budgets })).toMatchObject([
+      { serverUrl, apiKey: { file: "/keys/home" } },
+      { serverUrl: other, apiKey: { file: "/keys/shop" } },
+    ]);
+  });
+
+  it("never sends the entry's key to a budget's own server", () => {
+    const budgets = [HOME, { ...SHOP, serverUrl: "https://o.example.test" }];
+    expect(refused({ ...SHARED, budgets })).toBe(
+      'The principal "user-a": budgets[1] has a serverUrl of its own, so it needs an apiKeyFile of its own.',
+    );
+  });
+
+  it.each([
+    ["no budget", [], /budgets list is empty/],
+    ["no list", { HOME }, /budgets must be a list/],
+    ["one that is no object", [HOME, "Shop"], /budgets\[1\] is not an object/],
+    ["one without a name", [HOME, { syncId: "x" }], /budgets\[1\]\.name must/],
+    [
+      "a name with a line break",
+      [{ ...HOME, name: "a\nb" }],
+      /\[0\]\.name must/,
+    ],
+    [
+      "one without a Sync ID",
+      [{ name: "Our Home" }],
+      /budgets\[0\] has no syncId/,
+    ],
+    [
+      "two with one name",
+      [HOME, { ...SHOP, name: "our HOME" }],
+      /two of its budgets have the same name/,
+    ],
+    [
+      "one budget twice",
+      [HOME, { ...SHOP, syncId: "SYNC-home" }],
+      /two of its budgets have the same syncId/,
+    ],
+    [
+      "a key written in one",
+      [{ ...HOME, apiKey: KEY }],
+      /budgets\[0\] has a field .*"apiKey".*Secrets are never/,
+    ],
+    [
+      "writes that aren't true or false",
+      [HOME, { ...SHOP, writes: "true" }],
+      /budgets\[1\]: writes must be true or false/,
+    ],
+  ])("refuses %s, saying where", (_, budgets, message) => {
+    expect(refused({ ...SHARED, budgets })).toMatch(message);
+  });
+
+  it.each([
+    { writes: true },
+    { writes: false },
+    { syncId: "x" },
+    { encryptionPasswordFile: "p" },
+  ])("refuses %j beside the list, which could be meant for all", (field) => {
+    expect(refused({ ...SHARED, ...field, budgets: [HOME, SHOP] })).toMatch(
+      /^The principal "user-a": with a budgets list, \w+ must be in each/,
+    );
+  });
+});
+
 describe("resolvePrincipal", () => {
   const userA: Principal = {
     id: "user-a",
-    serverUrl: "https://actual.example.test",
-    syncId: "sync-user-a",
-    apiKey: { file: "/secrets/user-a" },
-    writes: false,
+    budgets: [
+      {
+        name: null,
+        serverUrl: "https://actual.example.test",
+        syncId: "sync-user-a",
+        apiKey: { file: "/secrets/user-a" },
+        writes: false,
+      },
+    ],
   };
-  const userB: Principal = { ...userA, id: "user-b", syncId: "sync-user-b" };
+  const userB: Principal = { ...userA, id: "user-b" };
 
   it("finds the one principal with that id", () => {
     expect(resolvePrincipal({ principals: [userA, userB] }, "user-b")).toEqual({
@@ -228,7 +353,7 @@ describe("resolvePrincipal", () => {
   );
 
   it("refuses an id two principals have, whichever came first", () => {
-    const twin: Principal = { ...userA, syncId: "sync-other" };
+    const twin: Principal = { ...userA, oidcIdentity: "other" };
     expect(
       resolvePrincipal({ principals: [userA, userB, twin] }, "user-a"),
     ).toEqual({

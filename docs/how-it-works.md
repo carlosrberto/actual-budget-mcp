@@ -45,7 +45,8 @@ flowchart TD
   a provider's signature
   ([drawn here](auth/oidc.md#what-happens-when-someone-connects)).
 - **Principals** turns the name into that person's own source of budget
-  reads, or refuses it.
+  reads, or refuses it. Someone with
+  [several budgets](#someone-with-several-budgets) has a source for each.
 - **Enrollment** is there only when [the page](enrolling.md) is turned on. It
   keeps the people who enroll in a database, beside those of the principals
   file, and knows nothing about MCP. Someone found in both is refused. When a
@@ -63,6 +64,47 @@ Each refusal happens before anything after it runs: a request without a
 good token never has its body parsed or kept, starts no worker and asks Actual
 nothing. The HTTP checks, one by one, are in
 [src/transport/](../src/transport/README.md).
+
+## Someone with several budgets
+
+```mermaid
+flowchart TD
+    Q["a call: get_net_worth, budget: Shop"]
+    W{"is Shop one of<br/>this person's names?"}
+    N["refused, with their names"]
+    subgraph person [made for this person alone]
+        H["Household: its tools"]
+        S["Shop: its tools"]
+        L["one line of reads and changes"]
+        SH["Household's source"]
+        SS["Shop's source"]
+    end
+    K[a worker, with Shop's key]
+    Q --> W
+    W -- no, or none given --> N
+    W -- yes --> S
+    H --> SH
+    S --> SS
+    SH --> L
+    SS --> L
+    L -- "its turn" --> K
+```
+
+- **Each budget has its own tools, source, key and workers,** as if it were
+  the person's only one. The call's `budget` only chooses which of them run,
+  so nothing there could mix two.
+- **The names are the person's own.** They are in that person's list of tools
+  and in their answers. Another person may use the same ones for theirs.
+- **They share one line:** one copy at a time per person, not per budget.
+- **A budget taken away** has its reads and changes stopped, and the person's
+  others go on.
+- **A change with a request key used in another of their budgets is
+  refused.** The main process remembers, while it runs, a hash of each key and
+  the budget it was for.
+
+With one budget there is nothing to choose, and its tools are used as they
+are. Why it is built this way:
+[0036](decisions/0036-several-budgets-through-one-connection.md).
 
 ## A worker's life, for one read
 
@@ -98,7 +140,7 @@ sequenceDiagram
     S-->>T: closed: the answer can go out
 ```
 
-- **One person's reads take turns;** another person's don't wait for
+- **One person's reads take turns,** whichever budget they are of; another person's don't wait for
   them. Up to 20 of one person's reads wait, and one more is refused
   (`busy`).
 - **No step may take longer than `ACTUAL_READ_TIMEOUT_SECONDS`:** the

@@ -26,6 +26,12 @@ import { startHoldProxy } from "./harness/hold-proxy.js";
 import { seedBudgets } from "./seed/apply.js";
 import { USER_A, USER_B } from "./seed/budgets.js";
 import type { SeededBudget } from "./seed/model.js";
+import {
+  USER_K_HOME,
+  USER_K_SHOP,
+  USER_L_HOME,
+  USER_L_SHOP,
+} from "./seed/several.js";
 import { USER_C } from "./seed/user-c.js";
 import { USER_D } from "./seed/user-d.js";
 import { USER_E } from "./seed/user-e.js";
@@ -69,6 +75,14 @@ export interface E2eContext {
   readonly userH: SeededPerson;
   readonly userI: SeededPerson;
   readonly userJ: SeededPerson;
+  /** Two budgets each (test/seed/several.ts): user K's with one key. */
+  readonly userK: SeededBudgets;
+  readonly userL: SeededBudgets;
+}
+
+export interface SeededBudgets {
+  readonly home: SeededPerson;
+  readonly shop: SeededPerson;
 }
 
 declare module "vitest" {
@@ -200,6 +214,7 @@ export async function setupWith(
     const password = randomBytes(24).toString("base64url");
     const userBEncryption = randomBytes(24).toString("base64url");
     const userGEncryption = randomBytes(24).toString("base64url");
+    const userKEncryption = randomBytes(24).toString("base64url");
     await bootstrap(server.url, password);
     const [
       userA,
@@ -212,6 +227,10 @@ export async function setupWith(
       userH,
       userI,
       userJ,
+      homeOfK,
+      shopOfK,
+      homeOfL,
+      shopOfL,
     ] = await seedBudgets(
       server.url,
       password,
@@ -226,8 +245,16 @@ export async function setupWith(
         USER_H,
         USER_I,
         USER_J,
+        USER_K_HOME,
+        USER_K_SHOP,
+        USER_L_HOME,
+        USER_L_SHOP,
       ],
-      { [USER_B.name]: userBEncryption, [USER_G.name]: userGEncryption },
+      {
+        [USER_B.name]: userBEncryption,
+        [USER_G.name]: userGEncryption,
+        [USER_K_SHOP.name]: userKEncryption,
+      },
     );
     if (
       !userA ||
@@ -239,19 +266,35 @@ export async function setupWith(
       !userG ||
       !userH ||
       !userI ||
-      !userJ
+      !userJ ||
+      !homeOfK ||
+      !shopOfK ||
+      !homeOfL ||
+      !shopOfL
     ) {
       throw new Error("The seed did not return every budget");
     }
     const token = await login(server.url, password);
-    const person = async (name: string, seeded: SeededBudget) => ({
+    const keyFor = (name: string, ...seeded: SeededBudget[]) =>
+      createApiKey(
+        server.url,
+        token,
+        name,
+        seeded.map(({ cloudFileId }) => cloudFileId),
+      );
+    const person = async (
+      name: string,
+      seeded: SeededBudget,
+      key = keyFor(name, seeded),
+    ) => ({
       syncId: seeded.syncId,
       cloudFileId: seeded.cloudFileId,
       accountIds: seeded.accountIds,
       categoryIds: seeded.categoryIds,
       payeeIds: seeded.payeeIds,
-      apiKey: await createApiKey(server.url, token, name, [seeded.cloudFileId]),
+      apiKey: await key,
     });
+    const keyOfK = keyFor("user-k", homeOfK, shopOfK);
     forwarder = await startHoldProxy(server.url, {
       clientAddress: addresses(),
     });
@@ -276,6 +319,17 @@ export async function setupWith(
       userH: await person("user-h", userH),
       userI: await person("user-i", userI),
       userJ: await person("user-j", userJ),
+      userK: {
+        home: await person("user-k", homeOfK, keyOfK),
+        shop: {
+          ...(await person("user-k", shopOfK, keyOfK)),
+          encryptionPassword: userKEncryption,
+        },
+      },
+      userL: {
+        home: await person("user-l-home", homeOfL),
+        shop: await person("user-l-shop", shopOfL),
+      },
     });
   } catch (error) {
     await forwarder?.close();

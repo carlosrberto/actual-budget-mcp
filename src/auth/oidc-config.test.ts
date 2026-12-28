@@ -19,10 +19,15 @@ const SETTINGS: OidcSettings = {
 
 const principal = (id: string, oidcIdentity?: string): Principal => ({
   id,
-  serverUrl: "https://actual.example.test",
-  syncId: `sync-${id}`,
-  apiKey: { file: `/keys/${id}` },
-  writes: false,
+  budgets: [
+    {
+      name: null,
+      serverUrl: "https://actual.example.test",
+      syncId: `sync-${id}`,
+      apiKey: { file: `/keys/${id}` },
+      writes: false,
+    },
+  ],
   ...(oidcIdentity === undefined ? {} : { oidcIdentity }),
 });
 

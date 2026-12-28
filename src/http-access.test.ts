@@ -20,14 +20,14 @@ function setup(
   const people = fakeList(
     Object.fromEntries(ids.map((id) => [id, person(id)])),
   );
-  const pool = createPrincipalPool(people, (p) => {
+  const pool = createPrincipalPool(people, (personId) => (budget) => {
     const source: WorkerSource = {
       open: () => Promise.reject(new Error("not opened here")),
       openToEdit: () => Promise.reject(new Error("not opened here")),
       dispose: () => undefined,
       stop: async () => undefined,
     };
-    sources.set(source, p.id);
+    sources.set(source, `${personId}'s ${budget.id}`);
     return source;
   });
   const access = createAccess({
@@ -36,9 +36,12 @@ function setup(
         typeof answer === "function" ? answer(headers) : answer,
     },
     pool,
-    makeHandler: ({ id, writes }, source) => {
-      const own = `${id} over ${sources.get(source as WorkerSource)}`;
-      handlers.push(writes ? `${own}, with writes` : own);
+    makeHandler: (id, budgets) => {
+      const over = budgets.map(({ budget, source }) => {
+        const own = sources.get(source);
+        return budget.writes ? `${own}, with writes` : own;
+      });
+      handlers.push(`${id} over ${over.join(" and ")}`);
       return { handle: async () => undefined, close: async () => undefined };
     },
   });
@@ -54,7 +57,7 @@ describe("access over HTTP", () => {
     const first = await access({});
     expect(first.kind).toBe("allowed");
     expect(await access({})).toEqual(first);
-    expect(handlers).toEqual(["user-b over user-b, with writes"]);
+    expect(handlers).toEqual(["user-b over user-b's b-0, with writes"]);
   });
 
   it("never gives one person the handler made for another", async () => {
@@ -70,8 +73,8 @@ describe("access over HTTP", () => {
     }
     // And whether they may write is their own setting too.
     expect(handlers).toEqual([
-      "user-a over user-a",
-      "user-b over user-b, with writes",
+      "user-a over user-a's b-0",
+      "user-b over user-b's b-0, with writes",
     ]);
     expect(asked[1]).not.toBe(asked[0]);
     expect(asked[2]).toBe(asked[0]);

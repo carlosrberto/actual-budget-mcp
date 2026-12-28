@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createDirectory, type Person } from "../principals/directory.js";
+import { createDirectory, type PersonBudget } from "../principals/directory.js";
 import { createPrincipalPool } from "../principals/pool.js";
 import type { WorkerSource } from "../principals/worker-source.js";
 import { tempDirs } from "../testing/temp-dir.js";
@@ -55,9 +55,9 @@ function serving() {
     log: { write: () => undefined },
   });
   const directory = createDirectory([list]);
-  const made = new Map<WorkerSource, Person>();
+  const made = new Map<WorkerSource, PersonBudget>();
   let stopped = 0;
-  const pool = createPrincipalPool(directory, (person) => {
+  const pool = createPrincipalPool(directory, () => (budget) => {
     const source: WorkerSource = {
       open: () => Promise.reject(new Error("not opened here")),
       openToEdit: () => Promise.reject(new Error("not opened here")),
@@ -66,7 +66,7 @@ function serving() {
         stopped += 1;
       },
     };
-    made.set(source, person);
+    made.set(source, budget);
     return source;
   });
   /** What a request by this person ends in: the key it is served with. */
@@ -76,10 +76,12 @@ function serving() {
     if (found.kind !== "person") {
       return "code" in found ? found.code : found.kind;
     }
-    const answer = pool.sourceFor(found.person.id);
+    const answer = pool.sourcesFor(found.person.id);
     if (!answer.ok) return answer.reason;
     try {
-      const spec = made.get(answer.source)?.workerSpec();
+      const spec = made
+        .get(answer.budgets[0]?.source as WorkerSource)
+        ?.workerSpec();
       return spec !== undefined && "value" in spec.apiKey
         ? spec.apiKey.value
         : "no key";

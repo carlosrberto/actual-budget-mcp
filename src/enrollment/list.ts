@@ -4,7 +4,12 @@
 
 import { ActualError } from "../actual/errors.js";
 import type { Log } from "../log/index.js";
-import type { Found, PeopleList } from "../principals/directory.js";
+import { budgetId } from "../principals/budget-names.js";
+import type {
+  Found,
+  PeopleList,
+  PersonBudget,
+} from "../principals/directory.js";
 import { isIdentity } from "../principals/map.js";
 import {
   credentialOf,
@@ -58,42 +63,48 @@ export function enrolledList(deps: EnrolledListDeps): PeopleList {
       return { kind: "refused", code: "seal-broken" };
     }
     const code = refusalOf(person, serverUrl);
-    if (code !== null) return { kind: "refused", code };
-    const { id, writes, stored } = person;
-    const enrolled = person;
+    // Without a budget they are disabled, which was refused above.
+    if (code !== null || person.stored === null) {
+      return { kind: "refused", code: code ?? "person-disabled" };
+    }
+    const { id, stored } = person;
     return {
       kind: "person",
-      person: {
-        id,
-        writes,
-        stamp: stampOf(person),
-        workerSpec() {
-          const credential = credentialOf(enrolled, sealer);
-          if (credential === null || stored === null) {
-            log.write({
-              level: "error",
-              event: "enroll",
-              outcome: "failed",
-              code: "seal-broken",
-              principal: id,
-              message:
-                "This person's row in the database was changed or damaged: it doesn't open. They can enroll again.",
-            });
-            throw new ActualError("credential-unreadable");
-          }
-          const { apiKey, encryptionPassword } = credential;
-          return {
-            serverUrl,
-            syncId: stored.syncId,
-            apiKey: { value: apiKey },
-            ...(encryptionPassword === undefined
-              ? {}
-              : { encryptionPassword: { value: encryptionPassword } }),
-          };
-        },
-      },
+      person: { id, budgets: [budgetOf(person, stored.syncId)] },
     };
   };
+
+  /** The one budget a row has. */
+  const budgetOf = (person: EnrolledPerson, syncId: string): PersonBudget => ({
+    id: budgetId(syncId),
+    name: null,
+    writes: person.writes,
+    stamp: stampOf(person),
+    workerSpec() {
+      const credential = credentialOf(person, sealer);
+      if (credential === null) {
+        log.write({
+          level: "error",
+          event: "enroll",
+          outcome: "failed",
+          code: "seal-broken",
+          principal: person.id,
+          message:
+            "This person's row in the database was changed or damaged: it doesn't open. They can enroll again.",
+        });
+        throw new ActualError("credential-unreadable");
+      }
+      const { apiKey, encryptionPassword } = credential;
+      return {
+        serverUrl,
+        syncId,
+        apiKey: { value: apiKey },
+        ...(encryptionPassword === undefined
+          ? {}
+          : { encryptionPassword: { value: encryptionPassword } }),
+      };
+    },
+  });
 
   return {
     find({ issuer, claim, value }) {

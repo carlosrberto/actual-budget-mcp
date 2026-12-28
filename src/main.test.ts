@@ -31,11 +31,13 @@ import {
   type LaunchHttpDeps,
   launch,
   launchHttp,
+  type Served,
 } from "./main.js";
 import type { PeopleList } from "./principals/directory.js";
 import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
 import type { WorkerSource } from "./principals/worker-source.js";
 import { type CheckFailure, FILE_HINTS, HINTS } from "./startup-check.js";
+import { fakeBudget } from "./testing/fake-people.js";
 import { CHANGE_TOOLS, TOOLS } from "./tools/index.js";
 import type { HttpDeps } from "./transport/http.js";
 import type { createMcpServer } from "./transport/mcp-server.js";
@@ -52,10 +54,15 @@ const source: WorkerSource = {
   stop: async () => undefined,
 };
 
+/** What someone with one budget is served with. */
+const oneBudget = (writes: boolean) => [
+  { source, budget: fakeBudget({ writes }) },
+];
+
 /** The real pool over fake sources, counting those it made. */
 function countingPool(people: PeopleList) {
   let made = 0;
-  const pool = createPrincipalPool(people, () => {
+  const pool = createPrincipalPool(people, () => () => {
     made += 1;
     return source;
   });
@@ -109,7 +116,7 @@ function launchDeps(failure: CheckFailure | null) {
     clock: () => now,
     now: () => new Date(2026, 11, 15),
     check: async (checking) => {
-      expect(checking).toBe(source);
+      expect(checking.every((one) => one === source)).toBe(true);
       checked += 1;
       now += 1234;
       return failure;
@@ -138,7 +145,7 @@ describe("configure", () => {
     const env: Record<string, string | undefined> = { ...FULL };
     const { given, logged, made, config } = configureDeps(env);
     expect(await configure(given)).toMatchObject({
-      served: { source, writes: false },
+      served: [{ source, budget: { name: null, writes: false } }],
       principalId: ONE_PERSON_ID,
       checkTimeoutMs: 12_000,
       hints: HINTS,
@@ -174,7 +181,7 @@ describe("configure", () => {
       ACTUAL_PASSWORD: "invented-server-password",
     };
     const { given, logged } = configureDeps(env);
-    expect((await configureStdio(given)).served.source).toBe(source);
+    expect((await configureStdio(given)).served[0]?.source).toBe(source);
     expect(logged).toEqual([
       expect.objectContaining({
         level: "warn",
@@ -273,7 +280,7 @@ describe("configure's startup check limit", () => {
 describe("launch", () => {
   it("checks the budget first, then serves and logs the start", async () => {
     const { given, logged, served, checked } = launchDeps(null);
-    expect(await launch({ source, writes: false }, given)).not.toBeNull();
+    expect(await launch(oneBudget(false), given)).not.toBeNull();
     expect(checked()).toBe(1);
     expect(served()).toBe(1);
     expect(logged).toEqual([
@@ -285,9 +292,10 @@ describe("launch", () => {
     const failure: CheckFailure = {
       code: "auth-failed",
       message: "Actual refused the credential. Check ACTUAL_API_KEY.",
+      index: 0,
     };
     const { given, logged, served } = launchDeps(failure);
-    expect(await launch({ source, writes: false }, given)).toBeNull();
+    expect(await launch(oneBudget(false), given)).toBeNull();
     expect(served()).toBe(0);
     expect(logged).toEqual([
       {
@@ -295,6 +303,7 @@ describe("launch", () => {
         event: "start",
         outcome: "failed",
         code: "auth-failed",
+        budget: "b-0",
         durationMs: 1234,
         message: failure.message,
       },
@@ -302,29 +311,29 @@ describe("launch", () => {
   });
 });
 
+/** The tools the server made for these budgets has registered. */
+async function toolsOver(served: Served) {
+  const { given } = launchDeps(null);
+  let made: ReturnType<typeof createMcpServer> | undefined;
+  await launch(served, {
+    ...given,
+    serve: (factory) => {
+      made = factory() as ReturnType<typeof createMcpServer>;
+      return { close: async () => undefined };
+    },
+  });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await made?.connect(serverSide);
+  const client = new Client({ name: "test-client", version: "0.0.0" });
+  await client.connect(clientSide);
+  const { tools } = await client.listTools();
+  await client.close();
+  return tools;
+}
+
 describe("the tools served", () => {
-  /** The names of the tools the server made has registered. */
-  async function toolsWith(writes: boolean): Promise<string[]> {
-    const { given } = launchDeps(null);
-    let made: ReturnType<typeof createMcpServer> | undefined;
-    await launch(
-      { source, writes },
-      {
-        ...given,
-        serve: (factory) => {
-          made = factory() as ReturnType<typeof createMcpServer>;
-          return { close: async () => undefined };
-        },
-      },
-    );
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await made?.connect(serverSide);
-    const client = new Client({ name: "test-client", version: "0.0.0" });
-    await client.connect(clientSide);
-    const { tools } = await client.listTools();
-    await client.close();
-    return tools.map(({ name }) => name);
-  }
+  const toolsWith = async (writes: boolean) =>
+    (await toolsOver(oneBudget(writes))).map(({ name }) => name);
 
   const reads = TOOLS.map(({ name }) => name);
 
@@ -336,6 +345,41 @@ describe("the tools served", () => {
     const names = await toolsWith(true);
     expect(names).toHaveLength(TOOLS.length + CHANGE_TOOLS.length);
     expect(names).toEqual(expect.arrayContaining(reads));
+  });
+});
+
+describe("the tools served to someone with several budgets", () => {
+  const named = (name: string, writes: boolean) => ({
+    source,
+    budget: fakeBudget({ id: `b-${name}`, name, writes }),
+  });
+
+  it("each take one by its name, and list_budgets is there", async () => {
+    const tools = await toolsOver([named("Home", false), named("Shop", false)]);
+    expect(tools.map(({ name }) => name)).toEqual([
+      "list_budgets",
+      ...TOOLS.map(({ name }) => name),
+    ]);
+    for (const { name, inputSchema } of tools.slice(1)) {
+      expect(inputSchema.required, name).toContain("budget");
+      expect(inputSchema.properties?.budget, name).toMatchObject({
+        enum: ["Home", "Shop"],
+      });
+    }
+  });
+
+  it("change a budget as soon as one of them may be changed", async () => {
+    const tools = await toolsOver([named("Home", false), named("Shop", true)]);
+    expect(tools).toHaveLength(1 + TOOLS.length + CHANGE_TOOLS.length);
+  });
+
+  it("take no budget for someone with one, named or not", async () => {
+    for (const { name, inputSchema } of await toolsOver([
+      named("Home", true),
+    ])) {
+      expect(name).not.toBe("list_budgets");
+      expect(inputSchema.properties, name).not.toHaveProperty("budget");
+    }
   });
 });
 
@@ -353,7 +397,7 @@ describe("launchHttp", () => {
     enrollment: null,
   };
   const pool: PrincipalPool = {
-    sourceFor: () => ({ ok: false, reason: "unknown" }),
+    sourcesFor: () => ({ ok: false, reason: "unknown" }),
     drop: async () => undefined,
     stop: async () => undefined,
   };

@@ -88,6 +88,10 @@ sequenceDiagram
 - **It checks before it serves.** At start it opens your budget once, so
   "connected" means that your key, Sync ID and encryption password work.
   The limit is `ACTUAL_START_TIMEOUT_SECONDS`, 12 by default.
+- **Several budgets** need [a principals
+  file](../principals.md#several-budgets-for-one-person). The check opens each
+  of them in turn, within the same limit, and one that doesn't open stops the
+  start: the log says which by its place in the list.
 - **Each question reads the budget again,** in a process of its own that
   ends with it: [a worker's life](../how-it-works.md#a-workers-life-for-one-read).
 

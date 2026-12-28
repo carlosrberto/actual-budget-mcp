@@ -262,9 +262,9 @@ export function logLines(stderr: string): Record<string, unknown>[] {
     });
 }
 
-/** An id as the log has it: a UUID, or the hash of one that isn't. */
+/** An id as the log has it: a UUID, the hash of one that isn't, or a budget's. */
 const LOGGED_ID =
-  /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|sha256:[0-9a-f]{64}/g;
+  /b-[0-9a-f]{12}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|sha256:[0-9a-f]{64}/g;
 
 /** A time as the log has it: `toISOString`'s. */
 const LOGGED_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;

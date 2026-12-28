@@ -230,7 +230,7 @@ describe("ACTUAL_WRITES", () => {
   };
   const writesWith = (value: string | undefined) =>
     serverConfigFromEnv({ ...FULL, [ENV.writes]: value }, files).map
-      .principals[0]?.writes;
+      .principals[0]?.budgets[0]?.writes;
 
   it("is off unless it says true", () => {
     expect(writesWith(undefined)).toBe(false);
@@ -306,11 +306,16 @@ describe("serverConfigFromEnv", () => {
         principals: [
           {
             id: ONE_PERSON_ID,
-            serverUrl: "https://actual.example.test",
-            syncId: "00000000-0000-4000-8000-000000000000",
-            apiKey: { value: KEY },
-            encryptionPassword: { value: "pw" },
-            writes: false,
+            budgets: [
+              {
+                name: null,
+                serverUrl: "https://actual.example.test",
+                syncId: "00000000-0000-4000-8000-000000000000",
+                apiKey: { value: KEY },
+                encryptionPassword: { value: "pw" },
+                writes: false,
+              },
+            ],
           },
         ],
       },
@@ -324,7 +329,7 @@ describe("serverConfigFromEnv", () => {
     expect(read.at(-1)).toBe("/etc/mcp/principals.json");
     expect(config.form).toBe("principals file");
     expect(config).toMatchObject({ transport: "stdio", principalId: "user-a" });
-    expect(config.map.principals[0]?.apiKey).toEqual({
+    expect(config.map.principals[0]?.budgets[0]?.apiKey).toEqual({
       file: "/etc/mcp/keys/user-a",
     });
   });

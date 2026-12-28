@@ -10,6 +10,8 @@ stderr is piped and its text never logged.
 Refined by [0010](0010-a-worker-per-read.md): a worker per read, not
 kept between reads nor stopped when idle; a person's reads take turns
 in the main process.
+Refined by [0036](0036-several-budgets-through-one-connection.md): a person
+may have several budgets, each with a source and a credential of its own.
 
 ## Context
 

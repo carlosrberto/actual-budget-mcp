@@ -1,7 +1,7 @@
 // Who may be served, asked at each request (decision 0025): one answer
 // over several lists of people. The principals file is a list, read at
 // start (`fileList`); another may change while the server runs, which is
-// why nothing here is kept, and why a person has a stamp.
+// why nothing here is kept, and why each budget of a person has a stamp.
 //
 // No list wins over another. Someone found in two is a refusal, as two
 // entries of one list are: either choice would some day open the budget
@@ -9,7 +9,13 @@
 // which is never "nobody": whoever isn't found in the others can't be
 // told apart from someone in it.
 
-import { type Principal, type PrincipalMap, resolvePrincipal } from "./map.js";
+import { budgetId, type NamedBudget } from "./budget-names.js";
+import {
+  type Principal,
+  type PrincipalBudget,
+  type PrincipalMap,
+  resolvePrincipal,
+} from "./map.js";
 import type { WorkerSpec } from "./protocol.js";
 
 /** Who someone is at the identity provider. */
@@ -25,25 +31,36 @@ export interface Identity {
   readonly value: string | readonly string[];
 }
 
-/** What a person's worker is told of them; the rest is the server's. */
-export type PersonSpec = Omit<WorkerSpec, "writes" | "tempRoot">;
+/** What a worker is told of a person's budget; the rest is the server's. */
+export type BudgetSpec = Omit<WorkerSpec, "writes" | "tempRoot">;
+
+/**
+ * One of a person's budgets, as their list has it now (decision 0036). Its
+ * `id` is what the log calls it, and stays while it is the same budget. Its
+ * `name` is the person's own: for their client alone, never the log.
+ */
+export interface PersonBudget extends NamedBudget {
+  /** Whether it may be changed (decision 0019). */
+  readonly writes: boolean;
+  /**
+   * Another one whenever anything that matters to a worker is another,
+   * whoever changed it: compared, and never read. Its name doesn't matter
+   * to one.
+   */
+  readonly stamp: string;
+  /**
+   * What its worker needs. Called as each worker starts, and not kept,
+   * so that a stored credential is opened only then (decision 0021).
+   * Throws an ActualError when it can't be had.
+   */
+  readonly workerSpec: () => BudgetSpec;
+}
 
 /** One person, as their list has them now. */
 export interface Person {
   readonly id: string;
-  /** Whether their budget may be changed (decision 0019). */
-  readonly writes: boolean;
-  /**
-   * Another one whenever anything that matters to a worker is another,
-   * whoever changed it: compared, and never read.
-   */
-  readonly stamp: string;
-  /**
-   * What their worker needs. Called as each worker starts, and not kept,
-   * so that a stored credential is opened only then (decision 0021).
-   * Throws an ActualError when it can't be had.
-   */
-  readonly workerSpec: () => PersonSpec;
+  /** At least one. The pool refuses several that can't be told apart. */
+  readonly budgets: readonly PersonBudget[];
 }
 
 export type Found =
@@ -116,22 +133,27 @@ export function fileList(map: PrincipalMap): PeopleList {
   };
 }
 
-function foundInFile(principal: Principal): Found {
-  const { id, writes, serverUrl, syncId, apiKey, encryptionPassword } =
-    principal;
+function foundInFile({ id, budgets }: Principal): Found {
   return {
     kind: "person",
-    person: {
-      id,
-      writes,
-      stamp: FILE_STAMP,
-      // Its secrets are refs, never read here when they are files.
-      workerSpec: () => ({
-        serverUrl,
-        syncId,
-        apiKey,
-        ...(encryptionPassword === undefined ? {} : { encryptionPassword }),
-      }),
-    },
+    person: { id, budgets: budgets.map(budgetInFile) },
+  };
+}
+
+function budgetInFile(budget: PrincipalBudget): PersonBudget {
+  const { name, writes, serverUrl, syncId, apiKey, encryptionPassword } =
+    budget;
+  return {
+    id: budgetId(syncId),
+    name,
+    writes,
+    stamp: FILE_STAMP,
+    // Its secrets are refs, never read here when they are files.
+    workerSpec: () => ({
+      serverUrl,
+      syncId,
+      apiKey,
+      ...(encryptionPassword === undefined ? {} : { encryptionPassword }),
+    }),
   };
 }

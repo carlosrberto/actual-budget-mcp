@@ -31,6 +31,9 @@ reads, unless whoever runs it turns writes on for a person.
 | `list_schedules` | scheduled payments: what's due, missed or coming up |
 | `get_account_reconciliation` | whether an account matches its bank: cleared and uncleared balances, what isn't reconciled yet, and when it last was |
 
+Someone with [several budgets](docs/tools.md#with-several-budgets) uses
+them all through one connection, and says which in each question.
+
 **Write tools**, off by default. Whoever runs the server
 [turns them on](docs/writes.md) per person. Each call makes one
 change:

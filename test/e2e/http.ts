@@ -39,43 +39,20 @@ export async function freePort(): Promise<number> {
   return address.port;
 }
 
-/**
- * A principals file for user A and user B, their secrets, and no tokens
- * yet; with who each is at an OIDC provider, when given, and writes on
- * for whoever is in `writers`.
- */
-export async function deployment(
-  actualUrl: string,
-  identities: Readonly<Record<string, string>> = {},
-  writers: readonly string[] = [],
+/** A principals file with these entries, files beside it, and no tokens yet. */
+export async function deploymentOf(
+  principals: readonly unknown[],
+  files: Readonly<Record<string, string>>,
 ): Promise<Deployment> {
-  const { userA, userB, serverEntry } = context();
+  const { serverEntry } = context();
   const dir = await mkdtemp(join(tmpdir(), "e2e-http-"));
-  const write = (name: string, text: string) =>
-    writeFile(join(dir, name), text, { mode: 0o600 });
-  await write("user-a-key", userA.apiKey);
-  await write("user-b-key", userB.apiKey);
-  await write("user-b-password", userB.encryptionPassword ?? "");
-  const entry = (id: string, syncId: string) => ({
-    id,
-    serverUrl: actualUrl,
-    syncId,
-    apiKeyFile: `${id}-key`,
-    ...(identities[id] === undefined ? {} : { oidcIdentity: identities[id] }),
-    ...(writers.includes(id) ? { writes: true } : {}),
-  });
-  await write(
-    "principals.json",
-    JSON.stringify({
-      principals: [
-        entry("user-a", userA.syncId),
-        {
-          ...entry("user-b", userB.syncId),
-          encryptionPasswordFile: "user-b-password",
-        },
-      ],
-    }),
-  );
+  const contents = {
+    ...files,
+    "principals.json": JSON.stringify({ principals }),
+  };
+  for (const [name, text] of Object.entries(contents)) {
+    await writeFile(join(dir, name), text, { mode: 0o600 });
+  }
   const tokensPath = join(dir, "tokens.json");
   const env = {
     [ENV.principalsFile]: join(dir, "principals.json"),
@@ -93,6 +70,41 @@ export async function deployment(
     token,
     tokenFor: async (person) => (await token("create", person)).stdout.trim(),
   };
+}
+
+/**
+ * A principals file for user A and user B, their secrets, and no tokens
+ * yet; with who each is at an OIDC provider, when given, and writes on
+ * for whoever is in `writers`.
+ */
+export function deployment(
+  actualUrl: string,
+  identities: Readonly<Record<string, string>> = {},
+  writers: readonly string[] = [],
+): Promise<Deployment> {
+  const { userA, userB } = context();
+  const entry = (id: string, syncId: string) => ({
+    id,
+    serverUrl: actualUrl,
+    syncId,
+    apiKeyFile: `${id}-key`,
+    ...(identities[id] === undefined ? {} : { oidcIdentity: identities[id] }),
+    ...(writers.includes(id) ? { writes: true } : {}),
+  });
+  return deploymentOf(
+    [
+      entry("user-a", userA.syncId),
+      {
+        ...entry("user-b", userB.syncId),
+        encryptionPasswordFile: "user-b-password",
+      },
+    ],
+    {
+      "user-a-key": userA.apiKey,
+      "user-b-key": userB.apiKey,
+      "user-b-password": userB.encryptionPassword ?? "",
+    },
+  );
 }
 
 export interface HttpServer {

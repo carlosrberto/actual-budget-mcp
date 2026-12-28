@@ -5,29 +5,36 @@ Who may be served, and a worker process per person and per read
 and [0010](../../docs/decisions/0010-a-worker-per-read.md)).
 Knows nothing of MCP or auth; never loads Actual's library.
 
-- `map.ts`: the principal map, plain data. Per person an id, the Actual
+- `map.ts`: the principal map, plain data. Per person an id and their
+  budgets, one or several; per budget its name, the Actual
   server URL, the sync id, and the credential as a `SecretRef`: a file
   the worker reads (the principals file), or the value itself in the
   one-person form only. `principalsFromFile` refuses the whole file
   when anything is wrong (empty, malformed, an unknown field, two
   entries with one id), naming the entry and field, never a value.
   `resolvePrincipal` refuses an id that matches no one or more than
-  one, whatever built the map. `writes` says whether the person's budget
-  may be changed, off unless their entry says so.
+  one, whatever built the map. `writes` says whether a budget
+  may be changed, off unless the entry says so.
+- `budget-names.ts`: what may be a budget's name, when two are too alike,
+  the id the log has instead, and whether a list of budgets can be told apart
+  ([decision 0036](../../docs/decisions/0036-several-budgets-through-one-connection.md)).
 - `directory.ts`: who may be served, asked at each request
   ([decision 0025](../../docs/decisions/0025-the-file-and-the-database-together.md)):
   by identity or by id, one answer over several lists of people. Two
   matches are a refusal wherever they are, and a list that can't be read
   is never "nobody". `fileList` makes the principal map one of the lists.
-  A person comes with a stamp, another whenever what a worker is started
-  with is another, and with their worker's spec as a function.
-- `pool.ts`: one source per person and stamp, made on first use and
-  kept; refusals come before anything is made, and stop the source the
-  person had. A source that replaces another starts no worker until the
-  other's are gone. `drop` ends one person's, `stop` all of them.
-- `worker-source.ts`: one person's `BudgetSource` over workers, so
+  A person comes with their budgets, each with a stamp, another whenever
+  what a worker is started with is another, and its worker's spec as a
+  function.
+- `pool.ts`: one source per budget of a person and stamp, made on first use
+  and kept; refusals come before anything is made, and stop the sources the
+  person had. A budget taken away or changed has its source stopped, and
+  the person's others go on. A source that replaces another starts no worker
+  until the other's are gone. `drop` ends one person's, `stop` all of them.
+- `worker-source.ts`: one budget's `BudgetSource` over workers, so
   `BudgetAccess` and the tools don't change. Queues the person's
-  opens, whoever asks (`turns.ts`); starts a worker per open, which
+  opens, whoever asks, in the line it is given (`turns.ts`), which all of
+  their budgets share; starts a worker per open, which
   the reader's close or the open's failure ends, the turn passing on
   only once that worker is gone; kills one that
   doesn't start or answer in time; sweeps dead workers' copies after

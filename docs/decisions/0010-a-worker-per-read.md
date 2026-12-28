@@ -7,6 +7,8 @@ Refines [0007](0007-a-worker-per-person.md), which kept a person's
 worker between reads and stopped it when idle, and
 [0009](0009-no-free-text-from-the-library.md), which made the adapter
 wait for the writes it starts.
+Refined by [0036](0036-several-budgets-through-one-connection.md): the line
+is shared by all of a person's budgets.
 
 ## Context
 

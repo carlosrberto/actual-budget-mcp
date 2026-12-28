@@ -67,9 +67,9 @@ flowchart TD
   declare its size, and answers what isn't MCP (400, 405, 406, 415).
 
 Over HTTP, `src/http-access.ts` is that `access`: the auth mode, then
-the pool, then one handler per person over their source.
+the pool, then one handler per person over their budgets' sources.
 
 Over stdio there is one person and no auth mode: `main.ts` takes
 the principal from the configuration, asks the pool (`principals/`) for
-their source, and wires it in; the log it hands the server names that
+their sources, and wires them in; the log it hands the server names that
 principal.

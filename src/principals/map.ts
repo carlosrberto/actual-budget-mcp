@@ -1,5 +1,5 @@
-// The principal map: who may be served, and per person which Actual
-// server, budget and credential. Plain data and plain functions, so a
+// The principal map: who may be served, and for each of a person's
+// budgets which Actual server, budget and credential. Plain data and plain functions, so a
 // test hands in its own; reading the environment and files is
 // config.ts's job, which passes the text and a file check in.
 //
@@ -10,36 +10,54 @@
 // secret, and refuses any field it doesn't know, so a key pasted into
 // it is refused, not read.
 //
-// Fail closed: an empty map, a malformed entry, or two entries with one
-// id refuse the whole map. An id that matches no one, or more than one,
+// An entry has one budget (`syncId`), or a list of them (`budgets`), each
+// with a name (decision 0036).
+//
+// Fail closed: an empty map, a malformed entry, two entries with one id,
+// or two budgets of one person that can't be told apart refuse the whole
+// map. An id that matches no one, or more than one,
 // is refused (`resolvePrincipal`), whatever built the map.
 
 import { isAbsolute, resolve } from "node:path";
 import { serverUrlProblem, syncIdProblem } from "../actual/connection.js";
+import {
+  budgetId,
+  budgetName,
+  budgetsProblem,
+  NAME_RULE,
+} from "./budget-names.js";
 
 /** Where a secret is: a file the worker reads, or the value itself. */
 export type SecretRef = { readonly file: string } | { readonly value: string };
 
-/** One person who may be served. */
-export interface Principal {
-  /** A short lowercase name, unique in the map; the log names it. */
-  readonly id: string;
+/** One of a person's budgets, and the credential that opens it. */
+export interface PrincipalBudget {
+  /** What the person calls it; null when their entry has no list of them. */
+  readonly name: string | null;
   readonly serverUrl: string;
   readonly syncId: string;
   readonly apiKey: SecretRef;
   /** Only for a budget with end-to-end encryption. */
   readonly encryptionPassword?: SecretRef;
   /**
+   * Whether the tools that change this budget are offered for it (decision
+   * 0019). Off unless the entry turns it on.
+   */
+  readonly writes: boolean;
+}
+
+/** One person who may be served. */
+export interface Principal {
+  /** A short lowercase name, unique in the map; the log names it. */
+  readonly id: string;
+  /** At least one; several can be told apart by name (`budgetsProblem`). */
+  readonly budgets: readonly PrincipalBudget[];
+  /**
    * Who this person is at the identity provider, for the `oidc` auth
    * mode: what the configured claim of their access token says. Not a
    * secret; the other modes don't read it.
    */
   readonly oidcIdentity?: string;
-  /**
-   * Whether the tools that change this person's budget are offered to
-   * them (decision 0019). Off unless their entry turns it on.
-   */
-  readonly writes: boolean;
 }
 
 export interface PrincipalMap {
@@ -84,15 +102,19 @@ export interface FileMapDeps {
   readonly isFile: (path: string) => boolean;
 }
 
+/** What is each budget's own: in the entry, or in each of its `budgets`. */
+const OWN_FIELDS = ["syncId", "encryptionPasswordFile", "writes"];
+/** What an entry says for all its `budgets`, and one of them may for itself. */
+const SHARED_FIELDS = ["serverUrl", "apiKeyFile"];
+
 const ENTRY_FIELDS = new Set([
   "id",
-  "serverUrl",
-  "syncId",
-  "apiKeyFile",
-  "encryptionPasswordFile",
   "oidcIdentity",
-  "writes",
+  "budgets",
+  ...SHARED_FIELDS,
+  ...OWN_FIELDS,
 ]);
+const BUDGET_FIELDS = new Set(["name", ...SHARED_FIELDS, ...OWN_FIELDS]);
 
 /** One line of printable text, as a claim's value is; long enough for any subject. */
 const IDENTITY = /^[^\p{C}\p{Zl}\p{Zp}]{1,512}$/u;
@@ -109,7 +131,10 @@ export function isIdentity(value: string): boolean {
 /**
  * Reads the principals file's text:
  * `{ "principals": [ { "id", "serverUrl", "syncId", "apiKeyFile",
- * "encryptionPasswordFile"?, "oidcIdentity"?, "writes"? }, ... ] }`.
+ * "encryptionPasswordFile"?, "oidcIdentity"?, "writes"? }, ... ] }`,
+ * or, instead of what is each budget's own, `"budgets": [ { "name",
+ * "syncId", "encryptionPasswordFile"?, "writes"?, "apiKeyFile"?,
+ * "serverUrl"? }, ... ]`.
  */
 export function principalsFromFile(
   text: string,
@@ -151,6 +176,23 @@ export function principalsFromFile(
   return { principals };
 }
 
+type Fields = Readonly<Record<string, unknown>>;
+
+/** The entry's or the budget's own fields only: a typo must not pass. */
+function checkFields(
+  given: Fields,
+  known: ReadonlySet<string>,
+  at: string,
+): void {
+  const unknown = Object.keys(given).filter((key) => !known.has(key));
+  if (unknown.length > 0) {
+    // Names only. A field like "apiKey" is where a pasted key would be.
+    throw new PrincipalMapError(
+      `${at} has a field this server doesn't read: ${quoted(unknown)}. Secrets are never in this file: give the paths of the files that hold them, as apiKeyFile and encryptionPasswordFile.`,
+    );
+  }
+}
+
 function principalFromEntry(
   entry: unknown,
   index: number,
@@ -158,13 +200,7 @@ function principalFromEntry(
 ): Principal {
   const at = `principals[${index}]`;
   if (!isRecord(entry)) throw new PrincipalMapError(`${at} is not an object.`);
-  const unknown = Object.keys(entry).filter((key) => !ENTRY_FIELDS.has(key));
-  if (unknown.length > 0) {
-    // Names only. A field like "apiKey" is where a pasted key would be.
-    throw new PrincipalMapError(
-      `${at} has a field this server doesn't read: ${quoted(unknown)}. Secrets are never in this file: give the paths of the files that hold them, as apiKeyFile and encryptionPasswordFile.`,
-    );
-  }
+  checkFields(entry, ENTRY_FIELDS, at);
   const id = entry.id;
   if (typeof id !== "string" || !ID.test(id)) {
     throw new PrincipalMapError(
@@ -172,8 +208,38 @@ function principalFromEntry(
     );
   }
   const where = `The principal "${id}"`;
+  const budgets =
+    entry.budgets === undefined
+      ? [{ name: null, ...budgetFrom(entry, where, deps) }]
+      : budgetsFrom(entry, where, deps);
+  const identity = entry.oidcIdentity;
+  if (
+    identity !== undefined &&
+    // Compared exactly with a claim, so a stray space is a mistake to
+    // name, not to trim away.
+    (typeof identity !== "string" ||
+      !IDENTITY.test(identity) ||
+      identity.trim() !== identity)
+  ) {
+    throw new PrincipalMapError(
+      `${where}: oidcIdentity must be text, as the token's claim has it, with no spaces around it.`,
+    );
+  }
+  return {
+    id,
+    budgets,
+    ...(identity === undefined ? {} : { oidcIdentity: identity }),
+  };
+}
+
+/** One budget from the fields that say it, wherever they were. */
+function budgetFrom(
+  fields: Fields,
+  where: string,
+  deps: FileMapDeps,
+): Omit<PrincipalBudget, "name"> {
   const text = (field: string): string => {
-    const value = entry[field];
+    const value = fields[field];
     if (typeof value !== "string" || value.trim() === "") {
       throw new PrincipalMapError(`${where} has no ${field}.`);
     }
@@ -199,20 +265,7 @@ function principalFromEntry(
     }
     return { file: path };
   };
-  const identity = entry.oidcIdentity;
-  if (
-    identity !== undefined &&
-    // Compared exactly with a claim, so a stray space is a mistake to
-    // name, not to trim away.
-    (typeof identity !== "string" ||
-      !IDENTITY.test(identity) ||
-      identity.trim() !== identity)
-  ) {
-    throw new PrincipalMapError(
-      `${where}: oidcIdentity must be text, as the token's claim has it, with no spaces around it.`,
-    );
-  }
-  const { writes = false } = entry;
+  const { writes = false } = fields;
   if (typeof writes !== "boolean") {
     // "false", as text, must not read as on.
     throw new PrincipalMapError(
@@ -220,16 +273,73 @@ function principalFromEntry(
     );
   }
   return {
-    id,
     serverUrl,
     syncId,
     apiKey: fileRef("apiKeyFile"),
-    ...(entry.encryptionPasswordFile === undefined
+    ...(fields.encryptionPasswordFile === undefined
       ? {}
       : { encryptionPassword: fileRef("encryptionPasswordFile") }),
-    ...(identity === undefined ? {} : { oidcIdentity: identity }),
     writes,
   };
+}
+
+/** The same budget, or two that a call couldn't tell apart. */
+const NOT_APART = {
+  none: "its budgets list is empty.",
+  "same-budget": "two of its budgets have the same syncId.",
+  "no-name": "each of its budgets needs a name.",
+  "same-name":
+    "two of its budgets have the same name, upper or lower case; each must be unique.",
+} as const;
+
+/**
+ * An entry's list of budgets. A budget is named by its place in the list
+ * here, never by its name: a refusal goes to the log.
+ */
+function budgetsFrom(
+  entry: Fields,
+  where: string,
+  deps: FileMapDeps,
+): readonly PrincipalBudget[] {
+  const { budgets: list } = entry;
+  if (!Array.isArray(list)) {
+    throw new PrincipalMapError(`${where}: budgets must be a list.`);
+  }
+  const misplaced = OWN_FIELDS.filter((field) => entry[field] !== undefined);
+  if (misplaced.length > 0) {
+    // For all of them, or a leftover? Writes on by mistake would be worst.
+    throw new PrincipalMapError(
+      `${where}: with a budgets list, ${misplaced.join(", ")} must be in each budget that needs it, not beside the list.`,
+    );
+  }
+  const budgets = list.map((given: unknown, index: number) => {
+    const at = `${where}: budgets[${index}]`;
+    if (!isRecord(given))
+      throw new PrincipalMapError(`${at} is not an object.`);
+    checkFields(given, BUDGET_FIELDS, at);
+    const name = budgetName(given.name);
+    if (name === null) {
+      throw new PrincipalMapError(`${at}.name must be ${NAME_RULE}.`);
+    }
+    if (given.serverUrl !== undefined && given.apiKeyFile === undefined) {
+      // The entry's key is for the entry's server: it goes to no other.
+      throw new PrincipalMapError(
+        `${at} has a serverUrl of its own, so it needs an apiKeyFile of its own.`,
+      );
+    }
+    const { serverUrl, apiKeyFile } = entry;
+    return {
+      name,
+      ...budgetFrom({ serverUrl, apiKeyFile, ...given }, at, deps),
+    };
+  });
+  const problem = budgetsProblem(
+    budgets.map(({ name, syncId }) => ({ name, id: budgetId(syncId) })),
+  );
+  if (problem !== null) {
+    throw new PrincipalMapError(`${where}: ${NOT_APART[problem]}`);
+  }
+  return budgets;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
