@@ -61,11 +61,12 @@ import {
 import type {
   ChangeCopy,
   ChangeWriter,
+  RowGroup,
   RulesSay,
 } from "./change-kinds/kind.js";
 import { ActualError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
-import { linkedTo, payingRows } from "./new-rows.js";
+import { linkedTo, type NewRow, payingRows } from "./new-rows.js";
 import { read, readPrefs, rowsData } from "./query.js";
 import { readAccountRows, readSplitParts } from "./reconciliation.js";
 import { openRules, type PersonRules } from "./rules-run.js";
@@ -76,7 +77,7 @@ import {
   whyNotChecked,
 } from "./schedule-link.js";
 import { readParts, readTransaction } from "./transactions.js";
-import type { RuleOutcome } from "./types.js";
+import type { RuleOutcome, ScheduleNotChecked } from "./types.js";
 import type { BudgetParts } from "./write-rules.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
@@ -95,6 +96,25 @@ async function readBudget(): Promise<BudgetParts> {
     ),
     payees: await readPayees(),
   };
+}
+
+/** How far apart in `sort_order` Actual's import puts the rows it adds. */
+const SORT_STEP = 1024;
+
+/**
+ * The rows of the transaction at `place` in a list, ordered after those
+ * before it. Rows sent in one message would all get the same `sort_order`,
+ * the time (its default, loot-core's src/server/aql/schema), and come back
+ * in any order on one day. Actual's import gives each `now − place × 1024`
+ * (`reconcileTransactions`, src/server/accounts/sync.ts), listed newest,
+ * and so first, as the list has them. A split's parts keep theirs.
+ */
+function inPlace(rows: readonly NewRow[], now: number, place: number) {
+  return rows.map((row) =>
+    row.sort_order === undefined
+      ? { ...row, sort_order: now - place * SORT_STEP }
+      : row,
+  );
 }
 
 /** Whether a row with that id was there and was deleted. */
@@ -127,6 +147,11 @@ function saidOf(rules: PersonRules, outcome: RuleOutcome): RulesSay {
 /** What a change may write, and the only messages that do. */
 function writerOf(library: Library, now: () => number): ChangeWriter {
   let opened: Promise<PersonRules> | undefined;
+  const linkedGroup = async ({ rows, found }: RowGroup) => {
+    const { scheduleId, notChecked } =
+      found ?? (await findSchedule(library, payingRows(rows), readPayees));
+    return { linked: linkedTo(scheduleId, rows), notChecked };
+  };
   return {
     async askRules(row) {
       // Read once, however many rows a change asks about.
@@ -137,10 +162,25 @@ function writerOf(library: Library, now: () => number): ChangeWriter {
       return saidOf(rules, outcome);
     },
     async add(rows, found) {
-      const { scheduleId, notChecked } =
-        found ?? (await findSchedule(library, payingRows(rows), readPayees));
+      const { linked, notChecked } = await linkedGroup({ rows, found });
       await library.send("transactions-batch-update", {
-        added: linkedTo(scheduleId, rows),
+        added: linked,
+        runTransfers: false,
+      });
+      return notChecked;
+    },
+    async addEach(groups) {
+      const added: NewRow[] = [];
+      const notChecked: (ScheduleNotChecked | null)[] = [];
+      // One after another: each may run the rules, which tell a payee they
+      // made by the payees there are before and after.
+      for (const [place, group] of groups.entries()) {
+        const linked = await linkedGroup(group);
+        added.push(...inPlace(linked.linked, now(), place));
+        notChecked.push(linked.notChecked);
+      }
+      await library.send("transactions-batch-update", {
+        added,
         runTransfers: false,
       });
       return notChecked;

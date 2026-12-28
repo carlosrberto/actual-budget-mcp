@@ -41,7 +41,10 @@ function partsOf(value: unknown): readonly NewPart[] | typeof MALFORMED {
 }
 
 /** The row the rules are run over: of a split, the whole as a plain one. */
-function ruledRow(asked: NewTransaction, payeeId: string | null): NewRow {
+export function ruledRow(
+  asked: NewTransaction,
+  payeeId: string | null,
+): NewRow {
   const [row] = payingRows(rowsOfTransaction(asked, payeeId));
   if (row === undefined) throw new ActualError("actual-error");
   return row;
@@ -51,7 +54,7 @@ function ruledRow(asked: NewTransaction, payeeId: string | null): NewRow {
  * What a repeat says of the schedule and the rules: as the first answer did,
  * which may have been lost, unless anything changed since.
  */
-async function repeated(
+export async function repeated(
   asked: NewTransaction,
   { transaction }: StoredRow,
   copy: ChangeCopy,
@@ -71,40 +74,45 @@ async function repeated(
   };
 }
 
+/** A transaction as it came from another process, checked. */
+export function newTransactionOf(
+  value: unknown,
+): NewTransaction | typeof MALFORMED {
+  if (!isRecord(value)) return MALFORMED;
+  const { id, accountId, date, amount, categoryId, notes, cleared } = value;
+  const payee = payeeOf(value.payee);
+  const { fillFromRules: fill } = value;
+  const parts = value.parts === undefined ? undefined : partsOf(value.parts);
+  if (
+    typeof id !== "string" ||
+    typeof accountId !== "string" ||
+    typeof date !== "string" ||
+    typeof amount !== "number" ||
+    typeof cleared !== "boolean" ||
+    !isTextOrNull(categoryId) ||
+    !isTextOrNull(notes) ||
+    payee === MALFORMED ||
+    parts === MALFORMED ||
+    (fill !== undefined && fill !== true)
+  ) {
+    return MALFORMED;
+  }
+  return {
+    id,
+    accountId,
+    date,
+    amount,
+    payee,
+    categoryId,
+    notes,
+    cleared,
+    ...(parts === undefined ? {} : { parts }),
+    ...(fill === undefined ? {} : { fillFromRules: fill }),
+  };
+}
+
 export const createTransaction: ChangeKind<NewTransaction, Created> = {
-  parse(value) {
-    if (!isRecord(value)) return MALFORMED;
-    const { id, accountId, date, amount, categoryId, notes, cleared } = value;
-    const payee = payeeOf(value.payee);
-    const { fillFromRules: fill } = value;
-    const parts = value.parts === undefined ? undefined : partsOf(value.parts);
-    if (
-      typeof id !== "string" ||
-      typeof accountId !== "string" ||
-      typeof date !== "string" ||
-      typeof amount !== "number" ||
-      typeof cleared !== "boolean" ||
-      !isTextOrNull(categoryId) ||
-      !isTextOrNull(notes) ||
-      payee === MALFORMED ||
-      parts === MALFORMED ||
-      (fill !== undefined && fill !== true)
-    ) {
-      return MALFORMED;
-    }
-    return {
-      id,
-      accountId,
-      date,
-      amount,
-      payee,
-      categoryId,
-      notes,
-      cleared,
-      ...(parts === undefined ? {} : { parts }),
-      ...(fill === undefined ? {} : { fillFromRules: fill }),
-    };
-  },
+  parse: newTransactionOf,
 
   idsAsked: (asked) => [asked.id],
 

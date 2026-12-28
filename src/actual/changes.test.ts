@@ -1081,3 +1081,230 @@ describe("a failure once the change was sent", () => {
     expect(delivered).toBe(false);
   });
 });
+
+describe("several transactions added at once", () => {
+  const NOW = 1_766_000_000_000;
+  const idOf = (place: number) => `7c9e6679-7425-40de-944b-e07fc1f90b0${place}`;
+  const item = (place: number, change: Partial<NewTransaction> = {}) => ({
+    ...NEW,
+    id: idOf(place),
+    amount: -100 * (place + 1),
+    ...change,
+  });
+  const THREE = [
+    item(0, { payee: { newName: "Corner Bakery" } }),
+    item(1, { payee: { newName: "corner bakery" } }),
+    item(2),
+  ];
+  const storedAs = (asked: NewTransaction, payeeId: string | null) =>
+    stored({ ...asked, payeeId });
+  const adding = () => {
+    const sent: unknown[] = [];
+    const library = {
+      send: async (name: string, args: unknown) => {
+        sent.push([name, args]);
+        return name === "payee-create" ? "made-payee" : undefined;
+      },
+    } as unknown as Library;
+    return {
+      changes: createChanges(
+        library,
+        async () => undefined,
+        () => NOW,
+      ),
+      sent,
+    };
+  };
+  const madeAll = (asked: readonly NewTransaction[]) =>
+    asked.map((one) =>
+      storedAs(
+        one,
+        one.payee !== null && "newName" in one.payee ? "made-payee" : "p1",
+      ),
+    );
+
+  it("makes each payee once, then sends them all in one message, in their order", async () => {
+    finding(null, null, null, ...madeAll(THREE));
+    const { changes, sent } = adding();
+    const made = await changes.createTransactions({ transactions: THREE });
+    expect(made.changed).toBe(true);
+    expect(made.transactions.map(({ transaction }) => transaction.id)).toEqual(
+      THREE.map(({ id }) => id),
+    );
+    expect(sent).toEqual([
+      ["payee-create", { name: "Corner Bakery" }],
+      [
+        "transactions-batch-update",
+        {
+          added: [
+            expect.objectContaining({
+              id: idOf(0),
+              payee: "made-payee",
+              sort_order: NOW,
+            }),
+            expect.objectContaining({
+              id: idOf(1),
+              payee: "made-payee",
+              sort_order: NOW - 1024,
+            }),
+            expect.objectContaining({
+              id: idOf(2),
+              payee: "p1",
+              sort_order: NOW - 2048,
+            }),
+          ],
+          runTransfers: false,
+        },
+      ],
+    ]);
+    // Each looked for its own schedule.
+    expect(findSchedule).toHaveBeenCalledTimes(3);
+  });
+
+  it("runs the rules over each in turn, and links each to its own schedule", async () => {
+    const asked = THREE.map((one) => ({
+      ...one,
+      categoryId: null,
+      fillFromRules: true as const,
+    }));
+    finding(null, null, null, ...madeAll(asked));
+    const order: string[] = [];
+    const run = vi.fn(async (row: { id: string; amount: number }) => {
+      order.push(row.id);
+      return {
+        ruled: {
+          ...row,
+          category: "food",
+          ...(row.amount === -200 ? { schedule: "s-rent" } : {}),
+        },
+      };
+    });
+    openRules.mockResolvedValue({
+      linkSchedules: true,
+      run,
+      madePayee: () => false,
+      checkMadeNoPayee: () => undefined,
+    });
+    const { changes, sent } = adding();
+    const made = await changes.createTransactions({ transactions: asked });
+    expect(order).toEqual(asked.map(({ id }) => id));
+    // Read once, however many rows: and after the payee was made.
+    expect(openRules).toHaveBeenCalledTimes(1);
+    expect(sent[0]).toEqual(["payee-create", { name: "Corner Bakery" }]);
+    const [, batch] = sent[1] as [string, { added: Record<string, unknown>[] }];
+    expect(batch.added.map(({ schedule }) => schedule)).toEqual([
+      undefined,
+      "s-rent",
+      undefined,
+    ]);
+    expect(batch.added.every(({ category }) => category === "food")).toBe(true);
+    expect(made.transactions.map(({ rules }) => rules?.filled)).toEqual([
+      ["category"],
+      ["category"],
+      ["category"],
+    ]);
+    expect(findSchedule).not.toHaveBeenCalled();
+  });
+
+  it("refuses them all, naming each one at fault, and sends nothing", async () => {
+    finding(null, null, null);
+    const { changes, sent } = adding();
+    const refused = changes.createTransactions({
+      transactions: [
+        item(0, { amount: 0 }),
+        item(1),
+        item(2, { categoryId: "nope" }),
+      ],
+    });
+    await expect(refused).rejects.toMatchObject({ code: "invalid-request" });
+    await expect(refused).rejects.toThrow(
+      /transactions\[0\]: The amount.*transactions\[2\]: No category/,
+    );
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses a list that isn't plain, of one account, each once", async () => {
+    const { changes } = adding();
+    for (const transactions of [
+      [],
+      [item(0), item(0)],
+      [item(0), item(1, { accountId: "card" })],
+      [item(0, { categoryId: null, parts: [] })],
+    ]) {
+      finding(null, null);
+      await expect(
+        changes.createTransactions({ transactions }),
+      ).rejects.toMatchObject({
+        code: "invalid-request",
+      });
+    }
+  });
+
+  it("answers a repeat with what the first added, and sends nothing", async () => {
+    const asked = THREE.slice(2);
+    const there = madeAll(asked);
+    finding(...there);
+    const { changes, sent } = adding();
+    expect(
+      await changes.createTransactions({ transactions: asked }),
+    ).toMatchObject({
+      changed: false,
+      transactions: [{ changed: false, transaction: there[0]?.transaction }],
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses a repeat of which one is another, by its place", async () => {
+    const asked = [item(0), item(1)];
+    const [first] = madeAll(asked);
+    finding(first ?? null, storedAs(item(1, { amount: -5 }), "p1"));
+    const { changes, sent } = adding();
+    await expect(
+      changes.createTransactions({ transactions: asked }),
+    ).rejects.toThrow(/transactions\[1\]: This request key was used/);
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses a list of which only some are there", async () => {
+    const asked = [item(0), item(1)];
+    finding(madeAll(asked)[0] ?? null, null);
+    const { changes, sent } = adding();
+    await expect(
+      changes.createTransactions({ transactions: asked }),
+    ).rejects.toThrow(/added some of these/);
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses a list one of which was deleted since", async () => {
+    finding(null, null);
+    dead.rows = [{ id: idOf(1), tombstone: true }];
+    dead.id = idOf(1);
+    const { changes, sent } = adding();
+    await expect(
+      changes.createTransactions({ transactions: [item(0), item(1)] }),
+    ).rejects.toThrow(
+      /transactions\[1\]: the transaction this request key made/,
+    );
+    expect(sent).toEqual([]);
+  });
+
+  it("says it was deleted, not that some are there, when the rest are", async () => {
+    finding(madeAll([item(0)])[0] ?? null, null);
+    dead.rows = [{ id: idOf(1), tombstone: true }];
+    dead.id = idOf(1);
+    const { changes } = adding();
+    await expect(
+      changes.createTransactions({ transactions: [item(0), item(1)] }),
+    ).rejects.toThrow(
+      /transactions\[1\]: the transaction this request key made/,
+    );
+  });
+
+  it("is unconfirmed when one can't be read back", async () => {
+    finding(null, null, madeAll([item(0)])[0] ?? null, null);
+    const { changes } = adding();
+    await expect(
+      changes.createTransactions({ transactions: [item(0), item(1)] }),
+    ).rejects.toMatchObject({ code: "write-unconfirmed" });
+  });
+});

@@ -118,9 +118,9 @@ export interface BudgetFormat {
 /**
  * A transaction row. A read of several gives a split purchase as its
  * children (each with `parentId` set) or, when asked for `whole` ones,
- * as its parent, which looks like a plain row here; never as both, so
- * summing rows never counts the same money twice. Amounts are integer
- * cents; dates are `YYYY-MM-DD`.
+ * as its parent, marked `isSplit`; never as both, so summing rows never
+ * counts the same money twice. Amounts are integer cents; dates are
+ * `YYYY-MM-DD`.
  */
 export interface Transaction {
   readonly id: string;
@@ -144,6 +144,8 @@ export interface Transaction {
   readonly reconciled: boolean;
   /** The row Actual made for an account's starting balance. */
   readonly startingBalance: boolean;
+  /** Only on the whole of a split, read as one row: its parts are apart. */
+  readonly isSplit?: true;
 }
 
 /**
@@ -345,6 +347,14 @@ export interface NewTransaction {
   readonly parts?: readonly NewPart[];
   /** The person's rules fill in its category and notes, if null here (decision 0037). */
   readonly fillFromRules?: true;
+}
+
+/**
+ * Transactions to add to one account, all of them or none, in the order
+ * given (decision 0039). Each is plain: no split, and no transfer.
+ */
+export interface NewTransactions {
+  readonly transactions: readonly NewTransaction[];
 }
 
 /** A part of a split to add; its account, day and payee are the whole's. */
@@ -558,6 +568,13 @@ export interface Created extends Written, Linked {
   readonly parts: readonly Transaction[];
   /** Only when the rules were to fill it in. */
   readonly rules?: RulesReport;
+}
+
+/** What adding several left: each, in the order asked. */
+export interface CreatedMany {
+  /** False when a repeat found them all: nothing was sent. */
+  readonly changed: boolean;
+  readonly transactions: readonly Created[];
 }
 
 /** What adding a transfer left: its two sides. */

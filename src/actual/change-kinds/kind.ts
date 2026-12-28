@@ -71,6 +71,12 @@ export interface RulesSay {
   readonly found: FoundSchedule;
 }
 
+/** The rows of one transaction, and the schedule found for it, if looked for. */
+export interface RowGroup {
+  readonly rows: readonly NewRow[];
+  readonly found?: FoundSchedule | undefined;
+}
+
 /** What can be written in the copy, only while a change is being made. */
 export interface ChangeWriter {
   /**
@@ -87,6 +93,14 @@ export interface ChangeWriter {
     rows: readonly NewRow[],
     found?: FoundSchedule,
   ): Promise<ScheduleNotChecked | null>;
+  /**
+   * Adds several transactions in one message, each group linked to the
+   * schedule it pays, and listed in the order given: `add` for each group,
+   * sent at once. Resolves to each group's `add` would.
+   */
+  addEach(
+    groups: readonly RowGroup[],
+  ): Promise<readonly (ScheduleNotChecked | null)[]>;
   /** Changes the rows given, all in one message: all of them, or none. */
   update(...rows: readonly RowChange[]): Promise<void>;
   /**

@@ -86,7 +86,8 @@ export async function readTransactions(
     await read(() =>
       api.aqlQuery(
         ofCategory
-          .select(FIELDS)
+          // `is_parent` only says something of a whole.
+          .select(whole === true ? [...FIELDS, "is_parent"] : FIELDS)
           .options({ splits: whole === true ? "none" : "inline" }),
       ),
     ),
@@ -173,5 +174,6 @@ function toTransaction(
     cleared: row.cleared === true,
     reconciled: row.reconciled === true,
     startingBalance: row.starting_balance_flag === true,
+    ...(row.is_parent === true ? { isSplit: true as const } : {}),
   };
 }
