@@ -70,9 +70,10 @@ export function adminRoutes(deps: AdminRoutesDeps): Map<string, Route> {
       state:
         refusalOf(person, deps.serverUrl) ??
         (inFile.kind === "none" ? "enrolled" : "in-the-file-too"),
-      budgets: person.budgets.map(({ syncId, writes }) => ({
+      budgets: person.budgets.map(({ syncId, writes, serverUrl }) => ({
         id: budgetId(syncId),
         writes,
+        elsewhere: serverUrl !== deps.serverUrl,
       })),
       createdAt: person.createdAt,
       changedAt: person.changedAt,

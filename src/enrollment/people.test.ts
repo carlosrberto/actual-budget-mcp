@@ -214,6 +214,42 @@ describe("enrolling", () => {
     expect(budget(ID_A, "sync-a")?.writes).toBe(after);
   });
 
+  it("has another budget in place of their one at another server, as 0.7.0 did", () => {
+    const { people } = enrolled();
+    people.setWrites(ID_A, "sync-a", true);
+    const moved = { serverUrl: "https://else.example.test" };
+    // Picked at the server now, it takes the place, with writes off.
+    expect(people.enroll(A, enrollment({ ...moved, syncId: "sync-new" }))).toBe(
+      "ok",
+    );
+    expect(people.byId(ID_A)?.budgets).toMatchObject([
+      { syncId: "sync-new", ...moved, name: null, writes: false },
+    ]);
+    // At the same server, another is added beside it, which needs names.
+    expect(
+      people.enroll(A, enrollment({ ...moved, syncId: "sync-more" })),
+    ).toBe("needs-name");
+  });
+
+  it("adds beside their budgets, one at another server among them, never in its place", () => {
+    const { people, database } = enrolled();
+    expect(people.enroll(A, SHOP)).toBe("ok");
+    database.run(
+      "UPDATE budgets SET server_url = 'https://old.example.test' WHERE sync_id = 'sync-a'",
+    );
+    expect(people.enroll(A, enrollment({ syncId: "sync-third" }))).toBe(
+      "needs-name",
+    );
+    expect(
+      people.enroll(A, enrollment({ syncId: "sync-third", name: "Third" })),
+    ).toBe("ok");
+    expect(people.byId(ID_A)?.budgets.map(({ syncId }) => syncId)).toEqual([
+      "sync-a",
+      "sync-shop",
+      "sync-third",
+    ]);
+  });
+
   it("after leaving is anew: writes off, and a revision never had before", () => {
     const { people, pass } = enrolled();
     people.setWrites(ID_A, "sync-a", true);

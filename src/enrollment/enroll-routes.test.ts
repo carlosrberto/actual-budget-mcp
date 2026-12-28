@@ -468,6 +468,76 @@ describe("someone enrolled", () => {
     await pick(visitor, HOME.syncId);
     expect(people.find(A)?.budgets).toMatchObject([{ serverUrl: SERVER }]);
   });
+
+  it("has the budget picked at the server now in place of theirs at another, writes off", async () => {
+    const { visitor, people, codes, refreshed, dropped } = await visiting();
+    people.enroll(A, {
+      label: "",
+      serverUrl: "https://old.example.test",
+      syncId: HOME.syncId,
+      credential: { apiKey: "old" },
+    });
+    people.setWrites(ID_A, HOME.syncId, true);
+    await paste(visitor, "key-shop");
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("it takes the place of the one you have");
+    expect(body).toContain("It takes the place of your budget");
+    expect(body).not.toContain("What to call it");
+    expect((await pick(visitor, SHOP.syncId)).status).toBe(303);
+    expect(people.find(A)?.budgets).toMatchObject([
+      { syncId: SHOP.syncId, serverUrl: SERVER, name: null, writes: false },
+    ]);
+    expect(codes()).toEqual(["budget-replaced"]);
+    expect(refreshed).toEqual([ID_A]);
+    expect(dropped).toEqual([]);
+    const after = (await visitor.get("/enroll")).body;
+    expect(after).toContain("You are connected");
+    expect(after).not.toContain("a different address");
+  });
+
+  it("keeps the name of the budget a new one takes the place of", async () => {
+    const { visitor, people, database } = await enrolled();
+    await paste(visitor, "key-shop");
+    await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
+    people.removeBudget(ID_A, SHOP.syncId);
+    database.run("UPDATE budgets SET server_url = 'https://old.example.test'");
+    await paste(visitor, "key-shop");
+    await pick(visitor, SHOP.syncId);
+    expect(people.find(A)?.budgets).toMatchObject([
+      { syncId: SHOP.syncId, name: "Home", serverUrl: SERVER },
+    ]);
+  });
+
+  it("with several, says which have a key for another server, and how to get rid of each", async () => {
+    const { visitor, people, database } = await enrolled();
+    await paste(visitor, "key-shop");
+    await pick(visitor, SHOP.syncId, "", {
+      name: "Shop",
+      first_name: "Home <old>",
+    });
+    database.run(
+      "UPDATE budgets SET server_url = 'https://old.example.test' WHERE sync_id = :syncId",
+      { syncId: HOME.syncId },
+    );
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain(
+      "the key of this budget is for the one before: <strong>Home &#60;old&#62;</strong>",
+    );
+    expect(body).toContain(
+      "Give it a key from the server now below, or remove it.",
+    );
+    expect(body).not.toContain("You are connected");
+    // A key for another budget adds it: the one at the old server stays.
+    await paste(visitor, "key-both");
+    expect((await visitor.get("/enroll")).body).not.toContain(
+      "It takes the place of",
+    );
+    // Removed, it no longer blocks the other.
+    await visitor.post("/enroll/remove-budget", { sync_id: HOME.syncId });
+    const after = (await visitor.get("/enroll")).body;
+    expect(after).toContain("You are connected");
+    expect(people.find(A)?.budgets).toMatchObject([{ name: "Shop" }]);
+  });
 });
 
 describe("several budgets", () => {
@@ -487,6 +557,7 @@ describe("several budgets", () => {
     expect(body).toContain("What to call it");
     expect(body).toContain('value="First budget"');
     expect(body).toContain("must say which budget each question is about");
+    expect(body).toContain("Naming the one you have stops what your AI client");
     await pick(visitor, SHOP.syncId, "", {
       name: "Shop",
       first_name: "Home",
@@ -505,6 +576,7 @@ describe("several budgets", () => {
     expect(after).toContain("Your budgets");
     expect(after).toContain(budgetId(SHOP.syncId));
     expect(after).toContain("Remove this budget");
+    expect(after).toContain("With one budget left, your AI client names none");
   });
 
   it.each<[string, { name?: string; first_name?: string }, string]>([
@@ -565,9 +637,14 @@ describe("several budgets", () => {
     const { visitor, checks } = made;
     await paste(visitor, "key-all");
     await pick(visitor, HOME.syncId);
-    // The key opens more, so it is still there.
+    // The key opens more, so it is still there, without the budget that
+    // has it now.
     const { body } = await visitor.get("/enroll");
     expect(body).toContain("Budgets this key opens");
+    expect(body.match(/action="\/enroll\/budget"/g)).toHaveLength(2);
+    expect(body).not.toContain("Give it this key");
+    expect((await pick(visitor, HOME.syncId)).status).toBe(422);
+    expect(made.codes().at(-1)).toBe("budget-not-there");
     await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
     await pick(visitor, VAULT.syncId, VAULT_PASSWORD, { name: "Vault" });
     expect(namesOf(made)).toEqual(["Home", "Shop", "Vault"]);
@@ -621,10 +698,12 @@ describe("several budgets", () => {
     expect((await remove(HOME.syncId)).status).toBe(409);
     expect((await remove(SHOP.syncId)).status).toBe(303);
     expect(people.find(A)).toBeNull();
+    expect(dropped).toEqual([ID_A]);
+    expect(refreshed).toEqual([ID_A]);
     expect(codes().slice(1)).toEqual([
       "budget-removed",
       "no-such-budget",
-      "budget-removed",
+      "left",
     ]);
   });
 

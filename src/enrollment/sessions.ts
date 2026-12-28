@@ -4,6 +4,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { ListedBudget } from "../actual/types.js";
+import { budgetId } from "../principals/budget-names.js";
 import type { RandomBytes } from "./key-file.js";
 import { personId } from "./people.js";
 import type { Visitor } from "./rule.js";
@@ -13,7 +14,10 @@ export const LIFE_MS = 60 * 60_000;
 /** Of one person; the oldest goes first. */
 export const MAX_PER_PERSON = 5;
 
-/** A pasted key, until a budget is picked. */
+/**
+ * How long a pasted key is kept, at most: while it opens a budget they could
+ * still add, and it hasn't been tried too often.
+ */
 export const KEY_MS = 10 * 60_000;
 /**
  * How many times a budget may be tried with one pasted key: each downloads
@@ -48,6 +52,11 @@ export interface Sessions {
   budgetsOf(session: Session): readonly ListedBudget[] | null;
   /** The key kept, whole; null when there is none. */
   keyOf(session: Session): PastedKey | null;
+  /**
+   * Takes one budget off those of the key kept: it was given the key, so
+   * picking it again would only download it again.
+   */
+  takeFromKey(session: Session, syncId: string): void;
   /** Counts one try of a budget with the key kept. */
   countTry(session: Session): void;
   forgetKey(session: Session): void;
@@ -132,6 +141,15 @@ export function createSessions(deps: {
     },
     budgetsOf: (session) => keptOf(session)?.key?.pasted.budgets ?? null,
     keyOf: (session) => keptOf(session)?.key?.pasted ?? null,
+    takeFromKey(session, syncId) {
+      const one = keptOf(session);
+      if (one?.key === undefined) return;
+      const { pasted } = one.key;
+      const budgets = pasted.budgets.filter(
+        (budget) => budgetId(budget.syncId) !== budgetId(syncId),
+      );
+      one.key = { ...one.key, pasted: { ...pasted, budgets } };
+    },
     countTry(session) {
       const one = keptOf(session);
       if (one?.key === undefined) return;

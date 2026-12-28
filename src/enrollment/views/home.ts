@@ -9,6 +9,7 @@ import {
   budgetOf,
   type EnrolledBudget,
   type EnrolledPerson,
+  replacedBy,
 } from "../people.js";
 import type { InFile, Standing } from "../standing.js";
 import { connect } from "./connect.js";
@@ -52,10 +53,10 @@ export function homePage(layout: Layout, home: Home): Html {
     layout,
     TITLE,
     step === null ? null : steps(step),
-    how(standing, mayEnroll, isAdmin && isAllowed),
+    how(standing, mayEnroll, isAdmin && isAllowed, home.serverUrl),
     hasBudgets ? yours(links, formToken, row, home.serverUrl) : null,
     mayEnroll && budgets !== null
-      ? pick(links, formToken, budgets, hasBudgets ? row : null)
+      ? pick(links, formToken, budgets, hasBudgets ? row : null, home.serverUrl)
       : null,
     isServed(standing) ? connect(home.address, home.details) : null,
     mayEnroll ? keyForm(links, formToken, standing, budgets !== null) : null,
@@ -92,8 +93,16 @@ const FILE_PROBLEMS: Readonly<Record<Exclude<InFile, "person">, string>> = {
     "This server can't tell right now whether its configuration gives you access. Try again in a while; if it keeps happening, ask the server admin for help.",
 };
 
-/** `canMove`: whether they could leave the file and enroll by themselves. */
-function how(standing: Standing, mayEnroll: boolean, canMove: boolean): Html {
+/**
+ * `canMove`: whether they could leave the file and enroll by themselves.
+ * `serverUrl`: the Actual server keys are given for now.
+ */
+function how(
+  standing: Standing,
+  mayEnroll: boolean,
+  canMove: boolean,
+  serverUrl: string,
+): Html {
   switch (standing.kind) {
     case "in-file":
       if (standing.file !== "person") {
@@ -122,9 +131,7 @@ out of the server's configuration, then enroll.`
         "An admin of this server stopped your access. Ask an admin to start it again.",
       );
     case "server-changed":
-      return problem(
-        "This server now uses an Actual server at a different address, so your key no longer works here. Paste a key from that server below.",
-      );
+      return moved(standing.row, serverUrl);
     case "enrolled":
       return html`<p class="note good">You are connected${
         mayEnroll
@@ -134,6 +141,30 @@ out of the server's configuration, then enroll.`
   }
 }
 
+/**
+ * What someone refused for a key at another Actual server must do: with one
+ * budget, pick theirs at the server now, which takes its place; with
+ * several, each named, give it a key from there or remove it.
+ */
+function moved(person: EnrolledPerson | null, serverUrl: string): Html {
+  const away = (person?.budgets ?? []).filter(
+    (budget) => budget.serverUrl !== serverUrl,
+  );
+  if ((person?.budgets.length ?? 0) <= 1) {
+    return problem(
+      "This server now uses an Actual server at a different address, so your key no longer works here. Paste a key from that server below and pick your budget there: it takes the place of the one you have.",
+    );
+  }
+  const names = away.map(
+    (budget, index) =>
+      html`${index === 0 ? null : ", "}<strong>${budget.name ?? "No name yet"}</strong>`,
+  );
+  return html`<p class="note problem">This server now uses an Actual server at a different address,
+and the key of ${away.length === 1 ? "this budget" : "these budgets"} is for the one before: ${names}.
+Your AI client is refused until ${away.length === 1 ? "it is" : "each is"} given a key from the server now,
+below, or removed.</p>`;
+}
+
 /** Their budgets, and what they can do to each. */
 function yours(
   links: Links,
@@ -141,7 +172,8 @@ function yours(
   person: EnrolledPerson,
   serverUrl: string,
 ): Html {
-  const several = person.budgets.length > 1;
+  const count = person.budgets.length;
+  const several = count > 1;
   return html`<h2>${several ? "Your budgets" : "Your budget"}</h2>
 ${
   several
@@ -150,7 +182,7 @@ ${
 }<ul class="budgets" role="list">
 ${person.budgets.map(
   (budget, index) =>
-    html`${budgetItem(links, token, budget, index, several, serverUrl)}\n`,
+    html`${budgetItem(links, token, budget, index, count, serverUrl)}\n`,
 )}</ul>`;
 }
 
@@ -159,9 +191,10 @@ function budgetItem(
   token: string,
   budget: EnrolledBudget,
   index: number,
-  several: boolean,
+  count: number,
   serverUrl: string,
 ): Html {
+  const several = count > 1;
   const { syncId, name, writes, createdAt } = budget;
   const id = `budget-${index + 1}`;
   const hidden = html`<input type="hidden" name="sync_id" value="${syncId}">`;
@@ -170,7 +203,11 @@ function budgetItem(
 ${
   budget.serverUrl === serverUrl
     ? null
-    : html`<p class="note problem">Its key is for an Actual server this server no longer uses. Give it a new key below, or remove it.</p>\n`
+    : html`<p class="note problem">${
+        several
+          ? "Its key is for an Actual server this server no longer uses. Give it a key from the server now below, or remove it."
+          : "Its key is for an Actual server this server no longer uses. Paste a key from the server now below, and pick the budget there: it takes this one's place."
+      }</p>\n`
 }<dl>
 <dt>Sync ID</dt><dd><code>${syncId}</code></dd>
 <dt>What your AI client can do</dt><dd>${
@@ -195,7 +232,11 @@ ${form(
       ? html`
 <details><summary>Remove</summary>
 <p>Your AI client stops reaching this budget at once; the others stay. Delete its
-key in Actual too.</p>
+key in Actual too.${
+          count === 2
+            ? " With one budget left, your AI client names none again: a chat that is already open may need to start again."
+            : null
+        }</p>
 ${form(
   links.removeBudget,
   token,
@@ -250,10 +291,12 @@ function pick(
   token: string,
   budgets: readonly ListedBudget[],
   person: EnrolledPerson | null,
+  serverUrl: string,
 ): Html {
   return html`<h2>${person === null ? "Pick your budget" : "Budgets this key opens"}</h2>
 ${budgets.map(
-  (budget, index) => html`${pickOne(links, token, budget, index, person)}\n`,
+  (budget, index) =>
+    html`${pickOne(links, token, budget, index, person, serverUrl)}\n`,
 )}<p>This server opens the budget once to check that it works, which can take a
 moment. Then it keeps your key and password encrypted, and uses them only for you.</p>`;
 }
@@ -264,11 +307,14 @@ function pickOne(
   budget: ListedBudget,
   index: number,
   person: EnrolledPerson | null,
+  serverUrl: string,
 ): Html {
   const id = `pick-${index + 1}`;
   const theirs = person === null ? undefined : budgetOf(person, budget.syncId);
+  const replaced =
+    person === null ? null : replacedBy(person, serverUrl, budget.syncId);
   const has = person?.budgets ?? [];
-  const isNew = theirs === undefined && has.length > 0;
+  const isNew = theirs === undefined && replaced === null && has.length > 0;
   const needsFirst = isNew && has.length === 1 && has[0]?.name === null;
   const empty = (name: string) =>
     html`<input type="hidden" name="${name}" value="">\n`;
@@ -280,6 +326,14 @@ ${
     : html`<p>You have it here${
         theirs.name === null ? null : html`, as <strong>${theirs.name}</strong>`
       }. This gives it the key you pasted.</p>\n`
+}${
+  replaced === null
+    ? null
+    : html`<p>It takes the place of your budget${
+        replaced.name === null ? null : html` <strong>${replaced.name}</strong>`
+      }, whose key is for the Actual server before${
+        replaced.name === null ? null : ", and keeps its name"
+      }. Its write tools start off.</p>\n`
 }${form(
   links.budget,
   token,
@@ -308,13 +362,17 @@ ${
         has.length === 1
           ? " From then on your AI client must say which budget each question is about: it is told the names, and a question that names none is refused, never answered from one of them. A chat that is already open may need to start again to see them."
           : null
+      }${
+        needsFirst
+          ? " Naming the one you have stops what your AI client is doing in it right then: ask again if a question or change was under way."
+          : null
       }</p>
 `
     : null
 }<button>${
     theirs !== undefined
       ? "Give it this key"
-      : person === null
+      : person === null || replaced !== null
         ? "Use this budget"
         : "Add this budget"
   }</button>`,

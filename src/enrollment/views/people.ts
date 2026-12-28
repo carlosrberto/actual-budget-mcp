@@ -19,6 +19,8 @@ export interface Listed {
   readonly budgets: readonly {
     readonly id: string;
     readonly writes: boolean;
+    /** Its key is for an Actual server this server no longer uses. */
+    readonly elsewhere: boolean;
   }[];
   readonly createdAt: string;
   readonly changedAt: string;
@@ -30,11 +32,11 @@ export interface PeopleView {
   readonly fileIds: readonly string[];
 }
 
-const STATES: Readonly<Record<Listed["state"], string>> = {
+const STATES: Readonly<
+  Record<Exclude<Listed["state"], "server-changed">, string>
+> = {
   enrolled: "Enrolled",
   "person-disabled": "Disabled",
-  "server-changed":
-    "Refused: their key is for a different Actual server; they need to paste a new one",
   "in-the-file-too":
     "Refused: they are in the principals file too; remove them from one of the two",
 };
@@ -83,6 +85,19 @@ ${fileIds.map((id) => html`<li><code>${id}</code></li>\n`)}</ul>`,
   );
 }
 
+/** Which of their budgets has a key for the Actual server before. */
+function moved(budgets: Listed["budgets"]): Html {
+  const away = budgets.filter(({ elsewhere }) => elsewhere);
+  if (budgets.length <= 1) {
+    return html`Refused: their key is for a different Actual server; they need to paste a new one`;
+  }
+  return html`Refused: the key of ${away.map(
+    ({ id }, index) => html`${index === 0 ? null : ", "}<code>${id}</code>`,
+  )} is for a different Actual server; they need to give ${
+    away.length === 1 ? "it" : "each"
+  } a new one, or remove ${away.length === 1 ? "it" : "them"}`;
+}
+
 /** To the minute, in UTC. */
 const when = (at: string) => `${at.slice(0, 16).replace("T", " ")} UTC`;
 
@@ -99,7 +114,9 @@ function entry(links: Links, token: string, person: Listed): Html {
     );
   return html`<tr>
 <th scope="row">${label === "" ? "(no name)" : label}<br><code>${id}</code></th>
-<td data-label="${STATE}">${STATES[state]}${budgets.length > 0 ? null : ", and they removed their key"}</td>
+<td data-label="${STATE}">${
+    state === "server-changed" ? moved(budgets) : STATES[state]
+  }${budgets.length > 0 ? null : ", and they removed their key"}</td>
 <td data-label="${BUDGETS}">${
     budgets.length === 0
       ? "None"

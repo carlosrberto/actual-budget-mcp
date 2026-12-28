@@ -97,7 +97,8 @@ export interface People {
    * Adds someone with this budget; adds it to their budgets; or, for one
    * they have, gives it this credential. A budget added has writes off. One
    * given a credential keeps them, if they were on and it stays at the same
-   * server (decision 0023), and keeps its name.
+   * server (decision 0023), and keeps its name. Someone whose only budget is
+   * at another server has this one in its place (`replacedBy`).
    */
   enroll(who: Who, enrollment: Enrollment): Changed;
   /** The name to show; not a change that matters to a worker. */
@@ -132,6 +133,25 @@ export function personId({ issuer, claim, identity }: Who): string {
 
 /** Whether two Sync IDs are one budget, as the pool tells them apart. */
 const isSameBudget = (a: string, b: string) => budgetId(a) === budgetId(b);
+
+/**
+ * The budget that one they pick takes the place of: their only one, when
+ * its key is for another Actual server and they picked another. A budget
+ * imported into the server they use now has another Sync ID; with one
+ * budget, picking another replaced it as the 0.7.0 release did, writes off.
+ */
+export function replacedBy(
+  person: EnrolledPerson,
+  serverUrl: string,
+  syncId: string,
+): EnrolledBudget | null {
+  const [only, ...more] = person.budgets;
+  if (only === undefined || more.length > 0) return null;
+  if (only.serverUrl === serverUrl || isSameBudget(only.syncId, syncId)) {
+    return null;
+  }
+  return only;
+}
 
 /** A person's budget by its Sync ID. */
 export const budgetOf = (
@@ -381,6 +401,24 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
     return "ok";
   };
 
+  /**
+   * Their one budget, at another server, gives way to this one: with its
+   * name, and writes off, as the budget is another.
+   */
+  const replace = (
+    person: EnrolledPerson,
+    before: EnrolledBudget,
+    enrollment: Enrollment,
+  ): Changed => {
+    database.run(
+      "DELETE FROM budgets WHERE person_id = :id AND sync_id = :syncId",
+      { id: person.id, syncId: before.syncId },
+    );
+    insertBudget(person.id, newBudget(person, enrollment, before.name, now()));
+    touch(person, { label: enrollment.label });
+    return "ok";
+  };
+
   /** Another budget for someone who has some. */
   const add = (person: EnrolledPerson, enrollment: Enrollment): Changed => {
     const name = enrollment.name ?? null;
@@ -430,6 +468,8 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
         if (before.id !== personId(before)) return "seal-broken";
         const theirs = budgetOf(before, enrollment.syncId);
         if (theirs !== undefined) return rekey(before, theirs, enrollment);
+        const old = replacedBy(before, enrollment.serverUrl, enrollment.syncId);
+        if (old !== null) return replace(before, old, enrollment);
         return before.budgets.length === 0
           ? // Not disabled, so a row of the database's own making.
             "seal-broken"

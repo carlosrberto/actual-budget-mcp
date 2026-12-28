@@ -163,6 +163,27 @@ describe("the list", () => {
     });
     expect(await list()).toContain("a different Actual server");
   });
+
+  it("says which of several budgets has a key for another server", async () => {
+    const { list, people, database } = await administered();
+    people.enroll(A, {
+      label: "",
+      serverUrl: SERVER,
+      syncId: SHOP.syncId,
+      credential: { apiKey: "key-shop" },
+      name: "Shop",
+      firstName: "Home",
+    });
+    database.run(
+      "UPDATE budgets SET server_url = 'https://old.example.test' WHERE sync_id = :syncId",
+      { syncId: SHOP.syncId },
+    );
+    const body = await list();
+    expect(body).toContain(
+      `the key of <code>${budgetId(SHOP.syncId)}</code> is for a different Actual server`,
+    );
+    expect(body).not.toContain(`<code>${budgetId(HOME.syncId)}</code> is for`);
+  });
 });
 
 describe("what an admin does", () => {

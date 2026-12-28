@@ -251,6 +251,8 @@ dd code { user-select: all; }
 
 /* The people: a table, or a block each where there is no room for one. */
 .people { container-type: inline-size; margin-top: 1.5rem; }
+/* An id is read whole: it is copied, and said to someone. */
+.people code { white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; text-align: left; overflow-wrap: break-word; }
 th, td { padding: .9rem 1.25rem .9rem 0; border-top: 1px solid var(--line); vertical-align: top; }
 th:last-child, td:last-child { padding-right: 0; }

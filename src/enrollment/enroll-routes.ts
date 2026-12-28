@@ -20,6 +20,7 @@ import {
   type Changed,
   type EnrolledPerson,
   type People,
+  replacedBy,
 } from "./people.js";
 import type { RefusalCode } from "./refusals.js";
 import type { Reply, Route } from "./router.js";
@@ -193,10 +194,13 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     const { visitor, personId } = session;
     const before = people.find(visitor.who);
     const isTheirs = before !== null && budgetOf(before, syncId) !== undefined;
+    const replaces =
+      before !== null && replacedBy(before, deps.serverUrl, syncId) !== null;
     // Before the budget is downloaded, which a name typed wrong would waste.
-    const names = isTheirs
-      ? { name: null, firstName: null }
-      : namesFor(before, typed);
+    const names =
+      isTheirs || replaces
+        ? { name: null, firstName: null }
+        : namesFor(before, typed);
     if (typeof names === "string") return refused(names);
     const credential = {
       apiKey: key.apiKey,
@@ -215,15 +219,23 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
       ...names,
     });
     if (changed !== "ok") return refused(NOT_CHANGED[changed]);
-    // The key is kept while it opens a budget they could still add.
+    // The budget has this key now; the key is kept while it opens one they
+    // could still add.
+    sessions.takeFromKey(session, syncId);
     const after = people.find(visitor.who);
-    const more = key.budgets.some(
+    const more = (sessions.keyOf(session)?.budgets ?? []).some(
       (listed) =>
         after === null || budgetOf(after, listed.syncId) === undefined,
     );
     if (!more) sessions.forgetKey(session);
     const code =
-      before === null ? "enrolled" : isTheirs ? "key-changed" : "budget-added";
+      before === null
+        ? "enrolled"
+        : isTheirs
+          ? "key-changed"
+          : replaces
+            ? "budget-replaced"
+            : "budget-added";
     done(code, personId, syncId);
     await deps.refresh(personId);
     return home;
@@ -254,8 +266,16 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
   ): Promise<Reply> => {
     const row = rowOf(session);
     if (row === null) return refused("no-such-budget");
+    // Their last one: they leave, as with the form for all of them.
+    const isLast = row.budgets.length === 1;
     const changed = people.removeBudget(row.id, syncId);
     if (changed !== "ok") return refused(NOT_CHANGED[changed]);
+    if (isLast) {
+      sessions.forgetKey(session);
+      done("left", session.personId);
+      await deps.drop(session.personId);
+      return home;
+    }
     done("budget-removed", session.personId, syncId);
     await deps.refresh(session.personId);
     return home;
