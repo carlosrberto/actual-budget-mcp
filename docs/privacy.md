@@ -20,6 +20,7 @@ changes.
   password. A change has a line of its own (`write`), with the ids of the
   transaction (of a transfer it made, both sides; of several marked cleared or
   uncleared, each one that changed), of an account it reconciled, of the
+  categories whose budgeted amount it changed, of the
   payee if it made one, and
   of the account, payee and category that an update or a delete took away:
   random-looking codes that say nothing by themselves, but find the row for
@@ -67,8 +68,9 @@ are off for everyone by default. With them on, through this server:
   (its account, day, amount, payee, notes or category) and delete one. It can
   also mark up to 100 transactions at once as cleared or uncleared, and
   reconcile an account, which locks its cleared transactions and dates it.
-  It can't change anything else of your accounts, nor your categories,
-  budgeted amounts, schedules or rules.
+  It can set what is budgeted for up to 100 categories in a month, or move
+  part of it between two. It can't change anything else of your accounts or
+  your budget, nor your categories, schedules or rules.
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
 - **Adding one marks a schedule as paid** when it is the payment your
@@ -77,6 +79,8 @@ are off for everyone by default. With them on, through this server:
   when the call leaves them out, and nothing else they would do is done.
   What a rule writes in the notes comes back in the answer, and so reaches
   your AI provider: an account's balance too, if the rule puts it there.
+- **Moving a budgeted amount writes a line in the month's notes** in Actual,
+  as its app does, with the two categories' names, the amount and the day.
 - **Only in your own budget,** with your own key. With [several
   budgets](principals.md#several-budgets-for-one-person), only in those that
   whoever runs the server allowed, and only in the one the call names.

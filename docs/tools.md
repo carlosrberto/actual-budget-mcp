@@ -29,6 +29,8 @@ With [writes on](writes.md), and only then:
 | `reconcile_account` | Locks an account's cleared transactions and sets when it was last reconciled, only if they add up to the bank's balance. |
 | `update_transaction` | Changes the account, day, amount, payee or notes of one transaction. |
 | `delete_transaction` | Deletes one transaction. It can't be brought back. |
+| `update_budget_month_amounts` | Sets what is budgeted for up to 100 categories in one month: all of them or none. |
+| `move_budgeted_amount` | Moves part of what is budgeted for one category to another in one month, and adds Actual's line about it to the month's notes. |
 
 ## With several budgets
 
@@ -60,6 +62,10 @@ take Actual's own. It is the one it has now, not a past statement's: every
 cleared transaction counts, whatever its date, as in Actual's app. Money owed
 is negative, so a credit card with 87.50 to pay is -87.50. A split counts as
 one transaction to lock, however many parts it has.
+
+What is budgeted for a category isn't what it has left: with 0 budgeted, it can
+still have money from last month. Both tools that change it take what is
+*budgeted* now, and answer with both, before and after, and with To Budget.
 
 A transfer between your accounts is not spending, except one with a
 category into an off-budget account. Money in with no category is not

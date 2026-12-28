@@ -148,6 +148,37 @@ transactions it will lock, which `get_account_reconciliation` gives.
 
 To undo it, unlock the transactions in Actual, one at a time.
 
+### Budgeted amounts
+
+`update_budget_month_amounts` sets what is budgeted for one or more
+categories, up to 100, in one month. It is all of them or none.
+`move_budgeted_amount` moves an amount from one category to another in one
+month, both sides or neither.
+
+- **The call says what each category has budgeted now.** If one has another
+  amount by then, nothing changes (`changed-since`), and the answer says what
+  there is.
+- **A move is never made twice** by repeating the call: the amounts show that
+  it was made. Only if someone put both back exactly as they were would the
+  same call move it again.
+- **A move adds a line to the month's notes,** the one Actual's app adds:
+  "Reassigned 20.00 from Fun → Food on December 28". Setting an amount doesn't.
+- **You can go below zero,** as in Actual: moving more than a category has, or
+  budgeting more than there is. The answer says so (`negative`, and To Budget).
+- **Income** has a budgeted amount only in a tracking budget, where it can be
+  set. Nothing is moved from it or to it.
+- **Hidden categories** can be changed, and the answer says that they are
+  hidden.
+- **Any month that the budget has,** past ones too: every later month follows
+  from it. One past the budget's last month is refused.
+- **Not changed here:** money held for next month, and whether a category rolls
+  its overspending over.
+
+To undo one, ask for the amounts that the answer says were there before. The
+line in the notes stays: remove it in Actual.
+
+### A payment added twice
+
 A schedule that posts by itself can still add a payment twice:
 
 - **when it is paid before its day:** Actual looks for a payment only from
@@ -169,6 +200,8 @@ this way: decisions
 [0037](decisions/0037-rules-fill-in-what-is-left-empty.md)
 (rules),
 [0033](decisions/0033-several-are-marked-cleared-in-one-call.md)
-(cleared) and
+(cleared),
 [0035](decisions/0035-an-account-is-reconciled-with-the-banks-balance.md)
-(reconciling).
+(reconciling) and
+[0038](decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md)
+(budgeted amounts).

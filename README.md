@@ -47,6 +47,8 @@ change:
 | `update_transactions_cleared` | marks transactions cleared or uncleared, a whole statement's in one call |
 | `reconcile_account` | locks an account's cleared transactions, if they add up to the bank's balance |
 | `delete_transaction` | deletes a transaction; there's no undo |
+| `update_budget_month_amounts` | sets what's budgeted for categories in a month, one or several |
+| `move_budgeted_amount` | moves budgeted money from one category to another |
 
 [docs/tools.md](docs/tools.md) has the details: arguments, signs,
 what each answer leaves out.

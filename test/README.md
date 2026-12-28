@@ -36,7 +36,7 @@ runs the unit tests only, without Docker.
   tools' numbers are checked on: an envelope budget with every awkward
   case, a tracking budget with every kind of schedule, and thousands of
   rows. Their answers are worked out by hand next to the rows.
-- `seed/user-f.ts`, `user-g.ts`, `user-h.ts`, `user-i.ts` and `user-j.ts` are the budgets the tests
+- `seed/user-f.ts`, `user-g.ts`, `user-h.ts`, `user-i.ts`, `user-j.ts` and `user-m.ts` are the budgets the tests
   change, each by one file: `e2e/writes-user-f.test.ts` makes each change and each
   refusal through MCP and counts the sync messages Actual's server has;
   `writes-user-g.test.ts` does it in yen, encrypted, and loses a change's
@@ -45,7 +45,9 @@ runs the unit tests only, without Docker.
   schedules due today, then lets Actual run them; `writes-user-i.test.ts`
   reconciles accounts, and counts the requests that send it;
   `writes-user-j.test.ts` adds transactions that a rule would change, one rule
-  for each thing a rule can do. `writes-off.test.ts` has
+  for each thing a rule can do; `writes-user-m.test.ts` and
+  `writes-user-m-tracking.test.ts` set and move budgeted amounts, in an
+  envelope and a tracking budget. `writes-off.test.ts` has
   writes on for one of two people over HTTP. No other test may use these
   budgets, and no other budget may be changed.
 - `seed/several.ts` has four small budgets, for users K and L, who have two

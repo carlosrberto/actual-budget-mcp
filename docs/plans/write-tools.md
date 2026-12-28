@@ -4,7 +4,7 @@ Status: in progress. Built, reviewed and tried from a real client: the
 first two tools (#11), updating, deleting, splits, transfers and the link
 to a schedule (#17), the cleared state (#28) and reconciling an account
 (#29). Built and reviewed, not tried from a real client yet: what rules
-fill in (#20)
+fill in (#20). Built, not reviewed yet: budgeted amounts (#35)
 Updated: 2026-12-28
 
 ## Why a phase of its own
@@ -30,10 +30,11 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Seven tools,** each making one change: the two below, those of
+- **Nine tools,** each making one change: the two below, those of
   [#17](#updating-and-deleting-a-transaction), that of
-  [#28](#marking-transactions-cleared), and that of
-  [#29](#reconciling-an-account), which also adds one that reads.
+  [#28](#marking-transactions-cleared), that of
+  [#29](#reconciling-an-account), which also adds one that reads, and the two
+  of [#35](#budgeted-amounts).
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -229,6 +230,30 @@ flowchart TD
     E --> G["answer: how many it locked,<br/>and where the account stands"]
 ```
 
+### Budgeted amounts
+
+Issue #35. The choices, and what Actual does in each kind of budget, are
+[decision 0038](../decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `update_budget_month_amounts` | sets what is budgeted for 1 to 100 categories in one month | destructive, idempotent |
+| `move_budgeted_amount` | moves an amount from one category to another in one month | destructive, idempotent |
+
+A move, whose repeat must not move it again:
+
+```mermaid
+flowchart TD
+    A["the call: a month, from, to, the amount,<br/>and what both have budgeted now"] --> B{"do both have<br/>what it says?"}
+    B -- yes --> E["both amounts, and the line in the notes:<br/>one message, one sync"]
+    B -- no --> C{"do both have what<br/>the move leaves?"}
+    C -- yes --> D["answer: nothing changed"]
+    C -- no --> S["changed-since: what both have<br/>nothing sent"]
+    E --> F{"read again, do both<br/>have their amount?"}
+    F -- yes --> G["answer: before and after"]
+    F -- no --> U[write-unconfirmed]
+```
+
 ### Order and done
 
 The order of the work:
@@ -264,8 +289,7 @@ Done means:
 Left out as the smallest useful set, each a module to add when asked for:
 
 - categorizing several at once; linking two transactions into a transfer;
-- the budget itself: a category's amount for a month, moving money
-  between categories, holding for next month, rollover.
+- of the budget itself: holding for next month, rollover.
 
 Later, if ever asked for: payees, categories and groups, rules, schedules,
 closing and reopening accounts. Never: running bank sync, importing or
@@ -292,7 +316,9 @@ which says where to change each:
    [0033](../decisions/0033-several-are-marked-cleared-in-one-call.md),
    and those of #29 in
    [0035](../decisions/0035-an-account-is-reconciled-with-the-banks-balance.md),
-   both confirmed on 2026-12-26.
+   both confirmed on 2026-12-26. Those of #35 are in
+   [0038](../decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md),
+   to confirm.
 2. **Opt-in:** per person, on or off, set by whoever runs the server;
    off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the
