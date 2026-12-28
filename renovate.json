@@ -60,7 +60,7 @@
       "semanticCommitType": "fix"
     },
     {
-      "description": "Node within the supported line (decision 0008): the Volta pin and the image's base, which is pinned by digest. A fix, as it ships in the image. No waiting: Docker Hub pushes the same tag again at each rebuild, which starts the wait over for the image alone, and the two would part (src/node-version.test.ts fails when they do).",
+      "description": "Node within the supported line (decision 0008): the Volta pin, mise.toml and the image's base, which is pinned by digest. A fix, as it ships in the image. No waiting: Docker Hub pushes the same tag again at each rebuild, which starts the wait over for the image alone, and they would part (src/node-version.test.ts fails when they do).",
       "matchDepNames": ["node"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "Node",
@@ -94,6 +94,13 @@
       "description": "Development tools, in one weekly PR.",
       "matchDepTypes": ["devDependencies", "packageManager"],
       "matchPackageNames": ["!@modelcontextprotocol/**", "!@types/node"],
+      "groupName": "development tools",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "mise.toml's pnpm, in the same PR as package.json's packageManager (src/node-version.test.ts fails when they part). By name: mise.toml's Node has the same depType, and goes with Node.",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["pnpm"],
       "groupName": "development tools",
       "schedule": ["* 0-5 * * 1"]
     },

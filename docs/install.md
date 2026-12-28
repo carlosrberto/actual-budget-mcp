@@ -68,13 +68,17 @@ people over HTTP, [the container](container.md) is the better way.
 To change it, or to run it without npm. You need:
 
 - **Node 26,** as above. The repo's `.node-version` names the line for fnm,
-  mise, nodenv and similar, and `package.json` pins it for Volta, so in this
-  folder `node` is 26, and elsewhere it may not be.
+  nodenv and similar, `package.json` pins it for Volta, and `mise.toml` for
+  mise, so in this folder `node` is 26, and elsewhere it may not be.
 - **pnpm.** A recent pnpm switches itself to the version this repo
   pins in `package.json`'s `packageManager` field. Without pnpm, or if
   yours doesn't switch, run `npx pnpm@<that version>` in place of
   `pnpm` in the commands below.
 - **git.**
+
+With [mise](https://mise.jdx.dev/), `mise install` in the clone gets that
+Node and that pnpm. The file only names versions, so mise asks to trust it
+in its paranoid mode alone: read it, then run `mise trust`.
 
 ```sh
 git clone https://github.com/carlosrberto/actual-budget-mcp.git

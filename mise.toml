@@ -1,0 +1,6 @@
+# Node and pnpm for whoever uses mise: the versions package.json pins
+# (volta.node and packageManager), which src/node-version.test.ts compares.
+# Tools alone, so that mise needs no trust to read it.
+[tools]
+node = "26.15.1"
+pnpm = "12.30.1"

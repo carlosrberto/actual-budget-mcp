@@ -42,7 +42,8 @@ since 2026-10-20 (nodejs/Release `schedule.json`).
 - The Docker image (phase 6) is based on `node:26-slim`.
 - When a new line becomes Active LTS, moving to it is one change:
   `.node-version`, `engines`, the Volta pin, `@types/node`, the base
-  image, and the version check's test, together.
+  image, and the version check's test, together. (Since #39: `mise.toml`
+  too.)
 
 ## Consequences
 

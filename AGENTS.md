@@ -237,6 +237,7 @@ test/package/     the smoke test of the packed npm package
 scripts/          what a workflow runs that is worth testing, and the
                   rules for a commit message
 .husky/           the git hooks: lint, and the commit message
+mise.toml         Node and pnpm for mise, as package.json pins them
 commitlint.config.ts
                   what a commit message must be, for the hook and for CI
 Dockerfile        the image: HTTP, not root (decision 0013)
@@ -284,7 +285,9 @@ stderr.
 ## Commands
 
 pnpm's version is pinned in `package.json` (`packageManager`). If the
-installed pnpm can't switch to it, run it as `npx pnpm@<version>`.
+installed pnpm can't switch to it, run it as `npx pnpm@<version>`. With
+mise, `mise install` gets it and the pinned Node, from `mise.toml`; only in
+its paranoid mode does mise ask for `mise trust` first.
 
 ```
 pnpm install     install, from the lockfile, and turn the git hooks on

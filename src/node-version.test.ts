@@ -25,6 +25,25 @@ describe("the image's Node", () => {
   });
 });
 
+describe("mise.toml", () => {
+  // Whole, so that a task or a variable fails too: tools alone load in mise
+  // without trust, and the pnpm scripts are the one way to run things.
+  it("names package.json's Node and pnpm, and nothing else", () => {
+    const { volta, packageManager } = JSON.parse(read("package.json")) as {
+      volta: { node: string };
+      packageManager: string;
+    };
+    const lines = read("mise.toml")
+      .split("\n")
+      .filter((line) => line !== "" && !line.startsWith("#"));
+    expect(lines).toEqual([
+      "[tools]",
+      `node = "${volta.node}"`,
+      `pnpm = "${packageManager.replace(/^pnpm@/, "")}"`,
+    ]);
+  });
+});
+
 describe("the Node version check", () => {
   it("lists exactly what package.json's engines says", () => {
     const manifest = JSON.parse(
