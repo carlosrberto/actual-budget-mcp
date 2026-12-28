@@ -42,6 +42,22 @@ export function unsignedCents(amount: string, format: BudgetFormat): number {
   return cents;
 }
 
+/**
+ * An amount written in units with a sign, "-12.50", for what has no
+ * direction: a balance, or what is budgeted. `refusal` says how to write it.
+ */
+export function signedInput(refusal: string) {
+  return z.string().regex(/^-?\d{1,10}(\.\d{1,2})?$/, refusal);
+}
+
+/** The cents of an amount as `signedInput` lets it through. */
+export function signedCents(amount: string, format: BudgetFormat): number {
+  const negative = amount.startsWith("-");
+  const cents = unsignedCents(amount.replace("-", ""), format);
+  // Not -0, which is another value to some comparisons.
+  return negative && cents !== 0 ? -cents : cents;
+}
+
 /** The budget's currency, as a tool states it once per answer. */
 export const currencySchema = z.strictObject({
   code: z

@@ -9,8 +9,9 @@ import { budgetFormatFromPrefs } from "../actual/format.js";
 import { ACCOUNTS, USD } from "../testing/budget.js";
 import { setup } from "../testing/change-tool.js";
 import { fakeReader } from "../testing/fake-reader.js";
-import { balanceCents, bankBalanceInput } from "./account-standing.js";
+import { bankBalanceInput } from "./account-standing.js";
 import { getAccountReconciliation } from "./get-account-reconciliation.js";
+import { signedCents } from "./money.js";
 import { reconcileAccount } from "./reconcile-account.js";
 
 it.each([
@@ -22,14 +23,14 @@ it.each([
   ["-0", 0],
 ])("reads the balance %s", (text, cents) => {
   expect(bankBalanceInput.safeParse(text).success).toBe(true);
-  expect(balanceCents(text, USD)).toBe(cents);
+  expect(signedCents(text, USD)).toBe(cents);
 });
 
 it("takes no decimals of a currency that has none, in either tool", async () => {
   const JPY = budgetFormatFromPrefs({ defaultCurrencyCode: "JPY" });
-  expect(balanceCents("-9285", JPY)).toBe(-928500);
-  expect(balanceCents("9285.00", JPY)).toBe(928500);
-  expect(() => balanceCents("9285.50", JPY)).toThrow(/no decimals/);
+  expect(signedCents("-9285", JPY)).toBe(-928500);
+  expect(signedCents("9285.00", JPY)).toBe(928500);
+  expect(() => signedCents("9285.50", JPY)).toThrow(/no decimals/);
   const yen = { ...ASKED, bankBalance: "9285.50" };
   const { refused, reconciled } = setup(reconcileAccount, {
     format: async () => JPY,

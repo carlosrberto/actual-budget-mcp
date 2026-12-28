@@ -23,6 +23,7 @@ const VERBS: Readonly<Record<string, { plural: boolean; hints: VerbHints }>> = {
   update: { plural: false, hints: REPLACES },
   delete: { plural: false, hints: REPLACES },
   reconcile: { plural: false, hints: REPLACES },
+  move: { plural: false, hints: REPLACES },
 };
 
 /** Words whose last letter misleads; add one when a name needs it. */
@@ -88,6 +89,8 @@ describe("the rule", () => {
     ["delete_transaction", REPLACES],
     ["create_transaction", ADDS],
     ["reconcile_account", REPLACES],
+    ["update_budget_month_amounts", REPLACES],
+    ["move_budgeted_amount", REPLACES],
   ])("takes %s", (name, hints) => {
     expect(named(name, hints)).toEqual([]);
   });
@@ -112,6 +115,9 @@ describe("the rule", () => {
     ["reconcile_accounts", REPLACES],
     ["reconcile_account", ADDS],
     ["reconcile_account", READS],
+    ["move_budgeted_amounts", REPLACES],
+    ["move_budgeted_amount", ADDS],
+    ["move_budgeted_amount", READS],
   ])("refuses %s with %j", (name, hints) => {
     expect(named(name, hints)).not.toEqual([]);
   });

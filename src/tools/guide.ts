@@ -26,6 +26,7 @@ export const GUIDE: readonly string[] = [
   "Balances now are `list_accounts`; what the person has and owes over time, `get_net_worth`; what is due, `list_schedules`.",
   "Whether an account matches its bank is `get_account_reconciliation`, with the bank's balance as the person says it: ask, never copy `clearedBalance`.",
   "If the account matches its bank, `reconcile_account`; if not, only with the person's yes add the difference first, a cleared `create_transaction`.",
+  "What is budgeted is changed by `update_budget_month_amounts`, or `move_budgeted_amount` from one category to another.",
 ];
 
 const NAME = /`([a-z]+(?:_[a-z]+)+)`/g;

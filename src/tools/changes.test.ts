@@ -22,8 +22,10 @@ import { createTransaction, idOfRequest } from "./create-transaction.js";
 import { createTransfer } from "./create-transfer.js";
 import { type ChangeTool, defineChange } from "./define-change.js";
 import { deleteTransaction } from "./delete-transaction.js";
+import { moveBudgetedAmount } from "./move-budgeted-amount.js";
 import { reconcileAccount } from "./reconcile-account.js";
 import { centsOf } from "./transaction-input.js";
+import { updateBudgetMonthAmounts } from "./update-budget-month-amounts.js";
 import { updateTransaction } from "./update-transaction.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
 import { updateTransactionsCleared } from "./update-transactions-cleared.js";
@@ -49,6 +51,8 @@ describe("the hints of a change", () => {
       updateTransactionsCleared,
       updateTransaction,
       deleteTransaction,
+      updateBudgetMonthAmounts,
+      moveBudgetedAmount,
     ]) {
       expect(hintsOf(tool)).toMatchObject({
         destructiveHint: true,

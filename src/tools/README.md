@@ -23,6 +23,8 @@ returns plain data. It knows nothing about MCP, auth or people.
   changed, in `current-transaction.ts`.
 - What the two reconciling tools share, the bank's balance as they take it
   and where an account stands, is in `account-standing.ts`.
+- What the two tools of budgeted amounts share, how an amount is said and what
+  they answer, is in `budgeted-amounts.ts`.
 - **Several budgets come by themselves.** A tool is written for one budget, the
   one its context reaches. For someone with several, `several-budgets.ts` adds
   a `budget` argument to every tool of the registry, runs the call with that

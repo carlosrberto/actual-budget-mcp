@@ -6,14 +6,13 @@
 
 import * as z from "zod";
 import {
-  balanceCents,
   bankBalanceInput,
   describeStanding,
   lastReconciledSchema,
   standingFields,
 } from "./account-standing.js";
 import { defineChange } from "./define-change.js";
-import { currencyOf, currencySchema } from "./money.js";
+import { currencyOf, currencySchema, signedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 
 const input = z.strictObject({
@@ -66,7 +65,7 @@ export const reconcileAccount = defineChange({
     budget.edit(async (open) => {
       const account = pick(await open.accounts(), wanted, "account");
       const format = await open.format();
-      const balance = balanceCents(bankBalance, format);
+      const balance = signedCents(bankBalance, format);
       const { now, ...done } = await open.reconcileAccount({
         accountId: account.id,
         bankBalance: balance,

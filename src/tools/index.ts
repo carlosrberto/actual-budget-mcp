@@ -17,9 +17,11 @@ import { listBudgetMonths } from "./list-budget-months.js";
 import { listCategories } from "./list-categories.js";
 import { listPayees } from "./list-payees.js";
 import { listSchedules } from "./list-schedules.js";
+import { moveBudgetedAmount } from "./move-budgeted-amount.js";
 import { reconcileAccount } from "./reconcile-account.js";
 import { searchTransactions } from "./search-transactions.js";
 import type { Tool } from "./types.js";
+import { updateBudgetMonthAmounts } from "./update-budget-month-amounts.js";
 import { updateTransaction } from "./update-transaction.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
 import { updateTransactionsCleared } from "./update-transactions-cleared.js";
@@ -47,6 +49,8 @@ export const CHANGE_TOOLS: readonly ChangeTool[] = [
   reconcileAccount,
   updateTransaction,
   deleteTransaction,
+  updateBudgetMonthAmounts,
+  moveBudgetedAmount,
 ];
 
 /**

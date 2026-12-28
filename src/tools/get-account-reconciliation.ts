@@ -5,14 +5,13 @@
 
 import * as z from "zod";
 import {
-  balanceCents,
   bankBalanceInput,
   describeStanding,
   differenceSchema,
   standingFields,
 } from "./account-standing.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
-import { currencyOf, currencySchema, money } from "./money.js";
+import { currencyOf, currencySchema, money, signedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 
 const input = z.strictObject({
@@ -52,7 +51,7 @@ export const getAccountReconciliation = defineTool({
           ? {}
           : {
               difference: money(
-                balanceCents(bankBalance, format) - standing.clearedBalance,
+                signedCents(bankBalance, format) - standing.clearedBalance,
                 format,
               ),
             }),

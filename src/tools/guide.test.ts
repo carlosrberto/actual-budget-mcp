@@ -93,7 +93,7 @@ it.each(ALL.map((tool) => [tool.name, tool] as const))(
     const known = names(hints.readOnlyHint ? TOOLS : ALL);
     const mentioned =
       description.match(
-        /\b(?:list|search|get|create|update|delete|reconcile)(?:_[a-z]+)+/g,
+        /\b(?:list|search|get|create|update|delete|reconcile|move)(?:_[a-z]+)+/g,
       ) ?? [];
     for (const name of mentioned) expect(known).toContain(name);
   },

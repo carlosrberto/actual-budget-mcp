@@ -21,6 +21,7 @@ there is no `update_<things>`.
 | `update_<things>_<field>` | sets that field to one value on several, all or none | writes, destructive |
 | `delete_<thing>` | removes one | writes, destructive |
 | `reconcile_<thing>` | locks what one account has cleared, and dates it, if it matches the bank ([decision 0035](decisions/0035-an-account-is-reconciled-with-the-banks-balance.md)) | writes, destructive |
+| `move_<thing>` | takes an amount from one and gives it to another, both or neither ([decision 0038](decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md)) | writes, destructive |
 
 - **No other verb** without a new decision.
 - **The hints follow from the verb.** "Reads only" is

@@ -5,6 +5,8 @@
 import { expect } from "vitest";
 import type {
   BudgetEditor,
+  BudgetedChange,
+  BudgetedMove,
   CategoryChange,
   ClearedChange,
   NewTransaction,
@@ -19,6 +21,7 @@ import type { ChangeTool } from "../tools/define-change.js";
 import { ToolFailure } from "../tools/types.js";
 import { ACCOUNTS, GROUPS, PAYEES, USD } from "./budget.js";
 import { fakeEditor } from "./fake-reader.js";
+import { month } from "./months.js";
 import { row } from "./rows.js";
 
 export const TODAY = "2026-12-22";
@@ -36,6 +39,8 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const transferred: NewTransfer[] = [];
   const updated: TransactionUpdate[] = [];
   const deleted: TransactionRemoval[] = [];
+  const budgeted: BudgetedChange[] = [];
+  const moved: BudgetedMove[] = [];
   let opened = 0;
   const editor = fakeEditor({
     accounts: async () => ACCOUNTS,
@@ -136,6 +141,32 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
       deleted.push(asked);
       return { previous: row({ id: asked.transactionId, ...asked.current }) };
     },
+    setBudgeted: async (asked) => {
+      budgeted.push(asked);
+      const having = (field: "current" | "amount") =>
+        month(
+          Object.fromEntries(
+            asked.categories.map((item) => [item.categoryId, item[field]]),
+          ),
+        );
+      return {
+        changed: true,
+        before: having("current"),
+        now: having("amount"),
+      };
+    },
+    moveBudgeted: async (asked) => {
+      moved.push(asked);
+      const { fromId, toId, amount, fromBudgeted, toBudgeted } = asked;
+      return {
+        changed: true,
+        before: month({ [fromId]: fromBudgeted, [toId]: toBudgeted }),
+        now: month({
+          [fromId]: fromBudgeted - amount,
+          [toId]: toBudgeted + amount,
+        }),
+      };
+    },
     ...given,
   });
   const source = {
@@ -161,6 +192,8 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     transferred,
     updated,
     deleted,
+    budgeted,
+    moved,
     opened: () => opened,
   };
 }
