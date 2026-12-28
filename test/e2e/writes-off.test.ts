@@ -49,6 +49,14 @@ const CALLS = [
     },
   },
   {
+    name: "create_statement_transactions",
+    arguments: {
+      account: "Everyday Checking",
+      transactions: [{ date: "2026-12-01", amount: "-1" }],
+      requestKey: "writes-off-statement",
+    },
+  },
+  {
     name: "create_transfer",
     arguments: {
       from: "Everyday Checking",
