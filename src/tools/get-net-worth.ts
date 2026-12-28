@@ -8,16 +8,26 @@
 // - a month counts all its rows, future-dated ones in it too;
 // - a transfer whose two sides have different dates counts on the later
 //   one, so money on its way is not missing from the month between;
-// - assets are the accounts above zero that month, debts those below.
+// - assets are the accounts above zero that month, debts those below;
+// - each account's own balance is what those add up (`accountBalances`),
+//   and an account at zero in every month is not listed (`hasBalance`).
 
 import * as z from "zod";
 import { monthOf } from "../actual/days.js";
 import type { Account, BudgetFormat, Transaction } from "../actual/index.js";
+import { checkFits } from "./answer-size.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
+import { leftOutOf, leftOutSchema } from "./left-out.js";
 import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
 import { monthRange, monthRangeInput } from "./periods.js";
 
-const input = z.strictObject(monthRangeInput);
+const input = z.strictObject({
+  ...monthRangeInput,
+  byAccount: z
+    .boolean()
+    .default(false)
+    .describe("Also each account's balance at the end of each month."),
+});
 
 const output = z.strictObject({
   currency: currencySchema,
@@ -44,6 +54,21 @@ const output = z.strictObject({
     .describe(
       "How many accounts are counted: all of them. Of those, how many are off budget, and how many are closed.",
     ),
+  balances: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        name: z.string(),
+        offBudget: z.boolean(),
+        closed: z.boolean(),
+        months: z.array(
+          z.strictObject({ month: z.string(), balance: moneySchema }),
+        ),
+      }),
+    )
+    .optional()
+    .describe("Only with `byAccount`. Each month's add up to its `netWorth`."),
+  leftOut: leftOutSchema.optional(),
 });
 
 export type GetNetWorthOutput = z.infer<typeof output>;
@@ -71,6 +96,7 @@ export function describeNetWorth(
   allRows: readonly Transaction[],
   months: readonly string[],
   format: BudgetFormat,
+  byAccount = false,
 ): GetNetWorthOutput {
   const known = new Set(accounts.map((account) => account.id));
   const rows = allRows.filter((row) => known.has(row.accountId));
@@ -89,8 +115,10 @@ export function describeNetWorth(
   const total = () => [...balances.values()].reduce((a, b) => a + b, 0);
   const before = total();
   let last = before;
+  const history = new Map<string, number[]>(accounts.map(({ id }) => [id, []]));
   const lines = months.map((month) => {
     (byMonth.get(month) ?? []).forEach(add);
+    for (const [id, ends] of history) ends.push(balances.get(id) ?? 0);
     const netWorth = total();
     const assets = [...balances.values()]
       .filter((balance) => balance > 0)
@@ -114,6 +142,39 @@ export function describeNetWorth(
       offBudget: accounts.filter((account) => account.offBudget).length,
       closed: accounts.filter((account) => account.closed).length,
     },
+    ...(byAccount ? describeBalances(accounts, history, months, format) : {}),
+  };
+}
+
+/** Each account's balance at the end of each month, in the app's order. */
+function describeBalances(
+  accounts: readonly Account[],
+  history: ReadonlyMap<string, readonly number[]>,
+  months: readonly string[],
+  format: BudgetFormat,
+): Pick<GetNetWorthOutput, "balances" | "leftOut"> {
+  const endsOf = (account: Account) => history.get(account.id) ?? [];
+  const listed = accounts.filter((a) => endsOf(a).some((cents) => cents !== 0));
+  const balances = listed.map((account) => ({
+    id: account.id,
+    name: account.name,
+    offBudget: account.offBudget,
+    closed: account.closed,
+    months: endsOf(account).map((cents, index) => ({
+      month: months[index] ?? "",
+      balance: money(cents, format),
+    })),
+  }));
+  checkFits(balances, "Ask for fewer months, or without `byAccount`.");
+  return {
+    balances,
+    leftOut: leftOutOf([
+      {
+        what: "accounts not in `balances`",
+        count: accounts.length - listed.length,
+        why: "They are at zero at the end of every month listed.",
+      },
+    ]),
   };
 }
 
@@ -121,7 +182,7 @@ export const getNetWorth = defineTool({
   name: "get_net_worth",
   title: "Show net worth",
   description:
-    "Shows net worth at the end of each month, with assets, debts and the change, as Actual's net worth report computes it: every account, off-budget and closed ones too. The last twelve months unless given `start` and `end`. For each account's balance now, use list_accounts.",
+    "Shows net worth at the end of each month, with assets, debts and the change, as Actual's net worth report computes it: every account, off-budget and closed ones too; with `byAccount`, each account's balance too. The last twelve months unless given `start` and `end`. For each account's balance now, use list_accounts.",
   input,
   output,
   hints: READS_ONLY,
@@ -134,6 +195,7 @@ export const getNetWorth = defineTool({
         await reader.transactions({}),
         months,
         await reader.format(),
+        asked.byAccount,
       ),
     );
   },
