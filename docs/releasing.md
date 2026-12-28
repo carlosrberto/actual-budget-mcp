@@ -5,7 +5,9 @@ pushed from a laptop. Why it works this way is
 [decision 0013](decisions/0013-releases-and-the-image.md) and, for the npm
 package, [0032](decisions/0032-an-npm-package-staged-by-the-release.md); the
 workflows are `.github/workflows/release.yml`, `image.yml` for the image
-and `package.yml` for the package.
+and `package.yml` for the package. `website.yml` publishes
+[the website](../website/README.md#publishing), which describes the release
+([0043](decisions/0043-the-website-is-built-from-the-docs-with-hugo.md)).
 
 ```mermaid
 flowchart TD
@@ -21,6 +23,8 @@ flowchart TD
     S --> V[attest, then verify]
     V --> G[tag the image: its exact version, and its minor one<br/>if it is the newest of that minor and no pre-release]
     G --> C[prune old untagged images]
+    C --> W[build the website from the tag,<br/>check it, publish it]
+    HW([started by hand for a tag, main or a branch]) --> W
     C --> N{is the version<br/>not on npm yet?}
     HP([started by hand for a tag]) --> N
     N -- no --> XP([stop])
@@ -39,6 +43,9 @@ flowchart TD
 - **The npm account and its environment:** [below](#the-npm-package-once).
   Without them the last job, `stage on npm`, fails, after the image is
   published.
+- **GitHub Pages, its environment and the domain:**
+  [the website's settings](../website/README.md#the-settings-once). Without
+  them the job `publish` of the website fails, and nothing else does.
 
 ## Each release
 
@@ -65,7 +72,8 @@ flowchart TD
    package started by hand needs
    [a way to sign in](#starting-the-package-by-hand). If the code is at
    fault, fix it and release the next version; no tag names the failed
-   image, and what was staged can be rejected.
+   image, and what was staged can be rejected. The website's jobs are apart:
+   if they fail, the release is still good, and the site stays as it was.
 5. **Approve the npm package,** once the run has staged it. On npmjs.com,
    under Staged Packages, compare the version, the dist-tag and the SHASUM
    with the run's summary, then approve it with 2FA. Until then nobody can
@@ -193,6 +201,7 @@ leaked key reaches, is in
 | Secrets and variables, Actions: variable `BOT_APP_ID` | the app's ID; not secret |
 | Environments, `bot`: secret `BOT_APP_PRIVATE_KEY` | its private key, the whole `.pem` file; never a repository secret, which any branch's workflow can read |
 | Environments, `bot`: deployment branches | `main` only |
+| Environments, `github-pages`: deployment branches | `main` only; no secret |
 | Environments, `npm`: deployment branches | `main` only; no secret, but for [the first version](#the-npm-package-once) |
 | Rules, Rulesets, `main` | restrict updates, deletions and force pushes, require a linear history; only the admin bypasses |
 

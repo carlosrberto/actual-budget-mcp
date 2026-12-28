@@ -234,8 +234,10 @@ src/
 test/             end-to-end tests against a real Actual (from phase 1)
 test/image/       the smoke test of the built container image
 test/package/     the smoke test of the packed npm package
-scripts/          what a workflow runs that is worth testing, and the
-                  rules for a commit message
+website/          the website, built from README.md and docs/ (decision 0043);
+                  its README has how to see it, change it and publish it
+scripts/          what a workflow runs that is worth testing, the website's
+                  commands and its check, and the rules for a commit message
 .husky/           the git hooks: lint, and the commit message
 mise.toml         Node and pnpm for mise, as package.json pins them
 commitlint.config.ts
@@ -260,17 +262,20 @@ docs/committing.md
 docs/releasing.md how a release is made, and the settings it needs
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
-.github/workflows/ci.yml        lint, typecheck, test, build, and the smoke
-                                tests of the image and the npm package, on
-                                push and PR
+.github/workflows/ci.yml        lint, typecheck, test, build, the smoke
+                                tests of the image and the npm package, and
+                                the website's check, on push and PR
 .github/workflows/commits.yml   the messages of the new commits, on push
                                 and PR
 .github/workflows/release.yml   release-please, then image.yml, then
-                                package.yml
+                                package.yml and website.yml
 .github/workflows/renovate.yml  dependency updates (decision 0014)
 .github/workflows/image.yml     a release's image: build, test, attest, tag
 .github/workflows/package.yml   a release's npm package: pack, test, stage
                                 (decision 0032)
+.github/workflows/website.yml   the website: build, check, publish on GitHub
+                                Pages; with a release or by hand, never on a
+                                push (decision 0043)
 ```
 
 Each layer folder has a `README.md` saying what belongs in it and what
@@ -299,6 +304,11 @@ pnpm test:image  the smoke test of the image named by IMAGE
 pnpm test:package  the smoke test of the tarball named by PACKAGE; no Docker
 pnpm exec commitlint --from origin/main --verbose
                  check the messages of this branch's commits
+pnpm website:serve  the website at http://localhost:1313; it and the next
+                 two need hugo and tailwindcss (website/README.md)
+pnpm website:check  build it and check its links, anchors and menu, in a
+                 folder removed afterwards
+pnpm website:build  the same, into website/public
 pnpm build       clean dist/, compile src/ to it; no output on a type error
 ```
 

@@ -1,8 +1,9 @@
 # Releases (docs/releasing.md, decision 0013). On every push to main,
 # release-please opens or updates the release PR; when the push is that
 # PR's merge, it makes the tag and the GitHub Release, and image.yml then
-# makes the image, and package.yml then stages the npm package, called from
-# here so that one run is one release.
+# makes the image, and package.yml then stages the npm package, and
+# website.yml publishes the website, called from here so that one run is one
+# release.
 #
 # release-please acts as this repository's app (decision 0014), so its
 # pull request's CI starts by itself. The image and the package don't: their
@@ -90,3 +91,19 @@ jobs:
       # The environment's, which only package.yml's job can read: here it
       # is only named. Empty but for the first version.
       NPM_STAGE_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+
+  # After the image, so the site never describes a version nobody can run.
+  # Not after the package, which waits for a person anyway; and nothing
+  # waits for the site.
+  website:
+    name: website
+    needs: [release-please, image]
+    if: needs.release-please.outputs.created == 'true'
+    # What website.yml's jobs ask for, each for itself.
+    permissions:
+      contents: read # the docs at the tag
+      pages: write # the site
+      id-token: write # an identity from GitHub, which Pages asks for
+    uses: ./.github/workflows/website.yml
+    with:
+      ref: ${{ needs.release-please.outputs.tag }}
