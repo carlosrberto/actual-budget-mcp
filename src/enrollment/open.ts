@@ -82,8 +82,8 @@ export function openEnrolled(
 function refuseUnknownKeys(people: People, sealer: Sealer): void {
   const lost = people
     .all()
-    .filter(
-      ({ stored }) => stored !== null && !sealer.knows(stored.sealed.keyId),
+    .filter(({ budgets }) =>
+      budgets.some(({ sealed }) => !sealer.knows(sealed.keyId)),
     );
   if (lost.length > 0) {
     throw new ConfigError(
@@ -100,7 +100,7 @@ function sealAgain(people: People, log: Log): void {
       code: "seal-broken",
       principal,
       message:
-        "This person's row doesn't open, so it was not sealed with the new key. Remove them, or have them enroll again, before the old key's line is taken out.",
+        "A budget of this person's doesn't open, so it was not sealed with the new key. Remove them, or have them remove that budget and add it again, before the old key's line is taken out.",
     });
   }
 }
@@ -108,8 +108,8 @@ function sealAgain(people: People, log: Log): void {
 function warnOfOtherServers(people: People, serverUrl: string, log: Log): void {
   const count = people
     .all()
-    .filter(
-      (person) => person.stored !== null && person.serverUrl !== serverUrl,
+    .filter(({ budgets }) =>
+      budgets.some((budget) => budget.serverUrl !== serverUrl),
     ).length;
   if (count === 0) return;
   log.write({

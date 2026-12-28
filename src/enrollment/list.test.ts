@@ -90,34 +90,50 @@ function serving() {
     }
   };
   expect(ask("subject-a")).toBe("key-of-a");
-  return { database, people, ask, list, stopped: () => stopped };
+  return { database, people, pool, made, ask, list, stopped: () => stopped };
 }
 
 const ROW_OF_B = (column: string) =>
-  `(SELECT ${column} FROM people WHERE identity = 'subject-b')`;
+  `(SELECT ${column} FROM budgets WHERE sync_id = 'sync-b')`;
 
 describe("a row changed while its person is served", () => {
   it.each([
-    ["id", "id = 'u-0000000000000000'", "seal-broken"],
-    ["issuer", "issuer = 'https://evil.example.test'", "none"],
-    ["claim", "claim = 'email'", "none"],
-    ["identity", "identity = 'subject-other'", "none"],
-    ["server", "server_url = 'https://evil.example.test'", "server-changed"],
-    ["budget", "sync_id = 'sync-b'", "not opened"],
-    ["writes", "writes = 1", "not opened"],
-    ["sealing key's name", "key_id = '0000000000000000'", "not opened"],
-    ["sealed value", `sealed = ${ROW_OF_B("sealed")}`, "not opened"],
-  ])("isn't served as it was, once its %s is another", (_, set, ends) => {
-    const { database, ask, stopped } = serving();
-    expect(database.run(`UPDATE people SET ${set} WHERE id = '${ID_A}'`)).toBe(
-      1,
-    );
-    expect(ask("subject-a")).toBe(ends);
-    // Whoever it was given to gets nothing of it, nor is it kept for them.
-    expect(ask("subject-other")).not.toBe("key-of-a");
-    expect(ask("subject-b")).toBe("key-of-b");
-    if (ends === "not opened") expect(stopped()).toBe(1);
-  });
+    ["id", "people", "id = 'u-0000000000000000'", "seal-broken"],
+    ["issuer", "people", "issuer = 'https://evil.example.test'", "none"],
+    ["claim", "people", "claim = 'email'", "none"],
+    ["identity", "people", "identity = 'subject-other'", "none"],
+    [
+      "server",
+      "budgets",
+      "server_url = 'https://evil.example.test'",
+      "server-changed",
+    ],
+    ["budget", "budgets", "sync_id = 'sync-b'", "not opened"],
+    ["writes", "budgets", "writes = 1", "not opened"],
+    ["name", "budgets", "name = 'Home'", "not opened"],
+    ["name, to one no page keeps", "budgets", "name = ' x'", "seal-broken"],
+    [
+      "sealing key's name",
+      "budgets",
+      "key_id = '0000000000000000'",
+      "not opened",
+    ],
+    ["sealed value", "budgets", `sealed = ${ROW_OF_B("sealed")}`, "not opened"],
+  ])(
+    "isn't served as it was, once its %s is another",
+    (_, table, set, ends) => {
+      const { database, ask, stopped } = serving();
+      const where = table === "people" ? "id" : "person_id";
+      expect(
+        database.run(`UPDATE ${table} SET ${set} WHERE ${where} = '${ID_A}'`),
+      ).toBe(1);
+      expect(ask("subject-a")).toBe(ends);
+      // Whoever it was given to gets nothing of it, nor is it kept for them.
+      expect(ask("subject-other")).not.toBe("key-of-a");
+      expect(ask("subject-b")).toBe("key-of-b");
+      if (ends === "not opened") expect(stopped()).toBe(1);
+    },
+  );
 
   it("isn't anyone's by an id that isn't made from who they are", () => {
     const { database, ask, list } = serving();
@@ -153,6 +169,63 @@ describe("a row changed while its person is served", () => {
     people.relabel(ID_A, "Another name");
     expect(ask("subject-a")).toBe("key-of-a");
     expect(stopped()).toBe(0);
+  });
+});
+
+describe("a person with several budgets", () => {
+  const SHOP = {
+    label: "",
+    serverUrl: SERVER,
+    syncId: "sync-shop",
+    credential: { apiKey: "key-of-shop" },
+    name: "Shop",
+    firstName: "Home",
+  };
+  const budgetsOf = (pool: ReturnType<typeof serving>["pool"]) => {
+    const answer = pool.sourcesFor(ID_A);
+    return answer.ok ? answer.budgets : [];
+  };
+
+  it("has each, by its name, with its own key and stamp", () => {
+    const { people, pool, made } = serving();
+    expect(people.enroll(A, SHOP)).toBe("ok");
+    const served = budgetsOf(pool);
+    expect(served.map(({ budget }) => budget.name)).toEqual(["Home", "Shop"]);
+    const keys = served.map(({ source }) => {
+      const spec = made.get(source)?.workerSpec();
+      return spec !== undefined && "value" in spec.apiKey
+        ? spec.apiKey.value
+        : "no key";
+    });
+    expect(keys).toEqual(["key-of-a", "key-of-shop"]);
+    const [home, shop] = served.map(({ budget }) => budget);
+    expect(home?.stamp).not.toBe(shop?.stamp);
+    expect(home?.id).not.toBe(shop?.id);
+  });
+
+  it("has only the one that changed stopped, and the other kept", () => {
+    const { people, pool, stopped } = serving();
+    people.enroll(A, SHOP);
+    const [home, shop] = budgetsOf(pool);
+    const before = stopped();
+    people.setWrites(ID_A, "sync-shop", true);
+    const after = budgetsOf(pool);
+    expect(after[0]?.source).toBe(home?.source);
+    expect(after[1]?.source).not.toBe(shop?.source);
+    expect(after[1]?.budget.writes).toBe(true);
+    expect(stopped()).toBe(before + 1);
+    people.removeBudget(ID_A, "sync-shop");
+    expect(budgetsOf(pool).map(({ source }) => source)).toEqual([home?.source]);
+    expect(stopped()).toBe(before + 2);
+  });
+
+  it("is refused while a budget's key is for another server", () => {
+    const { people, database, ask } = serving();
+    people.enroll(A, SHOP);
+    database.run(
+      "UPDATE budgets SET server_url = 'https://old.example.test' WHERE sync_id = 'sync-shop'",
+    );
+    expect(ask("subject-a")).toBe("server-changed");
   });
 });
 

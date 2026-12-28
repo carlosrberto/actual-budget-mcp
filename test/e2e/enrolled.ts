@@ -7,12 +7,22 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { Database, Values } from "../../src/enrollment/database.js";
+import {
+  type Database,
+  MIGRATIONS,
+  type Values,
+} from "../../src/enrollment/database.js";
 import {
   newSealingKey,
   sealingKeysFrom,
 } from "../../src/enrollment/key-file.js";
-import { createPeople, type People } from "../../src/enrollment/people.js";
+import {
+  createPeople,
+  type Enrollment,
+  type People,
+  personId,
+  type Who,
+} from "../../src/enrollment/people.js";
 import { createSealer } from "../../src/enrollment/seal.js";
 import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 
@@ -25,6 +35,14 @@ export interface PageFiles {
   readonly env: Record<string, string>;
   /** Runs `change` on the people as the database has them now. */
   withPeople<T>(change: (people: People, database: Database) => T): T;
+  /**
+   * Makes the database before the server does, as 0.7.0 left it: its one
+   * migration, and a row each, one budget and its key in the row, sealed as
+   * that release sealed them.
+   */
+  asReleased(
+    rows: readonly (Who & { enrollment: Enrollment; writes: boolean })[],
+  ): void;
 }
 
 /** A folder for the database, and a sealing key in another. */
@@ -44,6 +62,39 @@ export async function pageFiles(actualUrl: string): Promise<PageFiles> {
       [ENROLL_ENV.database]: databasePath,
       [ENROLL_ENV.keyFile]: keyPath,
       [ENROLL_ENV.serverUrl]: actualUrl,
+    },
+    asReleased(rows) {
+      const db = new DatabaseSync(databasePath);
+      try {
+        db.exec(MIGRATIONS[0] ?? "");
+        db.exec("PRAGMA application_id = 1633840453");
+        db.exec("PRAGMA user_version = 1");
+        const sealer = createSealer(sealingKeysFrom(sealingKey), randomBytes);
+        const at = new Date().toISOString();
+        for (const { enrollment, writes, ...who } of rows) {
+          const id = personId(who);
+          const { serverUrl, syncId, credential, label } = enrollment;
+          const to = { ...who, id, serverUrl, syncId, writes, name: null };
+          const { keyId, bytes } = sealer.seal(to, credential);
+          db.prepare(
+            `INSERT INTO people VALUES (:id, :issuer, :claim, :identity,
+              :label, :serverUrl, :syncId, :keyId, :bytes, :writes, 0, 1,
+              :at, :at)`,
+          ).run({
+            ...who,
+            id,
+            label,
+            serverUrl,
+            syncId,
+            keyId,
+            bytes,
+            writes: writes ? 1 : 0,
+            at,
+          });
+        }
+      } finally {
+        db.close();
+      }
     },
     withPeople(change) {
       const db = new DatabaseSync(databasePath, { timeout: 5000 });

@@ -151,7 +151,7 @@ describe("an enrolled person", () => {
     const { list, people } = setup();
     people.enroll(A, ENROLLMENT);
     const before = budgetIn(list.byId(ID_A)).stamp;
-    people.setWrites(ID_A, true);
+    people.setWrites(ID_A, "sync-a", true);
     const after = budgetIn(list.byId(ID_A));
     expect(after.writes).toBe(true);
     expect(after.stamp).not.toBe(before);
@@ -170,7 +170,7 @@ describe("an enrolled person", () => {
 
   it("whose row was changed gets no worker, and is named in the log", () => {
     const path = withUserA();
-    tamper(path, "UPDATE people SET writes = 1");
+    tamper(path, "UPDATE budgets SET writes = 1");
     const { list, logged } = setup(path);
     const budget = budgetIn(list.byId(ID_A));
     expect(() => budget.workerSpec()).toThrow(
@@ -243,7 +243,7 @@ describe("the start", () => {
     first.close();
     tamper(
       path,
-      "UPDATE people SET sync_id = 'x' WHERE identity = 'subject-a'",
+      `UPDATE budgets SET sync_id = 'x' WHERE person_id = '${ID_A}'`,
     );
     const { list, logged } = setup(path, sealerWith(2, 1));
     expect(logged).toEqual([

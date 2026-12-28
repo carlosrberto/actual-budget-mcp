@@ -50,10 +50,17 @@ const APPLICATION_ID = 0x61_62_6d_45;
  * What takes the schema from each version to the next; `user_version` is
  * how many were applied. One that was released is never changed.
  *
- * `people`: a row without a key is only ever that of someone disabled, who
- * took it away (decision 0024).
+ * 1. `people`: a row without a key is only ever that of someone disabled,
+ *    who took it away (decision 0024). Released in 0.7.0.
+ * 2. Several budgets for one person (decision 0042): each budget is a row of
+ *    `budgets`, with its own key, writes and name, and `people` keeps who
+ *    the person is. A person's one budget comes over as it was, without a
+ *    name, and its sealed key as it was sealed, which still opens. A person
+ *    without budgets is only ever someone disabled, who took them away.
+ *    SQLite can't drop columns that a CHECK names, hence the new table;
+ *    with `secure_delete` on, the old one's pages are zeroed as it goes.
  */
-const MIGRATIONS: readonly string[] = [
+export const MIGRATIONS: readonly string[] = [
   `CREATE TABLE people (
     id TEXT NOT NULL PRIMARY KEY,
     issuer TEXT NOT NULL,
@@ -74,6 +81,43 @@ const MIGRATIONS: readonly string[] = [
     CHECK ((sync_id IS NULL) = (sealed IS NULL)),
     CHECK (sealed IS NOT NULL OR (disabled = 1 AND writes = 0))
   ) STRICT`,
+  `CREATE TABLE budgets (
+    person_id TEXT NOT NULL,
+    sync_id TEXT NOT NULL,
+    name TEXT,
+    server_url TEXT NOT NULL,
+    key_id TEXT NOT NULL,
+    sealed BLOB NOT NULL,
+    writes INTEGER NOT NULL CHECK (writes IN (0, 1)),
+    revision INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    changed_at TEXT NOT NULL,
+    PRIMARY KEY (person_id, sync_id)
+  ) STRICT;
+  INSERT INTO budgets (person_id, sync_id, name, server_url, key_id, sealed,
+      writes, revision, created_at, changed_at)
+    SELECT id, sync_id, NULL, server_url, key_id, sealed,
+      writes, revision, created_at, changed_at
+    FROM people WHERE sync_id IS NOT NULL;
+  CREATE TABLE people_2 (
+    id TEXT NOT NULL PRIMARY KEY,
+    issuer TEXT NOT NULL,
+    claim TEXT NOT NULL,
+    identity TEXT NOT NULL,
+    label TEXT NOT NULL,
+    disabled INTEGER NOT NULL CHECK (disabled IN (0, 1)),
+    revision INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    changed_at TEXT NOT NULL,
+    UNIQUE (issuer, claim, identity)
+  ) STRICT;
+  INSERT INTO people_2 (id, issuer, claim, identity, label, disabled,
+      revision, created_at, changed_at)
+    SELECT id, issuer, claim, identity, label, disabled,
+      revision, created_at, changed_at
+    FROM people;
+  DROP TABLE people;
+  ALTER TABLE people_2 RENAME TO people`,
 ];
 
 /** The schema this version of the server writes. */
@@ -170,6 +214,9 @@ function migrate(db: DatabaseSync): void {
     db.exec(`PRAGMA application_id = ${APPLICATION_ID}`);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
+  // A table that a migration replaced leaves free pages: the file is made
+  // again without them, as small as the rows it has.
+  db.exec("VACUUM");
 }
 
 /** Opens the database, made if it isn't there; throws a DatabaseError. */

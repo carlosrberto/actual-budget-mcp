@@ -19,6 +19,7 @@ const TO: SealedTo = {
   serverUrl: "https://actual.example.test",
   syncId: "sync-a",
   writes: false,
+  name: null,
 };
 const CREDENTIAL = {
   apiKey: "actual_invented-key",
@@ -56,6 +57,18 @@ describe("a sealed credential", () => {
     expect(fixed.open(TO, { keyId: OLD.id, bytes })).toEqual(CREDENTIAL);
   });
 
+  // A named budget's: the same, with 2 first and the name last.
+  it("is these bytes for a budget with a name", () => {
+    const fixed = createSealer([OLD], (size) => Buffer.alloc(size, 2));
+    const named = { ...TO, name: "Home" };
+    const bytes = Buffer.from(
+      "AgICAgICAgICAgICfPSoOSMcpITx9p6pP9O3087quIGd1OMFuOPNkB2CVlNVGnBUHxbTmy5BPLn-VC8MxQe69Z14tEi9Jt3GBlBt-hWX4pXJuHlKDDrH2FhAVT9MEX99_hTjNE8",
+      "base64url",
+    );
+    expect(Buffer.from(fixed.seal(named, CREDENTIAL).bytes)).toEqual(bytes);
+    expect(fixed.open(named, { keyId: OLD.id, bytes })).toEqual(CREDENTIAL);
+  });
+
   it.each([
     ["id", { id: "u-fedcba9876543210" }],
     ["issuer", { issuer: "https://id.example.test/" }],
@@ -64,9 +77,19 @@ describe("a sealed credential", () => {
     ["server", { serverUrl: "https://attacker.example.test" }],
     ["budget", { syncId: "sync-b" }],
     ["writes", { writes: true }],
+    ["name", { name: "Home" }],
   ] as const)("doesn't open with another %s", (_, change) => {
     const sealed = sealer.seal(TO, CREDENTIAL);
     expect(sealer.open({ ...TO, ...change }, sealed)).toBeNull();
+  });
+
+  it.each([
+    ["none", null],
+    ["another", "Shop"],
+    ["one differing in case", "home"],
+  ] as const)("sealed with a name, doesn't open with %s", (_, name) => {
+    const sealed = sealer.seal({ ...TO, name: "Home" }, CREDENTIAL);
+    expect(sealer.open({ ...TO, name }, sealed)).toBeNull();
   });
 
   it("isn't opened by text moved from one column to the next", () => {

@@ -19,7 +19,7 @@ import type { SeededPerson } from "../global-setup.js";
 import { createCleanup } from "../harness/cleanup.js";
 import { type PageFiles, pageFiles } from "./enrolled.js";
 import { context } from "./helpers.js";
-import { type HttpServer, startHttp } from "./http.js";
+import { type HttpServer, rawCall, startHttp } from "./http.js";
 import { leakedSecrets, logLines, runToExit } from "./mcp.js";
 import {
   askWith,
@@ -56,6 +56,10 @@ beforeAll(async () => {
   await new Promise<void>((ready) => web.listen(0, "127.0.0.1", ready));
   issuer = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
   files = await pageFiles(context().serverUrl);
+  // Someone who enrolled with 0.7.0, before anyone could have two budgets.
+  files.asReleased([
+    { ...who(OLD), enrollment: enrollmentOf(context().userD), writes: true },
+  ]);
   // User A is in the principals file; user B enrolls.
   oidc = await cleanup.add(
     startOidcServer({ "user-a": "subject-a" }, async (publicUrl) => {
@@ -80,6 +84,7 @@ const tokenOf = (sub: unknown) =>
 
 const who = (identity: string) => ({ issuer, claim: "sub", identity });
 const B = "subject-b";
+const OLD = "subject-enrolled-before";
 const ID_B = () => personId(who(B));
 
 const enrollmentOf = (person: SeededPerson): Enrollment => ({
@@ -108,6 +113,33 @@ async function isRefused(sub: string, status: number, code: string) {
   });
 }
 
+describe("someone enrolled before a person could have several budgets", () => {
+  it("is served as before, without doing anything: one budget, the same tools", async () => {
+    const { userB, userD } = context();
+    expect(isOf((await askAs(OLD)).body, userD, userB)).toBe(true);
+    const listed = await rawCall(
+      oidc.server.url,
+      { Authorization: `Bearer ${await tokenOf(OLD)}` },
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    );
+    const { tools } = JSON.parse(
+      /^data: (.*)$/m.exec(listed.body)?.[1] ?? listed.body,
+    ).result as { tools: { name: string; inputSchema: object }[] };
+    const names = tools.map(({ name }) => name);
+    // Their writes stayed on.
+    expect(names).toContain("create_transaction");
+    expect(names).not.toContain("list_budgets");
+    expect(
+      JSON.stringify(tools.map(({ inputSchema }) => inputSchema)),
+    ).not.toContain('"budget"');
+    files.withPeople((people) => {
+      const [budget, ...others] = people.find(who(OLD))?.budgets ?? [];
+      expect(others).toEqual([]);
+      expect(budget).toMatchObject({ name: null, writes: true });
+    });
+  });
+});
+
 describe("someone enrolled while the server runs", () => {
   it("is served at once, their own budget only, and so is the file's", async () => {
     const { userA, userB } = context();
@@ -118,7 +150,8 @@ describe("someone enrolled while the server runs", () => {
     expect(isOf(b.body, userB, userA)).toBe(true);
     const served = logLines(oidc.server.stderr())
       .filter(({ event }) => event === "tool")
-      .map(({ principal }) => principal);
+      .map(({ principal }) => principal)
+      .filter((principal) => principal !== personId(who(OLD)));
     expect(served).toEqual(["user-a", ID_B()]);
   });
 
@@ -129,20 +162,29 @@ describe("someone enrolled while the server runs", () => {
     expect((await askAs(B)).status).toBe(200);
   });
 
-  it("reads another budget once they picked another", async () => {
+  it("reads another budget once it took the place of theirs", async () => {
     const { userB, userD } = context();
-    files.withPeople((people) => people.enroll(who(B), enrollmentOf(userD)));
-    const { body } = await askAs(B);
-    const idsOf = (person: SeededPerson) => Object.values(person.accountIds);
-    expect(idsOf(userD).some((id) => body.includes(id))).toBe(true);
-    expect(idsOf(userB).some((id) => body.includes(id))).toBe(false);
-    files.withPeople((people) => people.enroll(who(B), enrollmentOf(userB)));
+    const named = (person: SeededPerson, name: string) => ({
+      ...enrollmentOf(person),
+      name,
+      firstName: "First",
+    });
+    files.withPeople((people) => {
+      expect(people.enroll(who(B), named(userD, "Second"))).toBe("ok");
+      expect(people.removeBudget(ID_B(), userB.syncId)).toBe("ok");
+    });
+    expect(isOf((await askAs(B)).body, userD, userB)).toBe(true);
+    files.withPeople((people) => {
+      expect(people.enroll(who(B), named(userB, "First"))).toBe("ok");
+      expect(people.removeBudget(ID_B(), userD.syncId)).toBe("ok");
+    });
+    expect(isOf((await askAs(B)).body, userB, userD)).toBe(true);
   });
 
   it("gets an error and no budget when their row was changed", async () => {
     const { userD } = context();
     files.withPeople((_, database) =>
-      database.run("UPDATE people SET sync_id = :syncId", {
+      database.run("UPDATE budgets SET sync_id = :syncId", {
         syncId: userD.syncId,
       }),
     );
@@ -153,9 +195,10 @@ describe("someone enrolled while the server runs", () => {
     expect(logLines(oidc.server.stderr())).toContainEqual(
       expect.objectContaining({ code: "seal-broken", principal: ID_B() }),
     );
-    files.withPeople((people) =>
-      people.enroll(who(B), enrollmentOf(context().userB)),
-    );
+    files.withPeople((people) => {
+      people.remove(ID_B());
+      people.enroll(who(B), enrollmentOf(context().userB));
+    });
     expect((await askAs(B)).body).not.toContain('"isError":true');
   });
 

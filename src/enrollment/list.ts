@@ -4,7 +4,7 @@
 
 import { ActualError } from "../actual/errors.js";
 import type { Log } from "../log/index.js";
-import { budgetId } from "../principals/budget-names.js";
+import { budgetId, budgetName } from "../principals/budget-names.js";
 import type {
   Found,
   PeopleList,
@@ -13,9 +13,11 @@ import type {
 import { isIdentity } from "../principals/map.js";
 import {
   credentialOf,
+  type EnrolledBudget,
   type EnrolledPerson,
   type People,
   personId,
+  sealedTo,
 } from "./people.js";
 import { type Sealer, sealDigest } from "./seal.js";
 
@@ -27,24 +29,32 @@ export interface EnrolledListDeps {
   readonly log: Log;
 }
 
-/** Why an enrolled person isn't served, or null when they are. */
+/**
+ * Why an enrolled person isn't served, or null when they are. A budget whose
+ * key was given for another server stops them all: serving the others would
+ * take it from their client's list without a word (decision 0042).
+ */
 export function refusalOf(
   person: EnrolledPerson,
   serverUrl: string,
 ): "person-disabled" | "server-changed" | null {
-  if (person.disabled || person.stored === null) return "person-disabled";
-  return person.serverUrl === serverUrl ? null : "server-changed";
+  if (person.disabled || person.budgets.length === 0) return "person-disabled";
+  return person.budgets.every((budget) => budget.serverUrl === serverUrl)
+    ? null
+    : "server-changed";
 }
 
 /**
- * The row's revision, and a digest of all that its seal covers: a change
+ * The budget's revision, and a digest of all that its seal covers: a change
  * made in the file, by someone who leaves the revision alone, is one too.
  */
-function stampOf({ revision, stored, ...to }: EnrolledPerson): string {
-  if (stored === null) return `${revision}`;
-  const { syncId, sealed } = stored;
-  return `${revision} ${sealDigest({ ...to, syncId }, sealed)}`;
+function stampOf(person: EnrolledPerson, budget: EnrolledBudget): string {
+  return `${budget.revision} ${sealDigest(sealedTo(person, budget), budget.sealed)}`;
 }
+
+/** Whether every name is one the page could have kept. */
+const hasNamesAsKept = ({ budgets }: EnrolledPerson) =>
+  budgets.every(({ name }) => name === null || budgetName(name) === name);
 
 export function enrolledList(deps: EnrolledListDeps): PeopleList {
   const { people, sealer, serverUrl, log } = deps;
@@ -59,29 +69,28 @@ export function enrolledList(deps: EnrolledListDeps): PeopleList {
     if (person === null) return { kind: "none" };
     // Whoever finds a row by who they are must find their own: given to
     // someone else, or with another's id, it is nobody's.
-    if (person.id !== personId(person)) {
+    if (person.id !== personId(person) || !hasNamesAsKept(person)) {
       return { kind: "refused", code: "seal-broken" };
     }
     const code = refusalOf(person, serverUrl);
-    // Without a budget they are disabled, which was refused above.
-    if (code !== null || person.stored === null) {
-      return { kind: "refused", code: code ?? "person-disabled" };
-    }
-    const { id, stored } = person;
+    if (code !== null) return { kind: "refused", code };
+    const { id, budgets } = person;
     return {
       kind: "person",
-      person: { id, budgets: [budgetOf(person, stored.syncId)] },
+      person: { id, budgets: budgets.map((one) => budgetOf(person, one)) },
     };
   };
 
-  /** The one budget a row has. */
-  const budgetOf = (person: EnrolledPerson, syncId: string): PersonBudget => ({
-    id: budgetId(syncId),
-    name: null,
-    writes: person.writes,
-    stamp: stampOf(person),
+  const budgetOf = (
+    person: EnrolledPerson,
+    budget: EnrolledBudget,
+  ): PersonBudget => ({
+    id: budgetId(budget.syncId),
+    name: budget.name,
+    writes: budget.writes,
+    stamp: stampOf(person, budget),
     workerSpec() {
-      const credential = credentialOf(person, sealer);
+      const credential = credentialOf(person, budget, sealer);
       if (credential === null) {
         log.write({
           level: "error",
@@ -89,15 +98,16 @@ export function enrolledList(deps: EnrolledListDeps): PeopleList {
           outcome: "failed",
           code: "seal-broken",
           principal: person.id,
+          budget: budgetId(budget.syncId),
           message:
-            "This person's row in the database was changed or damaged: it doesn't open. They can enroll again.",
+            "This budget's row in the database was changed or damaged: it doesn't open. They can remove it, and add it again.",
         });
         throw new ActualError("credential-unreadable");
       }
       const { apiKey, encryptionPassword } = credential;
       return {
         serverUrl,
-        syncId,
+        syncId: budget.syncId,
         apiKey: { value: apiKey },
         ...(encryptionPassword === undefined
           ? {}
@@ -105,7 +115,6 @@ export function enrolledList(deps: EnrolledListDeps): PeopleList {
       };
     },
   });
-
   return {
     find({ issuer, claim, value }) {
       // Who enrolled is one person, never one of a list's (decision 0023):

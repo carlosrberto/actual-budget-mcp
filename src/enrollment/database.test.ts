@@ -26,6 +26,11 @@ import {
 } from "./problems.js";
 
 const newDir = tempDirs("abm-database-");
+/** A database that the released 0.7.0 made (src/testing/released/). */
+const RELEASED = new URL(
+  "../testing/released/people-0.7.0.sqlite",
+  import.meta.url,
+).pathname;
 const newPath = () => join(newDir(), "people.sqlite");
 const modeOf = (path: string) => (statSync(path).mode & 0o777).toString(8);
 
@@ -72,8 +77,8 @@ async function another(script: string, ...args: string[]) {
 }
 
 /** A row of no one's, by hand: `people.ts` has its own tests. */
-const ROW = `INSERT INTO people VALUES ('u-1', 'i', 'c', 'x', '', 's', 'b',
-  'k', x'00', 0, 0, 1, 't', 't')`;
+const ROW = `INSERT INTO people VALUES ('u-1', 'i', 'c', 'x', '', 0, 1,
+  't', 't')`;
 
 describe("opening the database", () => {
   it("makes it, and its lock, for its owner only", () => {
@@ -109,6 +114,33 @@ describe("opening the database", () => {
     expect(db.all("SELECT * FROM people")).toEqual([]);
     expect(db.transaction(() => db.run(ROW))).toBe(1);
     db.close();
+  });
+
+  it("updates one that 0.7.0 made, and keeps every row's sealed bytes", () => {
+    const path = newPath();
+    copyFileSync(RELEASED, path);
+    const before = new DatabaseSync(RELEASED, { readOnly: true });
+    const rows = before
+      .prepare("SELECT id, sync_id, key_id, sealed, writes FROM people")
+      .all();
+    before.close();
+    const db = openDatabase(path);
+    expect(db.get("PRAGMA user_version")).toEqual({
+      user_version: SCHEMA_VERSION,
+    });
+    expect(
+      db.all(
+        "SELECT person_id AS id, sync_id, key_id, sealed, writes FROM budgets ORDER BY rowid",
+      ),
+    ).toEqual(rows.filter(({ sync_id }) => sync_id !== null));
+    expect(db.all("SELECT name FROM budgets WHERE name IS NOT NULL")).toEqual(
+      [],
+    );
+    expect(db.all("SELECT id FROM people")).toHaveLength(rows.length);
+    db.close();
+    // Nothing of the old table is left in the file.
+    const bytes = readFileSync(path, "latin1");
+    expect(bytes).not.toContain("CHECK ((sync_id IS NULL)");
   });
 
   it("refuses a newer schema, and leaves it as it is", () => {

@@ -1,7 +1,7 @@
 // Seals a person's Actual credential to their row, and opens it again
 // (decision 0021): AES-256-GCM, with the row's own columns as additional
 // data. So a sealed value moved to another row, or left in one whose
-// identity, server, budget or writes someone changed, no longer opens.
+// identity, server, budget, writes or name someone changed, no longer opens.
 //
 // From node:crypto's documentation (26): a GCM tag may be given shorter
 // unless `authTagLength` says otherwise, so it is always said.
@@ -25,6 +25,12 @@ export interface SealedTo {
   readonly serverUrl: string;
   readonly syncId: string;
   readonly writes: boolean;
+  /**
+   * What the person calls the budget; null for one never named. So a name
+   * moved to another of their budgets doesn't open, and a call by that name
+   * can't reach the other one (decision 0042).
+   */
+  readonly name: string | null;
 }
 
 export interface Sealed {
@@ -45,24 +51,22 @@ export interface Sealer {
 }
 
 const ALGORITHM = "aes-256-gcm";
-const FORMAT = 1;
+/**
+ * 1 is a budget without a name, as every one was sealed before a person
+ * could have several: its bytes are as they were, so what was sealed then
+ * still opens. 2 has the name too.
+ */
+const UNNAMED = 1;
+const NAMED = 2;
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
 /** As text in one form only: a list, so no two rows can read alike. */
 function boundTo(to: SealedTo): Buffer {
-  const { id, issuer, claim, identity, serverUrl, syncId, writes } = to;
+  const { id, issuer, claim, identity, serverUrl, syncId, writes, name } = to;
+  const row = [id, issuer, claim, identity, serverUrl, syncId, writes ? 1 : 0];
   return Buffer.from(
-    JSON.stringify([
-      FORMAT,
-      id,
-      issuer,
-      claim,
-      identity,
-      serverUrl,
-      syncId,
-      writes ? 1 : 0,
-    ]),
+    JSON.stringify(name === null ? [UNNAMED, ...row] : [NAMED, ...row, name]),
     "utf8",
   );
 }
