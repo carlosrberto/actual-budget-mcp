@@ -27,3 +27,9 @@ export const USER_K_HOME = small("User K First", 1010100);
 export const USER_K_SHOP = small("User K Second", 2020200, true);
 export const USER_L_HOME = small("User L First", 3030300);
 export const USER_L_SHOP = small("User L Second", 4040400);
+/**
+ * User P's, added and removed on the page (e2e/page-budgets.ts), which
+ * changes them; a key each, as Actual's app makes one.
+ */
+export const USER_P_HOME = small("User P First", 5050500);
+export const USER_P_SHOP = small("User P Second", 6060600);

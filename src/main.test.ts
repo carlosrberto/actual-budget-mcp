@@ -23,7 +23,7 @@ import {
   ONE_PERSON_ID,
   type ServerConfig,
 } from "./config.js";
-import type { LogEntry } from "./log/index.js";
+import { type LogEntry, silentLog } from "./log/index.js";
 import {
   type ConfigureDeps,
   configure,
@@ -34,6 +34,7 @@ import {
   launch,
   launchHttp,
   type Served,
+  serverFactory,
 } from "./main.js";
 import type { PeopleList } from "./principals/directory.js";
 import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
@@ -424,6 +425,40 @@ describe("the request keys of someone with one budget", () => {
     expect(ran).toEqual(["k-1", "k-1"]);
     await expect(
       keys.use("k-1", "b-shop", () => Promise.resolve()),
+    ).rejects.toMatchObject({ code: "request-key-used" });
+  });
+
+  it("are kept by the server it serves them with", async () => {
+    const keys = createUsedKeys();
+    const made = serverFactory(oneBudget(true), keys, {
+      log: silentLog,
+      version: "0.0.0",
+      clock: () => 0,
+      now: () => new Date("2026-12-01T10:00:00Z"),
+    })();
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await made.connect(serverSide);
+    const client = new Client({ name: "test-client", version: "0.0.0" });
+    await client.connect(clientSide);
+    // The fake budget fails it as a change cut short: it may be saved.
+    const answer = await client.callTool({
+      name: "create_transaction",
+      arguments: {
+        account: "Checking",
+        date: "2026-12-01",
+        amount: "1.00",
+        direction: "out",
+        requestKey: "key-of-one",
+      },
+    });
+    await client.close();
+    expect(answer.content).toEqual([
+      expect.objectContaining({
+        text: expect.stringMatching(/^internal-error/),
+      }),
+    ]);
+    await expect(
+      keys.use("key-of-one", "b-shop", () => Promise.resolve()),
     ).rejects.toMatchObject({ code: "request-key-used" });
   });
 

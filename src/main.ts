@@ -317,9 +317,13 @@ export function keysKept(
 /**
  * Makes MCP servers whose tools reach one person's budgets, and no other.
  * With one budget the tools are its own; with several, each tool also takes
- * the name of one (decision 0036).
+ * the name of one (decision 0036). Exported for its tests.
  */
-function serverFactory(served: Served, keys: UsedKeys, deps: FactoryDeps) {
+export function serverFactory(
+  served: Served,
+  keys: UsedKeys,
+  deps: FactoryDeps,
+) {
   const each = served.map((one) => ({ ...one, ...toolsOver(one, deps) }));
   const [first, ...others] = each;
   const { tools, context } =
