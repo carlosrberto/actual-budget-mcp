@@ -5,6 +5,7 @@
 
 import { ActualError, type ActualErrorCode } from "../errors.js";
 import { rowsOfTransaction } from "../new-rows.js";
+import { byReason } from "../places.js";
 import { isRecord, MALFORMED } from "../plain-data.js";
 import { fillFromRules } from "../rule-fill.js";
 import type {
@@ -57,9 +58,12 @@ interface Refusal {
   readonly why: string;
 }
 
+const NOTHING_ADDED = "Nothing was added.";
+
 /**
- * Refuses them all, naming each one at fault by its place in the list and
- * why: `refusalOf` says it, or null. One code for all, or `invalid-request`.
+ * Refuses them all, naming those at fault by their place in the list,
+ * grouped by why (places.ts): `refusalOf` says it, or null. One code for
+ * all, or `invalid-request`.
  */
 function refuseEach<T>(
   items: readonly T[],
@@ -72,11 +76,8 @@ function refuseEach<T>(
   const [first] = refused;
   if (first === undefined) return;
   const same = refused.every(({ code }) => code === first.code);
-  const which = refused.map(
-    ({ index, why }) => `transactions[${index}]: ${why}`,
-  );
   throw new ActualError(same ? first.code : "invalid-request", {
-    reason: `Nothing was added. ${which.join(" ")}`,
+    reason: `${NOTHING_ADDED} ${byReason("transactions", refused, MAX_ADDED_REASON - NOTHING_ADDED.length - 1)}`,
   });
 }
 

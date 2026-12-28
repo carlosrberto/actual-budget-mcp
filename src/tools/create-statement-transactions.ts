@@ -11,13 +11,19 @@
 //   payee is the client's reading of a bank's text.
 
 import * as z from "zod";
+import {
+  MAX_ADDED,
+  MAX_ADDED_REASON,
+} from "../actual/change-kinds/create-transactions.js";
 import { addDays } from "../actual/days.js";
 import type {
+  BudgetFormat,
   Category,
   NewTransaction,
   Payee,
   Transaction,
 } from "../actual/index.js";
+import { type AtFault, byReason, MAX_PLACES } from "../actual/places.js";
 import { defineChange } from "./define-change.js";
 import { currencyOf, currencySchema, signedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
@@ -28,7 +34,11 @@ import {
   rulesAppliedOutput,
 } from "./rules-applied.js";
 import { schedulePaid, schedulePaidOutput } from "./schedule-paid.js";
-import { likelyThere, MATCH_DAYS } from "./statement-match.js";
+import {
+  type LikelyThere,
+  likelyThere,
+  MATCH_DAYS,
+} from "./statement-match.js";
 import {
   checkDay,
   checkOnePayee,
@@ -42,9 +52,6 @@ import {
 } from "./transaction-input.js";
 import { describer, transactionSchema } from "./transaction-row.js";
 import { ToolFailure } from "./types.js";
-
-/** As many as one comparison takes. */
-const MAX_ITEMS = 100;
 
 const itemInput = z.strictObject({
   date: dayInput,
@@ -70,9 +77,9 @@ const input = z.strictObject({
   transactions: z
     .array(itemInput)
     .min(1)
-    .max(MAX_ITEMS)
+    .max(MAX_ADDED)
     .describe(
-      `1 to ${MAX_ITEMS} transactions, in the statement's order: each line that get_statement_comparison says is missing, and that the person said yes to.`,
+      `1 to ${MAX_ADDED} transactions, in the statement's order: each line that get_statement_comparison says is missing, and that the person said yes to.`,
     ),
   applyRules: applyRulesInput,
   requestKey: requestKeyInput.describe(
@@ -108,17 +115,49 @@ export function idOfItem(requestKey: string, place: number): string {
 
 type Item = z.output<typeof itemInput>;
 
-/** A failure of one item, said with its place. */
-function atItem<T>(place: number, make: () => T): T {
-  try {
-    return make();
-  } catch (thrown) {
-    if (!(thrown instanceof ToolFailure)) throw thrown;
-    throw new ToolFailure(
-      thrown.code,
-      `transactions[${place}]: ${thrown.message} Nothing was added.`,
-    );
+/** How long a refusal may be: the adapter's, which names as many. */
+const MAX_REASON = MAX_ADDED_REASON;
+
+/**
+ * What `make` gives for each item, or one refusal that names every item it
+ * refused, grouped by why (src/actual/places.ts). One code for all, or
+ * `invalid-request`.
+ */
+function eachItem<T, R>(
+  items: readonly T[],
+  make: (item: T, place: number) => R,
+): R[] {
+  const made: R[] = [];
+  const atFault: (AtFault & { readonly code: string })[] = [];
+  for (const [place, item] of items.entries()) {
+    try {
+      made.push(make(item, place));
+    } catch (thrown) {
+      if (!(thrown instanceof ToolFailure)) throw thrown;
+      atFault.push({ index: place, why: thrown.message, code: thrown.code });
+    }
   }
+  const [first] = atFault;
+  if (first === undefined) return made;
+  const same = atFault.every(({ code }) => code === first.code);
+  const lead = "Nothing was added.";
+  throw new ToolFailure(
+    same ? first.code : "invalid-request",
+    `${lead} ${byReason("transactions", atFault, MAX_REASON - lead.length - 1)}`,
+  );
+}
+
+/** The items that may be there already, each with what it may be. */
+function duplicatesOf(found: readonly LikelyThere[]): string {
+  const which = found
+    .slice(0, MAX_PLACES)
+    .map((one) =>
+      "transactionId" in one
+        ? `transactions[${one.item}] (id ${one.transactionId})`
+        : `transactions[${one.item}] (the day and amount of transactions[${one.earlierItem}])`,
+    );
+  const more = found.length - MAX_PLACES;
+  return `${which.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
 }
 
 /** Refuses the items that may be there already, each named. */
@@ -139,35 +178,46 @@ export function checkDuplicates(
     rows,
   );
   if (found.length === 0) return;
-  const which = found.map((one) =>
-    "transactionId" in one
-      ? `item ${one.item} (id ${one.transactionId})`
-      : `item ${one.item} (as item ${one.earlierItem})`,
-  );
   throw new ToolFailure(
     "possible-duplicate",
-    `Nothing was added. These may be in the account already: ${which.join(", ")}. Show them to the person; only for one they say is another, repeat with its \`allowDuplicate\`.`,
+    `Nothing was added. These may be in the account already: ${duplicatesOf(found)}. Show them to the person; only for one they say is another, repeat with its \`allowDuplicate\`.`,
   );
 }
 
 interface Budget {
   readonly categories: readonly Category[];
   readonly payees: readonly Payee[];
+  readonly format: BudgetFormat;
+  /** Today, read once for the whole list. */
+  readonly day: string;
 }
 
-/** The transactions asked for, their names found, all cleared. */
+/** The cents of an item; 0 is refused, as no bank line has it. */
+function centsOf(amount: string, format: BudgetFormat): number {
+  const cents = signedCents(amount, format);
+  if (cents === 0) {
+    throw new ToolFailure("invalid-request", "The amount can't be 0.");
+  }
+  return cents;
+}
+
+/**
+ * The transactions asked for, their names found, all cleared. Each item is
+ * checked in one pass, so that one refusal names every item at fault.
+ */
 function wantedOf(
   asked: z.output<typeof input>,
   accountId: string,
-  amounts: readonly number[],
-  { categories, payees }: Budget,
+  { categories, payees, format, day }: Budget,
 ): NewTransaction[] {
-  return asked.transactions.map((item, place) =>
-    atItem(place, () => ({
+  return eachItem(asked.transactions, (item, place) => {
+    checkOnePayee(item);
+    checkDay(item.date, day);
+    return {
       id: idOfItem(asked.requestKey, place),
       accountId,
       date: item.date,
-      amount: amounts[place] ?? 0,
+      amount: centsOf(item.amount, format),
       payee: payeeAsked(item, payees) ?? null,
       categoryId:
         item.category === undefined
@@ -177,14 +227,14 @@ function wantedOf(
       // What a statement has, the bank has: decided by the maintainer.
       cleared: true,
       ...(asked.applyRules ? { fillFromRules: true as const } : {}),
-    })),
-  );
+    };
+  });
 }
 
 export const createStatementTransactions = defineChange({
   name: "create_statement_transactions",
   title: "Add a statement's missing transactions",
-  description: `Adds to one account of the person's budget the transactions that a bank statement has and Actual doesn't, 1 to ${MAX_ITEMS} in one call, all or none, each marked cleared, and answers with each as saved. Only when the person asks for it: after get_statement_comparison, with the lines it says are missing, once the person has seen them and said yes. For a payment divided among categories use create_transaction, and for money moved between accounts create_transfer, each with \`cleared: true\`. The person's rules in Actual fill in the category and the notes when left out: tell the person what they filled in.`,
+  description: `Adds to one account of the person's budget the transactions that a bank statement has and Actual doesn't, 1 to ${MAX_ADDED} in one call, all or none, each marked cleared, and answers with each as saved. Only when the person asks for it: after get_statement_comparison, with the lines it says are missing, once the person has seen them and said yes. For a payment divided among categories use create_transaction, and for money moved between accounts create_transfer, each with \`cleared: true\`. The person's rules in Actual fill in the category and the notes when left out: tell the person what they filled in.`,
   input,
   output,
   destructive: false,
@@ -192,12 +242,7 @@ export const createStatementTransactions = defineChange({
   idempotent: true,
   repeat: { by: "request-key", key: ({ requestKey }) => requestKey },
   run: async (asked, { budget, today }) => {
-    for (const [place, item] of asked.transactions.entries()) {
-      atItem(place, () => {
-        checkOnePayee(item);
-        checkDay(item.date, today());
-      });
-    }
+    const day = today();
     return budget.edit(async (open) => {
       const accounts = await open.accounts();
       const groups = await open.categoryGroups();
@@ -205,18 +250,11 @@ export const createStatementTransactions = defineChange({
       const format = await open.format();
       const categories = groups.flatMap((group) => group.categories);
       const account = pick(accounts, asked.account, "account");
-      const amounts = asked.transactions.map(({ amount }, place) =>
-        atItem(place, () => {
-          const cents = signedCents(amount, format);
-          if (cents === 0) {
-            throw new ToolFailure("invalid-request", "The amount can't be 0.");
-          }
-          return cents;
-        }),
-      );
-      const wanted = wantedOf(asked, account.id, amounts, {
+      const wanted = wantedOf(asked, account.id, {
         categories,
         payees,
+        format,
+        day,
       });
       if (asked.transactions.some(({ allowDuplicate }) => !allowDuplicate)) {
         const days = wanted.map(({ date }) => date).sort();

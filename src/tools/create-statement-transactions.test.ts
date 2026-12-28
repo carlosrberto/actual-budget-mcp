@@ -112,7 +112,7 @@ describe("a possible duplicate", () => {
     const { refused, createdMany } = adding([there]);
     const failure = await refused(ASKED);
     expect(failure.code).toBe("possible-duplicate");
-    expect(failure.message).toContain("item 0 (id near)");
+    expect(failure.message).toContain("transactions[0] (id near)");
     expect(createdMany).toEqual([]);
   });
 
@@ -120,7 +120,9 @@ describe("a possible duplicate", () => {
     const twice = [ITEMS[2], { ...ITEMS[2], notes: undefined }];
     const { refused, call, createdMany } = adding();
     const failure = await refused({ ...ASKED, transactions: twice });
-    expect(failure.message).toContain("item 1 (as item 0)");
+    expect(failure.message).toContain(
+      "transactions[1] (the day and amount of transactions[0])",
+    );
     const yes = [ITEMS[2], { ...ITEMS[2], allowDuplicate: true }];
     await call({ ...ASKED, transactions: yes });
     expect(createdMany).toHaveLength(1);
@@ -167,6 +169,26 @@ describe("what is refused before the budget is changed", () => {
     const transactions = [ITEMS[0], { ...ITEMS[1], ...change }];
     expect((await refused({ ...ASKED, transactions })).message).toContain(
       message,
+    );
+    expect(createdMany).toEqual([]);
+  });
+
+  it("every item at fault, by reason, ten places of each at most", async () => {
+    const { refused, createdMany } = adding();
+    const unknown = { ...ITEMS[2], category: "nothing like it" };
+    const transactions = [
+      ...Array.from({ length: 12 }, () => unknown),
+      { ...ITEMS[2], amount: "0" },
+      ITEMS[2],
+      { ...ITEMS[2], amount: "-0.00" },
+    ];
+    const failure = await refused({ ...ASKED, transactions });
+    expect(failure.message).toMatch(/^Nothing was added\. /);
+    expect(failure.message).toContain(
+      "transactions[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] and 2 more: The budget has no category",
+    );
+    expect(failure.message).toContain(
+      "transactions[12, 14]: The amount can't be 0.",
     );
     expect(createdMany).toEqual([]);
   });

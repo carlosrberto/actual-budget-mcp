@@ -211,8 +211,8 @@ it("lists at most 100 only in Actual, and says how many more", async () => {
 it.each([
   [{ start: "2026-11-30", end: "2026-11-01" }, "`start` is after `end`."],
   [{ start: "2025-11-01", end: "2026-11-30" }, "at most a year"],
-  [{ start: "2026-11-05" }, "Line 1 is outside the days"],
-  [{ end: "2026-11-04" }, "Line 0 is outside the days"],
+  [{ start: "2026-11-05" }, "lines[1]: outside the days"],
+  [{ end: "2026-11-04" }, "lines[0]: outside the days"],
 ])("refuses a period %j", async (period, message) => {
   const lines = [
     { date: "2026-11-05", amount: "-1" },
@@ -232,11 +232,20 @@ it("refuses a line of 0, or with decimals the currency hasn't", async () => {
   const zero = [
     { date: "2026-11-05", amount: "-1" },
     { date: "2026-11-05", amount: "-0.00" },
+    { date: "2026-11-06", amount: "0" },
   ];
-  expect(await refusal({ lines: zero })).toContain("Line 1 has the amount 0");
+  expect(await refusal({ lines: zero })).toBe(
+    "lines[1, 2]: the amount is 0, which no bank line has.",
+  );
   const JPY = budgetFormatFromPrefs({ defaultCurrencyCode: "JPY" });
-  const yen = [{ date: "2026-11-05", amount: "-1.50" }];
-  expect(await refusal({ lines: yen }, JPY)).toContain("no decimals");
+  const yen = [
+    { date: "2026-11-05", amount: "-1.50" },
+    { date: "2026-11-05", amount: "0" },
+  ];
+  const both = await refusal({ lines: yen }, JPY);
+  expect(both).toContain("lines[0]: ");
+  expect(both).toContain("no decimals");
+  expect(both).toContain("lines[1]: the amount is 0");
 });
 
 it("takes no description of a line, nor more than 100 lines", () => {

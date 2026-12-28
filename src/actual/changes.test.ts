@@ -5,6 +5,7 @@
 
 import type * as api from "@actual-app/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fromWire, toWire } from "../principals/protocol.js";
 import { ACCOUNTS, GROUPS, PAYEES } from "../testing/budget.js";
 import { MONTH, month } from "../testing/months.js";
 import { row } from "../testing/rows.js";
@@ -1231,6 +1232,32 @@ describe("several transactions added at once", () => {
     await expect(refused).rejects.toMatchObject({ code: "invalid-request" });
     await expect(refused).rejects.toThrow(
       /transactions\[0\]: The amount.*transactions\[2\]: No category/,
+    );
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses a hundred at fault in a reason that reaches the client", async () => {
+    const hundred = Array.from({ length: 100 }, (_, place) =>
+      item(0, {
+        id: `7c9e6679-7425-40de-944b-${String(place).padStart(12, "0")}`,
+        // Two reasons, so that both are said, each with its places.
+        ...(place % 2 === 0 ? { categoryId: "nope" } : { amount: 0 }),
+      }),
+    );
+    finding(...hundred.map(() => null));
+    const { changes, sent } = adding();
+    const thrown = await changes
+      .createTransactions({ transactions: hundred })
+      .catch((error: unknown) => error);
+    // As the worker sends it, and the server takes it back.
+    const taken = fromWire(toWire(thrown), "createTransactions");
+    expect(taken.code).toBe("invalid-request");
+    expect(taken.reason).toMatch(/^Nothing was added\. /);
+    expect(taken.reason).toContain(
+      "transactions[0, 2, 4, 6, 8, 10, 12, 14, 16, 18] and 40 more: No category",
+    );
+    expect(taken.reason).toContain(
+      "transactions[1, 3, 5, 7, 9, 11, 13, 15, 17, 19] and 40 more: The amount",
     );
     expect(sent).toEqual([]);
   });

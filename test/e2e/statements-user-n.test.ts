@@ -279,7 +279,7 @@ describe("November's statement", () => {
       }),
     );
     expect(said).toContain("possible-duplicate");
-    expect(said).toContain("item 0 (id ");
+    expect(said).toContain("transactions[0] (id ");
   });
 
   it("then matches, and the account is reconciled with the bank", async () => {

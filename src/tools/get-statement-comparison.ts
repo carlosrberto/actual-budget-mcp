@@ -7,6 +7,7 @@
 // outside then never reaches this server.
 
 import * as z from "zod";
+import { MAX_ADDED } from "../actual/change-kinds/create-transactions.js";
 import { addDays, daysBetween } from "../actual/days.js";
 import type {
   Account,
@@ -14,6 +15,7 @@ import type {
   Payee,
   Transaction,
 } from "../actual/index.js";
+import { byReason } from "../actual/places.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
 import { leftOutOf, leftOutSchema } from "./left-out.js";
 import {
@@ -34,8 +36,10 @@ import {
 import { statementAmountInput } from "./transaction-input.js";
 import { ToolFailure } from "./types.js";
 
-/** The most lines one call compares, and the most it lists only in Actual. */
-export const MAX_LINES = 100;
+/** The most lines one call compares: as many as one call adds. */
+export const MAX_LINES = MAX_ADDED;
+/** The most it lists only in Actual: one page of search_transactions. */
+const MAX_LISTED = 100;
 /** The longest period one call covers. */
 const MAX_DAYS = 366;
 
@@ -135,7 +139,7 @@ const output = z.strictObject({
   onlyInActual: z
     .array(rowSchema)
     .describe(
-      `The account's transactions from \`start\` to \`end\` that no line can be, newest first, at most ${MAX_LINES}. An uncleared one near the end may not have reached the bank yet.`,
+      `The account's transactions from \`start\` to \`end\` that no line can be, newest first, at most ${MAX_LISTED}. An uncleared one near the end may not have reached the bank yet.`,
     ),
   signsLookReversed: z
     .literal(true)
@@ -171,31 +175,57 @@ export function periodOf(
       "Compare at most a year at a time.",
     );
   }
-  const outside = lines.findIndex(({ date }) => date < start || date > end);
-  if (outside !== -1) {
-    throw new ToolFailure(
-      "invalid-request",
-      `Line ${outside} is outside the days the statement covers.`,
-    );
-  }
+  refuseLines(lines, ({ date }) =>
+    date < start || date > end
+      ? "outside the days the statement covers."
+      : null,
+  );
   return { start, end };
 }
 
-/** Each line in cents; one of 0 is refused by its place. */
+/** Refuses the lines `why` finds at fault, all of them, grouped by why. */
+function refuseLines<T>(
+  lines: readonly T[],
+  why: (line: T) => string | null,
+): void {
+  const atFault = lines.flatMap((line, index) => {
+    const reason = why(line);
+    return reason === null ? [] : [{ index, why: reason }];
+  });
+  if (atFault.length === 0) return;
+  throw new ToolFailure(
+    "invalid-request",
+    byReason("lines", atFault, MAX_REASON),
+  );
+}
+
+/** How long a refusal may be: room for every line at fault, by its place. */
+const MAX_REASON = 1500;
+
+/** Each line in cents; those of 0, or with decimals the currency hasn't, are refused. */
 function linesOf(
   lines: readonly { date: string; amount: string }[],
   format: BudgetFormat,
 ): StatementLine[] {
-  return lines.map(({ date, amount }, index) => {
-    const cents = signedCents(amount, format);
-    if (cents === 0) {
-      throw new ToolFailure(
-        "invalid-request",
-        `Line ${index} has the amount 0: no bank line has.`,
-      );
+  const cents = lines.map(({ amount }) => {
+    try {
+      return signedCents(amount, format);
+    } catch (thrown) {
+      if (thrown instanceof ToolFailure) return thrown.message;
+      throw thrown;
     }
-    return { date, amount: cents };
   });
+  refuseLines(cents, (amount) =>
+    typeof amount === "string"
+      ? amount
+      : amount === 0
+        ? "the amount is 0, which no bank line has."
+        : null,
+  );
+  return lines.map(({ date }, index) => ({
+    date,
+    amount: Number(cents[index]),
+  }));
 }
 
 interface Named {
@@ -243,7 +273,7 @@ export function describeComparison(
     ...compared.matched.map(({ transaction }) => transaction),
     ...compared.doubtful.flatMap(({ candidates }) => candidates),
   ].filter(outside).length;
-  const listed = compared.onlyInActual.slice(0, MAX_LINES);
+  const listed = compared.onlyInActual.slice(0, MAX_LISTED);
   return {
     currency: currencyOf(format),
     account: { id: account.id, name: account.name },
@@ -275,7 +305,7 @@ export function describeComparison(
       {
         what: "transactions only in Actual",
         count: compared.onlyInActual.length - listed.length,
-        why: `At most ${MAX_LINES} are listed, the newest; compare a shorter period for the rest.`,
+        why: `At most ${MAX_LISTED} are listed, the newest; compare a shorter period for the rest.`,
       },
       {
         what: "the account's starting balance",

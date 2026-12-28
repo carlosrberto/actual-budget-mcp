@@ -39,9 +39,9 @@ export const amountInput = z
  * one to the other, not converted.
  */
 export const statementAmountInput = signedInput(
-  'Write the amount as digits, with a minus for money out and a point before any decimals: "-12.50".',
+  'Write the amount as digits, with a minus for money out and no sign for money in, and a point before any decimals: "-12.50", "12.50".',
 ).describe(
-  'In the budget\'s currency, as text, without symbol or thousands separator: "-12.50" for money out of the account, "12.50" for money in. Not in cents. On a card\'s statement that prints purchases without a sign, a purchase is negative too.',
+  'In the budget\'s currency, as text, without symbol or thousands separator: "-12.50" for money out of the account, "12.50" for money in, without a plus. Not in cents. On a card\'s statement that prints purchases without a sign, a purchase is negative too.',
 );
 
 export const directionInput = z
