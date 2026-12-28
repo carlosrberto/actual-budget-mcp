@@ -35,7 +35,9 @@ since 2026-10-20 (nodejs/Release `schedule.json`).
   check refuses anything else, saying so.
 - The repo names the line in `.node-version` (fnm, mise, nodenv and
   similar) and pins it in `package.json` for Volta, so `node` in this
-  folder is the supported one.
+  folder is the supported one. (Since #39: mise reads `mise.toml`,
+  which pins the same versions; it reads `.node-version` only when told
+  to.)
 - CI runs one job, on the Node `.node-version` names. (Since
   [0013](0013-releases-and-the-image.md): on the exact Node that
   `package.json` pins for Volta, which is the image's.)
