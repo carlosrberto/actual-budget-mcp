@@ -128,6 +128,18 @@ describe("the instructions as a whole", () => {
   });
 });
 
+describe("what the server says it is", () => {
+  it("has a title and a description, beside its name and version", async () => {
+    const { client } = await connect();
+    expect(client.getServerVersion()).toEqual({
+      name: "test",
+      version: "0.0.0",
+      title: "Actual Budget MCP server",
+      description: expect.stringContaining("Actual Budget"),
+    });
+  });
+});
+
 describe("tools/list", () => {
   it("doesn't promise to announce changes: it never does", async () => {
     const { client } = await connect();
