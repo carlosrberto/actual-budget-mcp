@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { monthsFrom } from "../actual/days.js";
 import type { BudgetMonthCategory } from "../actual/index.js";
 import { ACCOUNTS, USD } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
+import { MAX_CHARS } from "./answer-size.js";
 import { describeTrend, firstMonthOf } from "./get-category-trend.js";
 
 const FOOD = {
@@ -159,4 +161,19 @@ it("firstMonthOf is the category's earliest on-budget row", () => {
   ];
   expect(firstMonthOf("food", ACCOUNTS, rows)).toBe("2026-09");
   expect(firstMonthOf("clubs", ACCOUNTS, rows)).toBeNull();
+});
+
+it("fifteen categories fit in one answer over a year, whole", () => {
+  const months = monthsFrom("2026-01", "2026-12");
+  const one = {
+    category: { ...FOOD, id: "00000000-0000-4000-8000-000000000000" },
+    lines: months.map((month) => line(month, -123_456)),
+    firstMonth: "2026-01",
+  };
+  const answer = describeTrend(Array(15).fill(one), USD, {
+    today: "2026-12-15",
+    missing: 0,
+  });
+  expect(answer.categories).toHaveLength(15);
+  expect(JSON.stringify(answer).length).toBeLessThanOrEqual(MAX_CHARS);
 });

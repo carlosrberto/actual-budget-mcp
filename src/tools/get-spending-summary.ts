@@ -218,6 +218,30 @@ interface AskedSummary extends AskedFilters {
   readonly byMonth?: boolean;
 }
 
+interface Line extends Label {
+  readonly cents: number;
+  readonly rows: readonly Transaction[];
+}
+
+/** The spending by label, most spent first. */
+function linesOf(
+  spending: readonly Transaction[],
+  labelOf: (row: Transaction) => Label,
+): readonly Line[] {
+  return [...Map.groupBy(spending, (row) => labelOf(row).id).values()]
+    .map((rows) => ({
+      // Every group has a first row: that is what made it.
+      ...labelOf(rows[0] as Transaction),
+      cents: sumOf(rows),
+      rows,
+    }))
+    .sort(
+      (a, b) =>
+        a.cents - b.cents ||
+        (a.name ?? "").localeCompare(b.name ?? "", "en-US"),
+    );
+}
+
 /** The answer, from what the adapter read; a name that `pick` refuses fails. */
 export function describeSpending(
   budget: SummarizedBudget,
@@ -228,87 +252,75 @@ export function describeSpending(
   const flowOf = flowIn(accounts, groups);
   const { matches, applied } = filtersOf(budget, asked);
   const byFlow = Map.groupBy(rows.filter(matches), flowOf);
+  const spending = byFlow.get("spending") ?? [];
   const filteredOut = rows.filter(
     (row) => !matches(row) && flowOf(row) === "spending",
   );
-  const spending = byFlow.get("spending") ?? [];
-  const labelOf = labeller(groupBy, budget);
-
   const months = byMonth
     ? monthsFrom(monthOf(range.start), monthOf(range.end))
     : [];
 
-  const lines = [...Map.groupBy(spending, (row) => labelOf(row).id).values()]
-    .map((members) => ({
-      // Every group has a first row: that is what made it.
-      ...labelOf(members[0] as Transaction),
-      cents: sumOf(members),
-      count: members.length,
-      members,
-    }))
-    .sort(
-      (a, b) =>
-        a.cents - b.cents ||
-        (a.name ?? "").localeCompare(b.name ?? "", "en-US"),
-    );
+  const lines = linesOf(spending, labeller(groupBy, budget));
   const listed = lines
     .slice(0, limit)
-    .map(({ cents, count, members, ...label }) => ({
+    .map(({ cents, rows: own, ...label }) => ({
       ...label,
       amount: money(cents, format),
-      count,
+      count: own.length,
       ...(byMonth
-        ? { months: monthly(members, monthsWith(members, months), format) }
+        ? { months: monthly(own, monthsWith(own, months), format) }
         : {}),
     }));
-  const shown = byMonth ? fitting(listed) : listed;
-  const unlisted = lines.slice(shown.length);
 
-  return {
-    currency: currencyOf(format),
-    ...range,
-    groupBy,
-    ...(applied === undefined ? {} : { filters: applied }),
-    total: money(sumOf(spending), format),
-    ...(byMonth ? { months: monthly(spending, months, format) } : {}),
-    lines: [...shown],
-    leftOut: leftOutOf([
-      {
-        what: "spending the filters leave out",
-        count: filteredOut.length,
-        amount: money(sumOf(filteredOut), format),
-        why: "With `total`, it is all the spending in the period. Whatever else is left out is counted only within the filters.",
-      },
-      {
-        what: "lines past the limit",
-        count: unlisted.length,
-        amount: money(
-          unlisted.reduce((sum, line) => sum + line.cents, 0),
-          format,
-        ),
-        why:
-          shown.length < listed.length
-            ? "Not listed, but in the total: the answer would be too long. Ask for fewer months, or filter."
-            : "Not listed, but in the total. Raise `limit` to list them.",
-      },
-      ...NOT_SPENDING.map(([flow, what, why]) => {
-        const left = byFlow.get(flow) ?? [];
-        return {
-          what,
-          count: left.length,
-          amount: money(sumOf(left), format),
-          why,
-        };
-      }),
-    ]),
+  const answerWith = (shown: typeof listed): GetSpendingSummaryOutput => {
+    const unlisted = lines.slice(shown.length);
+    return {
+      currency: currencyOf(format),
+      ...range,
+      groupBy,
+      ...(applied === undefined ? {} : { filters: applied }),
+      total: money(sumOf(spending), format),
+      ...(byMonth ? { months: monthly(spending, months, format) } : {}),
+      lines: shown,
+      leftOut: leftOutOf([
+        {
+          what: "spending the filters leave out",
+          count: filteredOut.length,
+          amount: money(sumOf(filteredOut), format),
+          why: "With `total`, it is all the spending in the period. Whatever else is left out is counted only within the filters.",
+        },
+        {
+          what: "lines past the limit",
+          count: unlisted.length,
+          amount: money(
+            unlisted.reduce((sum, line) => sum + line.cents, 0),
+            format,
+          ),
+          why:
+            shown.length < listed.length
+              ? "Not listed, but in the total: the answer would be too long. Ask for fewer months, or filter."
+              : "Not listed, but in the total. Raise `limit` to list them.",
+        },
+        ...NOT_SPENDING.map(([flow, what, why]) => {
+          const left = byFlow.get(flow) ?? [];
+          return {
+            what,
+            count: left.length,
+            amount: money(sumOf(left), format),
+            why,
+          };
+        }),
+      ]),
+    };
   };
+  return answerWith(byMonth ? [...fitting(listed, answerWith([]))] : listed);
 }
 
 export const getSpendingSummary = defineTool({
   name: "get_spending_summary",
   title: "Summarize spending",
   description:
-    "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first, and by month if asked. Filters keep it to some accounts, categories, groups or payees, or to all but some. The current month unless given days. Splits count by their parts, and refunds with a category are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",
+    "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first, and by month if asked. The current month unless given days. Splits count by their parts, and refunds with a category are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",
   input,
   output,
   hints: READS_ONLY,

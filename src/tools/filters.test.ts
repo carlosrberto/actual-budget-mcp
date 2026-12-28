@@ -117,10 +117,30 @@ describe("refuses", () => {
     );
   });
 
-  it.each([{ category: [] }, { category: "" }, { exclude: { text: "a" } }])(
-    "%j as input",
-    (asked) => {
-      expect(input.safeParse(asked).success).toBe(false);
-    },
-  );
+  it.each<[string, AskedFilters]>([
+    [
+      "a group with every category excluded",
+      {
+        categoryGroup: "Daily",
+        exclude: { category: ["Food", "Pets"] },
+      },
+    ],
+    ["a group with no category", { categoryGroup: "Empty" }],
+    ["an empty list", { category: [] }],
+    ["an empty list excluded", { exclude: { account: [] } }],
+    ["an empty name", { payee: "" }],
+    ["an empty name in a list", { payee: ["p1", ""] }],
+    ["more than fifty", { payee: Array<string>(51).fill("p1") }],
+  ])("%s", (_, asked) => {
+    const [group] = GROUPS;
+    if (group === undefined) throw new Error("no group");
+    const empty = { ...group, id: "empty", name: "Empty", categories: [] };
+    expect(() =>
+      filtersOf({ ...BUDGET, groups: [...GROUPS, empty] }, input.parse(asked)),
+    ).toThrow(expect.objectContaining({ code: "invalid-request" }));
+  });
+
+  it("an unknown key in `exclude`", () => {
+    expect(input.safeParse({ exclude: { text: "a" } }).success).toBe(false);
+  });
 });

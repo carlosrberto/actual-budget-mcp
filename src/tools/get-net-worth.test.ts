@@ -1,8 +1,10 @@
 // When a transfer counts; the sums are checked end to end.
 
 import { describe, expect, it } from "vitest";
+import { monthsFrom } from "../actual/days.js";
 import { ACCOUNTS, USD } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
+import { MAX_CHARS } from "./answer-size.js";
 import { countingDays, describeNetWorth } from "./get-net-worth.js";
 
 const out = row({
@@ -59,6 +61,43 @@ describe("by account", () => {
     const answer = describeNetWorth(ACCOUNTS, rows, months, USD);
     expect(answer).not.toHaveProperty("balances");
     expect(answer).not.toHaveProperty("leftOut");
+  });
+
+  it("lists an account emptied in the month before, in list_accounts' order", () => {
+    const emptied = [
+      row({ accountId: "old", date: "2026-08-10", amount: 500 }),
+      row({ accountId: "old", date: "2026-10-10", amount: -500 }),
+      row({ accountId: "pension", date: "2026-08-10", amount: 100 }),
+      row({ accountId: "card", date: "2026-08-10", amount: 100 }),
+    ];
+    const listed = (month: string) =>
+      describeNetWorth(
+        [...ACCOUNTS].reverse(),
+        emptied,
+        [month],
+        USD,
+        true,
+      ).balances?.map(({ id }) => id);
+    expect(listed("2026-10")).toEqual(["card", "pension", "old"]);
+    expect(listed("2026-11")).toEqual(["card", "pension"]);
+  });
+
+  it("is measured whole: sixty months of eight accounts are too much", () => {
+    const [account] = ACCOUNTS;
+    if (account === undefined) throw new Error("no account");
+    const accounts = Array.from({ length: 8 }, (_, n) => ({
+      ...account,
+      id: `00000000-0000-4000-8000-00000000000${n}`,
+    }));
+    const some = accounts.map(({ id }) =>
+      row({ accountId: id, date: "2021-01-10", amount: 123_456_789 }),
+    );
+    const sixty = monthsFrom("2022-01", "2026-12");
+    expect(() => describeNetWorth(accounts, some, sixty, USD, true)).toThrow(
+      expect.objectContaining({ code: "invalid-request" }),
+    );
+    const fewer = describeNetWorth(accounts, some, sixty.slice(24), USD, true);
+    expect(JSON.stringify(fewer).length).toBeLessThanOrEqual(MAX_CHARS);
   });
 
   it("is refused when the answer would be too long", () => {

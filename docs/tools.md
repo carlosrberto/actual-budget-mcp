@@ -11,7 +11,7 @@ out, and why.
 | `get_spending_summary` | What was spent in a period, by category, category group, payee or account, and by month too; of everything, or [only some](#filters). |
 | `search_transactions` | Transactions by date, account, category, category group, payee, text, size or direction, or those with no category. |
 | `list_schedules` | Scheduled payments: when, how much, what is due or missed, and what the next days add up to. |
-| `get_category_trend` | One category month by month, with its monthly average, or several side by side and all together. |
+| `get_category_trend` | One category month by month, with its monthly average, or up to fifteen side by side and all together. |
 | `get_net_worth` | Assets, debts and net worth at the end of each month, and each account's balance if asked. |
 | `list_categories` | Category groups and their categories. |
 | `list_budget_months` | The months the budget has, with each one's totals. |
@@ -65,7 +65,7 @@ credit card":
 - `exclude` takes the same four, for all but these, and wins over the others.
   What has no category or payee isn't excluded by one.
 - A name that matches nothing, or several, is an error, never ignored. So is
-  the same thing asked for and excluded.
+  the same thing asked for and excluded, or a group left with no category.
 
 The answer says which filters were applied, in `filters`. A filtered spending
 total comes with the spending the filters left out, first in `leftOut`: the two

@@ -10,11 +10,13 @@
 //   one, so money on its way is not missing from the month between;
 // - assets are the accounts above zero that month, debts those below;
 // - each account's own balance is what those add up (`accountBalances`),
-//   and an account at zero in every month is not listed (`hasBalance`).
+//   and an account at zero in every month, the one before the first
+//   included (`startDate`), is not listed (`hasBalance`).
 
 import * as z from "zod";
 import { monthOf } from "../actual/days.js";
 import type { Account, BudgetFormat, Transaction } from "../actual/index.js";
+import { inSidebarOrder } from "./account-order.js";
 import { checkFits } from "./answer-size.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
 import { leftOutOf, leftOutSchema } from "./left-out.js";
@@ -115,7 +117,10 @@ export function describeNetWorth(
   const total = () => [...balances.values()].reduce((a, b) => a + b, 0);
   const before = total();
   let last = before;
-  const history = new Map<string, number[]>(accounts.map(({ id }) => [id, []]));
+  // From the end of the month before the first.
+  const history = new Map(
+    accounts.map(({ id }) => [id, [balances.get(id) ?? 0]]),
+  );
   const lines = months.map((month) => {
     (byMonth.get(month) ?? []).forEach(add);
     for (const [id, ends] of history) ends.push(balances.get(id) ?? 0);
@@ -133,7 +138,7 @@ export function describeNetWorth(
       change: money(change, format),
     };
   });
-  return {
+  const answer = {
     currency: currencyOf(format),
     months: lines,
     change: money(last - before, format),
@@ -142,11 +147,15 @@ export function describeNetWorth(
       offBudget: accounts.filter((account) => account.offBudget).length,
       closed: accounts.filter((account) => account.closed).length,
     },
-    ...(byAccount ? describeBalances(accounts, history, months, format) : {}),
   };
+  if (!byAccount) return answer;
+  return checkFits(
+    { ...answer, ...describeBalances(accounts, history, months, format) },
+    "Ask for fewer months, or without `byAccount`.",
+  );
 }
 
-/** Each account's balance at the end of each month, in the app's order. */
+/** Each account's balance at the end of each month, as list_accounts orders them. */
 function describeBalances(
   accounts: readonly Account[],
   history: ReadonlyMap<string, readonly number[]>,
@@ -154,25 +163,26 @@ function describeBalances(
   format: BudgetFormat,
 ): Pick<GetNetWorthOutput, "balances" | "leftOut"> {
   const endsOf = (account: Account) => history.get(account.id) ?? [];
-  const listed = accounts.filter((a) => endsOf(a).some((cents) => cents !== 0));
+  const listed = inSidebarOrder(accounts).filter((account) =>
+    endsOf(account).some((cents) => cents !== 0),
+  );
   const balances = listed.map((account) => ({
     id: account.id,
     name: account.name,
     offBudget: account.offBudget,
     closed: account.closed,
-    months: endsOf(account).map((cents, index) => ({
-      month: months[index] ?? "",
-      balance: money(cents, format),
+    months: months.map((month, index) => ({
+      month,
+      balance: money(endsOf(account)[index + 1] ?? 0, format),
     })),
   }));
-  checkFits(balances, "Ask for fewer months, or without `byAccount`.");
   return {
     balances,
     leftOut: leftOutOf([
       {
         what: "accounts not in `balances`",
         count: accounts.length - listed.length,
-        why: "They are at zero at the end of every month listed.",
+        why: "They are at zero at the end of every month listed, and of the one before.",
       },
     ]),
   };

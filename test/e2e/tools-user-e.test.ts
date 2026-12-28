@@ -2,6 +2,7 @@
 // every match, lists come a page at a time, and an answer stays small.
 
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { MAX_CHARS } from "../../src/tools/answer-size.js";
 import {
   type GetSpendingSummaryOutput,
   getSpendingSummary,
@@ -100,7 +101,7 @@ it("get_spending_summary by month stays readable, and keeps its total", async ()
     byMonth: true,
     limit: 200,
   });
-  expect(JSON.stringify(answer).length).toBeLessThan(50_000);
+  expect(JSON.stringify(answer).length).toBeLessThanOrEqual(MAX_CHARS);
   expect(answer.total.cents).toBe(USER_E_EXPECTED.total);
   const unlisted = answer.leftOut.find(
     (l) => l.what === "lines past the limit",

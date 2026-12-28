@@ -34,8 +34,11 @@ them.
   what has no payee.
 - A split is filtered by its parts, as it is counted.
 - A name that matches nothing, or several, fails the whole call, wherever it
-  is in a list. So does a thing both asked for and excluded: the answer would
-  be nothing, for a reason nobody sees.
+  is in a list. So does a thing both asked for and excluded, and so do groups
+  with no category, or with every one excluded: the answer would be nothing,
+  for a reason nobody sees.
+- How many a list takes, and that it isn't empty, is checked in the code and not
+  said in the schema, where each filter would repeat it to every client.
 
 **A filtered answer says so.** `filters` has what was applied, by id and name,
 and is absent when there is none. In `get_spending_summary`, `leftOut` starts
@@ -51,15 +54,17 @@ everything by month does.
 category the answer is as it is for one. With several, `categories` has each
 one's, and the fields outside are the sum. `budgeted` and `balance` are left
 out of the sum when a category has none, as income has none in an envelope
-budget: a sum of the rest would look whole.
+budget: a sum of the rest would look whole. It takes fifteen at most, about
+what fits in an answer over a year.
 
 **An account's balance over time is `byAccount` in `get_net_worth`.** The
 numbers are the report's own, and they add up to its net worth, a transfer
 that takes days counted on its later one. There is no account filter: the net
 worth of some accounts isn't net worth.
 
-**An answer by month is at most about 40,000 characters.** Lines of spending
-past that are cut and said in `leftOut`. Accounts and categories can't be cut
+**An answer by month is at most 40,000 characters,** all of it counted: 0015
+holds a page of a list to less, but a year of thirty categories takes more, and
+Claude Code gives the model up to 50,000. Lines of spending past that are cut and said in `leftOut`. Accounts and categories can't be cut
 without the sum looking wrong, so the call is refused, and says to ask for
 fewer months.
 
@@ -68,7 +73,7 @@ fewer months.
 | # | choice | to change it |
 | --- | --- | --- |
 | 1 | **`category` and `categoryGroup` add up,** though other filters narrow each other. | `categoryIds` in `src/tools/filters.ts` |
-| 2 | **Asked for and excluded is refused,** not answered with nothing. | `checkApart` in the same file |
+| 2 | **Filters that can only answer nothing are refused:** asked for and excluded, or groups left with no category. | `checkApart` in the same file |
 | 3 | **Income and transfers outside the filters are not mentioned** in `leftOut`: only spending is. | `describeSpending` in `src/tools/get-spending-summary.ts` |
 | 4 | **`byMonth` covers a year** unless given days, where the summary covers a month. | `monthlyRange` in `src/tools/periods.ts` |
 
@@ -88,4 +93,5 @@ fewer months.
   with `appliedFiltersSchema`.
 - `category` is optional in the answer of `get_category_trend`: a client that
   asks for several has to read `categories`.
-- The two filtered tools' inputs are about 2,600 characters longer together.
+- The two filtered tools' input schemas are about 1,800 characters longer
+  together, and their output schemas about 3,700.

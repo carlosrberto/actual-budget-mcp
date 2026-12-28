@@ -24,31 +24,26 @@ import {
 } from "./named.js";
 import { ToolFailure } from "./types.js";
 
-const { account, category, categoryGroup, payee } = {
-  account: severalInput("account"),
-  category: severalInput("category"),
-  categoryGroup: severalInput("category group"),
-  payee: severalInput("payee"),
-};
+const several = severalInput().optional();
 
 /** The arguments, for a tool to spread in its own. */
 export const filterInput = {
-  account: account
-    .optional()
-    .describe("Only this account, or these: id or exact name, or a list."),
-  category: category
-    .optional()
-    .describe("Only this category, or these, named in the same way."),
-  categoryGroup: categoryGroup
-    .optional()
-    .describe("Every category of these groups, added to `category`'s."),
-  payee: payee.optional().describe("Only this payee, or these."),
+  account: several.describe(
+    "Only this account, or these: id or exact name, or a list.",
+  ),
+  category: several.describe(
+    "Only this category, or these, named in the same way.",
+  ),
+  categoryGroup: several.describe(
+    "Every category of these groups, added to `category`'s.",
+  ),
+  payee: several.describe("Only this payee, or these."),
   exclude: z
     .strictObject({
-      account: account.optional(),
-      category: category.optional(),
-      categoryGroup: categoryGroup.optional(),
-      payee: payee.optional(),
+      account: several,
+      category: several,
+      categoryGroup: several,
+      payee: several,
     })
     .optional()
     .describe("All but these, named in the same way."),
@@ -59,22 +54,22 @@ export type AskedFilters = z.output<
 >;
 type Wanted = Omit<AskedFilters, "exclude">;
 
-const appliedShape = {
-  account: z.array(namedSchema).optional(),
-  category: z.array(namedSchema).optional(),
-  categoryGroup: z.array(namedSchema).optional(),
-  payee: z.array(namedSchema).optional(),
-};
+const applied = z.array(namedSchema);
+const FILTERS = ["account", "category", "categoryGroup", "payee"] as const;
 
 /** What an answer says of them: absent when none was given. */
 export const appliedFiltersSchema = z
   .strictObject({
-    ...appliedShape,
-    exclude: z.strictObject(appliedShape).optional(),
+    account: applied.optional(),
+    category: applied.optional(),
+    categoryGroup: applied.optional(),
+    payee: applied.optional(),
+    // A record says the same keys once in the schema, not four times.
+    exclude: z.partialRecord(z.enum(FILTERS), applied).optional(),
   })
   .optional()
   .describe(
-    "Only when filtered by account, category, group or payee: this answer is of these alone, not of the whole budget.",
+    "Only when there are any: this answer is of these alone, not of the whole budget.",
   );
 
 export type AppliedFilters = NonNullable<z.infer<typeof appliedFiltersSchema>>;
@@ -131,7 +126,10 @@ function categoryIds(found: Found): ReadonlySet<string> | undefined {
   ]);
 }
 
-/** A thing asked for and excluded would quietly answer nothing. */
+/**
+ * A thing asked for and excluded would quietly answer nothing, and so
+ * would groups with no category, or with every one excluded.
+ */
 function checkApart(only: Found, not: Found): void {
   const pairs: readonly (readonly [
     readonly Named[] | undefined,
@@ -146,6 +144,14 @@ function checkApart(only: Found, not: Found): void {
     throw new ToolFailure(
       "invalid-request",
       "The same thing is both asked for and in `exclude`.",
+    );
+  }
+  const chosen = categoryIds(only);
+  const out = categoryIds(not);
+  if (chosen && [...chosen].every((id) => out?.has(id))) {
+    throw new ToolFailure(
+      "invalid-request",
+      "The groups asked for have no category, or none that isn't in `exclude`.",
     );
   }
 }

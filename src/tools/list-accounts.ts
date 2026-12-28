@@ -16,6 +16,7 @@
 
 import * as z from "zod";
 import type { Account, AccountTotals, BudgetFormat } from "../actual/index.js";
+import { inSidebarOrder } from "./account-order.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
 import { leftOutSchema } from "./left-out.js";
 import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
@@ -70,13 +71,10 @@ export function describeAccounts(
   format: BudgetFormat,
   includeClosed: boolean,
 ): ListAccountsOutput {
-  const open = accounts.filter((account) => !account.closed);
   const closed = accounts.filter((account) => account.closed);
-  const listed = [
-    ...open.filter((account) => !account.offBudget),
-    ...open.filter((account) => account.offBudget),
-    ...(includeClosed ? closed : []),
-  ];
+  const listed = inSidebarOrder(accounts).filter(
+    (account) => includeClosed || !account.closed,
+  );
   return {
     currency: currencyOf(format),
     accounts: listed.map((account) => ({

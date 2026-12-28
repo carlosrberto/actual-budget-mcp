@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNTS, GROUPS, PAYEES, USD } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
+import { MAX_CHARS } from "./answer-size.js";
 import { describeSpending } from "./get-spending-summary.js";
 
 const RANGE = { start: "2026-10-01", end: "2026-10-31" };
@@ -157,7 +158,7 @@ describe("by month", () => {
       { start: "2026-01-01", end: "2026-09-30" },
       { ...asked, groupBy: "payee", limit: 200 },
     );
-    expect(JSON.stringify(answer).length).toBeLessThan(50_000);
+    expect(JSON.stringify(answer).length).toBeLessThanOrEqual(MAX_CHARS);
     expect(answer.lines.length).toBeGreaterThan(30);
     expect(answer.total.cents).toBe(-180_000);
     expect(answer.leftOut).toMatchObject([

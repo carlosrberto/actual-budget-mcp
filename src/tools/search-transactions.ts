@@ -15,6 +15,7 @@ import { defineTool, READS_ONLY } from "./define-tool.js";
 import {
   type AppliedFilters,
   appliedFiltersSchema,
+  type Filters,
   filterInput,
   filtersOf,
 } from "./filters.js";
@@ -98,16 +99,11 @@ const output = z.strictObject({
 
 export type SearchTransactionsOutput = z.infer<typeof output>;
 
-interface Search {
-  matches(row: Transaction): boolean;
-  readonly applied: AppliedFilters | undefined;
-}
-
 /** The rows' filter; a name that matches nothing, or several, fails here. */
 export function matcher(
   budget: NamedBudget,
   asked: Omit<Asked, "start" | "end" | "limit" | "offset">,
-): Search {
+): Filters {
   if (
     asked.uncategorized &&
     (asked.category ?? asked.categoryGroup) !== undefined

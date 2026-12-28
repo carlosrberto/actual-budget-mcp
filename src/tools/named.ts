@@ -33,12 +33,13 @@ export function namedInput(kind: Kind) {
 /** The most things one argument names. */
 const MAX_NAMED = 50;
 
-/** One id or name, or a list of them; the tool describes it. */
-export function severalInput(kind: Kind) {
-  const one = z.string().min(1);
-  return z.union([one, z.array(one).min(1).max(MAX_NAMED)], {
-    error: `Give one ${kind}, or a list of 1 to ${MAX_NAMED}, by id or exact name.`,
-  });
+/**
+ * One id or name, or a list of them; the tool describes it. How many, and
+ * that none is empty, is `pickAll`'s to check: in the schema, which every
+ * client reads, it would be repeated for each argument.
+ */
+export function severalInput() {
+  return z.union([z.string(), z.array(z.string())]);
 }
 
 const fold = (name: string) => name.trim().toLocaleLowerCase("en-US");
@@ -69,13 +70,23 @@ export function pick<T extends Named>(
   return match;
 }
 
-/** Each item named, once, in the order asked; any that `pick` refuses fails. */
+/**
+ * Each item named, once, in the order asked. Any that `pick` refuses
+ * fails, and so do an empty list, an empty name and more than `max`.
+ */
 export function pickAll<T extends Named>(
   items: readonly T[],
   wanted: string | readonly string[],
   kind: Kind,
+  max = MAX_NAMED,
 ): readonly T[] {
   const names = typeof wanted === "string" ? [wanted] : wanted;
+  if (names.length === 0 || names.length > max || names.includes("")) {
+    throw new ToolFailure(
+      "invalid-request",
+      `Give one ${kind}, or a list of 1 to ${max}, by id or exact name.`,
+    );
+  }
   return [...new Set(names.map((name) => pick(items, name, kind)))];
 }
 

@@ -18,9 +18,12 @@ import { MISSING_MONTHS, monthWindow } from "./month-window.js";
 import { pickAll, severalInput } from "./named.js";
 import { monthRangeInput } from "./periods.js";
 
+/** As many as fit in one answer over the default year (answer-size.ts). */
+const MAX_CATEGORIES = 15;
+
 const input = z.strictObject({
-  category: severalInput("category").describe(
-    "The category, or several to compare: id or exact name, or a list.",
+  category: severalInput().describe(
+    `The category, or up to ${MAX_CATEGORIES} to compare: id or exact name, or a list.`,
   ),
   ...monthRangeInput,
 });
@@ -33,33 +36,25 @@ const categorySchema = z.strictObject({
   hidden: z.boolean(),
 });
 
-const trendShape = {
-  months: z
-    .array(
-      z.strictObject({
-        month: z.string(),
-        activity: moneySchema.describe(
-          "Negative is money spent, positive money received or refunded.",
-        ),
-        budgeted: moneySchema.optional(),
-        balance: moneySchema
-          .optional()
-          .describe("Left at the end of the month: negative is overspent."),
-      }),
-    )
-    .describe("Oldest first, months with nothing in them too."),
-  total: moneySchema.describe("The activity of every month listed."),
+/** Described where the answer has it first, and not again per category. */
+const bareTrend = {
+  months: z.array(
+    z.strictObject({
+      month: z.string(),
+      activity: moneySchema,
+      budgeted: moneySchema.optional(),
+      balance: moneySchema.optional(),
+    }),
+  ),
+  total: moneySchema,
   monthlyAverage: z
     .strictObject({
       amount: moneySchema,
-      months: z.int().describe("How many months it is the average of."),
+      months: z.int(),
       from: z.string(),
       to: z.string(),
     })
-    .nullable()
-    .describe(
-      "The average activity of the listed months that count: from the category's first transaction ever, to the month before the current one, which isn't over. Months in between with nothing in them count as zero. Null when no month counts.",
-    ),
+    .nullable(),
 };
 
 const output = z.strictObject({
@@ -67,9 +62,16 @@ const output = z.strictObject({
   category: categorySchema
     .optional()
     .describe("Only when one category was asked for."),
-  ...trendShape,
+  ...bareTrend,
+  months: bareTrend.months.describe(
+    "Oldest first, months with nothing in them too. `activity`: negative is money spent, positive money received or refunded. `balance`: left at the end of the month, negative is overspent.",
+  ),
+  total: bareTrend.total.describe("The activity of every month listed."),
+  monthlyAverage: bareTrend.monthlyAverage.describe(
+    "The average activity of the listed months that count, `months` of them: from the category's first transaction ever, to the month before the current one, which isn't over. Months in between with nothing in them count as zero. Null when no month counts.",
+  ),
   categories: z
-    .array(z.strictObject({ ...categorySchema.shape, ...trendShape }))
+    .array(z.strictObject({ ...categorySchema.shape, ...bareTrend }))
     .optional()
     .describe(
       "Only when several categories were asked for: each one's. `months`, `total` and `monthlyAverage` outside are then all of them together, averaged from the first transaction of any, without `budgeted` or `balance` if one has none.",
@@ -79,7 +81,7 @@ const output = z.strictObject({
 
 export type GetCategoryTrendOutput = z.infer<typeof output>;
 type Category = z.infer<typeof categorySchema>;
-type Trend = Pick<GetCategoryTrendOutput, keyof typeof trendShape>;
+type Trend = Pick<GetCategoryTrendOutput, keyof typeof bareTrend>;
 
 interface CategoryMonth {
   readonly month: string;
@@ -218,10 +220,7 @@ export function describeTrend(
     ...one.category,
     ...trendOf(one, format, today).trend,
   }));
-  if (single === undefined) {
-    checkFits(categories, "Ask for fewer months, or fewer categories.");
-  }
-  return {
+  const answer = {
     currency: currencyOf(format),
     ...(single === undefined ? {} : { category: single.category }),
     ...trend,
@@ -239,6 +238,9 @@ export function describeTrend(
       },
     ]),
   };
+  return single === undefined
+    ? checkFits(answer, "Ask for fewer months, or fewer categories.")
+    : answer;
 }
 
 function whyNotAveraged(hasTransactions: boolean, single: boolean): string {
@@ -269,22 +271,29 @@ export const getCategoryTrend = defineTool({
           group: group.name,
         })),
       );
-      const wantedOnes = pickAll(categories, wanted, "category");
+      const wantedOnes = pickAll(
+        categories,
+        wanted,
+        "category",
+        MAX_CATEGORIES,
+      );
       const now = today();
       const all = await reader.budgetMonths();
       const { months, missing } = monthWindow(all, asked, now);
       const read: BudgetMonth[] = [];
       for (const month of months) read.push(await reader.budgetMonth(month));
       const accounts = await reader.accounts();
-      const series: CategorySeries[] = [];
-      for (const category of wantedOnes) {
-        const rows = await reader.transactions({ categoryId: category.id });
-        series.push({
-          category,
-          lines: linesOf(read, category.id),
-          firstMonth: firstMonthOf(category.id, accounts, rows),
-        });
-      }
+      const [first, another] = wantedOnes;
+      const rows = await reader.transactions(
+        first !== undefined && another === undefined
+          ? { categoryId: first.id }
+          : {},
+      );
+      const series = wantedOnes.map((category) => ({
+        category,
+        lines: linesOf(read, category.id),
+        firstMonth: firstMonthOf(category.id, accounts, rows),
+      }));
       return describeTrend(series, await reader.format(), {
         today: now,
         missing,
