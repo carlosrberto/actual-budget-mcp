@@ -36,6 +36,17 @@
         "\"(?<depName>(?:dexidp/dex|quay\\.io/keycloak/keycloak)):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The website's Hugo and Tailwind: a release's file, pinned by version and SHA-256.",
+      "managerFilePatterns": [
+        "/^\\.github/actions/website-tools/action\\.yml$/"
+      ],
+      "matchStrings": [
+        "# (?<depName>[\\w-]+/[\\w-]+)\\s+[A-Z]+_VERSION: (?<currentValue>v\\S+)\\s+[A-Z]+_SHA256: (?<currentDigest>[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "github-release-attachments"
     }
   ],
   "packageRules": [
@@ -118,6 +129,12 @@
         "dexidp/dex",
         "quay.io/keycloak/keycloak"
       ],
+      "groupName": "development tools",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "What builds the website, with the development tools: CI builds it with the new one.",
+      "matchDatasources": ["github-release-attachments"],
       "groupName": "development tools",
       "schedule": ["* 0-5 * * 1"]
     },

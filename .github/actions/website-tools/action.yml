@@ -1,0 +1,35 @@
+name: website tools
+description: Node, and the pinned Hugo and Tailwind's standalone program, on Linux amd64; no dependency of the repo is installed
+
+runs:
+  using: composite
+  steps:
+    # Pinned by commit; the comment names the release it was taken from.
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: package.json
+    # Each SHA-256 is the one its project publishes for the file with the
+    # release. Renovate changes it with the version (renovate.json).
+    - run: |
+        tools="$RUNNER_TEMP/website-tools"
+        mkdir -p "$tools"
+        cd "$tools"
+        fetch() { # address, sha256, file
+          curl --fail --silent --show-error --location --retry 3 --output "$3" "$1"
+          echo "$2  $3" | sha256sum --check
+        }
+        releases="https://github.com/gohugoio/hugo/releases/download"
+        fetch "$releases/$HUGO_VERSION/hugo_${HUGO_VERSION#v}_linux-amd64.tar.gz" "$HUGO_SHA256" hugo.tar.gz
+        tar -xzf hugo.tar.gz hugo
+        releases="https://github.com/tailwindlabs/tailwindcss/releases/download"
+        fetch "$releases/$TAILWIND_VERSION/tailwindcss-linux-x64" "$TAILWIND_SHA256" tailwindcss
+        chmod +x tailwindcss
+        echo "$tools" >> "$GITHUB_PATH"
+      shell: bash
+      env:
+        # gohugoio/hugo
+        HUGO_VERSION: v0.170.0
+        HUGO_SHA256: 0930754ec22ad2dd1a252f8c31a5e57faccc9d15f1c3d381ddafcb96eeb8aef0
+        # tailwindlabs/tailwindcss
+        TAILWIND_VERSION: v4.3.3
+        TAILWIND_SHA256: dc61b3ac6b8c9ca874c0cc4c57b2409791a64c5540404ca5f5367360babc313a
