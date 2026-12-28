@@ -25,9 +25,9 @@ export const setCategory: ChangeKind<CategoryChange, Written> = {
 
   async make(asked, copy) {
     const stored = existing(await copy.transaction(asked.transactionId));
-    const { transaction, isSplit } = stored;
+    const { transaction } = stored;
     // Already so: a repeat, whatever it says it replaces.
-    if (!isSplit && transaction.categoryId === asked.to) {
+    if (!transaction.isSplit && transaction.categoryId === asked.to) {
       return { transaction, changed: false };
     }
     checkCategoryChange(stored, asked, await copy.budget());

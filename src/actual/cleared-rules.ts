@@ -102,9 +102,9 @@ function refusalOf(
   budget: BudgetParts,
 ): Refusal | null {
   if ("gone" in found) return REFUSALS[found.gone];
-  const { transaction, isSplit, parts } = found;
+  const { transaction, parts } = found;
   if (transaction.parentId !== null) return REFUSALS.part;
-  if (isSplit && transaction.amount !== asked.amount) {
+  if (transaction.isSplit && transaction.amount !== asked.amount) {
     return REFUSALS.splitAmount;
   }
   // Also for one that is so already: a wrong id must not pass for done. A

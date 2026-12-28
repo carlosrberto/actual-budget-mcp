@@ -96,7 +96,6 @@ const NEW: NewTransaction = {
 
 const stored = (change = {}): StoredRow => ({
   transaction: row({ id: ID, ...change }),
-  isSplit: false,
 });
 
 function setup(deliver: () => Promise<void> = async () => undefined) {
@@ -335,7 +334,6 @@ describe("a transfer", () => {
     cleared: false,
   };
   const side = (from: boolean) => ({
-    isSplit: false,
     transaction: row({
       id: from ? ID : OTHER,
       transferId: from ? OTHER : ID,
@@ -778,7 +776,6 @@ describe("marking several", () => {
   const OTHER = ID.replace("7c", "8c");
   const plain = (id: string, cleared: boolean) => ({
     transaction: row({ id, cleared }),
-    isSplit: false,
   });
   const target = (id: string) => ({
     transactionId: id,
@@ -788,7 +785,9 @@ describe("marking several", () => {
   const MARK = { transactions: [target(ID), target(OTHER)], cleared: true };
 
   it("sends one message with the rows that aren't so, a split's parts too", async () => {
-    const whole = { ...plain(ID, false), isSplit: true };
+    const whole = {
+      transaction: row({ id: ID, cleared: false, isSplit: true }),
+    };
     const parts = ["p1", "p2"].map((id) =>
       row({ id, parentId: ID, cleared: false }),
     );

@@ -27,7 +27,10 @@ async function find(id: string, copy: ChangeCopy): Promise<FoundRow> {
   if (stored === null) {
     return { gone: (await copy.wasDeleted(id)) ? "deleted" : "unknown" };
   }
-  return { ...stored, parts: stored.isSplit ? await copy.parts(id) : [] };
+  return {
+    ...stored,
+    parts: stored.transaction.isSplit ? await copy.parts(id) : [],
+  };
 }
 
 /** One answer for each transaction, in the order they were asked. */

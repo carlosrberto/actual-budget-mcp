@@ -169,7 +169,7 @@ async function repeat(
   const payees = await copy.payees();
   refuseEach(asked.transactions, (item, index) => {
     const there = stored[index];
-    if (there === undefined || there.isSplit) {
+    if (there === undefined || there.transaction.isSplit) {
       return { code: "invalid-request", why: usedKey().reason ?? "" };
     }
     return refusalIn(() => checkRepeat(there.transaction, item, payees));

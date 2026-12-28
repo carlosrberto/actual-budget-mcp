@@ -34,10 +34,15 @@ function there(
   parts: readonly Transaction[] = [],
   wrong: Partial<ClearedTarget> = {},
 ): Case {
-  const transaction = row({ date: DAY, amount: -1250, ...change });
+  const transaction = row({
+    date: DAY,
+    amount: -1250,
+    isSplit: parts.length > 0,
+    ...change,
+  });
   const { id, date, amount } = transaction;
   return {
-    found: { transaction, isSplit: parts.length > 0, parts },
+    found: { transaction, parts },
     asked: { transactionId: id, date, amount, ...wrong },
   };
 }

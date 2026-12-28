@@ -125,16 +125,13 @@ export async function readTransaction(id: string): Promise<StoredRow | null> {
   if (row === undefined) return null;
   const parentId = idOrNull(row.parent_id);
   const parent = parentId === null ? undefined : await byId(parentId);
-  return {
-    transaction: toTransaction(row, parent),
-    isSplit: row.is_parent === true,
-  };
+  return { transaction: toTransaction(row, parent) };
 }
 
 /** The parts of a split, in the order they were given; none for any other id. */
 export async function readParts(id: string): Promise<readonly Transaction[]> {
   const whole = await readTransaction(id);
-  if (whole === null || !whole.isSplit) return [];
+  if (whole === null || !whole.transaction.isSplit) return [];
   // By `sort_order`, highest first (`customizeQuery`): the first part has 0,
   // the next -1 (`makeSplitTransaction`).
   const answer = await read(() =>
@@ -174,6 +171,7 @@ function toTransaction(
     cleared: row.cleared === true,
     reconciled: row.reconciled === true,
     startingBalance: row.starting_balance_flag === true,
-    ...(row.is_parent === true ? { isSplit: true as const } : {}),
+    // Selected only where a whole can be: a part, or a plain row, isn't one.
+    isSplit: row.is_parent === true,
   };
 }

@@ -65,7 +65,11 @@ const update = (
   { wrong = {}, isSplit = false } = {},
 ) => {
   const { transaction, call } = asked(change, wrong);
-  checkUpdate({ transaction, isSplit }, { ...call, to }, PARTS);
+  checkUpdate(
+    { transaction: { ...transaction, isSplit } },
+    { ...call, to },
+    PARTS,
+  );
 };
 
 const remove = (
@@ -73,7 +77,7 @@ const remove = (
   { wrong = {}, isSplit = false } = {},
 ) => {
   const { transaction, call } = asked(change, wrong);
-  checkRemoval({ transaction, isSplit }, call, PARTS);
+  checkRemoval({ transaction: { ...transaction, isSplit } }, call, PARTS);
 };
 
 /** One field at a time: each comparison is needed. */

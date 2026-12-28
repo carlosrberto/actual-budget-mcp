@@ -255,7 +255,7 @@ describe("checkCategoryChange", () => {
     isSplit = false,
   ) =>
     checkCategoryChange(
-      { transaction: row({ id: "t", ...stored }), isSplit },
+      { transaction: row({ id: "t", ...stored, isSplit }) },
       { transactionId: "t", from: null, to: "food", ...asked },
       PARTS,
     );

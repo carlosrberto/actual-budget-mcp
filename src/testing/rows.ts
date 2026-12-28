@@ -23,6 +23,7 @@ export function row(fields: Partial<Transaction>): Transaction {
     cleared: true,
     reconciled: false,
     startingBalance: false,
+    isSplit: false,
     ...fields,
   };
 }

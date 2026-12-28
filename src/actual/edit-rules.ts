@@ -64,8 +64,8 @@ export function pending(
 }
 
 /** Refuses a row that others go with, whatever the change. */
-function checkPlain({ transaction, isSplit }: StoredRow): void {
-  if (isSplit) {
+function checkPlain({ transaction }: StoredRow): void {
+  if (transaction.isSplit) {
     throw invalid(
       "That is the whole of a split, which this server doesn't change or delete. Do it in Actual.",
     );

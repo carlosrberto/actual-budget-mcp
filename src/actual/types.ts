@@ -118,7 +118,7 @@ export interface BudgetFormat {
 /**
  * A transaction row. A read of several gives a split purchase as its
  * children (each with `parentId` set) or, when asked for `whole` ones,
- * as its parent, marked `isSplit`; never as both, so summing rows never
+ * as its parent, with `isSplit`; never as both, so summing rows never
  * counts the same money twice. Amounts are integer cents; dates are
  * `YYYY-MM-DD`.
  */
@@ -144,8 +144,8 @@ export interface Transaction {
   readonly reconciled: boolean;
   /** The row Actual made for an account's starting balance. */
   readonly startingBalance: boolean;
-  /** Only on the whole of a split, read as one row: its parts are apart. */
-  readonly isSplit?: true;
+  /** The whole of a split, read as one row: its parts are apart. */
+  readonly isSplit: boolean;
 }
 
 /**

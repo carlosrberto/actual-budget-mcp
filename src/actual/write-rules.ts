@@ -251,19 +251,18 @@ function sameParts(
   );
 }
 
-/** A transaction as stored, and whether it is the whole of a split. */
+/** A transaction as stored; `isSplit` says if it is the whole of a split. */
 export interface StoredRow {
   readonly transaction: Transaction;
-  readonly isSplit: boolean;
 }
 
 /** Throws unless the category can be set on the row as it is now. */
 export function checkCategoryChange(
-  { transaction, isSplit }: StoredRow,
+  { transaction }: StoredRow,
   { from, to }: CategoryChange,
   parts: BudgetParts,
 ): void {
-  if (isSplit) {
+  if (transaction.isSplit) {
     throw invalid(
       "That is the whole of a split, whose parts have the categories: give a part's id.",
     );
