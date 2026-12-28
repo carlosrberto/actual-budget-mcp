@@ -177,6 +177,22 @@ describe("moving an amount", () => {
     ]);
   });
 
+  it("refuses to leave an amount that no later call could say", () => {
+    // The most that a call can write: 9999999999.99.
+    const most = 999_999_999_999;
+    const full = { fromBudgeted: 1, toBudgeted: most - 1, amount: 1 };
+    expect(move(month({ food: 1, clubs: most - 1 }), full)).toBe("move");
+    for (const [food, clubs] of [
+      [1, most],
+      [-most, 1],
+    ] as const) {
+      const over = { fromBudgeted: food, toBudgeted: clubs, amount: 1 };
+      expect(refusal(() => move(month({ food, clubs }), over)).reason).toMatch(
+        /ten billion/,
+      );
+    }
+  });
+
   it.each(["envelope", "tracking"] as const)(
     "is between spending categories only, in an %s budget",
     (type) => {

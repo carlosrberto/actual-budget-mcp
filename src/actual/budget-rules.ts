@@ -11,8 +11,8 @@
 // - `transferCategory` has no limit, and with the same category on both
 //   sides its second write replaces the first, which adds the amount to it.
 //
-// A category is named by its place in the call, never by its name: the tool
-// knows what the call named there (src/tools/budgeted-amounts.ts).
+// A refusal says which category by its place in the call, never by its name:
+// a name is the budget's text, and a model would read it as the server's.
 
 import { ActualError, type ActualErrorCode } from "./errors.js";
 import { formatAmount } from "./format.js";
@@ -191,8 +191,17 @@ export function checkMove(
   };
   const from = budgetedOf("`from`", fromId);
   const to = budgetedOf("`to`", toId);
-  if (from === fromBudgeted && to === toBudgeted) return "move";
-  if (haveAmounts(month, amountsMoved(move))) return "done";
+  const moved = amountsMoved(move);
+  if (from === fromBudgeted && to === toBudgeted) {
+    // A later call couldn't say it, so couldn't change it back.
+    if (moved.some((side) => Math.abs(side.amount) >= MAX_CENTS)) {
+      throw invalid(
+        "One of the two would have ten billion or more budgeted. Nothing was changed.",
+      );
+    }
+    return "move";
+  }
+  if (haveAmounts(month, moved)) return "done";
   const side = (place: string, now: number, said: number) =>
     `${place} has ${say(now, format)} budgeted now, and the call says ${say(said, format)}.`;
   throw new ActualError("changed-since", {
