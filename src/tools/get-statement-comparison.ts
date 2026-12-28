@@ -129,7 +129,13 @@ const output = z.strictObject({
           .int()
           .optional()
           .describe(
-            "Only when there are more lines than candidates: how many of the lines are missing, whichever they are.",
+            "How many of the lines are missing whichever pairing is true: at least one, or left out.",
+          ),
+        onlyInActualAtLeast: z
+          .int()
+          .optional()
+          .describe(
+            "How many of the candidates are no line's whichever pairing is true: at least one, or left out. They aren't in `onlyInActual`.",
           ),
       }),
     )
@@ -296,6 +302,9 @@ export function describeComparison(
       candidates: group.candidates.map(rowOf),
       ...(group.missingAtLeast > 0
         ? { missingAtLeast: group.missingAtLeast }
+        : {}),
+      ...(group.onlyInActualAtLeast > 0
+        ? { onlyInActualAtLeast: group.onlyInActualAtLeast }
         : {}),
     })),
     onlyInActual: listed.map(rowOf),

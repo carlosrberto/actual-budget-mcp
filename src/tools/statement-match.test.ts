@@ -1,15 +1,18 @@
 // How a statement's lines meet an account's transactions: every case of
 // decision 0039's tables, and over random small lists, that every line is in
-// exactly one place and no transaction in two.
+// exactly one place, no transaction in two, and that what is surely missing
+// is what no pairing can give a transaction.
 
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../actual/index.js";
 import { row } from "../testing/rows.js";
 import {
   compareLines,
+  couldBe,
   likelyThere,
   MATCH_DAYS,
   pairsOf,
+  type StatementLine,
 } from "./statement-match.js";
 
 const PERIOD = { start: "2026-11-01", end: "2026-11-30" };
@@ -74,6 +77,7 @@ describe("a doubtful group", () => {
         lines: [0, 1, 2],
         candidates: days.map((date) => expect.objectContaining({ date })),
         missingAtLeast: 0,
+        onlyInActualAtLeast: 0,
       },
     ]);
   });
@@ -87,6 +91,46 @@ describe("a doubtful group", () => {
     expect(compared.doubtful).toEqual([
       expect.objectContaining({ lines: [0, 1], missingAtLeast: 1 }),
     ]);
+  });
+
+  it("counts what is surely missing by the most pairs, not by the sizes", () => {
+    // Three lines that can only be the transaction of the 5th, and a line of
+    // the 10th that links them to three more: 4 lines, 4 candidates, and
+    // still two of the three are missing whichever is true.
+    const compared = compareLines(
+      [
+        line("2026-11-01"),
+        line("2026-11-01"),
+        line("2026-11-01"),
+        line("2026-11-10"),
+      ],
+      [
+        tx("a", "2026-11-05"),
+        tx("b", "2026-11-12"),
+        tx("c", "2026-11-14"),
+        tx("d", "2026-11-16"),
+      ],
+      PERIOD,
+    );
+    expect(compared.doubtful).toEqual([
+      expect.objectContaining({
+        lines: [0, 1, 2, 3],
+        missingAtLeast: 2,
+        onlyInActualAtLeast: 2,
+      }),
+    ]);
+  });
+
+  it("counts a spare candidate as no line's", () => {
+    const compared = compareLines(
+      [line("2026-11-10")],
+      [tx("a", "2026-11-09"), tx("b", "2026-11-11")],
+      PERIOD,
+    );
+    expect(compared.doubtful).toEqual([
+      expect.objectContaining({ missingAtLeast: 0, onlyInActualAtLeast: 1 }),
+    ]);
+    expect(compared.onlyInActual).toEqual([]);
   });
 
   it("holds two equal ones of one day together", () => {
@@ -216,8 +260,34 @@ it("puts every line in one place, and no transaction in two, over random lists",
     for (const { line: at, transaction } of compared.matched) {
       expect(transaction.amount).toBe(lines[at]?.amount);
     }
+    // What is surely missing is what no pairing of the group can give a row.
+    for (const group of compared.doubtful) {
+      const groupLines = group.lines.map((at) => lines[at] ?? line(""));
+      const most = mostByTrying(groupLines, group.candidates);
+      expect(group.missingAtLeast).toBe(group.lines.length - most);
+      expect(group.onlyInActualAtLeast).toBe(group.candidates.length - most);
+    }
   }
 });
+
+/** The most pairs, by trying every way: slow, and plainly right. */
+function mostByTrying(
+  lines: readonly StatementLine[],
+  rows: readonly Transaction[],
+  taken: ReadonlySet<number> = new Set(),
+): number {
+  const [first, ...rest] = lines;
+  if (first === undefined) return 0;
+  let most = mostByTrying(rest, rows, taken);
+  for (const [place, row] of rows.entries()) {
+    if (taken.has(place) || !couldBe(first, row)) continue;
+    most = Math.max(
+      most,
+      1 + mostByTrying(rest, rows, new Set([...taken, place])),
+    );
+  }
+  return most;
+}
 
 describe("what may be there already", () => {
   const item = (date: string, amount = -1250, allowDuplicate = false) => ({

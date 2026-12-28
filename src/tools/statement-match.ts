@@ -31,6 +31,8 @@ export interface DoubtfulGroup {
   readonly candidates: readonly Transaction[];
   /** How many of the lines are missing whichever pairing is true. */
   readonly missingAtLeast: number;
+  /** How many of the candidates are no line's whichever pairing is true. */
+  readonly onlyInActualAtLeast: number;
 }
 
 export interface Comparison {
@@ -120,6 +122,36 @@ export function pairsOf(
     : null;
 }
 
+/**
+ * The most lines of a group that can each have a transaction of their own, at
+ * once (a maximum matching, by augmenting paths). Every other line is surely
+ * missing, and every other candidate surely no line's, whichever is true.
+ */
+export function mostPairs(
+  group: Pick<Group, "lines" | "rows">,
+  lines: readonly StatementLine[],
+  rows: readonly Transaction[],
+): number {
+  const lineOf = new Map<number, number>();
+  const pairUp = (line: number, tried: Set<number>): boolean => {
+    for (const place of group.rows) {
+      const row = rows[place];
+      const asked = lines[line];
+      if (tried.has(place) || row === undefined || asked === undefined)
+        continue;
+      if (!couldBe(asked, row)) continue;
+      tried.add(place);
+      const taken = lineOf.get(place);
+      if (taken === undefined || pairUp(taken, tried)) {
+        lineOf.set(place, line);
+        return true;
+      }
+    }
+    return false;
+  };
+  return group.lines.filter((line) => pairUp(line, new Set())).length;
+}
+
 /** How many lines have a candidate with the sign they were given, and the other. */
 function signsOf(
   lines: readonly StatementLine[],
@@ -165,10 +197,12 @@ export function compareLines(
       }
       continue;
     }
+    const paired = mostPairs(group, lines, rows);
     doubtful.push({
       lines: group.lines,
       candidates: group.rows.flatMap((place) => rows[place] ?? []),
-      missingAtLeast: Math.max(0, group.lines.length - group.rows.length),
+      missingAtLeast: group.lines.length - paired,
+      onlyInActualAtLeast: group.rows.length - paired,
     });
   }
   const { same, reversed } = signsOf(lines, rows);
