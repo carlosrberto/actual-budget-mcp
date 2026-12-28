@@ -194,8 +194,9 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     const { visitor, personId } = session;
     const before = people.find(visitor.who);
     const isTheirs = before !== null && budgetOf(before, syncId) !== undefined;
-    const replaces =
-      before !== null && replacedBy(before, deps.serverUrl, syncId) !== null;
+    const replaced =
+      before === null ? null : replacedBy(before, deps.serverUrl, syncId);
+    const replaces = replaced !== null;
     // Before the budget is downloaded, which a name typed wrong would waste.
     const names =
       isTheirs || replaces
@@ -233,7 +234,10 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
         ? "enrolled"
         : isTheirs
           ? "key-changed"
-          : replaces
+          : // What the database has now, should another window have changed it.
+            replaced !== null &&
+              after !== null &&
+              budgetOf(after, replaced.syncId) === undefined
             ? "budget-replaced"
             : "budget-added";
     done(code, personId, syncId);
