@@ -3,7 +3,7 @@
 // others: there, a sync that sent nothing resolves too.
 
 import type * as api from "@actual-app/api";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deliverChange } from "./deliver-change.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
@@ -18,16 +18,22 @@ const library = {
   on: (_: string, listener: (event: unknown) => void) => {
     tell = listener;
   },
-  send: async (name: string, { token }: { token: string }) => {
-    const step = `${name} ${token === "" ? "none" : token}`;
+  send: async (name: string, args: Record<string, string>) => {
+    const { token, lastScheduleRun } = args;
+    const step = `${name} ${lastScheduleRun ?? (token === "" ? "none" : token)}`;
     happened.push(step);
     if (failing.has(step)) throw new Error("https://secret.example.test");
   },
 } as unknown as Library;
 
 beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 28, 23, 59) });
   happened.length = 0;
   failing.clear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** A sync that emits these events, then resolves, or throws. */
@@ -40,7 +46,14 @@ function syncing(events: readonly unknown[], failure?: Error) {
   return deliverChange(library, "key");
 }
 
-const AROUND = ["subscribe-set-token key", "sync", "subscribe-set-token none"];
+// The day the schedule service last ran, so that it doesn't after the sync.
+const ASLEEP = "save-prefs 2026-12-28";
+const AROUND = [
+  ASLEEP,
+  "subscribe-set-token key",
+  "sync",
+  "subscribe-set-token none",
+];
 
 it("is delivered by a sync that ran, with the session for that sync only", async () => {
   await syncing([{ type: "start" }, { type: "success", syncDisabled: false }]);
@@ -67,21 +80,27 @@ it.each([
   },
 );
 
-const [GIVEN = "", , TAKEN = ""] = AROUND;
+const [, GIVEN = "", , TAKEN = ""] = AROUND;
 const SENT = [{ type: "success", syncDisabled: false }];
 
 it.each<[string, string[], string, string[]]>([
   [
+    "a plain failure when the schedules couldn't be kept asleep: no session was given",
+    [ASLEEP],
+    "actual-error",
+    [ASLEEP],
+  ],
+  [
     "a plain failure when the session couldn't be given: nothing was sent",
     [GIVEN],
     "actual-error",
-    [GIVEN, TAKEN],
+    [ASLEEP, GIVEN, TAKEN],
   ],
   [
     "unconfirmed when it couldn't be taken back either",
     [GIVEN, TAKEN],
     "write-unconfirmed",
-    [GIVEN, TAKEN],
+    [ASLEEP, GIVEN, TAKEN],
   ],
   [
     "unconfirmed when it couldn't be taken back after the sync",

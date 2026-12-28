@@ -440,7 +440,7 @@ async function addSchedules(
     const payee = await payeeOf(schedule, ids);
     const id = await api.createSchedule({
       name,
-      posts_transaction: false,
+      posts_transaction: schedule.posts === true,
       payee,
       account: lookup(ids.accountIds, schedule.account, "account"),
       amount,

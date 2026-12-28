@@ -19,12 +19,20 @@
 // - A change plans a sync of its own a second later
 //   (`scheduleFullSync`); `_fullSync` cancels it. The session is given to
 //   the library for this one sync only, so any other is refused.
-// - The schedule service, which would post what is due after a sync,
-//   doesn't run: the open set `lastScheduleRun` to today (local.ts).
-//   Were it past midnight since, what it posts stays in the copy, as the
-//   session is gone by the time it would be sent.
+// - The schedule service, which posts what is due, runs on the event that
+//   ends a sync unless the copy's `lastScheduleRun` pref is today
+//   (`advanceSchedulesAfterSync`, src/server/schedules/app.ts). The open set
+//   it (local.ts), but `schedule/create` and `schedule/update` clear it when
+//   the schedule posts by itself (`allowAutoPostingToRunAgainToday`), and
+//   midnight may have passed. So it is set again right before the sync, for
+//   every change, whatever its messages do (decision 0040). `save-prefs`
+//   writes it in the copy's `metadata.json` alone: the only pref that it
+//   makes a sync message of is `budgetName` (`savePrefs`, src/server/prefs.ts).
+//   Were it midnight during the sync, what the service posts stays in the
+//   copy, as the session is gone by the time it would be sent.
 
 import * as api from "@actual-app/api";
+import { dayOf } from "./days.js";
 import { ActualError, actualCodeOf } from "./errors.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
@@ -37,6 +45,7 @@ export async function deliverChange(
   library: Library,
   sessionToken: string,
 ): Promise<void> {
+  await keepSchedulesAsleep(library);
   let sent = false;
   library.on("sync", (event: { type?: unknown; syncDisabled?: unknown }) => {
     if (event?.type === "success" && event.syncDisabled === false) sent = true;
@@ -59,6 +68,15 @@ export async function deliverChange(
     await takeBack(library);
   }
   if (!sent) throw new ActualError("write-unconfirmed");
+}
+
+/** Before the session is given: if it fails, nothing can have been sent. */
+async function keepSchedulesAsleep(library: Library): Promise<void> {
+  try {
+    await library.send("save-prefs", { lastScheduleRun: dayOf(new Date()) });
+  } catch (thrown) {
+    throw new ActualError("actual-error", { actualCode: actualCodeOf(thrown) });
+  }
 }
 
 async function takeBack(library: Library): Promise<void> {

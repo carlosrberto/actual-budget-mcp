@@ -107,6 +107,8 @@ export interface SeedSchedule {
   /** A day, or a recurrence as Actual stores it (`RecurConfig`). */
   readonly date: Parameters<typeof api.createSchedule>[0]["date"];
   readonly completed?: true;
+  /** Actual adds its transactions by itself. */
+  readonly posts?: true;
 }
 
 /** What an action sets: as it is, or an id by the seed's key or a name. */

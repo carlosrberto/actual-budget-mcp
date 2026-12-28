@@ -51,7 +51,10 @@ const ALLOWED: Readonly<
   // Runs the rules over a row to be added: a change may come of it, so only
   // what makes one uses it.
   "rules-run.ts": { calls: ["getRules"], messages: ["rules-run"] },
-  "deliver-change.ts": { calls: ["sync"], messages: ["subscribe-set-token"] },
+  "deliver-change.ts": {
+    calls: ["sync"],
+    messages: ["save-prefs", "subscribe-set-token"],
+  },
 };
 
 /** The one way in: under one name, every use can be found. */
