@@ -57,10 +57,15 @@ async function writingInto(dir: string): Promise<Worker> {
   const writer = new Worker(
     `const { parentPort, workerData: dir } = require("node:worker_threads");
      const { writeFileSync } = require("node:fs");
-     const until = Date.now() + 100;
+     // The time counts from the word that it writes: on a slow disk it
+     // would else be over first, and the test would wait for ever.
+     let until = Infinity;
      for (let i = 0; Date.now() < until; i += 1) {
        try { writeFileSync(dir + "/metadata.json." + (i % 50), "late"); } catch {}
-       if (i === 50) parentPort.postMessage("writing");
+       if (i === 50) {
+         until = Date.now() + 100;
+         parentPort.postMessage("writing");
+       }
      }`,
     { eval: true, workerData: dir },
   );
