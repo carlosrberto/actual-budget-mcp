@@ -50,6 +50,18 @@ const ARGS: Record<string, Record<string, unknown>> = {
     toLockCount: 1,
   },
   delete_transaction: { transactionId: ROW_ID, current: CURRENT },
+  update_budget_month_amounts: {
+    month: "2026-12",
+    categories: [{ category: "Food", amount: "400", currentAmount: "300" }],
+  },
+  move_budgeted_amount: {
+    month: "2026-12",
+    from: "Food",
+    to: "Pets",
+    amount: "50",
+    fromBudgeted: "300",
+    toBudgeted: "0",
+  },
 };
 
 export function changeArgsOf(tool: string): Record<string, unknown> {

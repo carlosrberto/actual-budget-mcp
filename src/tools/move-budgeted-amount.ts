@@ -45,6 +45,7 @@ export const moveBudgetedAmount = defineChange({
   destructive: true,
   // The amounts that both have now make a repeat find it done.
   idempotent: true,
+  repeat: { by: "expected-state", states: ["fromBudgeted", "toBudgeted"] },
   run: (asked, { budget }) =>
     budget.edit(async (open) => {
       const all = (await open.categoryGroups()).flatMap(

@@ -44,6 +44,8 @@ export const updateBudgetMonthAmounts = defineChange({
   output: budgetedOutput,
   destructive: true,
   idempotent: true,
+  // Each has its `currentAmount`.
+  repeat: { by: "expected-state", states: ["categories"] },
   run: ({ month, categories }, { budget }) =>
     budget.edit(async (open) => {
       const all = (await open.categoryGroups()).flatMap(

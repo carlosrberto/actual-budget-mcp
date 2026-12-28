@@ -5,12 +5,19 @@
 
 import { describe, expect, it } from "vitest";
 import { MAX_BUDGETED } from "../actual/budget-rules.js";
+import type { ChangeCopy, ChangeWriter } from "../actual/change-kinds/kind.js";
+import { moveBudgeted } from "../actual/change-kinds/move-budgeted.js";
+import { setBudgeted } from "../actual/change-kinds/set-budgeted.js";
 import { ActualError } from "../actual/errors.js";
 import { budgetFormatFromPrefs } from "../actual/format.js";
-import { setup } from "../testing/change-tool.js";
-import { MONTH, month } from "../testing/months.js";
+import { USD } from "../testing/budget.js";
+import { fakeBudgetToChange, setup, TODAY } from "../testing/change-tool.js";
+import { type BudgetedById, MONTH, month } from "../testing/months.js";
+import { toolsFor } from "./index.js";
 import { moveBudgetedAmount } from "./move-budgeted-amount.js";
+import { toolsOfSeveral } from "./several-budgets.js";
 import { updateBudgetMonthAmounts } from "./update-budget-month-amounts.js";
+import { createUsedKeys } from "./used-keys.js";
 
 const JPY = budgetFormatFromPrefs({ defaultCurrencyCode: "JPY" });
 const SET = {
@@ -266,4 +273,96 @@ it("refuses decimals of a currency that has none, in every amount", async () => 
     ).toContain("no decimals");
   }
   expect([...set.budgeted, ...move.moved]).toEqual([]);
+});
+
+/**
+ * A budget with these amounts, changed by the adapter's own checks: only
+ * what calls Actual's library is played.
+ */
+function budgetWith(name: string, start: BudgetedById) {
+  let there: BudgetedById = start;
+  const write = {
+    setBudgeted: async (_, amounts) => {
+      for (const { categoryId, amount } of amounts) {
+        there = { ...there, [categoryId]: amount };
+      }
+    },
+    moveBudgeted: async ({ fromId, toId, amount }) => {
+      there = {
+        ...there,
+        [fromId]: (there[fromId] ?? 0) - amount,
+        [toId]: (there[toId] ?? 0) + amount,
+      };
+    },
+  } as Partial<ChangeWriter> as ChangeWriter;
+  const copy = {
+    budgetMonth: async () => month(there),
+    format: async () => USD,
+    commit: async (make) => {
+      await make(write);
+    },
+    readBack: (use) => use(),
+  } as Partial<ChangeCopy> as ChangeCopy;
+  const { deps } = fakeBudgetToChange({
+    setBudgeted: (asked) => setBudgeted.make(asked, copy),
+    moveBudgeted: (asked) => moveBudgeted.make(asked, copy),
+  });
+  return {
+    amounts: () => there,
+    tools: {
+      id: name,
+      name,
+      writes: true,
+      tools: toolsFor(deps),
+      context: {
+        budget: { read: () => Promise.reject(new Error("not read")) },
+        today: () => TODAY,
+      },
+    },
+  };
+}
+
+describe.each([
+  ["update_budget_month_amounts", SET, { food: 40000, clubs: -2050 }],
+  [
+    "move_budgeted_amount",
+    { ...MOVE, to: "clubs", amount: "50", fromBudgeted: "300" },
+    { food: 25000, clubs: 5000 },
+  ],
+])("%s, repeated by mistake in another budget", (name, args, after) => {
+  const START = { food: 30000, clubs: 0 };
+
+  async function inBoth(inShop: BudgetedById) {
+    const home = budgetWith("Home", START);
+    const shop = budgetWith("Shop", inShop);
+    const tool = toolsOfSeveral(
+      [home.tools, shop.tools],
+      createUsedKeys(),
+    ).find((one) => one.name === name);
+    if (tool === undefined) throw new Error(`no ${name}`);
+    const ask = (budget: string) =>
+      tool.run(tool.input.parse({ ...args, budget }), home.tools.context);
+    await ask("Home");
+    expect(home.amounts()).toEqual(after);
+    const second = await ask("Shop").catch((thrown: unknown) => thrown);
+    return { second, shop: shop.amounts() };
+  }
+
+  it.each<[string, BudgetedById]>([
+    ["other amounts", { food: 12300, clubs: 700 }],
+    ["one amount the same", { food: 30000, clubs: 700 }],
+    ["the other the same", { food: 12300, clubs: 0 }],
+  ])("is refused there with %s, and changes nothing", async (_, inShop) => {
+    const { second, shop } = await inBoth(inShop);
+    expect(second).toMatchObject({ code: "changed-since" });
+    expect(shop).toEqual(inShop);
+  });
+
+  // What is left of the risk (decision 0038): the same names, and the very
+  // same amounts, as two months that nobody planned yet have.
+  it("is made there only with the very amounts it says", async () => {
+    const { second, shop } = await inBoth(START);
+    expect(second).toMatchObject({ changed: true });
+    expect(shop).toEqual(after);
+  });
 });
