@@ -119,6 +119,45 @@ const CALLS = [
       toBudgeted: "0",
     },
   },
+  {
+    name: "update_transaction_schedule",
+    arguments: { transactionId: "t", schedule: null, currentSchedule: null },
+  },
+  {
+    name: "update_schedule",
+    arguments: {
+      schedule: "s",
+      current: {
+        amount: { kind: "exact", amount: "-1" },
+        dates: { once: "2027-01-01" },
+      },
+      changes: { amount: { kind: "exact", amount: "-2" } },
+    },
+  },
+  {
+    name: "create_schedule_payment",
+    arguments: {
+      schedule: "s",
+      dueDate: "2026-12-01",
+      date: "2026-12-01",
+      requestKey: "writes-off-3",
+    },
+  },
+  {
+    name: "update_schedule_next_date",
+    arguments: { schedule: "s", skipDate: "2027-01-01" },
+  },
+  {
+    name: "create_schedule",
+    arguments: {
+      name: "s",
+      account: "Everyday Checking",
+      newPayee: "p",
+      amount: { kind: "exact", amount: "-1" },
+      dates: { once: "2027-01-01" },
+      requestKey: "writes-off-4",
+    },
+  },
 ];
 
 it("offers the tools that change a budget to whoever has writes on, and no one else", async () => {

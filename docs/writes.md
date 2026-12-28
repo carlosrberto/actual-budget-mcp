@@ -211,16 +211,75 @@ month, both sides or neither.
 To undo one, ask for the amounts that the answer says were there before. The
 line in the notes stays: remove it in Actual.
 
+### Schedules
+
+Five tools change your scheduled payments, or what is linked to them. None
+deletes a schedule: do that in Actual.
+
+`update_transaction_schedule` links a transaction that is there to the schedule
+it paid, or unlinks it, and changes nothing else of either.
+
+- **It doesn't move the schedule's next date.** The answer says whether the
+  transaction pays that day (`paysNextDate`). If it doesn't and you did pay
+  early, ask to skip that day too.
+- **The payee, account and amount may be others** than the schedule's, as in
+  Actual. The answer has both, so look at them.
+- **Both sides of a transfer** are linked together, and **a split** as a whole.
+  A starting balance, and anything in a closed account, is refused.
+
+`create_schedule_payment` adds the payment of a schedule's next day when it
+isn't in the account yet.
+
+- **Only the next day can be paid.** If a link alone wouldn't tell Actual that
+  it is paid, the next date is moved on with it, and a schedule with no later
+  day is completed.
+- **Say what you paid** if the schedule has only an approximate amount or a
+  range.
+- **It may be there already** (`possible-duplicate`): the account has a
+  transaction with that amount within 7 days, linked to no schedule. Link that
+  one, or say that this is another.
+- **A schedule that divides its payment** among categories is paid with
+  `create_transaction` and `splits`.
+- **Paid after several missed days,** it counts for all of them, as in Actual.
+
+`update_schedule` changes the amount, the dates, or both. Payments already made
+stay as they are.
+
+- **The call says what both are now,** and is refused (`changed-since`) if
+  either is another by then.
+- **New dates work out the next one again from today,** so a day that you
+  skipped may come back. A new amount alone doesn't.
+- **Refused:** a completed schedule; money out turned into money in; dates with
+  no day from today on; and an amount or a date that you set by hand, in the
+  schedule's rule, to something a schedule can't have. Conditions and actions
+  that you added to the rule are kept.
+- **Its name, payee, account and whether it posts by itself** are changed in
+  Actual.
+
+`update_schedule_next_date` skips the next day of a schedule that repeats:
+nothing is paid. These tools can't undo it. A payment made once, or the last
+day of one, can't be skipped.
+
+`create_schedule` plans a payment, an income or a transfer between two of your
+accounts. Nothing is added to an account by the call.
+
+- **It posts by itself only if you ask for that.** Actual then adds each payment
+  on its day, when it is opened.
+- **A name that another schedule has** is refused, and so is one with the payee,
+  account and amount of another that isn't completed (`possible-duplicate`),
+  unless you say that it is another.
+
 ### A payment added twice
 
 A schedule that posts by itself can still add a payment twice:
 
-- **when it is paid before its day:** Actual looks for a payment only from
-  that day on;
+- **when it is paid before its day** and added with `create_transaction`, or
+  only linked: Actual looks for a payment only from that day on.
+  `create_schedule_payment` moves the date itself; else, skip that day;
 - **when one of your rules
   [may make a payee](#what-your-rules-fill-in), splits the payment, or
   fails:** the schedule may not be found. The answer says so
-  (`scheduleNotChecked`), and you can link it in Actual.
+  (`scheduleNotChecked`), and `update_transaction_schedule` links it.
 
 Try it first on a budget you can afford to get wrong. Why it is built
 this way: decisions
@@ -238,6 +297,8 @@ this way: decisions
 [0039](decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md)
 (statements),
 [0035](decisions/0035-an-account-is-reconciled-with-the-banks-balance.md)
-(reconciling) and
+(reconciling),
 [0038](decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md)
-(budgeted amounts).
+(budgeted amounts) and
+[0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md)
+(changing and paying schedules).

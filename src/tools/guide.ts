@@ -28,6 +28,7 @@ export const GUIDE: readonly string[] = [
   "Whether an account matches its bank is `get_account_reconciliation`, with the bank's balance as the person says it: ask, never copy `clearedBalance`. A statement's lines are compared with `get_statement_comparison`.",
   "If the account matches its bank, `reconcile_account`; if not, only with the person's yes add the difference first, a cleared `create_transaction`.",
   "What is budgeted is changed by `update_budget_month_amounts`, or `move_budgeted_amount` from one category to another.",
+  "A payment that a schedule expects is `create_schedule_payment` or, if it is in the account already, `update_transaction_schedule`. What it costs or when it falls is `update_schedule`; `update_schedule_next_date` skips its next day, and `create_schedule` plans a new one.",
 ];
 
 const NAME = /`([a-z]+(?:_[a-z]+)+)`/g;

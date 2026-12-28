@@ -12,10 +12,14 @@ export function beforeOf(was: Transaction, now?: Transaction): TouchedBefore {
   const account = lost("accountId");
   const payee = lost("payeeId");
   const category = lost("categoryId");
+  const schedule = was.schedule?.id;
   return {
     ...(account === undefined ? {} : { account }),
     ...(payee === undefined ? {} : { payee }),
     ...(category === undefined ? {} : { category }),
+    ...(schedule === undefined || schedule === now?.schedule?.id
+      ? {}
+      : { schedule }),
   };
 }
 

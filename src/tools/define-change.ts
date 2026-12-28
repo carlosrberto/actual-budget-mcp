@@ -79,12 +79,13 @@ function loggableUnchecked(id: string): string {
 type Before = NonNullable<LogEntry["before"]>;
 
 function loggableBefore(before: TouchedBefore): Before {
-  const { account, payee, category } = before;
+  const { account, payee, category, schedule } = before;
   // By name: what the log has no field for is left out of it.
   return {
     ...(account === undefined ? {} : { account: loggable(account) }),
     ...(payee === undefined ? {} : { payee: loggable(payee) }),
     ...(category === undefined ? {} : { category: loggable(category) }),
+    ...(schedule === undefined ? {} : { schedule: loggable(schedule) }),
   };
 }
 

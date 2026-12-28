@@ -21,8 +21,8 @@ changes.
   transaction (of a transfer it made, both sides; of several marked cleared or
   uncleared, each one that changed; of several added from a statement, each
   one), of an account it reconciled, of the categories whose budgeted amount
-  it changed, of the payee if it made one, and
-  of the account, payee and category that an update or a delete took away:
+  it changed, of a schedule it changed, paid or made, of the payee if it made
+  one, and of the account, payee, category and schedule that a change took away:
   random-looking codes that say nothing by themselves, but find the row for
   whoever has the budget. What an amount, a day or a note was before is only
   in the tool's answer. When a delete's answer was lost, the log has the
@@ -71,12 +71,17 @@ are off for everyone by default. With them on, through this server:
   cleared or uncleared, and reconcile an account, which locks its cleared
   transactions and dates it.
   It can set what is budgeted for up to 100 categories in a month, or move
-  part of it between two. It can't change anything else of your accounts or
-  your budget, nor your categories, schedules or rules.
+  part of it between two. It can create a schedule, change its amount or dates,
+  skip its next day, add its payment, and link a transaction to it or unlink
+  it. It can't change anything else of your accounts, your budget or your
+  schedules, nor your categories or rules, except that a schedule is a rule in
+  Actual, which these change with it.
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
 - **Adding one marks a schedule as paid** when it is the payment your
   schedule expects.
+- **A schedule that posts by itself** goes on adding payments, in Actual,
+  after the call that created it. It does so only if the call asked for it.
 - **Adding one may take its category and notes from your rules** in Actual,
   when the call leaves them out, and nothing else they would do is done.
   What a rule writes in the notes comes back in the answer, and so reaches

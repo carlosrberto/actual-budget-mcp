@@ -24,6 +24,7 @@ export function row(fields: Partial<Transaction>): Transaction {
     reconciled: false,
     startingBalance: false,
     isSplit: false,
+    schedule: null,
     ...fields,
   };
 }

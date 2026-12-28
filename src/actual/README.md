@@ -36,7 +36,8 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   `BudgetEditor`: the reads, and the `BudgetChanges` (`change-kinds/`:
   `createTransaction`, `createTransfer`, `setCategory`, `setCleared`,
   `reconcileAccount`, `updateTransaction`, `deleteTransaction`, `setBudgeted`,
-  `moveBudgeted`), of which one open takes one
+  `moveBudgeted`, `setSchedule`, `updateSchedule`, `paySchedule`,
+  `skipSchedule`, `createSchedule`), of which one open takes one
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
   A new change is a module and one line there ([below](#adding-a-change)).
 - `BudgetList`: the budgets one API key opens, before any is chosen
@@ -73,7 +74,9 @@ A change is made in three steps, the first plain functions over plain data:
   transaction and a category, `transfer-rules.ts` for a new transfer,
   `edit-rules.ts` for an update or a delete, `cleared-rules.ts` for marking
   several cleared, `reconcile-rules.ts` for reconciling an account,
-  `budget-rules.ts` for what is budgeted.
+  `budget-rules.ts` for what is budgeted, `schedule-rules.ts` for schedules.
+  `schedule-terms.ts` says a schedule's amount and dates from Actual's
+  conditions, and back.
   `new-rows.ts` says which rows
   a new one becomes.
 - **Its kind makes it** (a module in `change-kinds/`), over the
@@ -83,7 +86,9 @@ A change is made in three steps, the first plain functions over plain data:
   the schedule it pays from what they say, and `rule-fill.ts`, plain code, an
   empty category or notes, and what to report.
 - **`deliver-change.ts` sends it,** and resolves only once Actual's server
-  has it.
+  has it. Before that it keeps Actual's schedule service asleep in the copy,
+  which a successful sync would wake
+  ([decision 0040](../../docs/decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md)).
 
 `library-calls.test.ts` keeps the library's calls that write to `changes.ts`
 and `deliver-change.ts`, and running the rules to `rules-run.ts`, for

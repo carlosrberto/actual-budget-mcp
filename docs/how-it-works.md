@@ -185,13 +185,14 @@ sequenceDiagram
     W->>A: downloads the budget and its latest changes, with the key
     A-->>W: the budget
     Note over W: Clears the key from Actual's library
-    T->>W: add, update or delete this transaction,<br/>or reconcile this account
+    T->>W: add, update or delete this transaction,<br/>reconcile this account, or change this schedule
     Note over W: Is it done already? Can the budget<br/>hold it as asked? If not: refused
     Note over W: Finds the schedule a new one pays, and what<br/>your rules fill in, and makes the change in its copy
+    Note over W: Tells its copy that Actual's schedules ran today,<br/>so that sending the change posts none
     W->>A: sends that change, with the key for this once
     A-->>W: has it
     Note over W: Clears the key again,<br/>and reads back what it changed
-    W-->>T: the transaction, or the account, as it is now
+    W-->>T: the transaction, account or schedule, as it is now
     Note over W: Removes its copy, and exits
 ```
 
@@ -199,6 +200,10 @@ sequenceDiagram
   or the worker is stopped after it began, the answer is
   `write-unconfirmed`: it may be saved or not. The same call again finds
   out, and never saves it twice.
+- **It posts no scheduled payment.** Actual's library does, after a sync, for
+  the schedules that are due, unless its copy says that they ran today. The
+  worker says so before it sends each change. That is kept in the copy, and
+  never sent.
 - **Between the check and the save someone may change the same
   transaction** in Actual, a second or so. As between two of Actual's own
   apps, the later one stays.
@@ -207,7 +212,9 @@ Why it is built this way:
 [0019](decisions/0019-writes-are-off-and-one-at-a-time.md), and for the
 schedule, [0030](decisions/0030-a-new-transaction-is-linked-to-its-schedule.md),
 and what the rules fill in,
-[0037](decisions/0037-rules-fill-in-what-is-left-empty.md).
+[0037](decisions/0037-rules-fill-in-what-is-left-empty.md), and why no
+schedule is posted,
+[0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md).
 
 Why a process per person, and per read:
 [0007](decisions/0007-a-worker-per-person.md) and

@@ -66,13 +66,14 @@ export interface LogEntry {
   readonly ids?: readonly string[];
   /**
    * What a `write` replaced or removed that has an id, as in `ids`: the
-   * account, payee and category the transaction had. What has none (an
+   * account, payee, category and schedule the transaction had. What has none (an
    * amount, a day, notes) is only in the answer.
    */
   readonly before?: {
     readonly account?: string;
     readonly payee?: string;
     readonly category?: string;
+    readonly schedule?: string;
   };
   /**
    * On a `write` that added something, when no schedule could be looked

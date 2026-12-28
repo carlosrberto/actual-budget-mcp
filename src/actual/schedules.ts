@@ -25,10 +25,21 @@
 //   or `{ num1, num2 }` for a range.
 
 import * as api from "@actual-app/api";
-import { addDays, isDay } from "./days.js";
+import { isDay } from "./days.js";
 import { ActualError } from "./errors.js";
+import { isRecord } from "./plain-data.js";
 import { idOrNull, type Row, read, readPrefs, rowsData } from "./query.js";
-import type { Recurrence, Schedule, ScheduleAmount } from "./types.js";
+import type { StoredSchedule } from "./schedule-rules.js";
+import {
+  amountOf,
+  configOf,
+  countsFrom,
+  isRecurring,
+  type RuleCondition,
+  recurrenceOf,
+  termsOf,
+} from "./schedule-terms.js";
+import type { Schedule, ScheduleDates, ScheduleRef } from "./types.js";
 
 type DateConfig = Parameters<typeof api.getScheduleDates>[0];
 
@@ -45,37 +56,135 @@ export async function readSchedules(
   const rows = rowsData(
     await read(() => api.aqlQuery(api.q("schedules").select("*"))),
   );
-  const posted = rowsData(
+  const { toSchedule } = await scheduleReader(through);
+  const schedules: Schedule[] = [];
+  for (const row of rows) schedules.push(await toSchedule(row));
+  return schedules;
+}
+
+/**
+ * One schedule, with what a change of it needs; null if there is none.
+ * `without` are transactions to leave out of what pays it.
+ */
+export async function readSchedule(
+  id: string,
+  through: string,
+  without: readonly string[] = [],
+): Promise<StoredSchedule | null> {
+  const [row] = rowsData(
+    await read(() =>
+      api.aqlQuery(api.q("schedules").filter({ id }).select("*")),
+    ),
+  );
+  if (row === undefined) return null;
+  const { toSchedule } = await scheduleReader(through, without);
+  return {
+    schedule: await toSchedule(row),
+    terms: termsOf(conditionsOf(row)),
+    splits: row._has_splits === true,
+  };
+}
+
+/** The day a schedule has stored as its next, moved on or not. */
+export async function readStoredNextDate(id: string): Promise<string | null> {
+  const [row] = rowsData(
+    await read(() =>
+      api.aqlQuery(api.q("schedules").filter({ id }).select("next_date")),
+    ),
+  );
+  return idOrNull(row?.next_date);
+}
+
+/** Every schedule not deleted, by its id and name. */
+export async function readScheduleRefs(): Promise<readonly ScheduleRef[]> {
+  const rows = rowsData(
+    await read(() => api.aqlQuery(api.q("schedules").select(["id", "name"]))),
+  );
+  return rows.map((row) => ({ id: String(row.id), name: idOrNull(row.name) }));
+}
+
+/** Whether a schedule with that id was there and was deleted. */
+export async function scheduleWasDeleted(id: string): Promise<boolean> {
+  const rows = rowsData(
+    await read(() =>
+      api.aqlQuery(
+        api
+          .q("schedules")
+          .filter({ id })
+          .withDead()
+          .select(["id", "tombstone"]),
+      ),
+    ),
+  );
+  return rows.some((row) => row.tombstone === true);
+}
+
+/**
+ * The first day those dates fall on from `from` on; null when they are over
+ * by then. Actual throws for a repetition that no day ever matches, as every
+ * twelve months on the 30th from a February.
+ */
+export async function nextDayOf(
+  dates: ScheduleDates,
+  from: string,
+): Promise<string | null> {
+  if ("once" in dates) return dates.once >= from ? dates.once : null;
+  const config = configOf(dates.repeats) as unknown as DateConfig;
+  try {
+    const [day] = await read(() =>
+      api.getScheduleDates(config, { start: from, count: 1 }),
+    );
+    return day ?? null;
+  } catch {
+    throw new ActualError("invalid-request", {
+      reason:
+        "Actual finds no day for that repetition: check its start, its interval and its chosen days.",
+    });
+  }
+}
+
+function conditionsOf(row: Row): readonly RuleCondition[] {
+  const conditions = Array.isArray(row._conditions) ? row._conditions : [];
+  return conditions.filter(isRecord) as unknown as RuleCondition[];
+}
+
+/** Makes schedules of rows, over what pays them, which is read once. */
+async function scheduleReader(
+  through: string,
+  without: readonly string[] = [],
+) {
+  const paid = rowsData(
     await read(() =>
       api.aqlQuery(
         api
           .q("transactions")
           .filter({ schedule: { $ne: null } })
-          .select(["schedule", "date"])
+          .select(["id", "schedule", "date"])
           .options({ splits: "all" }),
       ),
     ),
   );
+  const lastPaid = new Map<unknown, string>();
+  for (const { id, schedule, date } of paid) {
+    if (without.includes(String(id))) continue;
+    const day = String(date);
+    if (day > (lastPaid.get(schedule) ?? "")) lastPaid.set(schedule, day);
+  }
   const prefs = await readPrefs();
-  const schedules: Schedule[] = [];
-  for (const row of rows) {
+  const toSchedule = async (row: Row): Promise<Schedule> => {
     const nextDate = idOrNull(row.next_date);
-    const lastPaid =
-      posted
-        .filter((paid) => paid.schedule === row.id)
-        .map((paid) => String(paid.date))
-        .sort()
-        .at(-1) ?? "";
+    const { approximateDay } = termsOf(conditionsOf(row));
+    const postsAutomatically = row.posts_transaction === true;
     const { dates, expanded } = await datesOf(row, nextDate, through);
-    schedules.push({
+    return {
       id: String(row.id),
       name: idOrNull(row.name),
       payeeId: idOrNull(row._payee),
       accountId: idOrNull(row._account),
-      amount: amountOf(row),
+      amount: amountOf(row._amountOp, row._amount),
       nextDate,
       completed: row.completed === true,
-      postsAutomatically: row.posts_transaction === true,
+      postsAutomatically,
       upcomingLength:
         idOrNull(row.custom_upcoming_length) ??
         idOrNull(prefs.upcomingScheduledTransactionLength) ??
@@ -83,20 +192,14 @@ export async function readSchedules(
       recurrence: recurrenceOf(row._date),
       occurrences: dates.map((date) => ({
         date,
-        paid: lastPaid >= paidFrom(row, date),
+        paid:
+          (lastPaid.get(row.id) ?? "") >=
+          countsFrom(date, approximateDay, postsAutomatically),
       })),
       expanded,
-    });
-  }
-  return schedules;
-}
-
-/** The earliest day a payment may have to count for the one due on `day`. */
-function paidFrom(row: Row, day: string): string {
-  const conditions = Array.isArray(row._conditions) ? row._conditions : [];
-  const date = (conditions as Row[]).find((cond) => cond?.field === "date");
-  const exact = date?.op === "is" || row.posts_transaction === true;
-  return exact ? day : addDays(day, -2);
+    };
+  };
+  return { toSchedule };
 }
 
 /** `nextDate`, and every later day the schedule falls on, up to `through`. */
@@ -127,60 +230,4 @@ async function datesOf(
     // hide every other schedule.
     return { ...onlyNext, expanded: false };
   }
-}
-
-function isRecurring(date: unknown): date is Row {
-  return typeof date === "object" && date !== null && "frequency" in date;
-}
-
-const integerOrNull = (value: unknown) =>
-  typeof value === "number" && Number.isSafeInteger(value) ? value : null;
-
-function amountOf(row: Row): ScheduleAmount | null {
-  const amount = row._amount;
-  if (typeof amount === "object" && amount !== null) {
-    const from = integerOrNull((amount as Row).num1);
-    const to = integerOrNull((amount as Row).num2);
-    if (from === null || to === null) return null;
-    return {
-      kind: "range",
-      from: Math.min(from, to),
-      to: Math.max(from, to),
-    };
-  }
-  const value = integerOrNull(amount);
-  if (value === null) return null;
-  const kind = row._amountOp === "isapprox" ? "approximate" : "exact";
-  return { kind, from: value, to: value };
-}
-
-const FREQUENCIES = ["daily", "weekly", "monthly", "yearly"] as const;
-
-function recurrenceOf(date: unknown): Recurrence | null {
-  if (!isRecurring(date)) return null;
-  const frequency = FREQUENCIES.find((name) => name === date.frequency);
-  if (frequency === undefined) return null;
-  const patterns = Array.isArray(date.patterns) ? (date.patterns as Row[]) : [];
-  return {
-    frequency,
-    interval: integerOrNull(date.interval) ?? 1,
-    on: patterns.flatMap(({ type, value }) => {
-      const nth = integerOrNull(value);
-      return typeof type === "string" && nth !== null
-        ? [{ day: type, nth }]
-        : [];
-    }),
-    start: String(date.start),
-    endDate: date.endMode === "on_date" ? idOrNull(date.endDate) : null,
-    endsAfter:
-      date.endMode === "after_n_occurrences"
-        ? integerOrNull(date.endOccurrences)
-        : null,
-    weekends:
-      date.skipWeekend === true
-        ? date.weekendSolveMode === "before"
-          ? "moved-before"
-          : "moved-after"
-        : "kept",
-  };
 }

@@ -9,10 +9,15 @@ import type {
   BudgetedMove,
   CategoryChange,
   ClearedChange,
+  NewSchedule,
   NewTransaction,
   NewTransactions,
   NewTransfer,
   ReconcileChange,
+  ScheduleLink,
+  SchedulePayment,
+  ScheduleSkip,
+  ScheduleUpdate,
   TransactionRemoval,
   TransactionUpdate,
 } from "../actual/index.js";
@@ -24,6 +29,7 @@ import { ACCOUNTS, GROUPS, PAYEES, USD } from "./budget.js";
 import { fakeEditor } from "./fake-reader.js";
 import { month } from "./months.js";
 import { row } from "./rows.js";
+import { refOf, schedule } from "./schedules.js";
 
 export const TODAY = "2026-12-22";
 export const KEY = "a-key-for-this-one";
@@ -43,6 +49,11 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const deleted: TransactionRemoval[] = [];
   const budgeted: BudgetedChange[] = [];
   const moved: BudgetedMove[] = [];
+  const linked: ScheduleLink[] = [];
+  const rescheduled: ScheduleUpdate[] = [];
+  const paid: SchedulePayment[] = [];
+  const skipped: ScheduleSkip[] = [];
+  const planned: NewSchedule[] = [];
   let opened = 0;
   const editor = fakeEditor({
     accounts: async () => ACCOUNTS,
@@ -50,6 +61,7 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     payees: async () => PAYEES,
     format: async () => USD,
     transactions: async () => [],
+    schedules: async () => [schedule()],
     createTransaction: async (asked) => {
       created.push(asked);
       const { payee, ...rest } = asked;
@@ -186,6 +198,69 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
         }),
       };
     },
+    setSchedule: async (asked) => {
+      linked.push(asked);
+      const { transactionId: id, from, to } = asked;
+      const now = to === null ? null : schedule({ id: to });
+      return {
+        changed: true,
+        transaction: row({ id, schedule: now && refOf(now) }),
+        previous: from === null ? null : { id: from, name: null },
+        schedule: now,
+        otherId: null,
+        paysNextDate: now === null ? null : false,
+      };
+    },
+    updateSchedule: async (asked) => {
+      rescheduled.push(asked);
+      const { amount } = asked.to;
+      return {
+        changed: true,
+        previous: schedule(),
+        schedule: schedule(amount === undefined ? {} : { amount }),
+      };
+    },
+    paySchedule: async (asked) => {
+      paid.push(asked);
+      const { id, date, amount, categoryId, notes, cleared } = asked;
+      const now = schedule({ nextDate: "2027-02-05" });
+      return {
+        changed: true,
+        transaction: row({
+          id,
+          date,
+          amount,
+          categoryId,
+          notes,
+          cleared,
+          schedule: refOf(now),
+        }),
+        other: null,
+        schedule: now,
+      };
+    },
+    skipSchedule: async (asked) => {
+      skipped.push(asked);
+      return {
+        changed: true,
+        previous: schedule(),
+        schedule: schedule({ nextDate: "2027-02-05" }),
+      };
+    },
+    createSchedule: async (asked) => {
+      planned.push(asked);
+      const { payee, dates, ...rest } = asked;
+      return {
+        changed: true,
+        schedule: schedule({
+          ...rest,
+          payeeId: "id" in payee ? payee.id : PAYEE_ID,
+          ...("once" in dates
+            ? { nextDate: dates.once, recurrence: null }
+            : { recurrence: dates.repeats }),
+        }),
+      };
+    },
     ...given,
   });
   const source = {
@@ -214,6 +289,11 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     deleted,
     budgeted,
     moved,
+    linked,
+    rescheduled,
+    paid,
+    skipped,
+    planned,
     opened: () => opened,
   };
 }

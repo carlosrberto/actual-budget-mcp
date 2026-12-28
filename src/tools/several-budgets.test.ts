@@ -10,6 +10,7 @@ import type { BudgetEditor } from "../actual/index.js";
 import { silentLog } from "../log/index.js";
 import { changeArgsOf } from "../testing/change-args.js";
 import { fakeBudgetToChange } from "../testing/change-tool.js";
+import { SCHEDULE_ID } from "../testing/schedules.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
 import { CHANGE_TOOLS, TOOLS, toolsFor } from "./index.js";
 import { type BudgetTools, toolsOfSeveral } from "./several-budgets.js";
@@ -156,7 +157,12 @@ describe("every tool that changes the budget", () => {
       const budget = fakeBudgetToChange();
       const made = toolIn(toolsFor(budget.deps), name);
       await call(made, { ...changeArgsOf(name), requestKey });
-      return budget.logged.flatMap(({ ids = [] }) => ids);
+      return (
+        budget.logged
+          .flatMap(({ ids = [] }) => ids)
+          // The schedule a payment pays was there already.
+          .filter((id) => id !== SCHEDULE_ID)
+      );
     };
     const first = await idsWith("one-key-for-it");
     expect(first.length).toBeGreaterThan(0);

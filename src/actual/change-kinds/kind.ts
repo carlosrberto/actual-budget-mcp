@@ -6,6 +6,7 @@
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
 import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
+import type { StoredSchedule } from "../schedule-rules.js";
 import type {
   BudgetedAmount,
   BudgetedMove,
@@ -13,12 +14,15 @@ import type {
   BudgetMonth,
   FoundSchedule,
   Linked,
+  NewSchedule,
   NewTransaction,
   Payee,
   RuleOutcome,
   RulesNotUsed,
+  ScheduleDates,
   ScheduleNotChecked,
   ScheduleRef,
+  ScheduleUpdate,
   Transaction,
   Written,
 } from "../types.js";
@@ -51,6 +55,7 @@ export interface TouchedBefore {
   readonly account?: string;
   readonly payee?: string;
   readonly category?: string;
+  readonly schedule?: string;
 }
 
 /** Fields of a row to replace; one left out stays, and null is none. */
@@ -63,6 +68,7 @@ export interface RowChange {
   readonly amount?: number;
   readonly notes?: string | null;
   readonly cleared?: boolean;
+  readonly schedule?: string | null;
 }
 
 /** What the person's rules make of a row, and the schedule they name for it. */
@@ -116,6 +122,20 @@ export interface ChangeWriter {
    * the amount: the budget's, "" for none.
    */
   moveBudgeted(move: BudgetedMove, currencyCode: string): Promise<void>;
+  /**
+   * Replaces a schedule's amount, its dates, or both, and nothing else of its
+   * rule; new dates make Actual work out its next date again, from today.
+   * `approximateDay` is how its date counts, which stays.
+   */
+  updateSchedule(
+    id: string,
+    to: ScheduleUpdate["to"],
+    approximateDay: boolean,
+  ): Promise<void>;
+  /** Moves a schedule's next date on, until it is after `day`. */
+  skipSchedule(id: string, day: string): Promise<void>;
+  completeSchedule(id: string): Promise<void>;
+  createSchedule(asked: NewSchedule, payeeId: string): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */
@@ -138,7 +158,26 @@ export interface ChangeCopy {
   accountRows(accountId: string): Promise<AccountRows>;
   /** The parts of every split of the budget, whatever their account. */
   splitParts(): Promise<readonly MarkedRow[]>;
+  /** The day it is. */
+  today(): string;
   scheduleOf(id: string): Promise<ScheduleRef | null>;
+  /**
+   * A schedule, with what a change of it needs. `without` are transactions to
+   * leave out of what pays it.
+   */
+  schedule(
+    id: string,
+    without?: readonly string[],
+  ): Promise<StoredSchedule | null>;
+  /** Every schedule, by its id and name. */
+  scheduleRefs(): Promise<readonly ScheduleRef[]>;
+  /** Whether a schedule with that id was there and was deleted. */
+  scheduleWasDeleted(id: string): Promise<boolean>;
+  /**
+   * The first day those dates fall on from `from` on, null for none; throws
+   * for a repetition that Actual finds no day for.
+   */
+  nextDay(dates: ScheduleDates, from: string): Promise<string | null>;
   /**
    * What a repeat says of the schedule: the one stored. With none, whether
    * it could be looked for, as the answer that said so may have been lost;

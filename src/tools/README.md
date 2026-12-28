@@ -76,6 +76,9 @@ returns plain data. It knows nothing about MCP, auth or people.
 - How a bank statement's lines meet an account's transactions, and what
   may be there already, is `statement-match.ts`'s alone
   ([decision 0039](../../docs/decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md)).
+- How a schedule is said in an answer is `schedule-line.ts`'s, and how a call
+  names one, its amount and its dates, `schedule-input.ts`'s: what one tool
+  answers, another takes as it is.
 - An answer by month is held to a length by `answer-size.ts`.
 - The day it is comes from the context (`today`), never from a clock in
   a tool, so a test chooses it.

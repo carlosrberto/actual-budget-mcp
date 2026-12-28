@@ -3,6 +3,8 @@
 // is its own module, built with defineTool, and knows nothing of its
 // neighbours, MCP or auth.
 
+import { createSchedule } from "./create-schedule.js";
+import { createSchedulePayment } from "./create-schedule-payment.js";
 import { createStatementTransactions } from "./create-statement-transactions.js";
 import { createTransaction } from "./create-transaction.js";
 import { createTransfer } from "./create-transfer.js";
@@ -24,8 +26,11 @@ import { reconcileAccount } from "./reconcile-account.js";
 import { searchTransactions } from "./search-transactions.js";
 import type { Tool } from "./types.js";
 import { updateBudgetMonthAmounts } from "./update-budget-month-amounts.js";
+import { updateSchedule } from "./update-schedule.js";
+import { updateScheduleNextDate } from "./update-schedule-next-date.js";
 import { updateTransaction } from "./update-transaction.js";
 import { updateTransactionCategory } from "./update-transaction-category.js";
+import { updateTransactionSchedule } from "./update-transaction-schedule.js";
 import { updateTransactionsCleared } from "./update-transactions-cleared.js";
 
 export const TOOLS: readonly Tool[] = [
@@ -55,6 +60,11 @@ export const CHANGE_TOOLS: readonly ChangeTool[] = [
   deleteTransaction,
   updateBudgetMonthAmounts,
   moveBudgetedAmount,
+  updateTransactionSchedule,
+  updateSchedule,
+  createSchedulePayment,
+  updateScheduleNextDate,
+  createSchedule,
 ];
 
 /**

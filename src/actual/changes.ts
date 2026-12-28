@@ -40,6 +40,14 @@
 //   month's notes (`addMovementNotes`), in one `batchMessages`, so in one
 //   database transaction. The app sends the currency's code with it, "" for
 //   none, which says the decimals of the amount in the line.
+// - A schedule is changed by the messages its app sends
+//   (src/server/schedules/app.ts). `schedule/update` replaces the conditions
+//   it is given in the schedule's rule and keeps the others
+//   (`updateConditions`); an action that sets the amount follows it
+//   (`updateActions`). `schedule/create` keeps the id it is given, and
+//   `schedule/skip-next-date` moves the next date on by one. Creating or
+//   changing one that posts by itself wakes the schedule service at the next
+//   sync, which deliver-change.ts prevents.
 // - A row's id is what a repeat is found by, not `imported_id`: a file
 //   imported later, whose rows have ids of their own, skips rows with an
 //   `imported_id` when it looks for the ones already there
@@ -64,6 +72,7 @@ import type {
   RowGroup,
   RulesSay,
 } from "./change-kinds/kind.js";
+import { addDays, dayOf } from "./days.js";
 import { ActualError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
 import { linkedTo, type NewRow, payingRows } from "./new-rows.js";
@@ -76,11 +85,25 @@ import {
   scheduleFrom,
   whyNotChecked,
 } from "./schedule-link.js";
+import { amountCondition, dateCondition } from "./schedule-terms.js";
+import {
+  nextDayOf,
+  readSchedule,
+  readScheduleRefs,
+  readStoredNextDate,
+  scheduleWasDeleted,
+} from "./schedules.js";
 import { readParts, readTransaction } from "./transactions.js";
 import type { RuleOutcome, ScheduleNotChecked } from "./types.js";
 import type { BudgetParts } from "./write-rules.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
+
+/** As far as a schedule is read: one paid long ago still finds its next date. */
+const SCHEDULE_DAYS = 366;
+
+/** The most times a stored next date is moved on: a year of a daily one, and more. */
+const MAX_SKIPS = 400;
 
 async function readBudget(): Promise<BudgetParts> {
   const accounts = await read(() => api.getAccounts());
@@ -225,6 +248,52 @@ function writerOf(library: Library, now: () => number): ChangeWriter {
         currencyCode,
       });
     },
+    async updateSchedule(id, { amount, dates }, approximateDay) {
+      await library.send("schedule/update", {
+        schedule: { id },
+        // Its types name each weekday; schedule-rules.ts has checked them.
+        conditions: [
+          ...(amount === undefined ? [] : [amountCondition(amount)]),
+          ...(dates === undefined
+            ? []
+            : [dateCondition(dates, approximateDay)]),
+        ] as never,
+      });
+    },
+    async skipSchedule(id, day) {
+      let next = await readStoredNextDate(id);
+      for (let count = 0; next !== null && next <= day; count += 1) {
+        if (count === MAX_SKIPS) {
+          throw new ActualError("invalid-request", {
+            reason:
+              "The schedule is too far behind in Actual: the person opens Actual once, which moves it on. Nothing was changed.",
+          });
+        }
+        await library.send("schedule/skip-next-date", { id });
+        const moved = await readStoredNextDate(id);
+        // It would never end, nor be what was asked for.
+        if (moved === next) throw new ActualError("actual-error");
+        next = moved;
+      }
+    },
+    async completeSchedule(id) {
+      await library.send("schedule/update", {
+        schedule: { id, completed: true },
+      });
+    },
+    async createSchedule(asked, payeeId) {
+      const { id, name, postsAutomatically, accountId, amount, dates } = asked;
+      await library.send("schedule/create", {
+        schedule: { id, name, posts_transaction: postsAutomatically },
+        // As the API's own `createSchedule` makes them (`scheduleModel`).
+        conditions: [
+          { field: "payee", op: "is", value: payeeId },
+          { field: "account", op: "is", value: accountId },
+          dateCondition(dates, true),
+          amountCondition(amount),
+        ] as never,
+      });
+    },
     async remove(id) {
       await library.send("transactions-batch-update", {
         deleted: [{ id }],
@@ -250,6 +319,7 @@ export function createChanges(
   now: () => number = Date.now,
 ): BudgetChanges {
   const writer = writerOf(library, now);
+  const today = () => dayOf(new Date(now()));
   let used = false;
 
   const commit: ChangeCopy["commit"] = async (make) => {
@@ -279,7 +349,13 @@ export function createChanges(
     budgetMonth: readBudgetMonth,
     accountRows: readAccountRows,
     splitParts: readSplitParts,
+    today,
     scheduleOf: readScheduleOf,
+    schedule: (id, without) =>
+      readSchedule(id, addDays(today(), SCHEDULE_DAYS), without),
+    scheduleRefs: readScheduleRefs,
+    scheduleWasDeleted,
+    nextDay: nextDayOf,
     async linkOf(id, rowsOf) {
       const schedule = await readScheduleOf(id);
       if (schedule !== null) return { schedule, scheduleNotChecked: null };

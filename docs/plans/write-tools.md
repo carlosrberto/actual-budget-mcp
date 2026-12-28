@@ -4,7 +4,8 @@ Status: in progress. Built, reviewed and tried from a real client: the
 first two tools (#11), updating, deleting, splits, transfers and the link
 to a schedule (#17), the cleared state (#28) and reconciling an account
 (#29). Built and reviewed, not tried from a real client yet: what rules
-fill in (#20) and budgeted amounts (#35)
+fill in (#20) and budgeted amounts (#35). Built, not reviewed yet: schedules
+(#38)
 Updated: 2026-12-28
 
 ## Why a phase of its own
@@ -30,11 +31,13 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Nine tools,** each making one change: the two below, those of
+- **Fifteen tools,** each making one change: the two below, those of
   [#17](#updating-and-deleting-a-transaction), that of
   [#28](#marking-transactions-cleared), that of
-  [#29](#reconciling-an-account), which also adds one that reads, and the two
-  of [#35](#budgeted-amounts).
+  [#29](#reconciling-an-account), which also adds one that reads, the two
+  of [#35](#budgeted-amounts), the one of
+  [#36](#checking-a-bank-statement), with another that reads, and the five of
+  [#38](#schedules).
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -280,6 +283,38 @@ flowchart TD
     U --> R["reconcile_account,<br/>with the bank's balance"]
 ```
 
+### Schedules
+
+Issue #38. The choices, and what Actual does with a schedule, are
+[decision 0040](../decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `update_transaction_schedule` | links a transaction to the schedule it paid, or unlinks it | destructive, idempotent |
+| `update_schedule` | changes a schedule's amount, its dates, or both | destructive, idempotent |
+| `create_schedule_payment` | adds the transaction that pays a schedule's next day | not destructive, idempotent |
+| `update_schedule_next_date` | skips a schedule's next day | destructive, idempotent |
+| `create_schedule` | creates a schedule | not destructive, idempotent |
+
+A payment, which Actual must not post again:
+
+```mermaid
+flowchart TD
+    A["the call: the schedule, the day it pays,<br/>the day it was paid, a request key"] --> B{"is there a transaction<br/>with that key's id?"}
+    B -- "yes, the same" --> D["answer: nothing added,<br/>and the date isn't moved again"]
+    B -- "yes, another" --> K["refused: the key was used"]
+    B -- no --> C{"is that the schedule's<br/>next day, unpaid?"}
+    C -- no --> S["refused<br/>nothing sent"]
+    C -- yes --> E["the transaction, linked"]
+    E --> F{"is the link enough<br/>for Actual to see it paid?"}
+    F -- yes --> G["one sync"]
+    F -- "no: early, or a day to come" --> H["the next date moved on,<br/>or the schedule completed"]
+    H --> G
+    G --> R{"read back,<br/>is it all there?"}
+    R -- yes --> Y["answer: the payment and the schedule"]
+    R -- no --> U[write-unconfirmed]
+```
+
 ### Order and done
 
 The order of the work:
@@ -317,14 +352,13 @@ Left out as the smallest useful set, each a module to add when asked for:
 - categorizing several at once; linking two transactions into a transfer;
 - of the budget itself: holding for next month, rollover.
 
-Later, if ever asked for: payees, categories and groups, rules, schedules,
-closing and reopening accounts. Never: running bank sync, importing or
+Later, if ever asked for: payees, categories and groups, rules, deleting a
+schedule, closing and reopening accounts. Never: running bank sync, importing or
 exporting budget files, deleting a budget or an account with history.
 
 What a later tool must not get wrong, found while planning: a new category
 doesn't inherit its group's income flag; a budget amount on an income
-category of an envelope budget is a row nobody sees; a schedule's range
-needs a range, not a number.
+category of an envelope budget is a row nobody sees.
 
 ## To confirm
 
@@ -344,6 +378,8 @@ which says where to change each:
    [0035](../decisions/0035-an-account-is-reconciled-with-the-banks-balance.md),
    both confirmed on 2026-12-26. Those of #35 are in
    [0038](../decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md),
+   and those of #38 in
+   [0040](../decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md),
    to confirm.
 2. **Opt-in:** per person, on or off, set by whoever runs the server;
    off by default.

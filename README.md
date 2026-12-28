@@ -53,6 +53,11 @@ change:
 | `delete_transaction` | deletes a transaction; there's no undo |
 | `update_budget_month_amounts` | sets what's budgeted for categories in a month, one or several |
 | `move_budgeted_amount` | moves budgeted money from one category to another |
+| `update_transaction_schedule` | links a transaction to the schedule it paid, or unlinks it |
+| `create_schedule_payment` | adds the transaction that pays a schedule's next day |
+| `update_schedule` | changes a schedule's amount or dates |
+| `update_schedule_next_date` | skips a schedule's next day |
+| `create_schedule` | creates a scheduled payment, income or transfer |
 
 [docs/tools.md](docs/tools.md) has the details: arguments, signs,
 what each answer leaves out.

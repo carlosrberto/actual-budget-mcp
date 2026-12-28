@@ -17,6 +17,7 @@ const LISTED_BY = {
   category: "list_categories (with includeHidden)",
   "category group": "list_categories (with includeHidden)",
   payee: "list_payees (with includeTransfers)",
+  schedule: "list_schedules (with includeCompleted)",
 } as const;
 
 export type Kind = keyof typeof LISTED_BY;

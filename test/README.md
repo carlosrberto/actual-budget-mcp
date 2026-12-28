@@ -42,7 +42,7 @@ looking further.
   tools' numbers are checked on: an envelope budget with every awkward
   case, a tracking budget with every kind of schedule, and thousands of
   rows. Their answers are worked out by hand next to the rows.
-- `seed/user-f.ts`, `user-g.ts`, `user-h.ts`, `user-i.ts`, `user-j.ts` and `user-m.ts` are the budgets the tests
+- `seed/user-f.ts`, `user-g.ts`, `user-h.ts`, `user-i.ts`, `user-j.ts`, `user-m.ts` and `user-q.ts` are the budgets the tests
   change, each by one file: `e2e/writes-user-f.test.ts` makes each change and each
   refusal through MCP and counts the sync messages Actual's server has;
   `writes-user-g.test.ts` does it in yen, encrypted, and loses a change's
@@ -53,7 +53,11 @@ looking further.
   `writes-user-j.test.ts` adds transactions that a rule would change, one rule
   for each thing a rule can do; `writes-user-m.test.ts` and
   `writes-user-m-tracking.test.ts` set and move budgeted amounts, in an
-  envelope and a tracking budget. `writes-off.test.ts` has
+  envelope and a tracking budget; `writes-user-q.test.ts` shows that Actual's
+  schedule service would post a payment after our sync and that it is kept
+  asleep, and has the five tools of schedules; `writes-user-q-posting.test.ts`
+  pays schedules around the day of the run, then lets Actual run them and
+  counts the payments. `writes-off.test.ts` has
   writes on for one of two people over HTTP. No other test may use these
   budgets, and no other budget may be changed.
 - `seed/user-n.ts` is a November of bank statement lines, each kind a

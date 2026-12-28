@@ -33,6 +33,11 @@ With [writes on](writes.md), and only then:
 | `delete_transaction` | Deletes one transaction. It can't be brought back. |
 | `update_budget_month_amounts` | Sets what is budgeted for up to 100 categories in one month: all of them or none. |
 | `move_budgeted_amount` | Moves part of what is budgeted for one category to another in one month, and adds Actual's line about it to the month's notes. |
+| `update_transaction_schedule` | Links a transaction that is there to the [schedule](writes.md#schedules) it paid, or unlinks it. |
+| `create_schedule_payment` | Adds the transaction that pays a schedule's next day, linked to it: both sides, for a transfer. |
+| `update_schedule` | Changes how much a schedule expects, when it falls, or both. |
+| `update_schedule_next_date` | Skips the next day of a schedule that repeats. |
+| `create_schedule` | Creates a scheduled payment, income or transfer. |
 
 ## With several budgets
 
@@ -58,6 +63,9 @@ With one budget there is no `list_budgets`, and no tool takes a `budget`.
 
 A split is listed as its parts, each with the whole's own amount
 (`split.amount`), which is what a bank statement shows.
+
+A transaction linked to a schedule says which one (`schedule`), and a part of a
+split says its whole's. One without it is linked to none.
 
 The bank's balance is one you give, from your bank: the client is told never to
 take Actual's own. It is the one it has now, not a past statement's: every

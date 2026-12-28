@@ -20,13 +20,17 @@
 // - A child has notes and an amount of its own, not its parent's
 //   (`makeChild`), and the children may not add up to the parent
 //   (`recalculateSplit`), so the parent's are read apart.
+// - Of a split, the whole is what is linked to a schedule (`makeChild`
+//   leaves it out of a part). A schedule's name is read apart: the
+//   `schedules` view a path would join reads each one's rule.
 
 import * as api from "@actual-app/api";
 import { readCategoryGroups } from "./categories.js";
 import { isDay } from "./days.js";
 import { ActualError } from "./errors.js";
 import { idOrNull, integerOf, type Row, read, rowsData } from "./query.js";
-import type { Transaction, TransactionRange } from "./types.js";
+import { readScheduleRefs } from "./schedules.js";
+import type { ScheduleRef, Transaction, TransactionRange } from "./types.js";
 import type { StoredRow } from "./write-rules.js";
 
 const FIELDS = [
@@ -43,7 +47,20 @@ const FIELDS = [
   "cleared",
   "reconciled",
   "starting_balance_flag",
+  "schedule",
 ];
+
+type SchedulesById = ReadonlyMap<unknown, ScheduleRef>;
+
+/** The schedules these rows name, those deleted since left out. */
+async function schedulesOf(
+  rows: Iterable<{ readonly schedule?: unknown }>,
+): Promise<SchedulesById> {
+  if ([...rows].every(({ schedule }) => idOrNull(schedule) === null)) {
+    return new Map();
+  }
+  return new Map((await readScheduleRefs()).map((ref) => [ref.id, ref]));
+}
 
 export async function readTransactions(
   range: TransactionRange,
@@ -98,13 +115,16 @@ export async function readTransactions(
       api.aqlQuery(
         query
           .filter({ is_parent: true })
-          .select(["id", "notes", "amount"])
+          .select(["id", "notes", "amount", "schedule"])
           .options({ splits: "none" }),
       ),
     );
     for (const row of rowsData(parents)) wholes.set(row.id, row);
   }
-  return rows.map((row) => toTransaction(row, wholes.get(row.parent_id)));
+  const schedules = await schedulesOf([...rows, ...wholes.values()]);
+  return rows.map((row) =>
+    toTransaction(row, schedules, wholes.get(row.parent_id)),
+  );
 }
 
 /** One transaction by its id, the whole of a split too; null if there is none. */
@@ -125,7 +145,8 @@ export async function readTransaction(id: string): Promise<StoredRow | null> {
   if (row === undefined) return null;
   const parentId = idOrNull(row.parent_id);
   const parent = parentId === null ? undefined : await byId(parentId);
-  return { transaction: toTransaction(row, parent) };
+  const schedules = await schedulesOf([row, parent ?? {}]);
+  return { transaction: toTransaction(row, schedules, parent) };
 }
 
 /** The parts of a split, in the order they were given; none for any other id. */
@@ -143,13 +164,22 @@ export async function readParts(id: string): Promise<readonly Transaction[]> {
         .options({ splits: "inline" }),
     ),
   );
-  return rowsData(answer).map((row) => toTransaction(row, whole.transaction));
+  const { notes, amount, schedule } = whole.transaction;
+  const schedules = new Map(schedule === null ? [] : [[schedule.id, schedule]]);
+  return rowsData(answer).map((row) =>
+    toTransaction(row, schedules, { notes, amount, schedule: schedule?.id }),
+  );
 }
 
 /** `whole` is the split a part belongs to, if it was found. */
 function toTransaction(
   row: Row,
-  whole?: { readonly notes?: unknown; readonly amount?: unknown },
+  schedules: SchedulesById,
+  whole?: {
+    readonly notes?: unknown;
+    readonly amount?: unknown;
+    readonly schedule?: unknown;
+  },
 ): Transaction {
   const parentNotes = whole?.notes;
   return {
@@ -173,5 +203,6 @@ function toTransaction(
     startingBalance: row.starting_balance_flag === true,
     // Selected only where a whole can be: a part, or a plain row, isn't one.
     isSplit: row.is_parent === true,
+    schedule: schedules.get((whole ?? row).schedule) ?? null,
   };
 }

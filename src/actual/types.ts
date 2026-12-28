@@ -146,6 +146,11 @@ export interface Transaction {
   readonly startingBalance: boolean;
   /** The whole of a split, read as one row: its parts are apart. */
   readonly isSplit: boolean;
+  /**
+   * The schedule it is linked to as a payment; of a part, the one its whole
+   * is. One deleted since is none.
+   */
+  readonly schedule: ScheduleRef | null;
 }
 
 /**
@@ -259,6 +264,10 @@ export interface Recurrence {
   readonly endsAfter: number | null;
   readonly weekends: "kept" | "moved-before" | "moved-after";
 }
+
+/** When a schedule falls: on one day, or again and again. */
+export type ScheduleDates =
+  { readonly once: string } | { readonly repeats: Recurrence };
 
 export interface ScheduleOccurrence {
   readonly date: string;
@@ -530,6 +539,107 @@ export interface Linked {
   readonly schedule: ScheduleRef | null;
   /** Why it couldn't be looked for; null when nothing kept it from being. */
   readonly scheduleNotChecked: ScheduleNotChecked | null;
+}
+
+/** A transaction's schedule, from what the asker believes it is (decision 0040). */
+export interface ScheduleLink {
+  /** The whole of a split, never a part. */
+  readonly transactionId: string;
+  /** What it replaces: refused if it is linked to another by now. */
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
+/** What linking a transaction to a schedule, or unlinking it, left. */
+export interface ScheduleLinked extends Written {
+  readonly previous: ScheduleRef | null;
+  /** The one it is linked to now. */
+  readonly schedule: Schedule | null;
+  /** The transfer's other side, linked with it; null when it is none. */
+  readonly otherId: string | null;
+  /**
+   * Whether Actual takes it for the payment of the day the schedule would
+   * expect next without it; null with no schedule, or one that is over.
+   */
+  readonly paysNextDate: boolean | null;
+}
+
+/** A schedule's amount, its dates, or both, to change. */
+export interface ScheduleUpdate {
+  readonly scheduleId: string;
+  /** Refused if the schedule hasn't these by now. */
+  readonly current: {
+    readonly amount: ScheduleAmount | null;
+    readonly dates: ScheduleDates | null;
+  };
+  /** What is left out stays as it is. */
+  readonly to: {
+    readonly amount?: ScheduleAmount;
+    readonly dates?: ScheduleDates;
+  };
+}
+
+/** What a change of a schedule left. */
+export interface ScheduleChanged {
+  /** False when it was so already: nothing was sent. */
+  readonly changed: boolean;
+  readonly previous: Schedule;
+  readonly schedule: Schedule;
+}
+
+/** The payment of a schedule's next day, to add. */
+export interface SchedulePayment {
+  /** Made from the request, as a new transaction's. */
+  readonly id: string;
+  /** The other side's, should the schedule be a transfer. */
+  readonly otherId: string;
+  readonly scheduleId: string;
+  /** The day it pays: refused if it isn't the schedule's next one. */
+  readonly dueDate: string;
+  /** The day it was paid. */
+  readonly date: string;
+  /** Integer cents on the schedule's account, negative for money out. */
+  readonly amount: number;
+  readonly categoryId: string | null;
+  readonly notes: string | null;
+  readonly cleared: boolean;
+  readonly fillFromRules?: true;
+}
+
+/** What paying a schedule left. */
+export interface SchedulePaid extends Written {
+  /** The transfer's other side; null when it is none. */
+  readonly other: Transaction | null;
+  readonly schedule: Schedule;
+  /** Only when the rules were to fill it in. */
+  readonly rules?: RulesReport;
+}
+
+/** The next day of a schedule, to skip. */
+export interface ScheduleSkip {
+  readonly scheduleId: string;
+  /** Refused if it isn't the schedule's next one. */
+  readonly day: string;
+}
+
+/** A schedule to create: its account and payee already found. */
+export interface NewSchedule {
+  /** Made from the request, as a new transaction's. */
+  readonly id: string;
+  readonly name: string;
+  readonly accountId: string;
+  /** One that stands for an account makes it a transfer. */
+  readonly payee: { readonly id: string } | { readonly newName: string };
+  readonly amount: ScheduleAmount;
+  readonly dates: ScheduleDates;
+  readonly postsAutomatically: boolean;
+}
+
+/** What creating a schedule left. */
+export interface ScheduleCreated {
+  /** False when a repeat found it made already: nothing was sent. */
+  readonly changed: boolean;
+  readonly schedule: Schedule;
 }
 
 /** A row as the person's rules left it: any field, of any type. */

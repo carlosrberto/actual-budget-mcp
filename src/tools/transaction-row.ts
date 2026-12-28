@@ -58,6 +58,12 @@ export const transactionSchema = z.strictObject({
     .literal(true)
     .optional()
     .describe("Only on the row an account started with."),
+  schedule: z
+    .strictObject({ id: z.string(), name: z.string().nullable() })
+    .optional()
+    .describe(
+      "Only when it is linked to a schedule as its payment; on a part of a split, the split is.",
+    ),
   cleared: z.boolean(),
   reconciled: z.literal(true).optional(),
 });
@@ -115,6 +121,7 @@ export function describer(
             },
           }),
       ...(row.startingBalance ? { startingBalance: true as const } : {}),
+      ...(row.schedule === null ? {} : { schedule: row.schedule }),
       cleared: row.cleared,
       ...(row.reconciled ? { reconciled: true as const } : {}),
     };
