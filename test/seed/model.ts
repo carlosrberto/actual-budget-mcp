@@ -109,6 +109,27 @@ export interface SeedSchedule {
   readonly completed?: true;
 }
 
+/** What an action sets: as it is, or an id by the seed's key or a name. */
+export type SeedRuleValue =
+  | string
+  | number
+  | boolean
+  | { readonly category: string }
+  | { readonly account: string }
+  | { readonly payee: string }
+  | { readonly payeeOfAccount: string };
+
+/** A rule for a payee's rows, its actions as Actual stores them. */
+export interface SeedRule {
+  readonly payee: string;
+  readonly actions: readonly {
+    readonly op: string;
+    readonly field?: string;
+    readonly value?: SeedRuleValue;
+    readonly options?: object;
+  }[];
+}
+
 /** A category's amount for a month, on Actual's budget page. */
 export interface SeedBudgeted {
   readonly month: string;
@@ -130,6 +151,8 @@ export interface SeedBudget {
     readonly payee: string;
     readonly category: string;
   }[];
+  /** Rules that do anything else. */
+  readonly rules?: readonly SeedRule[];
   /** Rules that split a payee's rows in two, half to each category. */
   readonly splitRules?: readonly {
     readonly payee: string;

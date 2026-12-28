@@ -24,8 +24,9 @@ restart.
 - **A payment that a schedule expects is linked to it,** as in Actual's
   app, so that a schedule that posts by itself doesn't add it again. The
   answer names the schedule.
-- **Your other rules in Actual change nothing** of what it adds: it saves
-  what was asked, and makes no new rule from it.
+- **Your rules in Actual fill in a category or notes you left out** of a
+  transaction it adds, [and nothing else](#what-your-rules-fill-in). It
+  makes no new rule from it.
 
 `create_transaction` also refuses what looks like a mistake:
 
@@ -38,12 +39,36 @@ restart.
 - **A request key used for something else.** Your client gives each new
   transaction a key, so that a call repeated after a lost answer finds the
   first one. The same key with anything different is refused, also when
-  you changed the first one in Actual since.
+  you changed the first one in Actual since. A category or notes that the
+  call left out may be any: your rules may have filled them in.
 - **A split whose parts don't add up** to the amount, exactly.
 
-`create_transfer` does the same, and looks for a likely duplicate on both
-accounts, by day and amount: one side may have come with a bank import. To
-link two transactions that are there already, use Actual.
+### What your rules fill in
+
+When `create_transaction` is asked for one without a category, or without
+notes, your rules in Actual may give them, as when you type it in the app.
+
+- **What was asked is never changed.** A rule that sets the account, day,
+  amount, payee or cleared state, or a category or notes that were given,
+  doesn't.
+- **The answer says it:** what was filled in (`filledByRules`), and the names
+  of the fields that your rules would have changed too (`leftOutOfRules`). It
+  never says what a rule is.
+- **Nothing is taken from rules that split the transaction, delete it or make
+  it a transfer,** nor when they fail or one of them may make a payee. It is
+  added as asked, and the answer says why (`rulesNotUsed`).
+- **A category that it can't have is left out,** as in an account off budget.
+  A split's parts have the categories asked for: only its notes can be filled
+  in.
+- **To add one without them,** say so: the client sends `applyRules: false`.
+  A schedule that it pays is linked all the same.
+- **Transfers, updates and deletes** fill in nothing.
+
+### Transfers, changes and reconciling
+
+`create_transfer` refuses the same mistakes as `create_transaction`, and
+looks for a likely duplicate on both accounts, by day and amount: one side
+may have come with a bank import. To link two transactions that are there already, use Actual.
 
 `update_transaction` and `delete_transaction` change one row, and only if
 it is what the call says it is now: if anything of it changed since, they
@@ -121,6 +146,8 @@ this way: decisions
 (splits and transfers),
 [0030](decisions/0030-a-new-transaction-is-linked-to-its-schedule.md)
 (schedules),
+[0037](decisions/0037-rules-fill-in-what-is-left-empty.md)
+(rules),
 [0033](decisions/0033-several-are-marked-cleared-in-one-call.md)
 (cleared) and
 [0035](decisions/0035-an-account-is-reconciled-with-the-banks-balance.md)

@@ -28,4 +28,4 @@ first.
 | plan | status |
 | --- | --- |
 | [v1-server.md](v1-server.md) | done: every phase released, the three clients answer; kept for the seed budget and the auth modes still to come |
-| [write-tools.md](write-tools.md) | in progress: #11, #17, the cleared state (#28) and reconciling (#29) built and tried; rules, #20 |
+| [write-tools.md](write-tools.md) | in progress: #11, #17, the cleared state (#28) and reconciling (#29) built and tried; rules (#20) built, not reviewed yet |

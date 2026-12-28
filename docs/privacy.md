@@ -70,8 +70,11 @@ are off for everyone by default. With them on, through this server:
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
 - **Adding one marks a schedule as paid** when it is the payment your
-  schedule expects. Your rules are read for that, and nothing else they
-  would do is done.
+  schedule expects.
+- **Adding one may take its category and notes from your rules** in Actual,
+  when the call leaves them out, and nothing else they would do is done.
+  What a rule writes in the notes comes back in the answer, and so reaches
+  your AI provider: an account's balance too, if the rule puts it there.
 - **Only in your own budget,** with your own key.
 - **What you ask it to save is sent to Actual,** and seen by everyone who
   shares that budget, as if you had typed it in the app.

@@ -22,7 +22,7 @@ With [writes on](writes.md), and only then:
 
 | tool | what it changes |
 | --- | --- |
-| `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. One payment can be divided among categories (a split). |
+| `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. One payment can be divided among categories (a split). Your rules in Actual [fill in](writes.md#what-your-rules-fill-in) a category or notes left out. |
 | `create_transfer` | Moves money between two of your accounts: both sides, linked. |
 | `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
 | `update_transactions_cleared` | Marks up to 100 transactions cleared, or uncleared, in one call: all of them or none. |

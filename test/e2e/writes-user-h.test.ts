@@ -222,7 +222,11 @@ describe("a split", () => {
     ]);
     expect(answer.transaction.payee).toBe("Toy Shop");
     // The rule took the payee before a schedule's rule could see it.
-    expect(answer).toMatchObject({ schedule: null, scheduleNotChecked: true });
+    expect(answer).toMatchObject({
+      schedule: null,
+      scheduleNotChecked: true,
+      rulesNotUsed: "split",
+    });
     // A repeat, as after a lost answer, runs the rules again and says so
     // too: nothing of it reaches Actual's server.
     const again = await leavingNoTrace(() =>
@@ -918,7 +922,11 @@ it("runs none of the person's rules when one would make a payee, and says so", a
     requestKey: "h-rule-1",
   };
   const answer = await h.call<Created>("create_transaction", args);
-  expect(answer).toMatchObject({ schedule: null, scheduleNotChecked: true });
+  expect(answer).toMatchObject({
+    schedule: null,
+    scheduleNotChecked: true,
+    rulesNotUsed: "may-make-payee",
+  });
   // So does a repeat, as after an answer that was lost.
   const again = await leavingNoTrace(() =>
     h.call<Created>("create_transaction", args),

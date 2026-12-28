@@ -3,7 +3,7 @@
 Status: in progress. Built, reviewed and tried from a real client: the
 first two tools (#11), updating, deleting, splits, transfers and the link
 to a schedule (#17), the cleared state (#28) and reconciling an account
-(#29). What rules may fill in is #20
+(#29). Built, not reviewed yet: what rules fill in (#20)
 Updated: 2026-12-28
 
 ## Why a phase of its own
@@ -78,9 +78,11 @@ Each is a test, most against the real Actual:
   unless the call says that it isn't one. A split counts as one, by its
   whole.
 - **A request key** used again with any field different is refused.
-- **Rules.** What is written is what was asked, and no rule is learned. Of
+- **Rules.** What was asked is never changed, and no rule is learned. Of
   what the person's rules would do, only the link to a schedule is kept
-  ([below](#the-schedule-it-pays)).
+  ([below](#the-schedule-it-pays)), and a category or notes that
+  `create_transaction` was asked without
+  ([below](#what-the-rules-fill-in)).
 
 ## Order of the work
 
@@ -162,8 +164,7 @@ flowchart LR
 
 A schedule that posts by itself adds its payment unless a transaction is
 linked to it, so each new one (plain, a split, a transfer) is linked to the
-schedule the person's rules name for it, and the answer says which. Nothing
-else is taken from the rules:
+schedule the person's rules name for it, and the answer says which:
 [decision 0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md).
 
 ```mermaid
@@ -171,10 +172,17 @@ flowchart TB
     A["a new transaction,<br/>checked"] --> B{"can a rule<br/>make a payee?"}
     B -- yes --> N["no rule is run<br/>the answer says so"]
     B -- no --> R["Actual runs the rules<br/>over it, saving nothing"]
-    R --> K["the schedule is kept,<br/>all else dropped"]
+    R --> K["the schedule is kept"]
     N --> S["added, sent, read back"]
     K --> S
 ```
+
+### What the rules fill in
+
+Issue #20. `create_transaction` takes from the person's rules a category or
+notes that the call left out, never anything it gave, and the answer says
+which. The choices, and the diagram, are
+[decision 0037](../decisions/0037-rules-fill-in-what-is-left-empty.md).
 
 ### Marking transactions cleared
 
@@ -269,8 +277,8 @@ needs a range, not a number.
 
 ## To confirm
 
-Confirmed by the user on 2026-12-22, but for 6: what the person's rules may
-fill in is #20, where the user decided that it is on by default. Each is
+Confirmed by the user on 2026-12-22; for 6, on #20, that it is on by
+default. Each is
 cheap to change. The same list is on #11 and in [decision 0019](../decisions/0019-writes-are-off-and-one-at-a-time.md),
 which says where to change each:
 
@@ -294,8 +302,10 @@ which says where to change each:
    and of a payee it made.
 6. **Rules:** of what the person's rules in Actual would do to what is
    added, only the link to a schedule is kept
-   ([0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md)),
-   and none is learned.
+   ([0030](../decisions/0030-a-new-transaction-is-linked-to-its-schedule.md))
+   and an empty category or notes filled in
+   ([0037](../decisions/0037-rules-fill-in-what-is-left-empty.md), whose own
+   choices are to confirm); none is learned.
 7. **Limits:** a day at most ten years back and one ahead (a mistyped
    year within that still adds its empty months to the budget); a likely
    duplicate (same account, day, amount and payee) refused until the

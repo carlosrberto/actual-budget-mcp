@@ -56,6 +56,7 @@ import * as api from "@actual-app/api";
 import type {
   SeedBudget,
   SeededBudget,
+  SeedRuleValue,
   SeedSchedule,
   SeedTransaction,
 } from "./model.js";
@@ -268,6 +269,22 @@ async function fill(budget: SeedBudget, actual: Library): Promise<Ids> {
     });
   }
 
+  for (const { payee, actions } of budget.rules ?? []) {
+    await api.createRule({
+      stage: null,
+      conditionsOp: "and",
+      conditions: [
+        { field: "payee", op: "is", value: await payeeNamed(payee) },
+      ],
+      actions: await Promise.all(
+        actions.map(async ({ value = null, ...action }) => ({
+          ...action,
+          value: await ruleValue(value, ids),
+        })),
+      ),
+    } as never);
+  }
+
   for (const { payee, categories } of budget.splitRules ?? []) {
     // As the app's rule editor makes them: each action says which part it
     // is for, and the last part takes what is left (`execSplitActions`).
@@ -377,6 +394,18 @@ async function payeeNamed(name: string): Promise<string> {
     payees.find((payee) => payee.name === name)?.id ??
     (await api.createPayee({ name }))
   );
+}
+
+async function ruleValue(value: SeedRuleValue | null, ids: Ids) {
+  if (value === null || typeof value !== "object") return value;
+  if ("category" in value) {
+    return lookup(ids.categoryIds, value.category, "category");
+  }
+  if ("account" in value) {
+    return lookup(ids.accountIds, value.account, "account");
+  }
+  if ("payee" in value) return payeeNamed(value.payee);
+  return payeeOf({ name: "a rule", transferTo: value.payeeOfAccount }, ids);
 }
 
 /** The payee of a schedule: one by name, or the one an account has. */

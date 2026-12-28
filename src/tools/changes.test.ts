@@ -10,7 +10,11 @@ import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { ActualError } from "../actual/errors.js";
 import { budgetFormatFromPrefs } from "../actual/format.js";
-import type { ScheduleNotChecked, Transaction } from "../actual/index.js";
+import type {
+  RulesReport,
+  ScheduleNotChecked,
+  Transaction,
+} from "../actual/index.js";
 import { ACCOUNTS, GROUPS, PAYEES, USD } from "../testing/budget.js";
 import { KEY, PAYEE_ID, ROW_ID, setup } from "../testing/change-tool.js";
 import { row } from "../testing/rows.js";
@@ -104,6 +108,7 @@ describe("create_transaction", () => {
         categoryId: "food",
         notes: "bread",
         cleared: true,
+        fillFromRules: true,
       },
       {
         id: idOfRequest(KEY),
@@ -114,6 +119,7 @@ describe("create_transaction", () => {
         categoryId: null,
         notes: null,
         cleared: false,
+        fillFromRules: true,
       },
     ]);
     expect(answer).toMatchObject({
@@ -303,6 +309,43 @@ describe("create_transaction", () => {
     });
     // Why, for whoever runs the server.
     expect(failed.logged).toMatchObject([{ scheduleNotChecked: "failed" }]);
+  });
+
+  it("has the rules fill in what is left out, unless told not to", async () => {
+    const { call, created } = setup(createTransaction);
+    const answer = await call({ ...SPENT, applyRules: false });
+    expect(created[0]).not.toHaveProperty("fillFromRules");
+    for (const field of ["filledByRules", "leftOutOfRules", "rulesNotUsed"]) {
+      expect(answer).not.toHaveProperty(field);
+    }
+  });
+
+  it.each<[RulesReport, Record<string, unknown>]>([
+    [{ filled: [], leftOut: [], notUsed: null }, {}],
+    [
+      { filled: ["category"], leftOut: ["amount", "notes"], notUsed: null },
+      { filledByRules: ["category"], leftOutOfRules: ["amount", "notes"] },
+    ],
+    [{ filled: [], leftOut: [], notUsed: "split" }, { rulesNotUsed: "split" }],
+  ])("says what the rules did: %j", async (rules, said) => {
+    const { call } = setup(createTransaction, {
+      createTransaction: async ({ id }) => ({
+        transaction: row({ id }),
+        parts: [],
+        changed: true,
+        schedule: null,
+        scheduleNotChecked: null,
+        rules,
+      }),
+    });
+    const {
+      currency: _,
+      created: __,
+      transaction: ___,
+      schedule: ____,
+      ...rest
+    } = await call(SPENT);
+    expect(rest).toEqual(said);
   });
 
   describe("a likely duplicate", () => {

@@ -18,6 +18,11 @@ import { defineChange } from "./define-change.js";
 import { currencyOf, currencySchema } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
+import {
+  applyRulesInput,
+  rulesApplied,
+  rulesAppliedOutput,
+} from "./rules-applied.js";
 import { schedulePaid, schedulePaidOutput } from "./schedule-paid.js";
 import {
   allowDuplicateInput,
@@ -54,7 +59,7 @@ const input = z.strictObject({
   category: namedInput("category")
     .optional()
     .describe(
-      "The category's id or exact name (list_categories). Left out, the transaction is uncategorized; an off-budget account takes none.",
+      "The category's id or exact name (list_categories). Left out, the person's rules may fill it in, else the transaction is uncategorized; an off-budget account takes none.",
     ),
   notes: notesInput.optional(),
   cleared: z
@@ -69,6 +74,7 @@ const input = z.strictObject({
     .describe(
       "Only for one payment divided among categories, instead of `category`: its parts. Their amounts must add up to `amount` exactly.",
     ),
+  applyRules: applyRulesInput,
   requestKey: requestKeyInput,
   allowDuplicate: allowDuplicateInput,
 });
@@ -84,6 +90,7 @@ const output = z.strictObject({
     "As it is in Actual now. Of a split, the whole.",
   ),
   ...schedulePaidOutput,
+  ...rulesAppliedOutput,
   parts: z
     .array(transactionSchema)
     .optional()
@@ -134,7 +141,7 @@ export const createTransaction = defineChange({
   name: "create_transaction",
   title: "Add a transaction",
   description:
-    "Adds one transaction to one account of the person's budget, and answers with it as saved. Only when the person asks for it. For one payment divided among categories, give `splits`. Not for money moved between accounts: that is create_transfer. It is linked to the schedule it pays, if any. The person's rules in Actual fill in nothing else: give the category if it is known.",
+    "Adds one transaction to one account of the person's budget, and answers with it as saved. Only when the person asks for it. For one payment divided among categories, give `splits`. Not for money moved between accounts: that is create_transfer. It is linked to the schedule it pays, if any. The person's rules in Actual fill in the category and the notes when left out, and nothing else: tell the person what they filled in.",
   input,
   output,
   destructive: false,
@@ -165,6 +172,7 @@ export const createTransaction = defineChange({
         notes: asked.notes ?? null,
         cleared: asked.cleared,
         ...(parts === undefined ? {} : { parts }),
+        ...(asked.applyRules ? { fillFromRules: true as const } : {}),
       };
       if (!asked.allowDuplicate) {
         const { date } = asked;
@@ -194,6 +202,7 @@ export const createTransaction = defineChange({
         created: made.changed,
         transaction: describe(transaction),
         ...schedulePaid(made),
+        ...rulesApplied(made.rules),
         ...(made.parts.length === 0 ? {} : { parts: made.parts.map(describe) }),
       };
     });

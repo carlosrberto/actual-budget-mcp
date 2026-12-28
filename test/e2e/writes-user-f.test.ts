@@ -68,7 +68,7 @@ async function deleteInActual(id: string): Promise<void> {
 }
 
 describe("create_transaction", () => {
-  it("adds what was asked, as asked: the person's rule for that payee isn't run", async () => {
+  it("adds what was asked, as asked, whatever the person's rule for that payee", async () => {
     const args = {
       ...NEW,
       payee: "corner market",
@@ -88,7 +88,9 @@ describe("create_transaction", () => {
         notes: "two\nlines",
         cleared: false,
       },
+      leftOutOfRules: ["category"],
     });
+    expect(answer).not.toHaveProperty("filledByRules");
     const row = await only({ start: "2026-12-01", end: "2026-12-01" });
     expect(row).toEqual(answer.transaction);
 

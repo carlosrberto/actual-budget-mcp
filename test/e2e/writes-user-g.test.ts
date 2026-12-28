@@ -6,20 +6,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createLocalBudgetSource } from "../../src/actual/index.js";
 import { ENV } from "../../src/config.js";
-import {
-  type HoldProxy,
-  SYNC_PATH,
-  startHoldProxy,
-} from "../harness/hold-proxy.js";
+import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
 import {
   connectionFor,
   context,
-  heldDuring,
   libraryHoldsToken,
   tempRoot,
 } from "./helpers.js";
 import { logLines } from "./mcp.js";
-import { type Writer, writer } from "./writes.js";
+import { cutShort as cutShortBy, type Writer, writer } from "./writes.js";
 
 const { userG, serverUrl } = context();
 
@@ -63,24 +58,11 @@ it("refuses decimals of a yen", async () => {
   expect(await g.messages()).toBe(before);
 });
 
-/**
- * Makes a change, and ends the request that sends it with `end`. The
- * first sync is the open's.
- */
-async function cutShort(
+const cutShort = (
   tool: string,
   args: Record<string, unknown>,
   end: () => void,
-) {
-  const opening = proxy.holdNext(SYNC_PATH);
-  const refused = g.refused(tool, args);
-  await heldDuring(opening.held, refused);
-  const sending = proxy.holdNext(SYNC_PATH);
-  proxy.release();
-  await heldDuring(sending.held, refused);
-  end();
-  return refused;
-}
+) => cutShortBy(g, proxy, tool, args, end);
 
 it.each([
   ["never reached Actual", "2026-12-03", () => proxy.refuse(), true],
