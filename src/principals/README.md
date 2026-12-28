@@ -30,7 +30,9 @@ Knows nothing of MCP or auth; never loads Actual's library.
   and kept; refusals come before anything is made, and stop the sources the
   person had. A budget taken away or changed has its source stopped, and
   the person's others go on. A source that replaces another starts no worker
-  until the other's are gone. `drop` ends one person's, `stop` all of them.
+  until the other's are gone. `drop` ends one person's, `refresh` asks for
+  them again at once and stops only what went or changed, `stop` ends all of
+  them.
 - `worker-source.ts`: one budget's `BudgetSource` over workers, so
   `BudgetAccess` and the tools don't change. Queues the person's
   opens, whoever asks, in the line it is given (`turns.ts`), which all of

@@ -293,6 +293,28 @@ function toolsOver(
 }
 
 /**
+ * One budget's tools, each request key they add with kept as the tools of
+ * several keep it (decision 0042). So someone who gets a second budget while
+ * the server runs has the keys they used in the first: a call repeated with
+ * one, in the other budget, is refused there.
+ */
+export function keysKept(
+  tools: readonly Tool[],
+  keys: UsedKeys,
+  budgetId: string,
+): readonly Tool[] {
+  return tools.map((tool) => {
+    const { repeat } = tool;
+    if (repeat?.by !== "request-key") return tool;
+    return {
+      ...tool,
+      run: (input, context) =>
+        keys.use(repeat.key(input), budgetId, () => tool.run(input, context)),
+    };
+  });
+}
+
+/**
  * Makes MCP servers whose tools reach one person's budgets, and no other.
  * With one budget the tools are its own; with several, each tool also takes
  * the name of one (decision 0036).
@@ -302,7 +324,7 @@ function serverFactory(served: Served, keys: UsedKeys, deps: FactoryDeps) {
   const [first, ...others] = each;
   const { tools, context } =
     first !== undefined && others.length === 0
-      ? first
+      ? { ...first, tools: keysKept(first.tools, keys, first.budget.id) }
       : {
           tools: toolsOfSeveral(
             each.map(({ budget: { id, name, writes }, tools, context }) => {
@@ -451,6 +473,7 @@ async function pagesOf(
     file: fileList(config.map),
     fileIds: config.map.principals.map(({ id }) => id),
     drop: pool.drop,
+    refresh: pool.refresh,
     fetch: globalThis.fetch,
     random: randomBytes,
     now: () => new Date(),

@@ -227,7 +227,7 @@ describe("someone with several budgets", () => {
       if (!answer.ok) throw new Error("refused");
       return answer.budgets;
     };
-    return { pool, made, now, ask };
+    return { pool, made, now, ask, people };
   }
 
   it("has a source for each, and one list of them until one changes", () => {
@@ -283,6 +283,36 @@ describe("someone with several budgets", () => {
       before.map(({ source }) => source),
     );
     expect(made).toHaveLength(2);
+  });
+
+  it("refreshes at once: stops the one taken away, waits for it, keeps the other", async () => {
+    const { pool, made, ask, now } = withBudgets();
+    const [home] = ask();
+    now([HOME]);
+    const refreshing = pool.refresh("user-a");
+    expect(made.map(({ stops }) => stops)).toEqual([0, 1]);
+    expect(await settled(refreshing)).toBe(false);
+    made[1]?.end();
+    expect(await settled(refreshing)).toBe(true);
+    expect(ask().map(({ source }) => source)).toEqual([home?.source]);
+    expect(made).toHaveLength(2);
+  });
+
+  it("refreshes nobody it has no source for, and makes none", async () => {
+    const { pool, made } = withBudgets();
+    expect(await settled(pool.refresh("user-a"))).toBe(true);
+    expect(await settled(pool.refresh("user-b"))).toBe(true);
+    expect(made).toHaveLength(0);
+  });
+
+  it("refreshes someone the directory no longer gives by stopping them", async () => {
+    const { pool, made, ask, people } = withBudgets();
+    ask();
+    people.answers.delete("user-a");
+    const refreshing = pool.refresh("user-a");
+    expect(made.map(({ stops }) => stops)).toEqual([1, 1]);
+    for (const one of made) one.end();
+    expect(await settled(refreshing)).toBe(true);
   });
 
   it("asks once per person for what makes all their sources", () => {

@@ -45,9 +45,18 @@ export interface PrincipalPool {
   sourcesFor(id: string): PoolAnswer;
   /**
    * Stops a person's sources, if there are any, and waits for their
-   * workers: for whoever just changed them. The next request makes others.
+   * workers: for whoever just stopped or removed them. The next request
+   * makes others.
    */
   drop(id: string): Promise<void>;
+  /**
+   * Asks the directory for the person now, if they have sources: those of
+   * a budget that went or changed are stopped, as the next request would,
+   * and waited for; the others go on (decision 0042). For whoever just
+   * changed one budget of theirs. Makes none for someone who has none, who
+   * has nothing to stop.
+   */
+  refresh(id: string): Promise<void>;
   /**
    * Stops every source, and waits for their workers. One asked for
    * afterwards (a request still arriving over HTTP) opens nothing.
@@ -143,32 +152,38 @@ export function createPrincipalPool(
     return now;
   };
 
+  const sourcesFor = (id: string): PoolAnswer => {
+    const found = people.byId(id);
+    if (found.kind === "unavailable") {
+      // It says nothing of the person: a read under way may end.
+      return { ok: false, reason: "unavailable", code: found.code };
+    }
+    if (found.kind !== "person") {
+      void drop(id);
+      if (found.kind === "refused") {
+        return { ok: false, reason: "refused", code: found.code };
+      }
+      return {
+        ok: false,
+        reason: found.kind === "none" ? "unknown" : "ambiguous",
+      };
+    }
+    const { person } = found;
+    if (budgetsProblem(person.budgets) !== null) {
+      // Whatever gave them: a call could reach the wrong one.
+      void drop(id);
+      return { ok: false, reason: "refused", code: "budgets-unclear" };
+    }
+    return { ok: true, person, budgets: update(person) };
+  };
+
   return {
-    sourcesFor(id) {
-      const found = people.byId(id);
-      if (found.kind === "unavailable") {
-        // It says nothing of the person: a read under way may end.
-        return { ok: false, reason: "unavailable", code: found.code };
-      }
-      if (found.kind !== "person") {
-        void drop(id);
-        if (found.kind === "refused") {
-          return { ok: false, reason: "refused", code: found.code };
-        }
-        return {
-          ok: false,
-          reason: found.kind === "none" ? "unknown" : "ambiguous",
-        };
-      }
-      const { person } = found;
-      if (budgetsProblem(person.budgets) !== null) {
-        // Whatever gave them: a call could reach the wrong one.
-        void drop(id);
-        return { ok: false, reason: "refused", code: "budgets-unclear" };
-      }
-      return { ok: true, person, budgets: update(person) };
-    },
+    sourcesFor,
     drop,
+    refresh(id) {
+      if (served.has(id)) sourcesFor(id);
+      return stopping.get(id) ?? Promise.resolve();
+    },
     async stop() {
       stopped = true;
       await Promise.all([...served.keys()].map(drop));

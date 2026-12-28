@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
+import * as z from "zod";
 import { makeCopyDir } from "./actual/copies.js";
 import {
   type ConfigFiles,
@@ -27,6 +28,7 @@ import {
   type ConfigureDeps,
   configure,
   createSweep,
+  keysKept,
   type LaunchDeps,
   type LaunchHttpDeps,
   launch,
@@ -38,7 +40,12 @@ import { createPrincipalPool, type PrincipalPool } from "./principals/pool.js";
 import type { WorkerSource } from "./principals/worker-source.js";
 import { type CheckFailure, FILE_HINTS, HINTS } from "./startup-check.js";
 import { fakeBudget } from "./testing/fake-people.js";
-import { CHANGE_TOOLS, TOOLS } from "./tools/index.js";
+import {
+  CHANGE_TOOLS,
+  createUsedKeys,
+  TOOLS,
+  type Tool,
+} from "./tools/index.js";
 import type { HttpDeps } from "./transport/http.js";
 import type { createMcpServer } from "./transport/mcp-server.js";
 
@@ -383,6 +390,49 @@ describe("the tools served to someone with several budgets", () => {
   });
 });
 
+describe("the request keys of someone with one budget", () => {
+  const adding = (ran: string[]): Tool => ({
+    name: "create_thing",
+    title: "Create a thing",
+    description: "",
+    input: z.object({ requestKey: z.string() }),
+    output: z.object({}),
+    hints: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    repeat: {
+      by: "request-key",
+      key: (input) => (input as { requestKey: string }).requestKey,
+    },
+    run: async (input) => {
+      ran.push((input as { requestKey: string }).requestKey);
+      return {};
+    },
+  });
+  const context = { budget: { read: () => Promise.reject() }, today: () => "" };
+
+  it("are kept, so that a second budget refuses them", async () => {
+    const ran: string[] = [];
+    const keys = createUsedKeys();
+    const [kept] = keysKept([adding(ran)], keys, "b-home");
+    await kept?.run({ requestKey: "k-1" }, context);
+    // A repeat in the same budget runs, and finds what the first added.
+    await kept?.run({ requestKey: "k-1" }, context);
+    expect(ran).toEqual(["k-1", "k-1"]);
+    await expect(
+      keys.use("k-1", "b-shop", () => Promise.resolve()),
+    ).rejects.toMatchObject({ code: "request-key-used" });
+  });
+
+  it("leave a tool that adds nothing as it is", () => {
+    const tool = { ...adding([]), repeat: null };
+    expect(keysKept([tool], createUsedKeys(), "b-home")).toEqual([tool]);
+  });
+});
+
 describe("launchHttp", () => {
   const config: HttpConfig = {
     transport: "http",
@@ -399,6 +449,7 @@ describe("launchHttp", () => {
   const pool: PrincipalPool = {
     sourcesFor: () => ({ ok: false, reason: "unknown" }),
     drop: async () => undefined,
+    refresh: async () => undefined,
     stop: async () => undefined,
   };
 
