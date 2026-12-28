@@ -20,7 +20,7 @@ export const GUIDE: readonly string[] = [
   "What was spent in a period is `get_spending_summary`; don't add up `search_transactions`, which finds single ones.",
   "`list_accounts`, `list_categories` and `list_payees` give the names and ids other tools take.",
   "Before `create_transaction`, or any other change, look up what it names with those, and an existing transaction with `search_transactions`.",
-  "A payment the person made: if `list_schedules` expects it, `create_schedule_payment`; else `create_transaction`, once, with `splits` if it is divided among categories. Unsure of the category? Leave it out: the person's rules may fill it in.",
+  "A payment is `create_transaction`, once, with `splits` if it is divided among categories. If it sounds like a bill or repeats (rent, power, a subscription), look in `list_schedules` first: if there, use `create_schedule_payment`. Unsure of the category? Leave it out: the person's rules may fill it in.",
   "Money moved between the person's own accounts is `create_transfer`, once, never two transactions.",
   "Use the narrowest tool: `update_transaction_category` for a category, `update_transactions_cleared` for the cleared state, all in one call, `update_transaction` for the account, day, amount, payee or notes. Correct a transaction, don't delete and add it again: `delete_transaction` can't be undone.",
   "A bank statement is `get_statement_comparison`, then, with the person's yes, `create_statement_transactions` for what is missing, all in one call: never line by line.",

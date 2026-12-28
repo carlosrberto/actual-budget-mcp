@@ -61,7 +61,7 @@ change:
 | --- | --- |
 | `create_transaction` | adds a transaction, splits included |
 | `create_statement_transactions` | adds what a bank statement has and the account hasn't, up to 100 at once, cleared |
-| `create_transfer` | moves money between two of your accounts |
+| `create_transfer` | adds a transfer between two of your accounts, in Actual only |
 | `update_transaction` | changes a transaction's account, date, amount, payee or notes |
 | `update_transaction_category` | sets or clears the category of a transaction, or of one line of a split |
 | `update_transactions_cleared` | marks transactions cleared or uncleared, a whole statement's in one call |

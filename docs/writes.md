@@ -17,10 +17,12 @@ examples.
 - **Without it the tools aren't there,** and a call to one is refused. If only
   some of your budgets may be changed, the tools are there, and refuse the
   others.
-- **Your AI client should ask you before each change.** The tools say
-  that they write; whether the client asks is its setting, so don't choose
-  "always allow" for them. A model can be misled, by a note in your budget
-  too.
+- **You may be asked twice before a change.** The server tells the model to
+  say what will change and wait for your yes: a question in the conversation.
+  Your AI client may then ask for permission to use the tool. The server
+  can't enforce either: a model can forget to ask, or be misled, by a note in
+  your budget too. So don't choose "always allow" for the tools that change
+  it: your client's question is the one that a model can't skip.
 - **Each call makes one change,** and answers only once Actual has it.
   When it can't tell, it says `write-unconfirmed`: asking for the same
   again never adds a second one.

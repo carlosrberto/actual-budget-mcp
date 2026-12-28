@@ -234,7 +234,7 @@ function wantedOf(
 export const createStatementTransactions = defineChange({
   name: "create_statement_transactions",
   title: "Add a statement's missing transactions",
-  description: `Adds to one account what a bank statement has and Actual doesn't, 1 to ${MAX_ADDED} transactions in one call, all or none, each marked cleared, and answers with each as saved. Use it after get_statement_comparison, with the lines it says are missing. ${ON_YES} For a payment divided among categories use create_transaction, and for money between the person's accounts create_transfer, each with \`cleared: true\`. The person's rules in Actual fill in the category and the notes when left out: tell the person what they filled in.`,
+  description: `Adds to one account what a bank statement has and Actual doesn't, 1 to ${MAX_ADDED} transactions in one call, all or none, each marked cleared, and answers with each as saved. Use it after get_statement_comparison, with the lines it says are missing. ${ON_YES} For a payment divided among categories use create_transaction, and for money between the person's accounts create_transfer, each with \`cleared: true\`. One that pays a schedule is linked to it; if it was paid early, the schedule may still expect that day: then offer to skip it with update_schedule_next_date. The person's rules in Actual fill in the category and the notes when left out: tell the person what they filled in.`,
   input,
   output,
   destructive: false,

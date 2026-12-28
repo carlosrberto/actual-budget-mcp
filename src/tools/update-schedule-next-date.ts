@@ -30,7 +30,7 @@ const output = z.strictObject({
 export const updateScheduleNextDate = defineChange({
   name: "update_schedule_next_date",
   title: "Skip a schedule's next payment",
-  description: `Skips the next day of a schedule that repeats: nothing is paid, and its next date becomes the one after. ${ON_YES} Only the next day can be skipped, one per call, and these tools can't undo it. If it was paid, use create_schedule_payment; to change its days from now on, update_schedule.`,
+  description: `Skips the next day of a schedule that repeats: its next date becomes the one after, and nothing is added to an account. ${ON_YES} Only the next day can be skipped, one per call, and these tools can't undo it. If it was paid and isn't in the account yet, use create_schedule_payment; to change its days from now on, update_schedule.`,
   input,
   output,
   destructive: true,

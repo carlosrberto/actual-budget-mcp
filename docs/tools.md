@@ -36,7 +36,7 @@ change, and wait for your yes:
 | "Move 50 from holidays to groceries." | budgeted money is moved, this month |
 | "Budget 450 for groceries in January." | the budgeted amount is set |
 | "I paid the rent today." | the payment that the rent's schedule expects is added |
-| "Skip next month's gym." | the schedule's next day is skipped |
+| "Skip the gym's next payment." | the schedule's next day is skipped |
 | "The gym went up to 45." | the schedule expects 45 from now on |
 | "I'll pay 12 a month for music from January, on the 3rd." | a schedule is created |
 
@@ -72,7 +72,7 @@ They are there only with [writes on](writes.md):
 | --- | --- |
 | `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. One payment can be divided among categories (a split). Your rules in Actual [fill in](writes.md#what-your-rules-fill-in) a category or notes left out. |
 | `create_statement_transactions` | Adds to one account up to 100 transactions that a statement has and it hasn't, all of them or none, each cleared. |
-| `create_transfer` | Moves money between two of your accounts: both sides, linked. |
+| `create_transfer` | Adds a transfer between two of your accounts: both sides, linked. Nothing moves at the bank. |
 | `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
 | `update_transactions_cleared` | Marks up to 100 transactions cleared, or uncleared, in one call: all of them or none. |
 | `reconcile_account` | Locks an account's cleared transactions and sets when it was last reconciled, only if they add up to the bank's balance. |
