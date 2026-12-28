@@ -1,0 +1,14 @@
+<link rel="icon" type="image/svg+xml" href="{{ "favicon.svg" | relURL }}">
+<link rel="apple-touch-icon" href="{{ "apple-touch-icon.png" | relURL }}">
+{{ range slice "atkinson-hyperlegible-next" "besley" }}
+<link rel="preload" as="font" type="font/woff2" crossorigin href="{{ printf "vendor/fonts/%s/%s.woff2" . . | relURL }}">
+{{ end }}
+{{ with resources.Get "css/tailwind.css" }}
+  {{ with . | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
+{{ else }}
+  {{ errorf "there is no website/assets/css/tailwind.css: build with pnpm website:build" }}
+{{ end }}
+{{ if .Store.Get "diagrams" }}<script defer src="{{ "vendor/mermaid/mermaid.min.js" | relURL }}"></script>{{ end }}
+{{ with resources.Get "js/main.js" | js.Build (dict "minify" true "target" "es2022") | fingerprint }}
+<script defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+{{ end }}

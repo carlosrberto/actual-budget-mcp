@@ -1,0 +1,20 @@
+{{- /* What the search reads: each doc's text, cut at its headings. */ -}}
+{{- $sections := slice -}}
+{{- range $page := partialCached "func/order.html" . -}}
+  {{- $html := replaceRE `(?s)<pre class="mermaid">.*?</pre>` "" $page.Content -}}
+  {{- $html = replaceRE `<a class="anchor".*?</a>` "" $html -}}
+  {{- $html = replaceRE `(<h[2-4] id=)` "\x1e$1" $html -}}
+  {{- /* A space where a cell or a line ends, or its words would join. */ -}}
+  {{- $html = replaceRE `(</(?:td|th|li|p|pre|h[2-4])>)` "$1 " $html -}}
+  {{- range split $html "\x1e" -}}
+    {{- $url := $page.RelPermalink -}}{{- $heading := "" -}}{{- $text := . -}}
+    {{- with findRESubmatch `(?s)^<h[2-4] id="([^"]*)">(.*?)</h[2-4]>` . 1 -}}
+      {{- $url = printf "%s#%s" $url (index . 0 1) -}}
+      {{- $heading = index . 0 2 | plainify | htmlUnescape -}}
+      {{- $text = strings.TrimPrefix (index . 0 0) $text -}}
+    {{- end -}}
+    {{- $text = $text | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+    {{- $sections = $sections | append (dict "url" $url "page" $page.Params.name "heading" $heading "text" $text) -}}
+  {{- end -}}
+{{- end -}}
+{{- $sections | jsonify -}}

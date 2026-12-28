@@ -6,7 +6,11 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+          include: [
+            "src/**/*.test.ts",
+            "scripts/**/*.test.ts",
+            "website/assets/**/*.test.ts",
+          ],
           // Some run git or a child process, slow beside the e2e project.
           testTimeout: 60_000,
           hookTimeout: 60_000,

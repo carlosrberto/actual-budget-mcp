@@ -1,0 +1,5 @@
+{{- if not (findRE `^(https?:|mailto:|[^:]*$)` .Destination) -}}
+  {{- errorf "%s has a link the site won't show: %q" .Page.Params.source .Destination -}}
+{{- end -}}
+<a href="{{ partial "func/link.html" (dict "page" .Page "to" .Destination) | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
+{{- /**/ -}}

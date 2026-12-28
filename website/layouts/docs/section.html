@@ -1,0 +1,33 @@
+{{/* /docs/: README.md's "Where to start", then every page with its
+description from docs/README.md. */}}
+{{ define "main" }}
+<div class="docs">
+  <div class="docs-menu"><nav aria-label="Docs">{{ partial "layout/menu.html" . }}</nav></div>
+  <main id="content" class="docs-main">
+    <article>
+      <h1>{{ .Title }}</h1>
+      <div class="prose">
+        {{ $readme := (resources.Get "repo/README.md").Content }}
+        {{ with findRESubmatch `(?s)\n## Where to start\n\n((?:\|[^\n]*\n)+)` $readme 1 }}
+          <h2 id="where-to-start">Where to start</h2>
+          {{ $.RenderString (dict "display" "block") (index . 0 1) }}
+        {{ else }}
+          {{ errorf "README.md has no table under \"## Where to start\", which /docs/ shows" }}
+        {{ end }}
+        <h2 id="every-page">Every page</h2>
+      </div>
+      {{ range hugo.Data.docs.group }}
+      <section class="index-group">
+        <h3>{{ .title }}</h3>
+        <dl>
+        {{ range .page }}{{ with site.GetPage (printf "/docs/%s" (partial "func/page-path.html" .file)) }}
+          <div><dt><a href="{{ .RelPermalink }}">{{ .Params.name }}</a></dt><dd>{{ .Params.description | markdownify }}</dd></div>
+        {{ end }}{{ end }}
+        </dl>
+      </section>
+      {{ end }}
+      <p class="for-contributors">What was decided and why, what isn’t built yet, and how to work on the server are <a href="{{ printf "%s/tree/%s/docs" site.Params.repo site.Params.ref }}">in the repository</a>.</p>
+    </article>
+  </main>
+</div>
+{{ end }}

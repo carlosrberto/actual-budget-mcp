@@ -1,0 +1,18 @@
+{{- $_ := .Content -}}{{/* rendered first, so that .Store says whether there are diagrams */ -}}
+<!doctype html>
+<html lang="{{ site.Language.Locale }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{ with resources.Get "js/theme-first.js" | js.Build (dict "minify" true) }}<script>{{ .Content | safeJS }}</script>{{ end }}
+  {{ partial "head/meta.html" . }}
+  {{ partial "head/assets.html" . }}
+</head>
+<body>
+  <a href="#content" class="skip">Skip to the content</a>
+  {{ partial "layout/header.html" . }}
+  {{ block "main" . }}{{ end }}
+  {{ partial "layout/footer.html" . }}
+  {{ partial "layout/search.html" . }}
+</body>
+</html>

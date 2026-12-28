@@ -1,0 +1,17 @@
+{{/* Under a doc: where to edit it, and the pages before and after it. */}}
+{{ $order := partialCached "func/order.html" . }}
+{{ $current := . }}{{ $previous := false }}{{ $next := false }}
+{{ range $i, $page := $order }}
+  {{ if eq $page $current }}
+    {{ if gt $i 0 }}{{ $previous = index $order (sub $i 1) }}{{ end }}
+    {{ if lt (add $i 1) (len $order) }}{{ $next = index $order (add $i 1) }}{{ end }}
+  {{ end }}
+{{ end }}
+<div class="page-end">
+  {{/* Always main's file: a tag can't be edited. */}}
+  <p><a href="{{ printf "%s/edit/main/%s" site.Params.repo .Params.source }}">Edit this page on GitHub</a></p>
+  <nav aria-label="Previous and next page">
+    {{ with $previous }}<a rel="prev" href="{{ .RelPermalink }}"><span>Previous</span>{{ .Params.name }}</a>{{ end }}
+    {{ with $next }}<a rel="next" href="{{ .RelPermalink }}"><span>Next</span>{{ .Params.name }}</a>{{ end }}
+  </nav>
+</div>

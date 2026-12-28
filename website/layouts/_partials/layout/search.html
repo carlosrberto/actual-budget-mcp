@@ -1,0 +1,9 @@
+{{/* The search box, opened by the header's button or "/" (assets/js/search.js). */}}
+<dialog class="search" closedby="any" aria-label="Search the docs" data-index="{{ "search.json" | relURL }}">
+  <form method="dialog" role="search">
+    <input type="search" aria-label="Search the docs" placeholder="Search the docs" autocomplete="off" spellcheck="false" enterkeyhint="search" autofocus>
+    <button type="submit" value="close">Close</button>
+  </form>
+  <p class="search-status" role="status"></p>
+  <ul class="search-results"></ul>
+</dialog>

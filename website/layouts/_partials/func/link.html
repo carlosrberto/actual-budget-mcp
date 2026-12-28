@@ -1,0 +1,26 @@
+{{/* Where a link of a page made from a repo file goes. A relative one is
+resolved from the file's folder, as on GitHub: to the file's page here, or
+else to the file on GitHub. Others stay as they are. That the page, the
+anchor and the file are there is checked on the built site
+(scripts/website-check.ts). Takes dict "page" and "to". */}}
+{{ $url := urls.Parse .to }}
+{{ $out := .to }}
+{{ if not (or $url.IsAbs (hasPrefix .to "#") (hasPrefix .to "/")) }}
+  {{ $file := path.Join (path.Dir .page.Params.source) $url.Path }}
+  {{ if hasPrefix $file ".." }}{{ errorf "%s links outside the repo: %s" .page.Params.source .to }}{{ end }}
+  {{ $pages := dict "README.md" "/" "docs/README.md" "/docs/" "docs" "/docs/" }}
+  {{ range hugo.Data.docs.group }}{{ range .page }}
+    {{ $here := printf "/docs/%s/" (partial "func/page-path.html" .file) }}
+    {{ $pages = merge $pages (dict .file $here) }}
+    {{ if hasSuffix .file "/README.md" }}{{ $pages = merge $pages (dict (path.Dir .file) $here) }}{{ end }}
+  {{ end }}{{ end }}
+  {{ with index $pages $file }}
+    {{ $out = relURL . }}
+  {{ else }}
+    {{ $kind := cond (eq (path.Ext $file) "") "tree" "blob" }}
+    {{ if eq $file "LICENSE" }}{{ $kind = "blob" }}{{ end }}
+    {{ $out = printf "%s/%s/%s/%s" site.Params.repo $kind site.Params.ref $file }}
+  {{ end }}
+  {{ with $url.Fragment }}{{ $out = printf "%s#%s" $out . }}{{ end }}
+{{ end }}
+{{ return $out }}

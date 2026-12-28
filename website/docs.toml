@@ -1,0 +1,51 @@
+# Which docs are pages, in the menu's order, which is the order someone needs
+# them in. `name` is the page's name in the menu; its title and its text are
+# the file's own, and its description is its row in docs/README.md.
+#
+# Every file of docs/, docs/auth/ and docs/clients/ is here or in
+# `on_github`, or the build fails.
+
+# For whoever works on the server: links to them go to GitHub.
+on_github = ["docs/committing.md", "docs/releasing.md", "docs/tool-names.md"]
+
+[[group]]
+title = "Start"
+page = [
+  { file = "docs/actual-key.md", name = "Your Actual API key" },
+  { file = "docs/install.md", name = "Install from npm or source" },
+  { file = "docs/container.md", name = "Run the container" },
+]
+
+[[group]]
+title = "Who can use it"
+page = [
+  { file = "docs/auth/README.md", name = "Choose how people get in" },
+  { file = "docs/auth/stdio.md", name = "Just you (stdio)" },
+  { file = "docs/auth/tokens.md", name = "A token each (tokens)" },
+  { file = "docs/auth/oidc.md", name = "Signing in (oidc)" },
+  { file = "docs/principals.md", name = "The principals file" },
+  { file = "docs/enrolling.md", name = "The enrollment page" },
+]
+
+[[group]]
+title = "Connect an app"
+page = [
+  { file = "docs/clients/claude-code.md", name = "Claude Code" },
+  { file = "docs/clients/claude.md", name = "claude.ai and Claude apps" },
+  { file = "docs/clients/chatgpt.md", name = "ChatGPT" },
+]
+
+[[group]]
+title = "Use it"
+page = [
+  { file = "docs/tools.md", name = "What you can ask" },
+  { file = "docs/writes.md", name = "Changing a budget" },
+]
+
+[[group]]
+title = "Reference"
+page = [
+  { file = "docs/settings.md", name = "Settings" },
+  { file = "docs/privacy.md", name = "Privacy" },
+  { file = "docs/how-it-works.md", name = "How it works" },
+]

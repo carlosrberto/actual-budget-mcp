@@ -6,6 +6,10 @@ build/
 *.tgz
 coverage/
 *.tsbuildinfo
+website/public/
+website/resources/
+website/.hugo_build.lock
+website/assets/css/tailwind.css
 
 # Local configuration and secrets: never committed
 .env

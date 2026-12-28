@@ -1,0 +1,63 @@
+# The website of actual-budget-mcp: built from the Markdown of this repo,
+# mounted below, so nothing is copied. See website/README.md.
+baseURL         = "https://actual-budget-mcp.carlosroberto.dev/"
+locale          = "en"
+title           = "actual-budget-mcp"
+enableRobotsTXT = true
+disableKinds    = ["taxonomy", "term", "rss"]
+
+[params]
+description = "MCP server for Actual Budget: ask about your money, record payments and plan your month from Claude, ChatGPT and other AI apps."
+repo        = "https://github.com/carlosrberto/actual-budget-mcp"
+# What links to files that aren't pages point to: a release's tag, or main.
+# scripts/website.ts sets it, from SITE_REF.
+ref         = "main"
+
+[markup.goldmark.parser]
+autoHeadingIDType = "github" # the docs link to the anchors GitHub makes
+[markup.highlight]
+noClasses = false # colors from assets/css/code.css, light and dark
+[markup.tableOfContents]
+startLevel = 2
+endLevel   = 3
+
+# The home page's second output is what the search reads.
+[outputFormats.search]
+mediaType   = "application/json"
+baseName    = "search"
+isPlainText = true
+notAlternative = true
+[outputs]
+home = ["html", "search"]
+
+[module.hugoVersion]
+min = "0.170.0"
+
+# The repo's files, under assets/repo/<their path in the repo>. Decisions and
+# plans aren't mounted: links to them go to GitHub.
+[[module.mounts]]
+source = "../docs"
+target = "assets/repo/docs"
+files  = ["*.md", "auth/*.md", "clients/*.md"]
+[[module.mounts]]
+source = "../README.md"
+target = "assets/repo/README.md"
+[[module.mounts]]
+source = "../package.json"
+target = "data/package.json"
+# Not in a data/ folder, which .gitignore keeps out of the repo for budgets.
+[[module.mounts]]
+source = "docs.toml"
+target = "data/docs.toml"
+[[module.mounts]]
+source = "assets"
+target = "assets"
+[[module.mounts]]
+source = "content"
+target = "content"
+[[module.mounts]]
+source = "layouts"
+target = "layouts"
+[[module.mounts]]
+source = "static"
+target = "static"

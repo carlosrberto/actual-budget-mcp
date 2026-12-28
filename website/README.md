@@ -1,0 +1,157 @@
+# The website
+
+<https://actual-budget-mcp.carlosroberto.dev>, built by
+[Hugo](https://gohugo.io) and [Tailwind CSS](https://tailwindcss.com) from
+the Markdown of this repo. Why it is so is
+[decision 0043](../docs/decisions/0043-the-website-is-built-from-the-docs-with-hugo.md).
+
+## See it
+
+You need Node, and two programs in your `PATH`, at the versions in
+[the CI's action](../.github/actions/website-tools/action.yml):
+
+- **`hugo`:** `brew install hugo`, or
+  [a release](https://github.com/gohugoio/hugo/releases);
+- **`tailwindcss`:** the standalone program, from
+  [a release](https://github.com/tailwindlabs/tailwindcss/releases), and not
+  the npm package.
+
+```
+pnpm website:serve   at http://localhost:1313, or PORT; follows your changes
+pnpm website:build   into website/public, as it is published, and checked
+pnpm website:check   the same, into a folder removed afterwards; CI runs it
+```
+
+## The docs' pages
+
+They are the files of `docs/`, which stay plain Markdown that reads well on
+GitHub. To change a page, change its file.
+
+**To add one:** a line in [docs.toml](docs.toml), where the menu's order is,
+and a row in [docs/README.md](../docs/README.md), which is its description.
+A page for whoever works on the server goes in `on_github` instead.
+
+- **Its address** follows its file: `docs/auth/tokens.md` is at
+  `/docs/auth/tokens/`. GitHub Pages has no redirects, so a file that moves
+  breaks the links others have to it.
+- **Links** are relative, as GitHub wants them. One to a page of the site goes
+  there, and any other to GitHub: at the release's tag, or on `main` if the
+  site isn't built from a release. Anchors are the ones GitHub makes.
+- **Boxes** are GitHub's five (`> [!NOTE]`), with no title of their own.
+- **Mermaid diagrams** are drawn in the browser. The check doesn't draw them:
+  look at a new one, in both themes.
+- **Images** fail the build: there is no place for them yet.
+
+`/docs/` shows the table under "Where to start" in the repo's `README.md`,
+then every page. The home page, `layouts/home.html`, is the only one with
+words of its own: when a fact it repeats changes in the docs, change it too.
+
+## The check
+
+`build` and `check` fail on:
+
+- an error or a warning from Hugo, or a style Tailwind can't build;
+- a doc that is in neither list of `docs.toml`, one that is listed and isn't
+  there, or one without a row in `docs/README.md`;
+- a link to a page, an anchor or a file of the repo that isn't there. Links
+  to other sites aren't followed;
+- a link to a development address, such as `localhost`. In a code block it
+  is fine;
+- anything loaded from another host;
+- a page without a description, its own address, or its social card; an id
+  used twice; a sitemap that isn't the list of the pages.
+
+The first two are in Hugo's templates, the rest in
+`scripts/website-check.ts`, with its tests.
+
+It says nothing about how the site looks. After changing a template or a
+style, look at each kind of page (home, `/docs/`, a doc with a wide table, one
+with a diagram, a wrong address) on a phone's width and a wide one, in both
+themes, and with the keyboard alone.
+
+## Publishing
+
+`.github/workflows/website.yml` builds the site and puts it on GitHub Pages:
+
+- **with each release,** by itself, once the image is published
+  ([docs/releasing.md](../docs/releasing.md));
+- **by hand:** Actions, website, Run workflow, on `main`, with what to publish
+  in `ref`: a release's tag, `main`, or a branch. A tag from before there was
+  a website can't be built.
+
+A run that fails leaves the site as it was. To go back to what a release
+said, publish its tag.
+
+### A fix between releases
+
+The site describes the version people install, so what is on `main` alone
+isn't on it. To publish a fix to the docs before the next release:
+
+1. Merge the fix to `main` as always, so that the next release has it.
+2. See what else changed in the docs since the release:
+   `git diff v0.8.0 origin/main -- docs README.md website`.
+3. **If nothing there is about something unreleased,** run the workflow with
+   `main` as `ref`.
+4. **If something is,** make a branch from the tag with the fix alone, push
+   it, and run the workflow with the branch as `ref`:
+
+   ```sh
+   git switch -c docs/fix-on-the-site v0.8.0
+   git cherry-pick <the fix's commit>
+   ```
+
+   Then delete the branch. The next release publishes over it.
+
+### The settings, once
+
+They aren't in the repo:
+
+- **Settings, Pages:** "GitHub Actions" as the source, the custom domain, and
+  "Enforce HTTPS" once GitHub has the certificate. A `CNAME` file isn't
+  needed: Pages ignores it when a workflow publishes.
+- **Settings, Environments, `github-pages`:** `main` only, under "Deployment
+  branches and tags". No tag: a release's run is one of `main`.
+- **The domain's DNS:** a `CNAME` record from the site's name to
+  `carlosrberto.github.io`, with no proxy in front, or GitHub can't get the
+  certificate.
+
+## The look
+
+An account book: ledger-green paper, a red double rule at the margin, and the
+double line that accountants draw under a total. The home page's conversation
+has all three. Elsewhere only the double line returns, for where you are and
+under a table's head.
+
+- **Colors** are variables at the top of `assets/css/main.css`, each a pair for
+  light and dark. Text has a contrast of at least 4.5 to 1 in both.
+- **The theme** follows the system until someone uses the switch
+  (`assets/js/theme.js`), which stores the choice in their browser.
+- **Besley** is for headings, and for what a person says. **Atkinson
+  Hyperlegible** is for everything else: it was drawn so that `0` and `O`, or
+  `1`, `l` and `I`, can't be taken for each other.
+- **Without scripts** the pages read the same, with no search, switch or Copy
+  buttons, and a diagram shows its source.
+- **The social card** is `social-card.html`. After changing it, make its
+  picture again, in this folder:
+
+  ```sh
+  chrome --headless --window-size=1200,630 --hide-scrollbars \
+    --screenshot=static/social-card.png "file://$PWD/social-card.html"
+  ```
+
+## From others
+
+In `static/vendor/`, each with its license beside it, and published with it.
+Everything else here was written for this repo or by its maintainer.
+
+| what | version | license | from npm's |
+| --- | --- | --- | --- |
+| Besley | 6.0.0 | SIL Open Font License 1.1 | `@fontsource-variable/besley` |
+| Atkinson Hyperlegible Next | 6.0.0 | SIL Open Font License 1.1 | `@fontsource-variable/atkinson-hyperlegible-next` |
+| Atkinson Hyperlegible Mono | 6.0.0 | SIL Open Font License 1.1 | `@fontsource-variable/atkinson-hyperlegible-mono` |
+| Mermaid | 13.0.0 | MIT | `mermaid` |
+
+The fonts are the package's `files/<name>-latin-wght-normal.woff2`, and
+Mermaid is its `dist/mermaid.min.js`, neither changed. To update one, download
+the package with `npm pack`, which checks what it gets against the registry,
+copy the file and the license, and change the table.

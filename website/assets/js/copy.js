@@ -1,0 +1,37 @@
+// A Copy button on each code block. Without scripts, or without a clipboard
+// (a site not over HTTPS), there is none.
+
+const LABEL = "Copy";
+
+async function copy(button, text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Couldn't copy";
+  }
+  setTimeout(() => {
+    button.textContent = LABEL;
+  }, 2000);
+}
+
+export function startCopy() {
+  if (!navigator.clipboard) return;
+  for (const code of document.querySelectorAll(
+    ".prose pre:not(.mermaid) code",
+  )) {
+    const pre = code.parentElement;
+    const box = document.createElement("div");
+    box.className = "code-box";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "copy";
+    button.textContent = LABEL;
+    button.setAttribute("aria-live", "polite");
+    button.addEventListener("click", () =>
+      copy(button, code.textContent.replace(/\n$/, "")),
+    );
+    pre.before(box);
+    box.append(button, pre);
+  }
+}

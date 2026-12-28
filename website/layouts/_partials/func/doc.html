@@ -1,0 +1,22 @@
+{{/* A doc of the repo as a page: its title (its # heading), its text without
+it, and its description (its row in docs/README.md). Takes its path. */}}
+{{ $file := . }}
+{{ $title := "" }}{{ $body := "" }}{{ $description := "" }}
+{{ with resources.Get (printf "repo/%s" $file) }}
+  {{ $raw := .Content }}
+  {{ with findRESubmatch `^\s*# (.+)\n` $raw 1 }}
+    {{ $title = index . 0 1 }}
+  {{ else }}
+    {{ errorf "%s doesn't start with a # heading" $file }}
+  {{ end }}
+  {{ $body = replaceRE `^\s*# .+\n` "" $raw 1 }}
+{{ else }}
+  {{ errorf "%s is in website/docs.toml, and there is no such file" $file }}
+{{ end }}
+{{ $row := printf `(?m)^\| \[[^\]]*\]\(%s\) \| (.+) \|$` (strings.TrimPrefix "docs/" $file | replaceRE `\.` `\.`) }}
+{{ with findRESubmatch $row (resources.Get "repo/docs/README.md").Content 1 }}
+  {{ $description = index . 0 1 }}
+{{ else }}
+  {{ errorf "%s has no row in docs/README.md" $file }}
+{{ end }}
+{{ return dict "title" $title "body" $body "description" $description }}

@@ -1,0 +1,14 @@
+{{- /* GitHub's boxes, "> [!NOTE]". Hugo knows more kinds, and titles, that
+GitHub would show as plain text: those fail, so both places show the same. */ -}}
+{{- if eq .Type "alert" -}}
+  {{- $names := dict "note" "Note" "tip" "Tip" "important" "Important" "warning" "Warning" "caution" "Caution" -}}
+  {{- $name := index $names .AlertType -}}
+  {{- if or (not $name) .AlertTitle .AlertSign -}}
+    {{- errorf "%s has a box that GitHub doesn't know: %s" .Page.Params.source .AlertType -}}
+  {{- end -}}
+<div class="note note-{{ .AlertType }}"><p class="note-title">{{ $name }}</p>
+{{ .Text }}</div>
+{{- else -}}
+<blockquote>
+{{ .Text }}</blockquote>
+{{- end -}}

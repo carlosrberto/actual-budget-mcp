@@ -1,0 +1,9 @@
+{{/* A page's headings, levels 2 and 3. Takes the page's .Fragments.Headings,
+whose first level is empty: the file's # heading is the page's title. */}}
+<ul>
+{{ range . }}{{ range .Headings }}
+  <li><a href="#{{ .ID }}">{{ .Title | safeHTML }}</a>
+  {{ with .Headings }}<ul>{{ range . }}<li><a href="#{{ .ID }}">{{ .Title | safeHTML }}</a></li>{{ end }}</ul>{{ end }}
+  </li>
+{{ end }}{{ end }}
+</ul>

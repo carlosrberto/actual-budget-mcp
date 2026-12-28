@@ -1,0 +1,8 @@
+{{/* GitHub Pages shows it for any address without a page, at any depth. */}}
+{{ define "main" }}
+<main id="content" class="lost">
+  <h1>There is no page here</h1>
+  <p>The address may be mistyped, or the page may have moved.</p>
+  <p><a class="button" href="{{ "/docs/" | relURL }}">See every page of the docs</a></p>
+</main>
+{{ end }}

@@ -1,0 +1,4 @@
+{{/* Where a doc is under /docs/: docs/auth/README.md at auth, docs/tools.md
+at tools. */}}
+{{ $path := strings.TrimSuffix ".md" (strings.TrimPrefix "docs/" .) }}
+{{ return strings.TrimSuffix "/README" $path }}

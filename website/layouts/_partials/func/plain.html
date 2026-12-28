@@ -1,0 +1,2 @@
+{{/* Text for an attribute or a <title>, from a line of Markdown. */}}
+{{ return (. | markdownify | plainify | htmlUnescape) }}

@@ -1,0 +1,124 @@
+{{/* The only words written for the site. What they say comes from README.md
+and docs/: when one of those changes, look here too. */}}
+{{ define "main" }}
+{{ $version := split hugo.Data.package.version "." }}
+{{ $minor := printf "%s.%s" (index $version 0) (index $version 1) }}
+<main id="content" class="home">
+  <section class="hero">
+    <div class="hero-words">
+      <h1>Ask about your money, record payments and plan your month</h1>
+      <p class="lead">actual-budget-mcp is an <a href="https://modelcontextprotocol.io">MCP</a> server for <a href="https://actualbudget.org">Actual Budget</a>. Through it, Claude, ChatGPT and other AI apps answer from your own budget, and change it if you let them.</p>
+      <p class="actions">
+        <a class="button" href="#start">How to start</a>
+        <a class="button button-quiet" href="{{ "/docs/" | relURL }}">Read the docs</a>
+      </p>
+      <p class="aside">An independent project, not an official Actual Budget one. It is free, under the MIT license, and before 1.0: tools and settings may still change.</p>
+    </div>
+    <figure class="ledger">
+      <dl>
+        <div><dt>You</dt><dd class="asked">What’s left for groceries this month?</dd></div>
+        <div><dt>Answer</dt><dd>
+          <p>126.40, with what came from November:</p>
+          <table>
+            <tbody>
+              <tr><th scope="row">Left from November</th><td>32.50</td></tr>
+              <tr><th scope="row">Budgeted</th><td>450.00</td></tr>
+              <tr><th scope="row">Spent</th><td class="out">-356.10</td></tr>
+              <tr class="total"><th scope="row">Left</th><td><span>126.40</span></td></tr>
+            </tbody>
+          </table>
+        </dd></div>
+        <div><dt>You</dt><dd class="asked">Move 50 from holidays to groceries.</dd></div>
+        <div><dt>Answer</dt><dd><p>In December, Holidays would go from 200.00 budgeted to 150.00, and Groceries from 450.00 to 500.00. Shall I?</p></dd></div>
+        <div><dt>You</dt><dd class="asked">Yes.</dd></div>
+        <div><dt>Answer</dt><dd><p>Done. You now have 176.40 left for groceries.</p></dd></div>
+      </dl>
+      <figcaption>An example with invented amounts. Moving money needs changes to be turned on.</figcaption>
+    </figure>
+  </section>
+
+  <section class="band">
+    <h2>What you can ask</h2>
+    <p>Use your own words. The app picks the tool, and answers in your budget’s currency.</p>
+    <div class="ask">
+      <div>
+        <h3>About your budget</h3>
+        <ul>
+          <li>How much did I spend on food by month this year, without holidays?</li>
+          <li>What do I spend on groceries a month, on average?</li>
+          <li>How has my net worth changed this year?</li>
+          <li>What bills are coming up?</li>
+          <li>Check this statement against my checking account.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>To change it, where that is turned on</h3>
+        <ul>
+          <li>I paid the rent today.</li>
+          <li>80 at Corner Market yesterday, 60 of it groceries and 20 fun.</li>
+          <li>Budget 450 for groceries in January.</li>
+          <li>The gym went up to 45.</li>
+          <li>Skip the gym’s next payment.</li>
+        </ul>
+      </div>
+    </div>
+    <p><a href="{{ "/docs/tools/" | relURL }}">Everything it can answer and change</a></p>
+  </section>
+
+  <section class="band">
+    <h2>Which apps</h2>
+    <div class="prose">
+      <div class="table-box"><table>
+        <thead><tr><th scope="col">app</th><th scope="col">how it connects</th><th scope="col">where the server runs</th></tr></thead>
+        <tbody>
+          <tr><td><a href="{{ "/docs/clients/claude-code/" | relURL }}">Claude Code</a></td><td>for you alone, with a token, or by signing in</td><td>your own machine, or a server</td></tr>
+          <tr><td><a href="{{ "/docs/clients/claude/" | relURL }}">claude.ai and the Claude apps</a></td><td>by signing in, or with a token on a personal plan</td><td>a server on the public internet</td></tr>
+          <tr><td><a href="{{ "/docs/clients/chatgpt/" | relURL }}">ChatGPT</a>, on the web</td><td>by signing in</td><td>a server on the public internet</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <p>Each app’s page says what was tried with it, and what comes from its docs alone. Other apps that speak MCP may work too; none was tested.</p>
+  </section>
+
+  <section class="band" id="start">
+    <h2>How to start</h2>
+    <div class="start">
+      <div>
+        <h3>For yourself, with Claude Code</h3>
+        <ol>
+          <li>Have <a href="{{ "/docs/install/" | relURL }}">Node 26</a>, and an Actual server of version 26.12 or later.</li>
+          <li>In Actual, <a href="{{ "/docs/actual-key/" | relURL }}">make an API key and find your budget’s Sync ID</a>.</li>
+          <li>Download the server:
+            <div class="prose">{{ transform.Highlight (printf "npx -y -p @carlosrberto/actual-budget-mcp@%s node --version" $minor) "sh" }}</div>
+          </li>
+          <li><a href="{{ "/docs/clients/claude-code/#over-stdio-for-yourself" | relURL }}">Add it to Claude Code</a> with one command, which asks for the key and the Sync ID.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>For several people, on a server</h3>
+        <ol>
+          <li><a href="{{ "/docs/auth/" | relURL }}">Choose how people get in</a>: a token you give each one, or signing in at a provider of yours.</li>
+          <li><a href="{{ "/docs/container/" | relURL }}">Run the container</a>, over HTTPS.</li>
+          <li>List each person with their own Actual API key, or let them <a href="{{ "/docs/enrolling/" | relURL }}">add themselves on a page</a>.</li>
+          <li>Each one connects their app, and reaches only their own budgets.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="band plain">
+    <div>
+      <h2>It only reads, until you let it change</h2>
+      <p>The tools that change a budget are off. Whoever runs the server turns them on, for each budget.</p>
+      <p>Then the server tells the app to say what will change and wait for your yes. It can’t make sure of that, so don’t choose “always allow” in your app for the tools that change it. There is no undo.</p>
+      <p><a href="{{ "/docs/writes/" | relURL }}">Letting it change a budget</a></p>
+    </div>
+    <div>
+      <h2>Where your data goes</h2>
+      <p>What a tool answers goes to the company whose AI you are talking to: accounts, balances, payees, transactions. Running the server on your own machine doesn’t change that.</p>
+      <p>On a shared server, whoever runs it can read and change everyone’s budget, because it holds their keys. What you ask and what it answers is never in its log.</p>
+      <p><a href="{{ "/docs/privacy/" | relURL }}">Read Privacy before you connect anything</a></p>
+    </div>
+  </section>
+</main>
+{{ end }}

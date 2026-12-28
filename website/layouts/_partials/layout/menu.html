@@ -1,0 +1,14 @@
+{{/* The docs' menu, in docs.toml's order. Takes the page it is on. */}}
+{{ $current := . }}
+{{ range hugo.Data.docs.group }}
+<section>
+  <h2>{{ .title }}</h2>
+  <ul>
+  {{ range .page }}
+    {{ with site.GetPage (printf "/docs/%s" (partial "func/page-path.html" .file)) }}
+    <li><a href="{{ .RelPermalink }}"{{ if eq . $current }} aria-current="page"{{ end }}>{{ .Params.name }}</a></li>
+    {{ end }}
+  {{ end }}
+  </ul>
+</section>
+{{ end }}

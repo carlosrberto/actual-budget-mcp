@@ -1,0 +1,3 @@
+---
+title: actual-budget-mcp
+---

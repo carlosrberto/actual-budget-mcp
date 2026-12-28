@@ -6,7 +6,12 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!!.claude"],
+    "includes": [
+      "**",
+      "!!.claude",
+      "!!website/static/vendor",
+      "!website/layouts"
+    ],
     "ignoreUnknown": false
   },
   "formatter": {
@@ -26,6 +31,16 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["website/assets/css/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
+    },
     {
       "includes": ["src/**", "!src/actual/**"],
       "linter": {
@@ -128,6 +143,11 @@
       }
     }
   ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "markdown": {
     "formatter": {
       "enabled": false

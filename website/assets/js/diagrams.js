@@ -1,0 +1,98 @@
+// Draws the page's Mermaid diagrams, in the page's colors, and again when its
+// theme changes. The library is only on pages that have one, loaded before
+// this (layouts/_partials/head/assets.html).
+
+import { onTheme, theme } from "./theme.js";
+
+// How much of its own size a diagram keeps at least: its text is 16px, and 12
+// can still be read. A wider one scrolls inside its box.
+const SMALLEST = 0.75;
+
+/** The page's color `name`, as the browser shows it now. */
+function color(name) {
+  const probe = document.createElement("span");
+  probe.style.color = `var(--${name})`;
+  document.body.append(probe);
+  const value = getComputedStyle(probe).color;
+  probe.remove();
+  return value;
+}
+
+function configuration() {
+  const [bg, paper, raised, line, text, muted] = [
+    "bg",
+    "paper",
+    "raised",
+    "line",
+    "text",
+    "muted",
+  ].map(color);
+  return {
+    startOnLoad: false,
+    securityLevel: "strict",
+    suppressErrorRendering: true,
+    theme: "base",
+    themeVariables: {
+      darkMode: theme() === "dark",
+      fontFamily: getComputedStyle(document.body).fontFamily,
+      fontSize: "16px",
+      background: bg,
+      primaryColor: paper,
+      primaryTextColor: text,
+      primaryBorderColor: muted,
+      secondaryColor: raised,
+      tertiaryColor: bg,
+      tertiaryTextColor: text,
+      tertiaryBorderColor: line,
+      lineColor: muted,
+      textColor: text,
+      edgeLabelBackground: bg,
+      noteBkgColor: raised,
+      noteTextColor: text,
+      noteBorderColor: line,
+      activationBkgColor: raised,
+      labelBoxBkgColor: paper,
+    },
+  };
+}
+
+/** What a diagram is called: the heading it is under. */
+function nameOf(box) {
+  const above = [...document.querySelectorAll("h1, .prose :is(h2, h3, h4)")]
+    .filter(
+      (heading) =>
+        heading.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    .at(-1);
+  // Without the link that follows a heading's text.
+  return `Diagram: ${above.textContent.replace(/#$/, "")}`;
+}
+
+export function startDiagrams() {
+  const boxes = [...document.querySelectorAll("pre.mermaid")];
+  if (boxes.length === 0) return;
+  const { mermaid } = globalThis;
+  const sources = boxes.map((box) => box.textContent);
+  let count = 0;
+  const draw = async () => {
+    mermaid.initialize(configuration());
+    for (const [index, box] of boxes.entries()) {
+      count += 1;
+      const { svg } = await mermaid.render(`diagram-${count}`, sources[index]);
+      box.innerHTML = svg;
+      box.dataset.drawn = "";
+      const drawing = box.querySelector("svg");
+      drawing.setAttribute("aria-label", nameOf(box));
+      const natural = Number.parseFloat(drawing.style.maxWidth);
+      drawing.style.minWidth = `${natural * SMALLEST}px`;
+    }
+  };
+  // One drawing at a time: Mermaid keeps its configuration for all.
+  let last = document.fonts.ready.then(draw);
+  let drawn = theme();
+  onTheme(() => {
+    if (theme() === drawn) return;
+    drawn = theme();
+    last = last.catch(() => {}).then(draw);
+  });
+}

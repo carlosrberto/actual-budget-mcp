@@ -1,0 +1,13 @@
+<footer class="site-footer">
+  <div>
+    <p><strong>An independent project.</strong> It isn’t made or endorsed by <a href="https://actualbudget.org">Actual Budget</a>.</p>
+    <p>These pages describe version {{ hugo.Data.package.version }}. They have no cookies and no analytics; GitHub Pages hosts them.</p>
+  </div>
+  <nav aria-label="Footer">
+    <a href="{{ "/docs/" | relURL }}">Docs</a>
+    <a href="{{ "/docs/privacy/" | relURL }}">Privacy</a>
+    <a href="{{ printf "%s/releases" site.Params.repo }}">Releases</a>
+    <a href="{{ printf "%s/issues" site.Params.repo }}">Report a problem</a>
+    <a href="{{ printf "%s/blob/%s/LICENSE" site.Params.repo site.Params.ref }}">MIT license</a>
+  </nav>
+</footer>

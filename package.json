@@ -44,6 +44,9 @@
     "test:unit": "vitest run --project unit",
     "test:image": "vitest run --project image",
     "test:package": "vitest run --project package",
+    "website:serve": "node scripts/website.ts serve",
+    "website:build": "node scripts/website.ts build",
+    "website:check": "node scripts/website.ts check",
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json"
   },
   "devDependencies": {
