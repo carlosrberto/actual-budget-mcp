@@ -75,6 +75,13 @@ describe("the guide", () => {
   // instructions at 4,096 characters
   // (https://code.claude.com/docs/en/mcp.md, read 2026-12-28), and what
   // comes before the guide takes under 700 (mcp-server.test.ts).
+  it("has what keeps a change right before an older one's cut, at 2,048", () => {
+    const guide = guideFor(SEVERAL);
+    const last = GUIDE.find((line) => line.startsWith("Use the narrowest"));
+    if (last === undefined) throw new Error("no such line");
+    expect(guide.indexOf(last) + last.length).toBeLessThan(2048 - 550);
+  });
+
   it("stays short, for whoever has every tool", () => {
     expect(guideFor(SEVERAL).length).toBeLessThan(2500);
   });
