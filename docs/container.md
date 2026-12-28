@@ -111,6 +111,8 @@ docker exec actual-budget-mcp node dist/index.js token list
 - **To update,** change the tag if the minor version changed (the
   [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
   say what is new), then `docker compose pull && docker compose up -d`.
+  With [the page](enrolling.md), back its database up first:
+  [before upgrading](enrolling.md#before-upgrading).
 - **To check who built it:** each release carries an attestation that
   GitHub built it from this repository's `main`:
 

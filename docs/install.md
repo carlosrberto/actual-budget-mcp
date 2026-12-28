@@ -41,7 +41,8 @@ It should print a version that starts with `v26`.
 
 **To update it** to a new minor version, put it in your client's
 configuration, then restart the client. With `@0.7`, a fix comes by itself
-at the next start.
+at the next start. With [the page](enrolling.md), back its database up
+first: see [before upgrading](enrolling.md#before-upgrading).
 
 **The other commands** are there too: where these docs say
 `node dist/index.js token list`, run
@@ -86,7 +87,9 @@ The server is now `dist/index.js` in this folder. Keep the folder where
 it is: your client runs the server from it.
 
 **To update it,** in the same folder, then restart your client, or the
-server over HTTP. The configuration stays as it is.
+server over HTTP. The configuration stays as it is. With
+[the page](enrolling.md), back its database up first: see
+[before upgrading](enrolling.md#before-upgrading).
 
 ```sh
 git pull
