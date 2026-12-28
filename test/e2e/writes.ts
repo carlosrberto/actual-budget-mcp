@@ -7,7 +7,7 @@ import type { SearchTransactionsOutput } from "../../src/tools/search-transactio
 import type { SeededPerson } from "../global-setup.js";
 import { readStoredBudget } from "../harness/actual-server.js";
 import { actualContainer } from "../harness/container.js";
-import { type HoldProxy, SYNC_PATH } from "../harness/hold-proxy.js";
+import type { HoldProxy } from "../harness/hold-proxy.js";
 import { heldDuring } from "./helpers.js";
 import { envFor, type RunningServer, startServer } from "./mcp.js";
 
@@ -75,7 +75,7 @@ export async function writer(
 
 /**
  * Makes a change through `proxy`, and ends the request that sends it with
- * `end`; answers how it was refused. The first sync is the open's.
+ * `end`; answers how it was refused.
  */
 export async function cutShort(
   by: Writer,
@@ -84,12 +84,9 @@ export async function cutShort(
   args: Record<string, unknown>,
   end: () => void,
 ): Promise<string> {
-  const opening = proxy.holdNext(SYNC_PATH);
+  const { held } = proxy.holdNextChange();
   const refused = by.refused(tool, args);
-  await heldDuring(opening.held, refused);
-  const sending = proxy.holdNext(SYNC_PATH);
-  proxy.release();
-  await heldDuring(sending.held, refused);
+  await heldDuring(held, refused);
   end();
   return refused;
 }

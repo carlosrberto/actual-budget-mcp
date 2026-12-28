@@ -4,7 +4,7 @@
 
 import type { Client } from "@modelcontextprotocol/client";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DOWNLOAD_PATH, SYNC_PATH } from "../harness/hold-proxy.js";
+import { DOWNLOAD_PATH } from "../harness/hold-proxy.js";
 import type { PersonName } from "../harness/oidc-providers.js";
 import type { Browser } from "./browser.js";
 import { context, heldDuring } from "./helpers.js";
@@ -74,7 +74,7 @@ export function itAdministers(running: () => PageServer): void {
     it("allows changes, and stops someone in the middle of one", async () => {
       const { proxy } = running();
       await act("writes-on");
-      const opening = proxy.holdNext(SYNC_PATH);
+      const { held } = proxy.holdNextChange();
       const changing = client.callTool({
         name: "create_transaction",
         arguments: {
@@ -85,10 +85,7 @@ export function itAdministers(running: () => PageServer): void {
           requestKey: `stopped-${running().pageUrl}`,
         },
       });
-      await heldDuring(opening.held, changing);
-      const sending = proxy.holdNext(SYNC_PATH);
-      proxy.release();
-      await heldDuring(sending.held, changing);
+      await heldDuring(held, changing);
       await act("disable");
       expect(JSON.stringify(await changing)).toContain("write-unconfirmed");
       // It never reaches Actual, so the budget is as the others expect it.

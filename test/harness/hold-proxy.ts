@@ -16,18 +16,37 @@ import {
   request,
   type ServerResponse,
 } from "node:http";
+import { buffer } from "node:stream/consumers";
 
 export const DOWNLOAD_PATH = "/sync/download-user-file";
-/** Every sync: the one that ends an open, then the one a change is sent by. */
+/** Every sync: those that end an open, then the one a change is sent by. */
 export const SYNC_PATH = "/sync/sync";
+
+/** When a change was made, as each message of a sync says it, unencrypted. */
+const MADE_AT = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
+
+/**
+ * The latest time a sync's body names, "" when there is none. It tells the
+ * sync that sends a change from an open's, which its place among them can't: a
+ * new copy asks for the last 5 minutes first, and when Actual has older
+ * changes it syncs again, sending those it was just given (`_fullSync`,
+ * @actual-app/api 26.12.0, dist/index.js).
+ */
+function latestIn(body: Buffer): string {
+  return (body.toString("latin1").match(MADE_AT) ?? []).sort().at(-1) ?? "";
+}
 
 export interface HoldProxy {
   /** The proxy's base URL, to give the server as ACTUAL_SERVER_URL. */
   readonly url: string;
   /** Holds the next request for `path`; resolves once it has arrived. */
   holdNext(path: string): { readonly held: Promise<void> };
+  /** Holds the next sync that sends a change made from now on. */
+  holdNextChange(): { readonly held: Promise<void> };
   /** Every request it has seen, as "METHOD /path", oldest first. */
   readonly requests: readonly string[];
+  /** How many syncs sent a change made since `time`, in milliseconds. */
+  changesSince(time: number): number;
   /** Forwards the held request, if any. */
   release(): void;
   /**
@@ -45,18 +64,28 @@ export interface HoldProxyOptions {
   readonly clientAddress?: () => string;
 }
 
+interface Holding {
+  readonly path: string;
+  /** Only a sync that sends a change made since then, when given. */
+  readonly madeSince: string | undefined;
+  readonly arrived: () => void;
+}
+
 export async function startHoldProxy(
   target: string,
   options: HoldProxyOptions = {},
 ): Promise<HoldProxy> {
   const targetUrl = new URL(target);
-  let holding: { path: string; arrived: () => void } | undefined;
+  let holding: Holding | undefined;
   let waiting: ((ending: "answer" | "lose" | "refuse") => void) | undefined;
   const requests: string[] = [];
+  /** The latest time each sync named. */
+  const syncs: string[] = [];
 
   const forward = (
     incoming: IncomingMessage,
     outgoing: ServerResponse,
+    body: Buffer | undefined,
     loseAnswer = false,
   ) => {
     const upstream = request(
@@ -94,23 +123,41 @@ export async function startHoldProxy(
       }
       outgoing.destroy();
     });
-    incoming.pipe(upstream);
+    if (body === undefined) incoming.pipe(upstream);
+    else upstream.end(body);
   };
 
-  const server = createServer((incoming, outgoing) => {
+  const server = createServer(async (incoming, outgoing) => {
     const path = new URL(incoming.url ?? "/", "http://proxy").pathname;
     requests.push(`${incoming.method} ${path}`);
-    if (holding !== undefined && path === holding.path) {
+    let body: Buffer | undefined;
+    let latest = "";
+    if (path === SYNC_PATH) {
+      try {
+        body = await buffer(incoming);
+      } catch {
+        // Whoever asked is gone: there is nobody to answer.
+        outgoing.destroy();
+        return;
+      }
+      latest = latestIn(body);
+      syncs.push(latest);
+    }
+    if (
+      holding !== undefined &&
+      path === holding.path &&
+      (holding.madeSince === undefined || latest >= holding.madeSince)
+    ) {
       const { arrived } = holding;
       holding = undefined;
       waiting = (ending) => {
         if (ending === "refuse") outgoing.destroy();
-        else forward(incoming, outgoing, ending === "lose");
+        else forward(incoming, outgoing, body, ending === "lose");
       };
       arrived();
       return;
     }
-    forward(incoming, outgoing);
+    forward(incoming, outgoing, body);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -124,15 +171,22 @@ export async function startHoldProxy(
     go?.(ending);
   };
 
+  const hold = (path: string, madeSince?: string) => {
+    const held = new Promise<void>((resolve) => {
+      holding = { path, madeSince, arrived: resolve };
+    });
+    return { held };
+  };
+
   return {
     url: `http://127.0.0.1:${address.port}`,
     requests,
-    holdNext(path) {
-      const held = new Promise<void>((resolve) => {
-        holding = { path, arrived: resolve };
-      });
-      return { held };
+    changesSince: (time) => {
+      const since = new Date(time).toISOString();
+      return syncs.filter((latest) => latest >= since).length;
     },
+    holdNext: (path) => hold(path),
+    holdNextChange: () => hold(SYNC_PATH, new Date().toISOString()),
     release: () => end("answer"),
     releaseLosingAnswer: () => end("lose"),
     refuse: () => end("refuse"),

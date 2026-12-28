@@ -6,11 +6,7 @@
 import * as api from "@actual-app/api";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENV } from "../../src/config.js";
-import {
-  type HoldProxy,
-  SYNC_PATH,
-  startHoldProxy,
-} from "../harness/hold-proxy.js";
+import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
 import { USER_M_TO_BUDGET } from "../seed/user-m.js";
 import { type BudgetedAnswer, from, monthOf } from "./budgeted.js";
 import { context, heldDuring } from "./helpers.js";
@@ -105,12 +101,10 @@ it("sets several, a hidden one and one never budgeted, and nothing else", async 
     [idOf("clothes"), "0", "-15.50"],
     ["Holiday", "300", "300"],
   );
-  const asked = proxy.requests.length;
+  const asked = Date.now();
   const answer = await call(SET, args);
-  // The open's sync, and the one that sends all of them.
-  expect(
-    proxy.requests.slice(asked).filter((line) => line.endsWith(SYNC_PATH)),
-  ).toHaveLength(2);
+  // One request sends all of them.
+  expect(proxy.changesSince(asked)).toBe(1);
   expect(answer.categories).toMatchObject([
     { changed: true, budgeted: from(10000, 12000) },
     { changed: true, hidden: true, budgeted: from(2000, 0) },
@@ -328,12 +322,9 @@ it("doesn't say that it moved when someone changed one side meanwhile", async ()
     fromBudgeted: "0",
     toBudgeted: "0",
   };
-  const opening = proxy.holdNext(SYNC_PATH);
+  const { held } = proxy.holdNextChange();
   const answering = m.refused(MOVE, move);
-  await heldDuring(opening.held, answering);
-  const sending = proxy.holdNext(SYNC_PATH);
-  proxy.release();
-  await heldDuring(sending.held, answering);
+  await heldDuring(held, answering);
   await inActual(userM, () => api.setBudgetAmount(month, idOf("fun"), 7700));
   proxy.release();
   expect(await answering).toContain("write-unconfirmed");

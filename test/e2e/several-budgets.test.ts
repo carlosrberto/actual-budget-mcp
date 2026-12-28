@@ -16,7 +16,6 @@ import { actualContainer } from "../harness/container.js";
 import {
   DOWNLOAD_PATH,
   type HoldProxy,
-  SYNC_PATH,
   startHoldProxy,
 } from "../harness/hold-proxy.js";
 import { context, heldDuring } from "./helpers.js";
@@ -316,12 +315,9 @@ describe("a change", () => {
   it("whose answer was lost keeps its key for the budget it was for", async () => {
     const day = "2026-11-06";
     const args = { ...NEW, date: day, requestKey: `${KEYS_USED}-5` };
-    const opening = proxy.holdNext(SYNC_PATH);
+    const { held } = proxy.holdNextChange();
     const cut = refused(l, "create_transaction", { ...args, budget: HOME });
-    await heldDuring(opening.held, cut);
-    const sending = proxy.holdNext(SYNC_PATH);
-    proxy.release();
-    await heldDuring(sending.held, cut);
+    await heldDuring(held, cut);
     proxy.releaseLosingAnswer();
     expect(await cut).toMatch(/^write-unconfirmed: .*Our Household/);
     expect(

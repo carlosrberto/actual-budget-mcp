@@ -7,11 +7,7 @@ import { rm } from "node:fs/promises";
 import * as api from "@actual-app/api";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENV } from "../../src/config.js";
-import {
-  type HoldProxy,
-  SYNC_PATH,
-  startHoldProxy,
-} from "../harness/hold-proxy.js";
+import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
 import { USER_I_CHECKING } from "../seed/user-i.js";
 import { context, heldDuring, tempRoot } from "./helpers.js";
 import { leakedSecrets, loggedText, logLines } from "./mcp.js";
@@ -155,13 +151,8 @@ it("locks what is cleared in that account, a split with its parts, and sets the 
   const before = await everyRow();
   const stored = await i.messages();
   const started = Date.now();
-  const asked = proxy.requests.length;
   const answer = await reconcile(CHECKING);
-  const syncs = proxy.requests
-    .slice(asked)
-    .filter((line) => line.endsWith(SYNC_PATH));
-  // The open's, and the one that sends the change.
-  expect(syncs).toHaveLength(2);
+  expect(proxy.changesSince(started)).toBe(1);
   // The date, the five, and the two parts of the split: one field of each.
   expect(await i.messages()).toBe(stored + 8);
   expect(answer).toMatchObject({
@@ -286,12 +277,9 @@ it.each([
   async (_, account, bankBalance, end, doneByRepeat) => {
     const args = { account, bankBalance, toLockCount: 1 };
     const stored = await i.messages();
-    const opening = proxy.holdNext(SYNC_PATH);
+    const { held } = proxy.holdNextChange();
     const failing = i.refused("reconcile_account", args);
-    await heldDuring(opening.held, failing);
-    const sending = proxy.holdNext(SYNC_PATH);
-    proxy.release();
-    await heldDuring(sending.held, failing);
+    await heldDuring(held, failing);
     // Nothing is there until that one request, which has both.
     expect(await i.messages()).toBe(stored);
     end();
@@ -312,16 +300,13 @@ it.each([
 
 it("says that the account no longer matches when someone changed it meanwhile", async () => {
   const [spent] = await i.rows({ account: "Shared", start: "2026-11-12" });
-  const opening = proxy.holdNext(SYNC_PATH);
+  const { held } = proxy.holdNextChange();
   const answering = reconcile({
     account: "Shared",
     bankBalance: "15.00",
     toLockCount: 2,
   });
-  await heldDuring(opening.held, answering);
-  const sending = proxy.holdNext(SYNC_PATH);
-  proxy.release();
-  await heldDuring(sending.held, answering);
+  await heldDuring(held, answering);
   // Checked and about to be sent: another copy marks one uncleared.
   await inActual(() =>
     api.updateTransaction(spent?.id ?? "", { cleared: false }),
@@ -380,7 +365,7 @@ it("locks years of transactions in one request", async () => {
     ),
   );
   const stored = await i.messages();
-  const asked = proxy.requests.length;
+  const asked = Date.now();
   expect(
     await reconcile({
       account: "Ledger",
@@ -389,9 +374,7 @@ it("locks years of transactions in one request", async () => {
     }),
   ).toMatchObject({ lockedCount: COUNT + 1, toLockCount: 0 });
   expect(await i.messages()).toBe(stored + COUNT + 2);
-  expect(
-    proxy.requests.slice(asked).filter((line) => line.endsWith(SYNC_PATH)),
-  ).toHaveLength(2);
+  expect(proxy.changesSince(asked)).toBe(1);
 });
 
 it("logged each by its account's id, and nothing of what was asked", () => {
