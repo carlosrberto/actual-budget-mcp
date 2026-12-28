@@ -21,6 +21,10 @@ const ARGS: Record<string, Record<string, unknown>> = {
     account: "Checking",
     bankBalance: "-1.00",
   },
+  get_statement_comparison: {
+    account: "Checking",
+    lines: [{ date: "2026-10-05", amount: "-5.00" }],
+  },
 };
 
 export function argsOf(tool: string): Record<string, unknown> {

@@ -41,6 +41,7 @@ import { USER_H } from "./seed/user-h.js";
 import { USER_I } from "./seed/user-i.js";
 import { USER_J } from "./seed/user-j.js";
 import { USER_M, USER_M_TRACKING } from "./seed/user-m.js";
+import { USER_N } from "./seed/user-n.js";
 
 export interface SeededPerson {
   readonly syncId: string;
@@ -81,6 +82,8 @@ export interface E2eContext {
   readonly userL: SeededBudgets;
   readonly userM: SeededPerson;
   readonly userMTracking: SeededPerson;
+  /** Whose statements are compared and added (test/seed/user-n.ts). */
+  readonly userN: SeededPerson;
 }
 
 export interface SeededBudgets {
@@ -236,6 +239,7 @@ export async function setupWith(
       shopOfL,
       userM,
       userMTracking,
+      userN,
     ] = await seedBudgets(
       server.url,
       password,
@@ -256,6 +260,7 @@ export async function setupWith(
         USER_L_SHOP,
         USER_M,
         USER_M_TRACKING,
+        USER_N,
       ],
       {
         [USER_B.name]: userBEncryption,
@@ -279,7 +284,8 @@ export async function setupWith(
       !homeOfL ||
       !shopOfL ||
       !userM ||
-      !userMTracking
+      !userMTracking ||
+      !userN
     ) {
       throw new Error("The seed did not return every budget");
     }
@@ -341,6 +347,7 @@ export async function setupWith(
       },
       userM: await person("user-m", userM),
       userMTracking: await person("user-m-tracking", userMTracking),
+      userN: await person("user-n", userN),
     });
   } catch (error) {
     await forwarder?.close();
