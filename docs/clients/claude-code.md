@@ -22,9 +22,8 @@ You need [Node 26](../install.md), and
 [your API key and the Sync ID](../actual-key.md). When to choose this
 is in [`stdio`](../auth/stdio.md).
 
-> **Not tried yet** with Claude Code: running it with `npx`, below. It was
-> tested with the MCP SDK's client. A [build of your own](#from-a-build-of-your-own)
-> was tried.
+> **Tried with Claude Code:** running it with `npx`, below, on 2026-12-27,
+> and a [build of your own](#from-a-build-of-your-own).
 
 First download the server. This prints Node's version, which must start
 with `v26`:

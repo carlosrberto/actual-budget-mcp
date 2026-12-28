@@ -1,11 +1,10 @@
 # Phase 10: write tools, off unless turned on per person
 
 Status: in progress. Built, reviewed and tried from a real client: the
-first two tools (#11), and updating, deleting, splits, transfers and the
-link to a schedule (#17). Built and reviewed, their choices confirmed by the
-user, not tried from a real client yet: the cleared state (#28) and
-reconciling an account (#29). What rules may fill in is #20
-Updated: 2026-12-26
+first two tools (#11), updating, deleting, splits, transfers and the link
+to a schedule (#17), the cleared state (#28) and reconciling an account
+(#29). What rules may fill in is #20
+Updated: 2026-12-28
 
 ## Why a phase of its own
 

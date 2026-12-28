@@ -8,9 +8,10 @@ sign in at a provider that whoever runs the server chose. (Or
 in front of the `tokens` mode.)
 
 > **Tried on 2026-12-23:** signed in through `oidc`, and the read tools
-> answered. Not checked yet: the write tools, and a session that outlives
-> the first access token. The rest comes from OpenAI's docs, read on
-> 2026-12-22.
+> answered. Tried by 2026-12-28, in voice mode: marking transactions
+> cleared, and seeing where an account stands and reconciling it. Not
+> checked yet: the other write tools, and a session that outlives the first
+> access token. The rest comes from OpenAI's docs, read on 2026-12-22.
 
 ## What ChatGPT supports
 
