@@ -4,14 +4,22 @@
 
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
+import { changesThrough } from "../actual/change-kinds/index.js";
 import { ActualError } from "../actual/errors.js";
+import type { BudgetEditor } from "../actual/index.js";
 import { silentLog } from "../log/index.js";
+import { changeArgsOf } from "../testing/change-args.js";
+import { fakeBudgetToChange } from "../testing/change-tool.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
-import { TOOLS, toolsFor } from "./index.js";
+import { CHANGE_TOOLS, TOOLS, toolsFor } from "./index.js";
 import { type BudgetTools, toolsOfSeveral } from "./several-budgets.js";
 import { type Tool, ToolFailure } from "./types.js";
 import { createUsedKeys } from "./used-keys.js";
 
+/** An adapter that refuses every change: then nothing was sent. */
+const REFUSING = changesThrough(() =>
+  Promise.reject(new ActualError("not-found")),
+);
 const NOT_OPENED = () => Promise.reject(new Error("not opened"));
 const CONTEXT = { budget: { read: NOT_OPENED }, today: () => "2026-12-28" };
 const WITH_CHANGES = toolsFor({ budget: { edit: NOT_OPENED }, log: silentLog });
@@ -91,14 +99,99 @@ describe("every tool of the registry, for someone with two budgets", () => {
       expect(paths).toContain("budget");
     },
   );
+});
 
-  it.each(
-    WITH_CHANGES.filter(({ name }) => name.startsWith("create_")).map(
-      (tool) => [tool.name, tool] as const,
+/** Home and Shop, each with every change over a fake budget of its own. */
+function changing(tool: string, inHome: Partial<BudgetEditor> = {}) {
+  const home = fakeBudgetToChange(inHome);
+  const shop = fakeBudgetToChange();
+  const made = toolIn(
+    several(
+      budget("Home", toolsFor(home.deps), true),
+      budget("Shop", toolsFor(shop.deps), true),
     ),
-  )("%s takes its key as requestKey, where a repeat is noticed", (_, tool) => {
-    expect(shapeOf(tool.input)).toHaveProperty("requestKey");
+    tool,
+  );
+  const args = changeArgsOf(tool);
+  const ask = (name: string) => call(made, { ...args, budget: name });
+  return { ask, home, shop };
+}
+
+const lost = () => Promise.reject(new Error("the worker is gone"));
+
+describe("every tool that changes the budget", () => {
+  const CHANGES = WITH_CHANGES.filter(({ hints }) => !hints.readOnlyHint);
+  const each = it.each(CHANGES.map((tool) => [tool.name, tool] as const));
+
+  it("is one of them", () => {
+    expect(CHANGES).toHaveLength(CHANGE_TOOLS.length);
   });
+
+  each("%s says how a repeat of it is safe, truly", (name, tool) => {
+    const { repeat } = tool;
+    const { required = [] } = z.toJSONSchema(tool.input, { io: "input" });
+    if (repeat?.by === "request-key") {
+      const { requestKey, ...rest } = changeArgsOf(name);
+      expect(repeat.key(tool.input.parse({ ...rest, requestKey }))).toBe(
+        requestKey,
+      );
+      expect(tool.input.safeParse(rest).success).toBe(false);
+      return;
+    }
+    // It replaces or removes what the call says is there. One that only adds
+    // has nothing to expect.
+    expect(tool.hints.destructiveHint).toBe(true);
+    expect(shapeOf(tool.input)).not.toHaveProperty("requestKey");
+    expect(repeat?.states.length).toBeGreaterThan(0);
+    expect(required).toEqual(
+      expect.arrayContaining([...(repeat?.states ?? [])]),
+    );
+  });
+
+  each(
+    "%s, repeated in the other budget, has its key refused",
+    async (name, tool) => {
+      const { ask, shop } = changing(name);
+      await ask("Home");
+      if (tool.repeat?.by !== "request-key") return;
+      expect((await failureOf(ask("Shop"))).code).toBe("request-key-used");
+      expect(shop.opened()).toBe(0);
+      await ask("Home");
+    },
+  );
+
+  each(
+    "%s, failing after its change, says so and keeps its key",
+    async (name, tool) => {
+      const { ask, home, shop } = changing(name, { close: lost });
+      const failure = await failureOf(ask("Home"));
+      expect(home.logged).toContainEqual(
+        expect.objectContaining({ event: "write", tool: name, outcome: "ok" }),
+      );
+      expect(failure.code).toBe("write-unconfirmed");
+      if (tool.repeat?.by !== "request-key") return;
+      expect((await failureOf(ask("Shop"))).code).toBe("request-key-used");
+      expect(shop.opened()).toBe(0);
+    },
+  );
+
+  each(
+    "%s, refused before its change, can go to the other budget",
+    async (name) => {
+      const { ask, home, shop } = changing(name, REFUSING);
+      expect((await failureOf(ask("Home"))).code).not.toBe("write-unconfirmed");
+      expect(home.logged).toEqual([]);
+      await ask("Shop");
+      expect(shop.logged).toHaveLength(1);
+    },
+  );
+});
+
+it("refuses to wrap a tool that changes a budget and doesn't say its repeat", () => {
+  const hints = { ...READS_ONLY, readOnlyHint: false };
+  expect(() => several(budget("Home", [echo("", { hints })]))).toThrow(
+    "must say its repeat",
+  );
 });
 
 const shapeOf = (schema: z.ZodType) =>
@@ -112,7 +205,6 @@ const echo = (where: string, more: Partial<Tool> = {}): Tool => ({
     description: "Says what it was asked.",
     input: z.strictObject({
       n: z.int().default(1),
-      requestKey: z.string().optional(),
     }),
     output: z.strictObject({ asked: z.string(), where: z.string() }),
     hints: READS_ONLY,
@@ -180,12 +272,40 @@ describe("a call", () => {
     expect(unforeseen.message).not.toContain("secret");
   });
 
-  it("with the key of another budget's is refused before it runs", async () => {
-    const requestKey = "a-key-for-this-one";
-    await call(tool, { budget: "Home", requestKey });
-    const again = await failureOf(call(tool, { budget: "Shop", requestKey }));
+  it("finds a budget by the same letters, put together differently", async () => {
+    const named = toolIn(
+      several(budget("Caf\u00e9", [echo("cafe")]), budget("Shop", [])),
+      "get_echo",
+    );
+    expect(await call(named, { budget: "Cafe\u0301" })).toEqual({
+      budget: "Caf\u00e9",
+      asked: '{"n":1}',
+      where: "cafe",
+    });
+  });
+
+  it("has its key checked whatever the tool calls it, once for all it adds", async () => {
+    const adds: Partial<Tool> = {
+      name: "create_echoes",
+      input: z.strictObject({ statement: z.string(), rows: z.array(z.int()) }),
+      output: z.strictObject({ asked: z.string(), where: z.string() }),
+      repeat: {
+        by: "request-key",
+        key: (input) => (input as { statement: string }).statement,
+      },
+    };
+    const adding = toolIn(
+      several(
+        budget("Home", [echo("home", adds)], true),
+        budget("Shop", [echo("shop", adds)], true),
+      ),
+      "create_echoes",
+    );
+    const args = { statement: "a-key-for-this-one", rows: [1, 2, 3] };
+    await call(adding, { ...args, budget: "Home" });
+    const again = await failureOf(call(adding, { ...args, budget: "Shop" }));
     expect(again.code).toBe("request-key-used");
-    expect(await call(tool, { budget: "Home", requestKey })).toMatchObject({
+    expect(await call(adding, { ...args, budget: "Home" })).toMatchObject({
       where: "home",
     });
   });

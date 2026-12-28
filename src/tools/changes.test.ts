@@ -73,6 +73,7 @@ describe("the hints of a change", () => {
       output: z.object({}),
       destructive: false,
       idempotent: false,
+      repeat: { by: "request-key", key: () => "one" },
       run: async () => ({}),
     });
     expect(hintsOf(once).idempotentHint).toBe(false);

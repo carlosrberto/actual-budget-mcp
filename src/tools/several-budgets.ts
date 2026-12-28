@@ -9,6 +9,8 @@
 //   nothing it could mix.
 // - A call that names none, or one the person doesn't have (any more), is
 //   refused with the names there are: never a default, never a guess.
+// - A tool that adds something says where its request key is (`repeat`), and
+//   that key is refused in another budget.
 // - A tool that only some budgets have is one that changes them: for the
 //   others it is refused before anything is opened.
 
@@ -41,6 +43,16 @@ function withBudgetField(schema: z.ZodType, field: z.ZodType): z.ZodType {
   return schema.safeExtend({ [FIELD]: field });
 }
 
+/**
+ * The names, however a call's letters are put together: they are kept as NFC
+ * (budget-names.ts), and a client may send the same letters as NFD.
+ */
+const oneOf = (names: readonly string[]) =>
+  z.preprocess(
+    (name) => (typeof name === "string" ? name.normalize("NFC") : name),
+    z.enum(names, { error: () => whichBudget(names) }),
+  );
+
 const quoted = (name: string) => JSON.stringify(name);
 
 /** What a call that names no budget of theirs is told. */
@@ -65,9 +77,9 @@ export function toolsOfSeveral(
   keys: UsedKeys,
 ): readonly Tool[] {
   const names = budgets.map(({ name }) => name);
-  const field = z
-    .enum(names, { error: () => whichBudget(names) })
-    .describe("Which of the person's budgets, by its exact name.");
+  const field = oneOf(names).describe(
+    "Which of the person's budgets, by its exact name.",
+  );
   const answered = z.string().describe("The budget this is about.");
 
   /** The schema took only these names, but this isn't the place to trust it. */
@@ -92,9 +104,9 @@ export function toolsOfSeveral(
         const own = tools.find((one) => one.name === tool.name);
         if (own === undefined) throw new ActualError("writes-off");
         const run = () => own.run(asked, context);
-        const { requestKey } = asked;
-        const answer = await (typeof requestKey === "string"
-          ? keys.use(requestKey, id, run)
+        const { repeat } = tool;
+        const answer = await (repeat?.by === "request-key"
+          ? keys.use(repeat.key(asked), id, run)
           : run());
         return { [FIELD]: name, ...(answer as object) };
       } catch (thrown) {
@@ -105,6 +117,9 @@ export function toolsOfSeveral(
 
   const offered = new Map<string, Tool>();
   for (const tool of budgets.flatMap(({ tools }) => tools)) {
+    if (!tool.hints.readOnlyHint && tool.repeat === null) {
+      throw new Error("A tool that changes a budget must say its repeat");
+    }
     if (!offered.has(tool.name)) offered.set(tool.name, overAll(tool));
   }
   return [listBudgets(budgets), ...offered.values()];

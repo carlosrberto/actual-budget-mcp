@@ -26,8 +26,8 @@ export const KEY = "a-key-for-this-one";
 export const PAYEE_ID = "0b2d6c1e-6f0a-4c39-9d5e-2f6f2a3b4c5d";
 export const ROW_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
-/** One such tool over a fake budget: what it asked of it, and logged. */
-export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
+/** A fake budget to change: what was asked of it, and logged. */
+export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const logged: LogEntry[] = [];
   const created: NewTransaction[] = [];
   const categorized: CategoryChange[] = [];
@@ -146,10 +146,29 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
     },
     dispose: () => undefined,
   };
-  const made = tool({
-    budget: editAccess(source),
-    log: { write: (entry) => logged.push(entry) },
-  });
+  return {
+    source,
+    /** What makes a tool that changes it. */
+    deps: {
+      budget: editAccess(source),
+      log: { write: (entry: LogEntry) => void logged.push(entry) },
+    },
+    logged,
+    created,
+    categorized,
+    marked,
+    reconciled,
+    transferred,
+    updated,
+    deleted,
+    opened: () => opened,
+  };
+}
+
+/** One such tool over a fake budget. */
+export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
+  const { source, deps, ...seen } = fakeBudgetToChange(given);
+  const made = tool(deps);
   const call = async (args: Record<string, unknown>) =>
     (await made.run(made.input.parse(args), {
       budget: budgetAccess(source),
@@ -166,15 +185,7 @@ export function setup(tool: ChangeTool, given: Partial<BudgetEditor> = {}) {
   return {
     call,
     refused,
-    logged,
-    created,
-    categorized,
-    marked,
-    reconciled,
-    transferred,
-    updated,
-    deleted,
-    opened: () => opened,
+    ...seen,
     accepts: (args: unknown) => made.input.safeParse(args).success,
   };
 }

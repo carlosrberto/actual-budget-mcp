@@ -90,6 +90,7 @@ export const createTransfer = defineChange({
   destructive: false,
   // The request key makes a repeat find the first.
   idempotent: true,
+  repeat: { by: "request-key", key: ({ requestKey }) => requestKey },
   run: async (asked, { budget, today }) => {
     checkDay(asked.date, today());
     return budget.edit(async (open) => {

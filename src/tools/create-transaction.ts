@@ -149,6 +149,7 @@ export const createTransaction = defineChange({
   destructive: false,
   // The request key makes a repeat find the first.
   idempotent: true,
+  repeat: { by: "request-key", key: ({ requestKey }) => requestKey },
   run: async (asked, { budget, today }) => {
     checkOnePayee(asked);
     checkDay(asked.date, today());

@@ -58,6 +58,10 @@ export const reconcileAccount = defineChange({
   destructive: true,
   // With none to lock, each call sets the date again.
   idempotent: false,
+  repeat: {
+    by: "expected-state",
+    states: ["account", "bankBalance", "toLockCount"],
+  },
   run: ({ account: wanted, bankBalance, toLockCount }, { budget }) =>
     budget.edit(async (open) => {
       const account = pick(await open.accounts(), wanted, "account");

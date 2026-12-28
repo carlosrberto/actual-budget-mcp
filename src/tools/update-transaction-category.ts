@@ -52,6 +52,10 @@ export const updateTransactionCategory = defineChange({
   output,
   destructive: true,
   idempotent: true,
+  repeat: {
+    by: "expected-state",
+    states: ["transactionId", "currentCategory"],
+  },
   run: (asked, { budget }) =>
     budget.edit(async (open) => {
       const accounts = await open.accounts();

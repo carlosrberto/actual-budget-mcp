@@ -46,6 +46,30 @@ export interface ToolHints {
   readonly openWorldHint: boolean;
 }
 
+/**
+ * How a change is safe to ask for again, as a client does when an answer is
+ * lost: here, and by mistake in another of the person's budgets (decision
+ * 0036). Every tool that changes the budget says which (define-change.ts).
+ *
+ * - `request-key`: it adds something, and the call has one key, whatever it
+ *   adds with it. A repeat finds what the first added. In another budget
+ *   nothing could tell, so the key is refused there (used-keys.ts).
+ * - `expected-state`: the call says what it expects to find, in these
+ *   required arguments, and is refused if it isn't so. That holds in any
+ *   budget, as another one doesn't have it.
+ */
+export type SafeRepeat<Input> =
+  | { readonly by: "request-key"; readonly key: (input: Input) => string }
+  | {
+      readonly by: "expected-state";
+      readonly states: readonly (keyof Input & string)[];
+    };
+
+/** The same, as the registry holds it: its types erased. */
+export type ErasedRepeat =
+  | { readonly by: "request-key"; readonly key: (input: unknown) => string }
+  | { readonly by: "expected-state"; readonly states: readonly string[] };
+
 /** A tool, as it is written: its input and output typed by its schemas. */
 export interface ToolSpec<Input extends z.ZodType, Output extends z.ZodType> {
   /** The MCP tool name: lowercase words joined by `_`. */
@@ -68,6 +92,8 @@ export interface Tool {
   readonly input: z.ZodType;
   readonly output: z.ZodType;
   readonly hints: ToolHints;
+  /** Null only for a tool that changes nothing. */
+  readonly repeat: ErasedRepeat | null;
   /**
    * Which budget a call is about, for the log: only the tools of someone
    * with several say it (several-budgets.ts).

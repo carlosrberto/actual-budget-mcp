@@ -88,6 +88,27 @@ describe("a request key", () => {
     expect(refusal).not.toContain(KEY);
   });
 
+  it("isn't forgotten past the limit while its call runs", async () => {
+    const keys = createUsedKeys(2);
+    let refuse: () => void = () => undefined;
+    const running = codeOf(
+      keys.use("key-1", "home", () => {
+        return new Promise<never>((_, reject) => {
+          refuse = () => reject(new ToolFailure("busy", "Too many."));
+        });
+      }),
+    );
+    for (const key of ["key-2", "key-3", "key-4"]) {
+      await keys.use(key, "home", saves);
+    }
+    expect(await codeOf(keys.use("key-1", "shop", saves))).toBe(
+      "request-key-used",
+    );
+    refuse();
+    await running;
+    expect(await codeOf(keys.use("key-1", "shop", saves))).toBe("ok");
+  });
+
   it("is forgotten, the oldest first, past the limit", async () => {
     const keys = createUsedKeys(2);
     for (const key of ["key-1", "key-2", "key-3"]) {

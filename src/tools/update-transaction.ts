@@ -92,6 +92,7 @@ export const updateTransaction = defineChange({
   output,
   destructive: true,
   idempotent: true,
+  repeat: { by: "expected-state", states: ["transactionId", "current"] },
   run: async ({ transactionId, current, changes }, { budget, today }) => {
     checkChanges(changes, today());
     return budget.edit(async (open) => {

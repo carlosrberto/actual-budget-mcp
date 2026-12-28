@@ -62,6 +62,7 @@ export const updateTransactionsCleared = defineChange({
   output,
   destructive: true,
   idempotent: true,
+  repeat: { by: "expected-state", states: ["transactions"] },
   run: async ({ cleared, transactions }, { budget }) => {
     const asked = {
       cleared,

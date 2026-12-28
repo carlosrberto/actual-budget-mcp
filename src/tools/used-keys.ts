@@ -30,8 +30,8 @@ interface Use {
 }
 
 /**
- * Whether a call that failed so may have saved something. A tool reads
- * nothing after its change, and a change cut short is `write-unconfirmed`:
+ * Whether a call that failed so may have saved something. A change cut
+ * short, or a failure after one, is `write-unconfirmed` (define-change.ts):
  * any other refusal comes before it. What nobody foresaw is taken as saved.
  */
 function maybeSaved(thrown: unknown): boolean {
@@ -45,6 +45,14 @@ function maybeSaved(thrown: unknown): boolean {
 export function createUsedKeys(max = MAX_KEYS): UsedKeys {
   /** By the key's hash, the oldest first. */
   const uses = new Map<string, Use>();
+  /** Never one whose call is under way: that one may still save. */
+  const forgetOldest = () => {
+    for (const [hash, { running }] of uses) {
+      if (running > 0) continue;
+      uses.delete(hash);
+      return;
+    }
+  };
   return {
     async use(key, budgetId, run) {
       const hash = createHash("sha256").update(key).digest("base64url");
@@ -57,10 +65,7 @@ export function createUsedKeys(max = MAX_KEYS): UsedKeys {
       }
       uses.set(hash, use);
       use.running += 1;
-      if (uses.size > max) {
-        const [oldest] = uses.keys();
-        if (oldest !== undefined) uses.delete(oldest);
-      }
+      if (uses.size > max) forgetOldest();
       try {
         const answer = await run();
         use.saved = true;

@@ -37,6 +37,7 @@ export const deleteTransaction = defineChange({
   output,
   destructive: true,
   idempotent: true,
+  repeat: { by: "expected-state", states: ["transactionId", "current"] },
   run: ({ transactionId, current }, { budget }) =>
     budget.edit(async (open) => {
       const accounts = await open.accounts();

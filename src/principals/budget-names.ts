@@ -6,11 +6,15 @@ import { createHash } from "node:crypto";
 
 const MAX_NAME = 50;
 
-/** One line of printable text, with no space around it. */
+/**
+ * One line of printable text, with no space around it. Hidden characters
+ * (`\p{C}`) are refused as they can make two names look the same, or turn
+ * the text around them; the joiner inside some emoji is one.
+ */
 const NAME = new RegExp(`^[^\\p{C}\\p{Zl}\\p{Zp}]{1,${MAX_NAME}}$`, "u");
 
 /** What a name may be, for a refusal: it never repeats the one refused. */
-export const NAME_RULE = `one line of text, up to ${MAX_NAME} characters, with no spaces around it`;
+export const NAME_RULE = `one line of text, up to ${MAX_NAME} characters, with no spaces around it, and no hidden characters (an emoji made of several, such as a family, has them)`;
 
 /**
  * A name as it is kept, or null for text that can't be one. The same

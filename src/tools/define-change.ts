@@ -6,7 +6,8 @@
 // It also keeps the audit: each change made is a `write` line in the log
 // (docs/privacy.md), with the tool and the ids, whatever the tool does
 // with the answer. A change that was refused changed nothing, and has
-// only the `tool` line every call has.
+// only the `tool` line every call has. So that a refusal always means that,
+// whatever fails once a change was made is `write-unconfirmed`.
 
 import { createHash } from "node:crypto";
 import type * as z from "zod";
@@ -16,10 +17,18 @@ import {
   changesThrough,
 } from "../actual/change-kinds/index.js";
 import type { TouchedBefore } from "../actual/change-kinds/kind.js";
+import { ActualError } from "../actual/errors.js";
 import { isUuid } from "../actual/ids.js";
 import type { Log, LogEntry } from "../log/index.js";
 import { defineTool, toToolFailure } from "./define-tool.js";
-import type { BudgetEdit, EditAccess, Tool, ToolSpec } from "./types.js";
+import type {
+  BudgetEdit,
+  EditAccess,
+  ErasedRepeat,
+  SafeRepeat,
+  Tool,
+  ToolSpec,
+} from "./types.js";
 
 export interface ChangeDeps {
   readonly budget: EditAccess;
@@ -39,6 +48,8 @@ export interface ChangeSpec<Input extends z.ZodType, Output extends z.ZodType>
   readonly destructive: boolean;
   /** Whether repeating the same call changes nothing more. */
   readonly idempotent: boolean;
+  /** Why the same call again, in whichever budget, doesn't add it twice. */
+  readonly repeat: SafeRepeat<z.output<Input>>;
   run(input: z.output<Input>, context: ChangeContext): Promise<z.input<Output>>;
 }
 
@@ -77,16 +88,18 @@ function loggableBefore(before: TouchedBefore): Before {
   };
 }
 
-/** The same changes, each leaving its line in the log. */
+/** The same changes, each leaving its line in the log, and said to `onMade`. */
 function audited(
   changes: BudgetChanges,
   tool: string,
   log: Log,
+  onMade: () => void,
 ): BudgetChanges {
   return changesThrough(async (method, asked) => {
     const kind = changeKind(method);
     try {
       const result = await changes[method](asked);
+      onMade();
       const touched = kind.touched(result, asked);
       if (touched !== null) {
         const { ids, before = {} } = touched;
@@ -122,18 +135,32 @@ function audited(
   });
 }
 
+/**
+ * What failed after a change was made, or after the first of several: not a
+ * refusal, as those say that nothing was changed. The code it had is said
+ * too: codes are fixed words.
+ */
+function afterAChange(thrown: unknown): ActualError {
+  const { code } = toToolFailure(thrown);
+  return new ActualError("write-unconfirmed", {
+    ...(code === "write-unconfirmed"
+      ? {}
+      : { reason: `What came after the change failed: ${code}.` }),
+  });
+}
+
 export function defineChange<Input extends z.ZodType, Output extends z.ZodType>(
   spec: ChangeSpec<Input, Output>,
 ): ChangeTool {
-  const { destructive, idempotent, run, ...rest } = spec;
+  const { destructive, idempotent, repeat, run, ...rest } = spec;
   return ({ budget, log }) => {
-    const access: EditAccess = {
+    const accessOf = (onMade: () => void): EditAccess => ({
       edit: (use) =>
         budget.edit((open: BudgetEdit) =>
-          use({ ...open, ...audited(open, spec.name, log) }),
+          use({ ...open, ...audited(open, spec.name, log, onMade) }),
         ),
-    };
-    return defineTool({
+    });
+    const tool = defineTool({
       ...rest,
       hints: {
         readOnlyHint: false,
@@ -141,7 +168,19 @@ export function defineChange<Input extends z.ZodType, Output extends z.ZodType>(
         idempotentHint: idempotent,
         openWorldHint: false,
       },
-      run: (input, { today }) => run(input, { budget: access, today }),
+      async run(input, { today }) {
+        let made = false;
+        const access = accessOf(() => {
+          made = true;
+        });
+        try {
+          return await run(input, { budget: access, today });
+        } catch (thrown) {
+          throw made ? afterAChange(thrown) : thrown;
+        }
+      },
     });
+    // `key` is given what `input` parsed, as `run` is.
+    return { ...tool, repeat: repeat as ErasedRepeat };
   };
 }

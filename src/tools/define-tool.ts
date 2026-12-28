@@ -21,11 +21,13 @@ export const READS_ONLY: ToolHints = {
   openWorldHint: false,
 };
 
+/** A tool that only reads; one that changes the budget is defineChange's. */
 export function defineTool<Input extends z.ZodType, Output extends z.ZodType>(
   spec: ToolSpec<Input, Output>,
 ): Tool {
   return {
     ...spec,
+    repeat: null,
     run: async (input, context) => {
       try {
         return await spec.run(input as z.output<Input>, context);
