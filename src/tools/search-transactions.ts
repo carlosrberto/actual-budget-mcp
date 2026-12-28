@@ -13,13 +13,19 @@ import * as z from "zod";
 import type { Transaction } from "../actual/index.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
 import {
+  type AppliedFilters,
+  appliedFiltersSchema,
+  filterInput,
+  filtersOf,
+} from "./filters.js";
+import {
   currencyOf,
   currencySchema,
   type Money,
   money,
   moneySchema,
 } from "./money.js";
-import { namedInput, namer, pick } from "./named.js";
+import { namer } from "./named.js";
 import { nextOffsetSchema, pageInput, pageOf } from "./paging.js";
 import { type DayRange, daySchema, openRange } from "./periods.js";
 import { sumOf } from "./spending.js";
@@ -42,14 +48,12 @@ const input = z.strictObject({
     .describe(
       "Last day, YYYY-MM-DD, included. Default: no limit, so future-dated ones are listed too.",
     ),
-  account: namedInput("account").optional(),
-  category: namedInput("category").optional(),
-  payee: namedInput("payee").optional(),
+  ...filterInput,
   uncategorized: z
     .boolean()
     .default(false)
     .describe(
-      "Only those Actual lists as uncategorized: on budget, no category, and not a transfer between on-budget accounts. Not with `category`.",
+      "Only those Actual lists as uncategorized: on budget, no category, and not a transfer between on-budget accounts. Not with `category` or `categoryGroup`.",
     ),
   text: z
     .string()
@@ -77,6 +81,7 @@ type Asked = z.output<typeof input>;
 
 const output = z.strictObject({
   currency: currencySchema,
+  filters: appliedFiltersSchema,
   transactions: z.array(transactionSchema),
   totals: z
     .strictObject({
@@ -93,12 +98,20 @@ const output = z.strictObject({
 
 export type SearchTransactionsOutput = z.infer<typeof output>;
 
+interface Search {
+  matches(row: Transaction): boolean;
+  readonly applied: AppliedFilters | undefined;
+}
+
 /** The rows' filter; a name that matches nothing, or several, fails here. */
 export function matcher(
   budget: NamedBudget,
   asked: Omit<Asked, "start" | "end" | "limit" | "offset">,
-): (row: Transaction) => boolean {
-  if (asked.uncategorized && asked.category !== undefined) {
+): Search {
+  if (
+    asked.uncategorized &&
+    (asked.category ?? asked.categoryGroup) !== undefined
+  ) {
     throw new ToolFailure(
       "invalid-request",
       "Ask for a category or for uncategorized ones, not both.",
@@ -111,13 +124,8 @@ export function matcher(
       "`minCents` is more than `maxCents`.",
     );
   }
-  const { accounts, groups, payees } = budget;
-  const categories = groups.flatMap((group) => group.categories);
-  const idOf = {
-    account: asked.account && pick(accounts, asked.account, "account").id,
-    category: asked.category && pick(categories, asked.category, "category").id,
-    payee: asked.payee && pick(payees, asked.payee, "payee").id,
-  };
+  const { accounts, payees } = budget;
+  const filters = filtersOf(budget, asked);
   const offBudget = new Set(
     accounts.filter((account) => account.offBudget).map(({ id }) => id),
   );
@@ -133,10 +141,8 @@ export function matcher(
       (field) => field != null && contains(field, wanted),
     );
 
-  return (row) =>
-    (idOf.account === undefined || row.accountId === idOf.account) &&
-    (idOf.category === undefined || row.categoryId === idOf.category) &&
-    (idOf.payee === undefined || row.payeeId === idOf.payee) &&
+  const matches = (row: Transaction) =>
+    filters.matches(row) &&
     (!asked.uncategorized || isUncategorized(row)) &&
     (direction === undefined ||
       (direction === "in" ? row.amount > 0 : row.amount < 0)) &&
@@ -144,6 +150,7 @@ export function matcher(
     Math.abs(row.amount) <= maxCents &&
     (cleared === undefined || row.cleared === cleared) &&
     (text === undefined || hasText(row, text));
+  return { matches, applied: filters.applied };
 }
 
 /** The answer, from every row that matched. */
@@ -151,12 +158,14 @@ export function describeSearch(
   budget: NamedBudget,
   matches: readonly Transaction[],
   page: { readonly limit: number; readonly offset: number },
+  filters?: AppliedFilters,
 ): SearchTransactionsOutput {
   const { format } = budget;
   const inCurrency = (cents: number): Money => money(cents, format);
   const { items, nextOffset } = pageOf(matches, page);
   return {
     currency: currencyOf(format),
+    ...(filters === undefined ? {} : { filters }),
     transactions: items.map(describer(budget)),
     totals: {
       count: matches.length,
@@ -172,7 +181,7 @@ export const searchTransactions = defineTool({
   name: "search_transactions",
   title: "Search transactions",
   description:
-    "Finds transactions by date, account, category, payee, text, size, direction or cleared state, newest first; every filter given must match. A split is listed as its parts, never as a whole too. A page at a time: `totals` cover every match, and `nextOffset` continues. For how much was spent, use get_spending_summary: these totals also add up transfers.",
+    "Finds transactions by date, account, category, payee, text, size, direction or cleared state, newest first; every filter given must match, and in a list any one does. A split is listed as its parts, never as a whole too. A page at a time: `totals` cover every match, and `nextOffset` continues. For how much was spent, use get_spending_summary: these totals also add up transfers.",
   input,
   output,
   hints: READS_ONLY,
@@ -185,9 +194,9 @@ export const searchTransactions = defineTool({
         payees: await reader.payees(),
         format: await reader.format(),
       };
-      const matches = matcher(read, asked);
+      const { matches, applied } = matcher(read, asked);
       const rows = await reader.transactions(range);
-      return describeSearch(read, rows.filter(matches), asked);
+      return describeSearch(read, rows.filter(matches), asked, applied);
     });
   },
 });

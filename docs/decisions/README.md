@@ -76,3 +76,4 @@ revisit it.
 | [0034](0034-every-check-runs-on-one-linux-machine.md) | Every check runs on one Linux machine, on amd64 (supersedes part of 0013 and 0032) |
 | [0035](0035-an-account-is-reconciled-with-the-banks-balance.md) | An account is reconciled by a verb of its own, with the bank's balance and the number to lock |
 | [0037](0037-rules-fill-in-what-is-left-empty.md) | The person's rules fill in an empty category or notes of a new transaction, and nothing else (supersedes part of 0019 and 0030) |
+| [0041](0041-one-set-of-filters-for-every-report.md) | The report tools share one set of filters, and a filtered total says what it leaves out |

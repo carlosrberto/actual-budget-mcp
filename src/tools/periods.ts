@@ -50,16 +50,22 @@ export function openRange(asked: {
  * The days asked for. Without an end, to the last day of the current
  * month (of `start`'s, if that is later); without a start, from the
  * first day of the end's month. So neither is the whole current month.
+ * By month, without a start it is a year, the end's month last, and at
+ * most as many months as any answer by month covers.
  */
 export function monthlyRange(
   asked: { start?: string | undefined; end?: string | undefined },
   today: string,
+  byMonth = false,
 ): DayRange {
   const { start } = asked;
   const latest = start !== undefined && start > today ? start : today;
   const end = asked.end ?? lastDayOf(monthOf(latest));
   checkOrder(start, end);
-  return { start: start ?? firstDayOf(monthOf(end)), end };
+  const months = byMonth ? DEFAULT_MONTHS : 1;
+  const first = start ?? firstDayOf(addMonths(monthOf(end), 1 - months));
+  if (byMonth) checkCount(monthOf(first), monthOf(end));
+  return { start: first, end };
 }
 
 /** The most months one answer covers. */
@@ -67,6 +73,15 @@ export const MAX_MONTHS = 60;
 
 /** The months a tool lists when none is asked for: a year, this month last. */
 const DEFAULT_MONTHS = 12;
+
+function checkCount(first: string, last: string): void {
+  if (countMonths(first, last) > MAX_MONTHS) {
+    throw new ToolFailure(
+      "invalid-request",
+      `Ask for at most ${MAX_MONTHS} months at once.`,
+    );
+  }
+}
 
 export const monthRangeInput = {
   start: monthSchema
@@ -92,11 +107,6 @@ export function monthRange(
     asked.end ?? (start !== undefined && start > current ? start : current);
   checkOrder(start, end);
   const first = start ?? addMonths(end, 1 - DEFAULT_MONTHS);
-  if (countMonths(first, end) > MAX_MONTHS) {
-    throw new ToolFailure(
-      "invalid-request",
-      `Ask for at most ${MAX_MONTHS} months at once.`,
-    );
-  }
+  checkCount(first, end);
   return monthsFrom(first, end);
 }

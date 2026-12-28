@@ -27,6 +27,20 @@ describe("days", () => {
     expect(monthlyRange({ start: "2027-02-10" }, TODAY).end).toBe("2027-02-28");
   });
 
+  it("by month, are a year by default, and sixty months at most", () => {
+    expect(monthlyRange({}, TODAY, true)).toEqual({
+      start: "2026-01-01",
+      end: "2026-12-31",
+    });
+    const start = "2022-01-31";
+    expect(monthlyRange({ start }, TODAY, true).start).toBe(start);
+    const longer = { start: "2021-12-31" };
+    expect(() => monthlyRange(longer, TODAY, true)).toThrow(
+      expect.objectContaining(refusal),
+    );
+    expect(monthlyRange(longer, TODAY).start).toBe(longer.start);
+  });
+
   it("are refused backwards, and stay open where not asked for", () => {
     const backwards = { start: "2026-02-01", end: "2026-01-01" };
     expect(() => openRange(backwards)).toThrow(

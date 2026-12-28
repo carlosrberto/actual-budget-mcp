@@ -3,6 +3,7 @@
 // said in `leftOut`, with their amounts, so nothing disappears silently.
 
 import * as z from "zod";
+import { monthOf, monthsFrom } from "../actual/days.js";
 import type {
   Account,
   BudgetFormat,
@@ -10,7 +11,14 @@ import type {
   Payee,
   Transaction,
 } from "../actual/index.js";
+import { fitting } from "./answer-size.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
+import {
+  type AskedFilters,
+  appliedFiltersSchema,
+  filterInput,
+  filtersOf,
+} from "./filters.js";
 import { leftOutOf, leftOutSchema } from "./left-out.js";
 import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
 import { namer } from "./named.js";
@@ -24,7 +32,7 @@ const input = z.strictObject({
   start: daySchema
     .optional()
     .describe(
-      "First day, YYYY-MM-DD, included. Default: the first day of the end's month.",
+      "First day, YYYY-MM-DD, included. Default: the first day of the end's month; with `byMonth`, eleven months earlier.",
     ),
   end: daySchema
     .optional()
@@ -35,6 +43,11 @@ const input = z.strictObject({
     .enum(GROUPINGS)
     .default("category")
     .describe("What to break the total down by."),
+  byMonth: z
+    .boolean()
+    .default(false)
+    .describe("Also each month's total, and each line's months."),
+  ...filterInput,
   limit: z
     .int()
     .min(1)
@@ -43,14 +56,24 @@ const input = z.strictObject({
     .describe("How many lines to list at most; the total covers all."),
 });
 
+const monthsSchema = z.array(
+  z.strictObject({ month: z.string(), amount: moneySchema }),
+);
+
 const output = z.strictObject({
   currency: currencySchema,
   start: z.string(),
   end: z.string(),
   groupBy: z.enum(GROUPINGS),
+  filters: appliedFiltersSchema,
   total: moneySchema.describe(
-    "All the spending in the period. Negative is money spent, as in Actual; refunds are taken off.",
+    "All the spending in the period that the filters let through. Negative is money spent, as in Actual; refunds are taken off.",
   ),
+  months: monthsSchema
+    .optional()
+    .describe(
+      "Only with `byMonth`: the total of every month, oldest first, counting only its days in the period.",
+    ),
   lines: z
     .array(
       z.strictObject({
@@ -73,6 +96,11 @@ const output = z.strictObject({
         count: z
           .int()
           .describe("How many transactions, a split's parts each as one."),
+        months: monthsSchema
+          .optional()
+          .describe(
+            "Only with `byMonth`: the amount by month, without the months that have nothing.",
+          ),
       }),
     )
     .describe("Most spent first. They add up to `total`, but for `leftOut`."),
@@ -165,17 +193,50 @@ const NOT_SPENDING: readonly (readonly [
   ],
 ];
 
-/** The answer, from what the adapter read. */
+/** What the rows add up to in each of these months. */
+function monthly(
+  rows: readonly Transaction[],
+  months: readonly string[],
+  format: BudgetFormat,
+) {
+  const byMonth = Map.groupBy(rows, (row) => monthOf(row.date));
+  return months.map((month) => ({
+    month,
+    amount: money(sumOf(byMonth.get(month) ?? []), format),
+  }));
+}
+
+/** Those of the months that have a row. */
+function monthsWith(rows: readonly Transaction[], months: readonly string[]) {
+  const used = new Set(rows.map((row) => monthOf(row.date)));
+  return months.filter((month) => used.has(month));
+}
+
+interface AskedSummary extends AskedFilters {
+  readonly groupBy: Grouping;
+  readonly limit: number;
+  readonly byMonth?: boolean;
+}
+
+/** The answer, from what the adapter read; a name that `pick` refuses fails. */
 export function describeSpending(
   budget: SummarizedBudget,
   range: DayRange,
-  { groupBy, limit }: { readonly groupBy: Grouping; readonly limit: number },
+  { groupBy, limit, byMonth = false, ...asked }: AskedSummary,
 ): GetSpendingSummaryOutput {
   const { accounts, groups, format, rows } = budget;
   const flowOf = flowIn(accounts, groups);
-  const byFlow = Map.groupBy(rows, flowOf);
+  const { matches, applied } = filtersOf(budget, asked);
+  const byFlow = Map.groupBy(rows.filter(matches), flowOf);
+  const filteredOut = rows.filter(
+    (row) => !matches(row) && flowOf(row) === "spending",
+  );
   const spending = byFlow.get("spending") ?? [];
   const labelOf = labeller(groupBy, budget);
+
+  const months = byMonth
+    ? monthsFrom(monthOf(range.start), monthOf(range.end))
+    : [];
 
   const lines = [...Map.groupBy(spending, (row) => labelOf(row).id).values()]
     .map((members) => ({
@@ -183,25 +244,41 @@ export function describeSpending(
       ...labelOf(members[0] as Transaction),
       cents: sumOf(members),
       count: members.length,
+      members,
     }))
     .sort(
       (a, b) =>
         a.cents - b.cents ||
         (a.name ?? "").localeCompare(b.name ?? "", "en-US"),
     );
-  const unlisted = lines.slice(limit);
+  const listed = lines
+    .slice(0, limit)
+    .map(({ cents, count, members, ...label }) => ({
+      ...label,
+      amount: money(cents, format),
+      count,
+      ...(byMonth
+        ? { months: monthly(members, monthsWith(members, months), format) }
+        : {}),
+    }));
+  const shown = byMonth ? fitting(listed) : listed;
+  const unlisted = lines.slice(shown.length);
 
   return {
     currency: currencyOf(format),
     ...range,
     groupBy,
+    ...(applied === undefined ? {} : { filters: applied }),
     total: money(sumOf(spending), format),
-    lines: lines.slice(0, limit).map(({ cents, count, ...label }) => ({
-      ...label,
-      amount: money(cents, format),
-      count,
-    })),
+    ...(byMonth ? { months: monthly(spending, months, format) } : {}),
+    lines: [...shown],
     leftOut: leftOutOf([
+      {
+        what: "spending the filters leave out",
+        count: filteredOut.length,
+        amount: money(sumOf(filteredOut), format),
+        why: "With `total`, it is all the spending in the period. Whatever else is left out is counted only within the filters.",
+      },
       {
         what: "lines past the limit",
         count: unlisted.length,
@@ -209,7 +286,10 @@ export function describeSpending(
           unlisted.reduce((sum, line) => sum + line.cents, 0),
           format,
         ),
-        why: "Not listed, but in the total. Raise `limit` to list them.",
+        why:
+          shown.length < listed.length
+            ? "Not listed, but in the total: the answer would be too long. Ask for fewer months, or filter."
+            : "Not listed, but in the total. Raise `limit` to list them.",
       },
       ...NOT_SPENDING.map(([flow, what, why]) => {
         const left = byFlow.get(flow) ?? [];
@@ -228,12 +308,12 @@ export const getSpendingSummary = defineTool({
   name: "get_spending_summary",
   title: "Summarize spending",
   description:
-    "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first. The current month unless given days. Splits count by their parts, and refunds with a category are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",
+    "Adds up what was spent in a period, broken down by category (the default), category group, payee or account, most spent first, and by month if asked. Filters keep it to some accounts, categories, groups or payees, or to all but some. The current month unless given days. Splits count by their parts, and refunds with a category are taken off. Transfers are not spending, except one with a category into an off-budget account, as Actual's budget counts it. `leftOut` says what was not counted, and how much. Hidden categories and closed accounts do count.",
   input,
   output,
   hints: READS_ONLY,
   run: (asked, { budget, today }) => {
-    const range = monthlyRange(asked, today());
+    const range = monthlyRange(asked, today(), asked.byMonth);
     return budget.read(async (reader) =>
       describeSpending(
         {

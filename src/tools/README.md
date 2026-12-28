@@ -42,6 +42,13 @@ returns plain data. It knows nothing about MCP, auth or people.
   months as arguments in `periods.ts` and `month-window.ts`; finding an
   account, category or payee by id or name in `named.ts`, which refuses
   a name that matches nothing or several.
+- Filters by account, category, category group and payee, and their
+  exclusions, are `filters.ts`'s: one name and one meaning in every tool
+  ([decision 0041](../../docs/decisions/0041-one-set-of-filters-for-every-report.md)).
+  A tool spreads `filterInput` in its input, filters rows with `filtersOf`,
+  and answers with what was applied. A filtered total says what the filters
+  left out.
+- An answer by month is held to a length by `answer-size.ts`.
 - The day it is comes from the context (`today`), never from a clock in
   a tool, so a test chooses it.
 - `BudgetAccess` (`budget-access.ts`) opens the budget for one read
