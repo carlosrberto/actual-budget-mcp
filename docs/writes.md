@@ -54,9 +54,20 @@ notes, your rules in Actual may give them, as when you type it in the app.
 - **The answer says it:** what was filled in (`filledByRules`), and the names
   of the fields that your rules would have changed too (`leftOutOfRules`). It
   never says what a rule is.
+- **What is filled in can follow from a change that wasn't made.** Your rules
+  run one after another, as in the app, and what counts is where they end. If
+  one sets another payee, or amount, and a later one gives a category for that
+  one, the transaction has the category, and still the payee and the amount you
+  asked for. `leftOutOfRules` then names the payee or the amount.
 - **Nothing is taken from rules that split the transaction, delete it or make
   it a transfer,** nor when they fail or one of them may make a payee. It is
   added as asked, and the answer says why (`rulesNotUsed`).
+- **`may-make-payee` means that one rule turns this off for every
+  transaction,** and the link to a schedule too. It is a rule that sets the
+  payee by its name (not one picked from the list), to a name that no payee
+  has, or by a template or a formula. To bring both back, change that rule in
+  Actual to an existing payee. If it sets a fixed name, making a payee with
+  that very name does it too.
 - **A category that it can't have is left out,** as in an account off budget.
   A split's parts have the categories asked for: only its notes can be filled
   in.
@@ -68,7 +79,8 @@ notes, your rules in Actual may give them, as when you type it in the app.
 
 `create_transfer` refuses the same mistakes as `create_transaction`, and
 looks for a likely duplicate on both accounts, by day and amount: one side
-may have come with a bank import. To link two transactions that are there already, use Actual.
+may have come with a bank import. To link two transactions that are there
+already, use Actual.
 
 `update_transaction` and `delete_transaction` change one row, and only if
 it is what the call says it is now: if anything of it changed since, they
@@ -133,7 +145,8 @@ A schedule that posts by itself can still add a payment twice:
 
 - **when it is paid before its day:** Actual looks for a payment only from
   that day on;
-- **when one of your rules may make a payee, splits the payment, or
+- **when one of your rules
+  [may make a payee](#what-your-rules-fill-in), splits the payment, or
   fails:** the schedule may not be found. The answer says so
   (`scheduleNotChecked`), and you can link it in Actual.
 
