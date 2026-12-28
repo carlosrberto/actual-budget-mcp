@@ -172,11 +172,14 @@ function writerOf(library: Library, now: () => number): ChangeWriter {
     async addEach(groups) {
       const added: NewRow[] = [];
       const notChecked: (ScheduleNotChecked | null)[] = [];
+      // Read once: a later group stays after an earlier one however long
+      // looking for their schedules takes.
+      const start = now();
       // One after another: each may run the rules, which tell a payee they
       // made by the payees there are before and after.
       for (const [place, group] of groups.entries()) {
         const linked = await linkedGroup(group);
-        added.push(...inPlace(linked.linked, now(), place));
+        added.push(...inPlace(linked.linked, start, place));
         notChecked.push(linked.notChecked);
       }
       await library.send("transactions-batch-update", {

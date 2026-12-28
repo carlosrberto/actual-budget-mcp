@@ -1097,7 +1097,7 @@ describe("several transactions added at once", () => {
   ];
   const storedAs = (asked: NewTransaction, payeeId: string | null) =>
     stored({ ...asked, payeeId });
-  const adding = () => {
+  const adding = (clock: () => number = () => NOW) => {
     const sent: unknown[] = [];
     const library = {
       send: async (name: string, args: unknown) => {
@@ -1106,11 +1106,7 @@ describe("several transactions added at once", () => {
       },
     } as unknown as Library;
     return {
-      changes: createChanges(
-        library,
-        async () => undefined,
-        () => NOW,
-      ),
+      changes: createChanges(library, async () => undefined, clock),
       sent,
     };
   };
@@ -1158,6 +1154,23 @@ describe("several transactions added at once", () => {
     ]);
     // Each looked for its own schedule.
     expect(findSchedule).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps their order however long each takes, the clock read once", async () => {
+    finding(null, null, null, ...madeAll(THREE));
+    let ticks = 0;
+    // Five seconds between two reads: more than a place's step.
+    const { changes, sent } = adding(() => NOW + 5000 * ticks++);
+    await changes.createTransactions({ transactions: THREE });
+    const [, [, batch]] = sent as [
+      unknown,
+      [string, { added: { sort_order: number }[] }],
+    ];
+    expect(batch.added.map(({ sort_order }) => sort_order)).toEqual([
+      NOW,
+      NOW - 1024,
+      NOW - 2048,
+    ]);
   });
 
   it("runs the rules over each in turn, and links each to its own schedule", async () => {
