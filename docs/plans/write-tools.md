@@ -3,7 +3,8 @@
 Status: in progress. Built, reviewed and tried from a real client: the
 first two tools (#11), updating, deleting, splits, transfers and the link
 to a schedule (#17), the cleared state (#28) and reconciling an account
-(#29). Built, not reviewed yet: what rules fill in (#20)
+(#29). Built and reviewed, not tried from a real client yet: what rules
+fill in (#20)
 Updated: 2026-12-28
 
 ## Why a phase of its own
