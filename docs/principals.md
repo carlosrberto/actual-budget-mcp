@@ -81,7 +81,8 @@ both through one connection. Their entry has a `budgets` list instead of
 ```
 
 - `name`: what the person will call it when they ask, in one line of up to
-  50 characters. It doesn't have to be its name in Actual. Two of one
+  50 characters, none of them hidden (some emoji have one). It doesn't have to
+  be its name in Actual. Two of one
   person's can't have the same, not even in upper and lower case; another
   person's can. The person's AI provider sees it, and the log never has it.
 - `apiKeyFile`: a key made in Actual's app opens [one budget

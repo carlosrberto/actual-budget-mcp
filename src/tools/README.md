@@ -31,12 +31,20 @@ returns plain data. It knows nothing about MCP, auth or people.
   A new tool gets all of it by being in `TOOLS` or `CHANGE_TOOLS`. It must:
   - have an object for its input and its output, with no field called
     `budget`;
-  - if it adds something, take its key as `requestKey: requestKeyInput`:
-    `used-keys.ts` refuses that key in another budget, and knows it by that
-    name;
-  - say `write-unconfirmed` for a change that may have been saved, and refuse
-    before the change for everything else, as the adapter's changes do: after
-    any other failure the key can be used in another budget.
+  - if it changes the budget, say in `repeat` why the same call again is safe,
+    in another budget too (`SafeRepeat` in `types.ts`; it doesn't compile
+    without). `request-key`, for one that adds something: one key for the
+    call, however many things it adds, from which all their ids are made;
+    `used-keys.ts` refuses that key in another budget. `expected-state`, for
+    one that replaces or removes: the required arguments that say what it
+    expects to find;
+  - have a line in `src/testing/change-args.ts`, with which the tests hold it
+    to that.
+
+  A refusal means that nothing was saved, and frees the key. `defineChange`
+  sees to it: whatever fails once a change was made, or the first of several,
+  is `write-unconfirmed`.
+
   `list_budgets` is the one tool made there, and not in the registry.
 - `guide.ts` tells the client which tool is for what, in the server's
   instructions. A new tool needs a mention there: a test fails without it.

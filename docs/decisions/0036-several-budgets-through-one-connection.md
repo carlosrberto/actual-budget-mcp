@@ -90,12 +90,22 @@ budgets.
 they are refused (`writes-off`) before a worker starts, and that budget's
 source, worker and adapter would each refuse as well (0019).
 
+**Each tool that changes a budget says how a repeat of it is safe**
+(`SafeRepeat` in `src/tools/types.ts`), and doesn't compile without. One that
+adds something has a request key, one per call however many things it adds,
+and says where. One that replaces or removes says what it expects to find,
+which another budget doesn't have. The wrapper acts on what is said, not on a
+tool's name or its fields'; tests hold every tool of the registry to it.
+
 **A key is remembered with its budget,** in the memory of the main process,
 per person, as a hash (`src/tools/used-keys.ts`). It counts as used from when
 the call begins, so of two at once in two budgets one is refused. It is free
 again only when every call with it was refused before anything could be saved,
 so that a call sent to the wrong budget by mistake can be sent to the right
-one. `write-unconfirmed`, or an error nobody foresaw, keeps it.
+one. `write-unconfirmed`, or an error nobody foresaw, keeps it. Whatever fails
+once a change was made, or the first of several, is `write-unconfirmed`
+(`defineChange`), so no refusal comes after something was saved. A key whose
+call is under way is never forgotten.
 
 What that doesn't cover:
 
@@ -117,15 +127,32 @@ time limit, and any that doesn't open stops the start.
 
 **The guide's limit goes from 1,500 to 2,500 characters** (`guide.test.ts`). It
 was there to keep it short, and with what comes before it, under 700, the
-whole stays under what Claude Code reads. What someone with several budgets
-must know comes first in it.
+whole stays under the 4,096 that Claude Code reads from 2.1.296 on. Before that
+it reads 2,048, and for someone with several budgets and changes on the whole
+is about 2,200. So the lines are in order of need: how to choose a budget
+first, then what keeps a change right, and last the two about the bank's
+balance, which their tools' descriptions say too. Only from those is something
+cut.
+
+**What a name may be** is any one line of 1 to 50 printable characters. It is
+kept, and compared in a call, in one Unicode form (NFC). Hidden characters are
+refused, as they can make two names look the same or turn the text around
+them; so an emoji joined from several is refused too, and the refusal says why.
+
+Accepted, as whoever runs the server writes the names:
+
+- **Letters that look alike** in two alphabets make two names. The person
+  chose both, and each call and answer has the exact one.
+- **A name can read as an instruction.** It is in the tools' schemas and in
+  refusals, in quotes, for that person's client alone; with an entry for a
+  group (0016), for everyone in it.
 
 ## To confirm
 
 | # | choice | to change it |
 | --- | --- | --- |
 | 1 | **A budget may have its own key, or server and key.** The app makes keys for one budget each, so most people need a key per budget. | `SHARED_FIELDS` in `src/principals/map.ts` |
-| 2 | **Names** are compared exactly in a call, upper and lower case included, and have up to 50 characters. | `src/principals/budget-names.ts`, `several-budgets.ts` |
+| 2 | **Names** are compared exactly in a call, upper and lower case included, and have up to 50 characters. Letters that look alike, and any wording, are accepted. | `src/principals/budget-names.ts`, `several-budgets.ts` |
 | 3 | **Over stdio one budget that doesn't open stops the server,** though the others would. | `checkBudgets` in `src/startup-check.ts` |
 | 4 | **A failure names its budget** too, not only an answer. | `failureIn` in `several-budgets.ts` |
 | 5 | **The log's id is made from the Sync ID,** so whoever has the Sync ID can tell which budget a line is about. Two people who share a budget have the same id. | `budgetId` in `budget-names.ts` |
@@ -153,10 +180,26 @@ must know comes first in it.
 
 - A tool added later has several budgets without doing anything
   ([src/tools/README.md](../../src/tools/README.md)). Its schemas must be
-  objects without a `budget` field, and one that adds something must call its
-  key `requestKey`: tests hold them to it.
+  objects without a `budget` field, and one that changes the budget must say how
+  a repeat of it is safe.
 - A person with several budgets waits for their own reads of any of them.
+- A call refused for its `budget`, missing or not one of theirs, leaves no line
+  in the log, as any argument the schema refuses.
 - Whoever enrolls on the page has one budget. Their list can give several
-  through the same interface. When someone goes from one budget to two while
-  the server runs, the keys used before that aren't remembered.
+  through the same interface.
+
+For whoever builds that (step 2 of #34):
+
+- **`drop` stops all of a person's budgets.** Adding, removing or renaming one
+  shouldn't call it: the next request finds the budgets as they are now, and
+  stops only what went. But then a removed one's work goes on until that
+  request; to stop it at once needs a `drop` for one budget.
+- **A budget taken away during a call is tested with fakes only,** as the
+  principals file can't change while the server runs. It needs an end-to-end
+  test there.
+- **People will type their own names.** What is accepted above was accepted
+  for names that whoever runs the server writes: decide it again, for a
+  group's entry above all.
+- **When someone goes from one budget to two** while the server runs, the keys
+  used before that aren't remembered.
 - A budget added to the principals file needs a restart, as a person does.
