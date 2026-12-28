@@ -9,6 +9,9 @@ returns plain data. It knows nothing about MCP, auth or people.
 - A new tool is a new module built with `defineTool`, added to `TOOLS`
   in `index.ts`: nothing else changes. Its name follows
   [the rule](../../docs/tool-names.md), which a test holds it to.
+- **A description** says what the tool does, when to use it, and which other
+  tool is the right one when it isn't. One that changes the budget has `ON_YES`
+  (`define-change.ts`) in it: a client may not read the server's instructions.
 - A tool that changes the budget is built with `defineChange`
   (`define-change.ts`) and added to `CHANGE_TOOLS`; what it asks of the
   budget is a change of the adapter's
@@ -50,6 +53,8 @@ returns plain data. It knows nothing about MCP, auth or people.
   `list_budgets` is the one tool made there, and not in the registry.
 - `guide.ts` tells the client which tool is for what, in the server's
   instructions. A new tool needs a mention there: a test fails without it.
+- A new tool also needs its row in the project's README and in
+  [docs/tools.md](../../docs/tools.md): `docs.test.ts` fails without them.
 - Input is `z.strictObject`: an unknown argument is an error, never
   ignored.
 - What a tool throws becomes a `ToolFailure` (`define-tool.ts`): an

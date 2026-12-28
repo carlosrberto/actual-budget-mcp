@@ -11,16 +11,32 @@ An [MCP](https://modelcontextprotocol.io) server for
 You ask your AI client about your money, and it answers from your budget.
 It can also change the budget for you, such as adding a transaction,
 moving budgeted money or reconciling an account, once whoever runs the
-server turns that on: until then, it only reads. Each person reaches only
-their own budgets, with their own Actual credentials, and a separate
+server turns that on for that budget: until then, it only reads. Each person
+reaches only their own budgets, with their own Actual credentials, and a separate
 process opens each person's budget.
 
 ## What it can do
+
+Ask in your own words. For example:
+
+- "How much did I spend on food by month this year, without holidays?"
+- "What's left for groceries?"
+- "What bills are coming up?"
+- "Check this statement against my checking account."
+
+And, where changes are turned on:
+
+- "I paid the rent today."
+- "Move 50 from holidays to groceries."
+- "The gym went up to 45."
+
+[More examples](docs/tools.md#what-to-ask) are in the docs.
 
 **Read tools**, for everyone:
 
 | tool | returns |
 | --- | --- |
+| `list_budgets` | your budgets, and which can be changed; only for someone with several |
 | `list_accounts` | accounts and their balances |
 | `get_net_worth` | assets, debts and net worth, month by month, and each account's balance |
 | `get_budget_month` | one budget month: what's left to budget, and each category's budgeted, spent and balance |
@@ -38,7 +54,7 @@ Someone with [several budgets](docs/tools.md#with-several-budgets) uses
 them all through one connection, and says which in each question.
 
 **Write tools**, off by default. Whoever runs the server
-[turns them on](docs/writes.md) per person. Each call makes one
+[turns them on](docs/writes.md) for each budget. Each call makes one
 change:
 
 | tool | does |
@@ -59,7 +75,11 @@ change:
 | `update_schedule_next_date` | skips a schedule's next day |
 | `create_schedule` | creates a scheduled payment, income or transfer |
 
-[docs/tools.md](docs/tools.md) has the details: arguments, signs,
+When you leave out the category or the notes of a transaction it adds, your
+own rules in Actual [may fill them in](docs/writes.md#what-your-rules-fill-in),
+and the answer says so.
+
+[docs/tools.md](docs/tools.md) has the details: what each tool takes, signs,
 what each answer leaves out.
 
 ## Where to start

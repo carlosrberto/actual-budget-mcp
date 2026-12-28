@@ -1,17 +1,22 @@
 # Letting it change a budget
 
-Off by default, and per person. Turn it on for yourself with
-`ACTUAL_WRITES=true`, or for a person of a principals file with
-`"writes": true` in their entry (or in each budget that may be changed, if
-they have [several](principals.md#several-budgets-for-one-person)), then
-restart the server. For someone who
-[enrolled themselves](enrolling.md), an admin does it on the page, for
-each of their budgets, with no restart. Your client may
-need to read the tools again. To turn it off, take the setting out and
-restart.
+Off by default. Whoever runs the server turns it on for each budget:
 
-- **For anyone else the tools aren't there,** and a call to one is
-  refused.
+- **for yourself, with one budget:** `ACTUAL_WRITES=true`;
+- **for a person of a principals file:** `"writes": true` in their entry or, if
+  they have [several budgets](principals.md#several-budgets-for-one-person), in
+  each one that may be changed;
+- **for someone who [enrolled themselves](enrolling.md):** an admin does it on
+  the page, for each of their budgets, with no restart.
+
+After changing a setting or the file, restart the server. Your client may need
+to read the tools again. To turn it off, take the setting out and restart, or
+have an admin turn it off on the page. [What to ask](tools.md#what-to-ask) has
+examples.
+
+- **Without it the tools aren't there,** and a call to one is refused. If only
+  some of your budgets may be changed, the tools are there, and refuse the
+  others.
 - **Your AI client should ask you before each change.** The tools say
   that they write; whether the client asks is its setting, so don't choose
   "always allow" for them. A model can be misled, by a note in your budget
@@ -255,7 +260,8 @@ stay as they are.
 - **The call says what both are now,** and is refused (`changed-since`) if
   either is another by then.
 - **New dates work out the next one again from today,** so a day that you
-  skipped may come back. A new amount alone doesn't.
+  skipped, or paid early, is due again unless the new dates start after it. A
+  new amount alone doesn't do that.
 - **Refused:** a completed schedule; money out turned into money in; dates with
   no day from today on; and an amount or a date that you set by hand, in the
   schedule's rule, to something a schedule can't have. Conditions and actions

@@ -1,6 +1,51 @@
 # The tools
 
-These only read. Amounts are written in the budget's currency,
+You ask in your own words, and your AI client picks the tool.
+
+- [What to ask](#what-to-ask)
+- [The tools that read](#the-tools-that-read), and
+  [those that change a budget](#the-tools-that-change-a-budget)
+- [With several budgets](#with-several-budgets)
+- [Reading the answers](#reading-the-answers),
+  [a bank statement](#a-bank-statement), [filters](#filters) and
+  [which day it is](#which-day-it-is)
+
+## What to ask
+
+| you say | what happens |
+| --- | --- |
+| "What's left for groceries this month?" | the category's balance, with what came from earlier months |
+| "How much did I spend on food by month this year, without holidays?" | a total for each month, and what was left out |
+| "What do I spend on groceries a month, on average?" | the category month by month, and its average |
+| "Who did I pay the most since October?" | spending by payee |
+| "How has my net worth changed this year?" | assets, debts and net worth, month by month |
+| "What bills are coming up?" | the scheduled payments of the next 30 days |
+| "Is there anything without a category?" | those transactions |
+| "Check this statement against my checking account." | [each line](#a-bank-statement) matched, missing or doubtful |
+| "Does my checking account match the bank? It says 657.30." | the difference, if there is one |
+
+Where [changes are turned on](writes.md), the client should first say what will
+change, and wait for your yes:
+
+| you say | what happens |
+| --- | --- |
+| "I spent 4.20 at Noodle Bar today, with the credit card." | a transaction is added; your rules may give its category |
+| "80 at Corner Market yesterday, 60 of it groceries and 20 fun." | one transaction, divided in two |
+| "I moved 300 from checking to savings." | a transfer is added, both sides; nothing moves at the bank |
+| "The cinema on the 20th isn't groceries, it's fun." | its category is changed |
+| "Move 50 from holidays to groceries." | budgeted money is moved, this month |
+| "Budget 450 for groceries in January." | the budgeted amount is set |
+| "I paid the rent today." | the payment that the rent's schedule expects is added |
+| "Skip next month's gym." | the schedule's next day is skipped |
+| "The gym went up to 45." | the schedule expects 45 from now on |
+| "I'll pay 12 a month for music from January, on the 3rd." | a schedule is created |
+
+With [several budgets](#with-several-budgets), say which: "in Household, what's
+left for groceries?"
+
+## The tools that read
+
+These change nothing. Amounts are written in the budget's currency,
 with Actual's sign: money out is negative. Each answer says what it left
 out, and why.
 
@@ -19,7 +64,9 @@ out, and why.
 | `get_account_reconciliation` | Where an account stands against its bank: its cleared and uncleared balances, how many transactions reconciling would lock, and when it was last reconciled. Given the bank's balance, the difference too. |
 | `get_statement_comparison` | Up to 100 lines of a bank statement against one account: each line matched, missing or [doubtful](#a-bank-statement), and the account's transactions that no line has. |
 
-With [writes on](writes.md), and only then:
+## The tools that change a budget
+
+They are there only with [writes on](writes.md):
 
 | tool | what it changes |
 | --- | --- |

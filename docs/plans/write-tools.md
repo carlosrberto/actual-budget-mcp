@@ -1,11 +1,11 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: in progress. Built, reviewed and tried from a real client: the
-first two tools (#11), updating, deleting, splits, transfers and the link
-to a schedule (#17), the cleared state (#28) and reconciling an account
-(#29). Built and reviewed, not tried from a real client yet: what rules
-fill in (#20) and budgeted amounts (#35). Built, not reviewed yet: schedules
-(#38)
+Status: in progress. Everything here is built and reviewed. Tried from a real
+client: the first two tools (#11), updating, deleting, splits, transfers and the
+link to a schedule (#17), the cleared state (#28) and reconciling an account
+(#29). Left, for the maintainer: trying the rest from a real client, which is
+what rules fill in (#20), budgeted amounts (#35), a bank statement (#36) and
+schedules (#38), and confirming [their choices](#to-confirm)
 Updated: 2026-12-28
 
 ## Why a phase of its own
@@ -380,9 +380,11 @@ which says where to change each:
    [0038](../decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md),
    and those of #38 in
    [0040](../decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md),
+   and those of #36 in
+   [0039](../decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md),
    to confirm.
-2. **Opt-in:** per person, on or off, set by whoever runs the server;
-   off by default.
+2. **Opt-in:** per person, and per budget for someone with several, on or
+   off, set by whoever runs the server; off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the
    tool's hints. A category is replaced only by naming the current one,
    which catches a stale read, not a model acting unasked.
