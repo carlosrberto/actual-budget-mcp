@@ -139,6 +139,13 @@ decision record first:
   writing in the same folder.
 - **Commit or push only when asked.** The maintainer pushes, and merges
   release PRs.
+- **Several pieces at once meet on `integration`,** a local branch in the
+  worktree `.claude/worktrees/integration`, when the maintainer has agreed
+  to it. New work starts from it. Only the session that leads the work
+  merges there, one piece at a time: reviewed, its findings answered,
+  rebased onto it, every test passed after the rebase, then a
+  fast-forward. It is never pushed; the maintainer fast-forwards `main` to
+  it, or to any finished piece on it.
 
 ## Tracking work
 
