@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { ACCOUNTS, GROUPS, PAYEES } from "../testing/budget.js";
 import { row } from "../testing/rows.js";
 import { type NewRow, rowsOfTransaction } from "./new-rows.js";
-import { fillFromRules, type RuledRow, reportOfRepeat } from "./rule-fill.js";
-import type { NewTransaction, RulesReport } from "./types.js";
+import { fillFromRules, reportOfRepeat } from "./rule-fill.js";
+import type { NewTransaction, RuledRow, RulesReport } from "./types.js";
 import type { BudgetParts } from "./write-rules.js";
 
 const BUDGET: BudgetParts = {

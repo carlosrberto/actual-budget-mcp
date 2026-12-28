@@ -19,19 +19,13 @@ import type {
   FilledField,
   NewTransaction,
   RuledField,
+  RuledRow,
+  RuleOutcome,
   RulesNotUsed,
   RulesReport,
   Transaction,
 } from "./types.js";
 import { type BudgetParts, checkCategory, checkNotes } from "./write-rules.js";
-
-/** A row as the rules left it: any field, of any type. */
-export type RuledRow = Readonly<Record<string, unknown>>;
-
-/** What came of running the rules over a row, or why none was run to its end. */
-export type RuleOutcome =
-  | { readonly ruled: RuledRow }
-  | { readonly notRun: "may-make-payee" | "failed" };
 
 export interface Filling {
   /** The transaction as asked, with what the rules filled in. */
@@ -88,7 +82,11 @@ function canHold(filled: NewTransaction, budget: BudgetParts): boolean {
   }
 }
 
-/** `row` is the one the rules were run over, for `asked`. */
+/**
+ * `row` is the one the rules were run over, for `asked`. What is filled in is
+ * their end result, as in Actual's app: it may follow from a field that an
+ * earlier rule changed, and that stays as asked (decision 0037).
+ */
 export function fillFromRules(
   asked: NewTransaction,
   row: NewRow,

@@ -75,7 +75,9 @@ const input = z.strictObject({
       "Only for one payment divided among categories, instead of `category`: its parts. Their amounts must add up to `amount` exactly.",
     ),
   applyRules: applyRulesInput,
-  requestKey: requestKeyInput,
+  requestKey: requestKeyInput.describe(
+    "A new unique text for each one to add, such as a UUID. Repeating the same call with the same key never adds a second one; the same key with anything given different is refused. A category or notes left out aren't compared, whatever `applyRules` says: the first one is answered as it is.",
+  ),
   allowDuplicate: allowDuplicateInput,
 });
 

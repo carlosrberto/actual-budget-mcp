@@ -89,7 +89,8 @@ function audited(
       const result = await changes[method](asked);
       const touched = kind.touched(result, asked);
       if (touched !== null) {
-        const { ids, before = {}, scheduleNotChecked = null } = touched;
+        const { ids, before = {} } = touched;
+        const { scheduleNotChecked = null, rulesNotUsed = null } = touched;
         log.write({
           level: "info",
           event: "write",
@@ -100,6 +101,7 @@ function audited(
             ? {}
             : { before: loggableBefore(before) }),
           ...(scheduleNotChecked === null ? {} : { scheduleNotChecked }),
+          ...(rulesNotUsed === null ? {} : { rulesNotUsed }),
         });
       }
       return result;

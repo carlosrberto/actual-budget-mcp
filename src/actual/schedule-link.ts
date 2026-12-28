@@ -25,10 +25,10 @@
 import * as api from "@actual-app/api";
 import type { NewRow } from "./new-rows.js";
 import { idOrNull, read, rowsData } from "./query.js";
-import type { RuleOutcome } from "./rule-fill.js";
 import { openRules, type PersonRules, type ReadPayees } from "./rules-run.js";
 import type {
   FoundSchedule,
+  RuleOutcome,
   ScheduleNotChecked,
   ScheduleRef,
 } from "./types.js";
@@ -59,7 +59,7 @@ export async function findSchedule(
 ): Promise<FoundSchedule> {
   const rules = await openRules(library, readPayees);
   const found = await firstSchedule(rules, rows);
-  await rules.checkMadeNoPayee();
+  rules.checkMadeNoPayee();
   return found;
 }
 
@@ -74,7 +74,7 @@ export async function whyNotChecked(
 ): Promise<ScheduleNotChecked | null> {
   const rules = await openRules(library, readPayees);
   const { notChecked } = await firstSchedule(rules, rows);
-  return (await rules.madePayee()) ? "may-make-payee" : notChecked;
+  return rules.madePayee() ? "may-make-payee" : notChecked;
 }
 
 async function firstSchedule(

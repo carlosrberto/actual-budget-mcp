@@ -18,8 +18,7 @@ import * as api from "@actual-app/api";
 import { ActualError } from "./errors.js";
 import type { NewRow } from "./new-rows.js";
 import { read } from "./query.js";
-import type { RuleOutcome } from "./rule-fill.js";
-import type { Payee } from "./types.js";
+import type { Payee, RuleOutcome } from "./types.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
 
@@ -55,15 +54,19 @@ export function mayMakePayee(
 
 export type ReadPayees = () => Promise<readonly Payee[]>;
 
-/** The person's rules, read once, to run over one row or several. */
+/**
+ * The person's rules, read once, to run over one row or several. Payees are
+ * read around each run, so one made between two runs, for the next row, isn't
+ * taken for one the rules made.
+ */
 export interface PersonRules {
   /** Whether any links a schedule: without one there is none to find. */
   readonly linkSchedules: boolean;
   run(row: NewRow): Promise<RuleOutcome>;
-  /** Whether running them left a payee in the copy, also if they failed. */
-  madePayee(): Promise<boolean>;
+  /** Whether any run so far left a payee in the copy, also if it failed. */
+  madePayee(): boolean;
   /** Throws if they did: the next sync would send that payee too. */
-  checkMadeNoPayee(): Promise<void>;
+  checkMadeNoPayee(): void;
 }
 
 export async function openRules(
@@ -73,28 +76,35 @@ export async function openRules(
   const rules = await read(() => api.getRules());
   const actions: readonly RuleAction[] = rules.flatMap((rule) => rule.actions);
   const linkSchedules = actions.some(({ op }) => op === "link-schedule");
-  const payees = await readPayees();
-  const unsafe = mayMakePayee(actions, payees);
-  const madePayee = async () => (await readPayees()).length !== payees.length;
+  let made = false;
+
+  async function runOver(row: NewRow): Promise<RuleOutcome> {
+    try {
+      // Without notes, null, as the app gives it. A new object: the row
+      // sent must stay as asked.
+      const transaction = { notes: null, ...row } as never;
+      return {
+        ruled: { ...(await library.send("rules-run", { transaction })) },
+      };
+    } catch {
+      // What was thrown may quote the budget: only that it failed is kept.
+      return { notRun: "failed" };
+    }
+  }
+
   return {
     linkSchedules,
     async run(row) {
-      if (unsafe) return { notRun: "may-make-payee" };
-      try {
-        // Without notes, null, as the app gives it. A new object: the row
-        // sent must stay as asked.
-        const transaction = { notes: null, ...row } as never;
-        return {
-          ruled: { ...(await library.send("rules-run", { transaction })) },
-        };
-      } catch {
-        // What was thrown may quote the budget: only that it failed is kept.
-        return { notRun: "failed" };
-      }
+      const before = await readPayees();
+      if (mayMakePayee(actions, before)) return { notRun: "may-make-payee" };
+      const outcome = await runOver(row);
+      // Also after a failure: a rule may have made one before another failed.
+      if ((await readPayees()).length !== before.length) made = true;
+      return outcome;
     },
-    madePayee,
-    async checkMadeNoPayee() {
-      if (!(await madePayee())) return;
+    madePayee: () => made,
+    checkMadeNoPayee() {
+      if (!made) return;
       // With a schedule to look for, they are run whatever the call says.
       const hint = linkSchedules
         ? ""

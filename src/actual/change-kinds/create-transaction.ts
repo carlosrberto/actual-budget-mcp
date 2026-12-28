@@ -113,6 +113,7 @@ export const createTransaction: ChangeKind<NewTransaction, Created> = {
       ? {
           ids: idsOf(written, makesPayee(asked.payee)),
           scheduleNotChecked: written.scheduleNotChecked,
+          rulesNotUsed: written.rules?.notUsed ?? null,
         }
       : null,
 

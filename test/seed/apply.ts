@@ -269,9 +269,9 @@ async function fill(budget: SeedBudget, actual: Library): Promise<Ids> {
     });
   }
 
-  for (const { payee, actions } of budget.rules ?? []) {
+  for (const { payee, actions, pre } of budget.rules ?? []) {
     await api.createRule({
-      stage: null,
+      stage: pre ? "pre" : null,
       conditionsOp: "and",
       conditions: [
         { field: "payee", op: "is", value: await payeeNamed(payee) },

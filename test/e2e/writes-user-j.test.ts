@@ -228,6 +228,13 @@ describe("a rule that would do more", () => {
       { category: "Food" },
       { filledByRules: ["category"], leftOutOfRules: ["payee", "cleared"] },
     ],
+    [
+      "sets the payee, for which another rule sets the category",
+      "Old Bakery",
+      "2026-12-15",
+      { category: "Fun" },
+      { filledByRules: ["category"], leftOutOfRules: ["payee"] },
+    ],
     ["splits it", "Toy Shop", "2026-12-08", {}, { rulesNotUsed: "split" }],
     ["deletes it", "Junk Mail", "2026-12-09", {}, { rulesNotUsed: "delete" }],
     [
@@ -305,8 +312,8 @@ describe("a rule that would do more", () => {
 });
 
 it("learned no rule, and an update runs none", async () => {
-  // Those of the seed: one for each payee, the split's, two schedules'.
-  expect(await inActual(async () => (await api.getRules()).length)).toBe(11);
+  // Those of the seed: one or more a payee, the split's, two schedules'.
+  expect(await inActual(async () => (await api.getRules()).length)).toBe(13);
   const [row] = await on("2026-12-04");
   const { transaction } = await j.call("update_transaction", {
     transactionId: row?.id,
@@ -345,6 +352,15 @@ it("runs none when one may make a payee, and says so", async () => {
     search: "Made by",
   });
   expect(payees).toEqual([]);
+
+  // Once the name is an existing payee's, they are run again.
+  await inActual(() => api.createPayee({ name: "Made by a rule" }));
+  const filled = await add({
+    date: "2026-12-16",
+    payee: "Corner Market",
+    requestKey: "j-payee-2",
+  });
+  expect(ofRules(filled)).toEqual({ filledByRules: ["category", "notes"] });
 });
 
 it("logged the ids alone, and nothing of a rule", () => {
@@ -352,7 +368,10 @@ it("logged the ids alone, and nothing of a rule", () => {
   const writes = logLines(text).filter(
     ({ event, outcome }) => event === "write" && outcome === "ok",
   );
-  expect(writes).toHaveLength(15);
+  expect(writes).toHaveLength(17);
+  expect(writes.flatMap(({ rulesNotUsed: why }) => (why ? [why] : []))).toEqual(
+    ["split", "delete", "transfer", "may-make-payee"],
+  );
   const said = loggedText(text);
   for (const word of ["groceries", "Food", "Market", "formula", "1234"]) {
     expect(said).not.toContain(word);

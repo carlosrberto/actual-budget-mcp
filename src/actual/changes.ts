@@ -58,7 +58,6 @@ import { budgetFormatFromPrefs } from "./format.js";
 import { linkedTo, payingRows } from "./new-rows.js";
 import { read, readPrefs, rowsData } from "./query.js";
 import { readAccountRows, readSplitParts } from "./reconciliation.js";
-import type { RuleOutcome } from "./rule-fill.js";
 import { openRules, type PersonRules } from "./rules-run.js";
 import {
   findSchedule,
@@ -67,6 +66,7 @@ import {
   whyNotChecked,
 } from "./schedule-link.js";
 import { readParts, readTransaction } from "./transactions.js";
+import type { RuleOutcome } from "./types.js";
 import type { BudgetParts } from "./write-rules.js";
 
 type Library = Awaited<ReturnType<typeof api.init>>;
@@ -116,11 +116,14 @@ function saidOf(rules: PersonRules, outcome: RuleOutcome): RulesSay {
 
 /** What a change may write, and the only messages that do. */
 function writerOf(library: Library, now: () => number): ChangeWriter {
+  let opened: Promise<PersonRules> | undefined;
   return {
     async askRules(row) {
-      const rules = await openRules(library, readPayees);
+      // Read once, however many rows a change asks about.
+      opened ??= openRules(library, readPayees);
+      const rules = await opened;
       const outcome = await rules.run(row);
-      await rules.checkMadeNoPayee();
+      rules.checkMadeNoPayee();
       return saidOf(rules, outcome);
     },
     async add(rows, found) {
@@ -221,7 +224,7 @@ export function createChanges(
       const outcome = await rules.run(row);
       return saidOf(
         rules,
-        (await rules.madePayee()) ? { notRun: "may-make-payee" } : outcome,
+        rules.madePayee() ? { notRun: "may-make-payee" } : outcome,
       );
     },
     commit,

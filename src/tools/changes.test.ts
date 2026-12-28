@@ -328,7 +328,7 @@ describe("create_transaction", () => {
     ],
     [{ filled: [], leftOut: [], notUsed: "split" }, { rulesNotUsed: "split" }],
   ])("says what the rules did: %j", async (rules, said) => {
-    const { call } = setup(createTransaction, {
+    const { call, logged } = setup(createTransaction, {
       createTransaction: async ({ id }) => ({
         transaction: row({ id }),
         parts: [],
@@ -346,6 +346,10 @@ describe("create_transaction", () => {
       ...rest
     } = await call(SPENT);
     expect(rest).toEqual(said);
+    // Of the rules, the log has only the fixed word.
+    const [{ rulesNotUsed, ...line } = { rulesNotUsed: undefined }] = logged;
+    expect(rulesNotUsed ?? null).toBe(rules.notUsed);
+    expect(JSON.stringify(line)).not.toMatch(/category|amount|notes/);
   });
 
   describe("a likely duplicate", () => {

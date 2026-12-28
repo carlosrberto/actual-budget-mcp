@@ -25,7 +25,8 @@ changes.
   whoever has the budget. What an amount, a day or a note was before is only
   in the tool's answer. When a delete's answer was lost, the log has the
   transaction's id alone, also after a repeat finds it deleted. When no
-  schedule could be looked for, the line says why, by a fixed word.
+  schedule could be looked for, the line says why, by a fixed word, and
+  so when nothing was taken from your rules, never what a rule says.
   An id that isn't such a code, as an importer may give, is logged as its
   hash; when the change wasn't confirmed, only as `not-a-uuid`, as it may
   be no transaction's id.

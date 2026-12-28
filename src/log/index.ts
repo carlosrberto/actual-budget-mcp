@@ -74,6 +74,16 @@ export interface LogEntry {
    * for: why (`ScheduleNotChecked` in src/actual/types.ts).
    */
   readonly scheduleNotChecked?: "may-make-payee" | "split" | "failed";
+  /**
+   * On a `write` that the person's rules were to fill in, when nothing was
+   * taken from them: why (`RulesNotUsed` in src/actual/types.ts).
+   */
+  readonly rulesNotUsed?:
+    | "may-make-payee"
+    | "failed"
+    | "split"
+    | "delete"
+    | "transfer";
   /** How many, for an event about several things (`sweep`). */
   readonly count?: number;
   /**

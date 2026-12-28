@@ -74,20 +74,50 @@ describe("openRules", () => {
       return open({}, async () => reads.shift() ?? []);
     };
     const refusal = async () => {
-      const thrown = await (await making().opened)
-        .checkMadeNoPayee()
-        .catch((error: unknown) => error);
-      expect(thrown).toMatchObject({ code: "actual-error" });
-      return String((thrown as { reason?: string }).reason);
+      const opened = await making().opened;
+      await opened.run(ROW);
+      expect(opened.madePayee()).toBe(true);
+      try {
+        opened.checkMadeNoPayee();
+      } catch (thrown) {
+        expect(thrown).toMatchObject({ code: "actual-error" });
+        return String((thrown as { reason?: string }).reason);
+      }
+      throw new Error("expected a refusal");
     };
     expect(await refusal()).toContain("applyRules: false");
     // Those are run for the schedule in any case: it would fail again.
     rules.actions = [LINK];
     expect(await refusal()).not.toContain("applyRules");
-    const fine = open({});
-    await expect(
-      (await fine.opened).checkMadeNoPayee(),
-    ).resolves.toBeUndefined();
+    const fine = await open({}).opened;
+    await fine.run(ROW);
+    expect(() => fine.checkMadeNoPayee()).not.toThrow();
+  });
+
+  it("serves several rows: a payee made between two isn't the rules'", async () => {
+    let payees = PAYEES;
+    const making = { value: false };
+    const make = (id: string) => {
+      payees = [...payees, { id, name: id, transferAccountId: null }];
+    };
+    const library = {
+      send: async (_: string, { transaction }: { transaction: object }) => {
+        if (making.value) make("by a rule");
+        return transaction;
+      },
+    } as unknown as Awaited<ReturnType<typeof api.init>>;
+    const opened = await openRules(library, async () => payees);
+    for (const id of ["Book Shop", "Bakery"]) {
+      make(id);
+      await opened.run(ROW);
+    }
+    expect(opened.madePayee()).toBe(false);
+    // One they made is still known after the rows that follow.
+    making.value = true;
+    await opened.run(ROW);
+    making.value = false;
+    await opened.run(ROW);
+    expect(() => opened.checkMadeNoPayee()).toThrow();
   });
 
   it("knows whether any links a schedule", async () => {

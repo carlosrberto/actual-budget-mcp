@@ -6,13 +6,14 @@
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
 import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
-import type { RuleOutcome } from "../rule-fill.js";
 import type {
   BudgetFormat,
   FoundSchedule,
   Linked,
   NewTransaction,
   Payee,
+  RuleOutcome,
+  RulesNotUsed,
   ScheduleNotChecked,
   ScheduleRef,
   Transaction,
@@ -40,6 +41,7 @@ export interface Touched {
   /** The ids of what a transaction had and has no more. */
   readonly before?: TouchedBefore;
   readonly scheduleNotChecked?: ScheduleNotChecked | null;
+  readonly rulesNotUsed?: RulesNotUsed | null;
 }
 
 export interface TouchedBefore {
@@ -70,7 +72,8 @@ export interface RulesSay {
 export interface ChangeWriter {
   /**
    * Runs the person's rules over a row to be added, and saves nothing. Throws
-   * if they made a payee: it would be sent with the row.
+   * if they made a payee: it would be sent with the row. May be asked of
+   * several rows: the rules are read once.
    */
   askRules(row: NewRow): Promise<RulesSay>;
   /**

@@ -81,6 +81,16 @@ export const USER_J: SeedBudget = {
         FOOD,
       ],
     },
+    // The second matches only once the first has changed the payee.
+    {
+      payee: "Old Bakery",
+      pre: true,
+      actions: [{ op: "set", field: "payee", value: { payee: "New Bakery" } }],
+    },
+    {
+      payee: "New Bakery",
+      actions: [{ op: "set", field: "category", value: { category: "fun" } }],
+    },
     { payee: "Junk Mail", actions: [FOOD, { op: "delete-transaction" }] },
     {
       payee: "Piggy Bank",

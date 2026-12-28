@@ -122,6 +122,8 @@ export type SeedRuleValue =
 /** A rule for a payee's rows, its actions as Actual stores them. */
 export interface SeedRule {
   readonly payee: string;
+  /** Run before the others. */
+  readonly pre?: true;
   readonly actions: readonly {
     readonly op: string;
     readonly field?: string;

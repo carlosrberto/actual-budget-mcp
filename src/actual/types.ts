@@ -483,6 +483,14 @@ export interface Linked {
   readonly scheduleNotChecked: ScheduleNotChecked | null;
 }
 
+/** A row as the person's rules left it: any field, of any type. */
+export type RuledRow = Readonly<Record<string, unknown>>;
+
+/** What came of running the rules over a row, or why none was run to its end. */
+export type RuleOutcome =
+  | { readonly ruled: RuledRow }
+  | { readonly notRun: "may-make-payee" | "failed" };
+
 /** What a rule can change of a transaction, by Actual's names. */
 export type RuledField =
   "account" | "date" | "amount" | "payee" | "category" | "notes" | "cleared";

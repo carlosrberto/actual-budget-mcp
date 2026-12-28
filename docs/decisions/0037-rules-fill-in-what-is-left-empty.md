@@ -3,7 +3,8 @@
 Date: 2026-12-28
 Status: accepted; that rules fill only what is empty, on by default, with
 `applyRules: false` per call, was decided by the user on 2026-12-22 (#20).
-The choices under "To confirm" are not confirmed yet. Supersedes, for
+The choices under "To confirm" are not confirmed yet; 1 was
+decided by the session that leads the work, and is open to change. Supersedes, for
 `create_transaction`, what
 [0030](0030-a-new-transaction-is-linked-to-its-schedule.md) says of
 everything but the schedule, and row 6 of
@@ -60,6 +61,11 @@ flowchart TB
 - **Nothing is taken from rules that split it, delete it or make it a
   transfer:** what else they set belongs to another transaction than the
   one asked.
+- **What counts is where the rules end,** as in Actual's app. They run as a
+  chain, so a category can follow from a payee or an amount that an earlier
+  rule set, and that isn't saved: a rule sets payee B on payee A, another
+  sets a category on payee B, and what is added has payee A with that
+  category. The answer names what was left out, and says that this can be.
 - **What is filled in is checked again,** as if the call had given it. A
   category that an off-budget account, or the whole of a split, can't have
   is left out.
@@ -80,19 +86,24 @@ stored with the value they give now. Nothing it runs can be sent (0030).
 
 **The filling is a module of its own,** `src/actual/rule-fill.ts`: a plain
 function from one transaction, and what the rules made of it, to the
-transaction to add and what to say. `src/actual/rules-run.ts` runs them, and
-reads them once for any number of rows. Adding several in one call (#36)
-uses both.
+transaction to add and what to say. `src/actual/rules-run.ts` runs them. A
+change that asks about several rows (`askRules` in `src/actual/changes.ts`)
+reads them once, and may make payees of its own between two rows. Adding
+several rows, each with its own schedule, is #36.
+
+**The log says why nothing was taken,** as `rulesNotUsed` on the `write` line:
+a fixed word, never what a rule says.
 
 ## To confirm
 
 | # | choice | to change it |
 | --- | --- | --- |
-| 1 | **A rule that may make a payee turns the filling off** for every transaction of that budget, and the answer says so, as 0030 does for the link. Refusing is left for a payee made all the same. | `mayMakePayee` and `run` in `src/actual/rules-run.ts` |
-| 2 | **`applyRules: false` still links the schedule:** without the link a schedule that posts by itself adds the payment again. | `make` in `src/actual/change-kinds/create-transaction.ts` |
-| 3 | **A repeat accepts anything only in the category and notes,** the two that rules may fill in. A payee left out is still compared, and so are the notes of a split's part. | `checkRepeat` in `src/actual/write-rules.ts` |
-| 4 | **A split's empty notes are filled in,** those of the whole; its parts keep what the call gave. | `ruledRow` in `src/actual/change-kinds/create-transaction.ts` |
-| 5 | **A formula that failed isn't reported:** its field is only missing from what was filled in. | `run` in `src/actual/rules-run.ts` |
+| 1 | **The end result of the chain** is taken, also when a rule changed something that was given. Decided by the session that leads the work. The other way is to take nothing then. | `fillFromRules` in `src/actual/rule-fill.ts` |
+| 2 | **A rule that may make a payee turns the filling off** for every transaction of that budget, and the answer says so, as 0030 does for the link. Refusing is left for a payee made all the same. | `mayMakePayee` and `run` in `src/actual/rules-run.ts` |
+| 3 | **`applyRules: false` still links the schedule:** without the link a schedule that posts by itself adds the payment again. | `make` in `src/actual/change-kinds/create-transaction.ts` |
+| 4 | **A repeat accepts anything only in the category and notes,** the two that rules may fill in. A payee left out is still compared, and so are the notes of a split's part. | `checkRepeat` in `src/actual/write-rules.ts` |
+| 5 | **A split's empty notes are filled in,** those of the whole; its parts keep what the call gave. | `ruledRow` in `src/actual/change-kinds/create-transaction.ts` |
+| 6 | **A formula that failed isn't reported:** its field is only missing from what was filled in. | `run` in `src/actual/rules-run.ts` |
 
 ## Alternatives
 
@@ -114,9 +125,6 @@ uses both.
   own rules.
 - A request key used again without the category or the notes it first had is
   answered as a repeat, not refused.
-- Each rule sees what those before it did, so a category may follow from an
-  amount or a payee that a rule set, and that isn't saved. The answer names
-  that field.
 - A template in a rule can write an account's balance in the notes, which
   then reach the AI provider with the answer.
 - `rules-run` isn't a documented function (0030). An upgrade that changes it

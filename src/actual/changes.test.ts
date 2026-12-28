@@ -458,8 +458,8 @@ describe("what the rules fill in", () => {
     run: vi.fn(async (asked: object) => ({
       ruled: { ...asked, category: "food", schedule: "s1" },
     })),
-    madePayee: async () => false,
-    checkMadeNoPayee: async () => undefined,
+    madePayee: () => false,
+    checkMadeNoPayee: () => undefined,
     ...change,
   });
 
@@ -502,8 +502,9 @@ describe("what the rules fill in", () => {
 
   it("sends nothing when they made a payee", async () => {
     finding(null);
-    const checkMadeNoPayee = () =>
-      Promise.reject(new ActualError("actual-error"));
+    const checkMadeNoPayee = () => {
+      throw new ActualError("actual-error");
+    };
     openRules.mockResolvedValue(rules({ checkMadeNoPayee }));
     const deliver = vi.fn(async () => undefined);
     const { changes, sent } = setup(deliver);
@@ -526,7 +527,7 @@ describe("what the rules fill in", () => {
       rules: { filled: ["category"] },
     });
     // A payee they made can't be sent: it is only said.
-    openRules.mockResolvedValue(rules({ madePayee: async () => true }));
+    openRules.mockResolvedValue(rules({ madePayee: () => true }));
     expect(await changes.createTransaction(ASKED)).toMatchObject({
       scheduleNotChecked: "may-make-payee",
       rules: { filled: [], notUsed: "may-make-payee" },
