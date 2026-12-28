@@ -31,9 +31,8 @@ const LINES = [
   line("2026-12", -999),
 ];
 const trend = (firstMonth: string | null, missing = 0) =>
-  describeTrend(FOOD, LINES, USD, {
+  describeTrend([{ category: FOOD, lines: LINES, firstMonth }], USD, {
     today: "2026-12-15",
-    firstMonth,
     missing,
   });
 
@@ -76,6 +75,78 @@ describe("the average", () => {
     expect(trend("2026-08", 7).leftOut).toMatchObject([
       { what: "months before the budget starts", count: 7 },
     ]);
+  });
+});
+
+describe("several categories", () => {
+  const PETS = { ...FOOD, id: "pets", name: "Pets" };
+  const pets = (budgeted: number | null) => ({
+    category: PETS,
+    lines: [
+      line("2026-10", -50),
+      line("2026-11", -30),
+      line("2026-12", -1),
+    ].map(({ month, category }) => ({
+      month,
+      category: { ...category, budgeted },
+    })),
+    firstMonth: "2026-11",
+  });
+  const food = {
+    category: FOOD,
+    lines: LINES.slice(2),
+    firstMonth: "2026-10",
+  };
+  const asked = { today: "2026-12-15", missing: 0 };
+
+  it("come one by one, and all together from the first of any", () => {
+    const answer = describeTrend([food, pets(20)], USD, asked);
+    expect(answer).not.toHaveProperty("category");
+    expect(
+      answer.categories?.map((one) => [
+        one.name,
+        one.total.cents,
+        one.monthlyAverage?.amount.cents,
+        one.monthlyAverage?.from,
+      ]),
+    ).toEqual([
+      ["Food", -1199, -100, "2026-10"],
+      ["Pets", -81, -30, "2026-11"],
+    ]);
+    expect(
+      answer.months.map((m) => [m.month, m.activity.cents, m.budgeted?.cents]),
+    ).toEqual([
+      ["2026-10", -50, 20],
+      ["2026-11", -230, 20],
+      ["2026-12", -1000, 20],
+    ]);
+    expect(answer.total.cents).toBe(-1280);
+    // (-50 - 230) / 2
+    expect(answer.monthlyAverage).toMatchObject({
+      amount: { cents: -140 },
+      from: "2026-10",
+      to: "2026-11",
+    });
+  });
+
+  it("have no budgeted amount together when one has none", () => {
+    const answer = describeTrend([food, pets(null)], USD, asked);
+    expect(answer.months[0]).not.toHaveProperty("budgeted");
+    expect(answer.months[0]).toHaveProperty("balance");
+    expect(answer.categories?.[0]?.months[0]).toHaveProperty("budgeted");
+  });
+
+  it("are refused when the answer would be too long", () => {
+    expect(() =>
+      describeTrend(
+        Array.from({ length: 50 }, () => ({
+          ...food,
+          lines: [...LINES, ...LINES],
+        })),
+        USD,
+        asked,
+      ),
+    ).toThrow(expect.objectContaining({ code: "invalid-request" }));
   });
 });
 

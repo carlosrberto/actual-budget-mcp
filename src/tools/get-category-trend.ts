@@ -1,4 +1,4 @@
-// get_category_trend: one category month by month, from the budget page's
+// get_category_trend: categories month by month, from the budget page's
 // own cells, so each month says what get_budget_month says of it.
 
 import * as z from "zod";
@@ -7,30 +7,33 @@ import type {
   Account,
   BudgetFormat,
   BudgetMonth,
-  BudgetMonthCategory,
+  BudgetMonthAmounts,
   Transaction,
 } from "../actual/index.js";
+import { checkFits } from "./answer-size.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
 import { leftOutOf, leftOutSchema } from "./left-out.js";
 import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
 import { MISSING_MONTHS, monthWindow } from "./month-window.js";
-import { namedInput, pick } from "./named.js";
+import { pickAll, severalInput } from "./named.js";
 import { monthRangeInput } from "./periods.js";
 
 const input = z.strictObject({
-  category: namedInput("category"),
+  category: severalInput("category").describe(
+    "The category, or several to compare: id or exact name, or a list.",
+  ),
   ...monthRangeInput,
 });
 
-const output = z.strictObject({
-  currency: currencySchema,
-  category: z.strictObject({
-    id: z.string(),
-    name: z.string(),
-    group: z.string(),
-    income: z.boolean(),
-    hidden: z.boolean(),
-  }),
+const categorySchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  group: z.string(),
+  income: z.boolean(),
+  hidden: z.boolean(),
+});
+
+const trendShape = {
   months: z
     .array(
       z.strictObject({
@@ -57,14 +60,37 @@ const output = z.strictObject({
     .describe(
       "The average activity of the listed months that count: from the category's first transaction ever, to the month before the current one, which isn't over. Months in between with nothing in them count as zero. Null when no month counts.",
     ),
+};
+
+const output = z.strictObject({
+  currency: currencySchema,
+  category: categorySchema
+    .optional()
+    .describe("Only when one category was asked for."),
+  ...trendShape,
+  categories: z
+    .array(z.strictObject({ ...categorySchema.shape, ...trendShape }))
+    .optional()
+    .describe(
+      "Only when several categories were asked for: each one's. `months`, `total` and `monthlyAverage` outside are then all of them together, averaged from the first transaction of any, without `budgeted` or `balance` if one has none.",
+    ),
   leftOut: leftOutSchema,
 });
 
 export type GetCategoryTrendOutput = z.infer<typeof output>;
+type Category = z.infer<typeof categorySchema>;
+type Trend = Pick<GetCategoryTrendOutput, keyof typeof trendShape>;
 
 interface CategoryMonth {
   readonly month: string;
-  readonly category: BudgetMonthCategory;
+  readonly category: BudgetMonthAmounts;
+}
+
+/** One category's months, and the month its average starts from. */
+export interface CategorySeries {
+  readonly category: Category;
+  readonly lines: readonly CategoryMonth[];
+  readonly firstMonth: string | null;
 }
 
 /** The category's line in each month; every month lists every category. */
@@ -105,21 +131,46 @@ export function firstMonthOf(
     );
 }
 
-/** The answer, from what the adapter read. */
-export function describeTrend(
-  category: GetCategoryTrendOutput["category"],
-  lines: readonly CategoryMonth[],
+const earliest = (months: readonly (string | null)[]): string | null =>
+  months.reduce(
+    (first, month) =>
+      first === null || (month !== null && month < first) ? month : first,
+    null,
+  );
+
+/** The sum, or null if one has none: a sum of the others would look whole. */
+const addUp = (amounts: readonly (number | null)[]): number | null =>
+  amounts.reduce(
+    (sum, amount) => (sum === null || amount === null ? null : sum + amount),
+    0,
+  );
+
+/** Several categories as if they were one. */
+function together(
+  series: readonly CategorySeries[],
+): Omit<CategorySeries, "category"> {
+  const byMonth = Map.groupBy(
+    series.flatMap(({ lines }) => lines),
+    ({ month }) => month,
+  );
+  return {
+    lines: [...byMonth].map(([month, lines]) => ({
+      month,
+      category: {
+        activity: lines.reduce((sum, line) => sum + line.category.activity, 0),
+        budgeted: addUp(lines.map((line) => line.category.budgeted)),
+        balance: addUp(lines.map((line) => line.category.balance)),
+      },
+    })),
+    firstMonth: earliest(series.map(({ firstMonth }) => firstMonth)),
+  };
+}
+
+function trendOf(
+  { lines, firstMonth }: Omit<CategorySeries, "category">,
   format: BudgetFormat,
-  {
-    today,
-    firstMonth,
-    missing,
-  }: {
-    readonly today: string;
-    readonly firstMonth: string | null;
-    readonly missing: number;
-  },
-): GetCategoryTrendOutput {
+  today: string,
+): { readonly trend: Trend; readonly notAveraged: number } {
   const sum = (of: readonly CategoryMonth[]) =>
     of.reduce((total, line) => total + line.category.activity, 0);
   const over = lines.filter((line) => line.month < monthOf(today));
@@ -128,9 +179,7 @@ export function describeTrend(
   );
   const [from] = counted;
   const to = counted.at(-1);
-  return {
-    currency: currencyOf(format),
-    category,
+  const trend = {
     months: lines.map(({ month, category: line }) => ({
       month,
       activity: money(line.activity, format),
@@ -151,6 +200,32 @@ export function describeTrend(
             from: from.month,
             to: to.month,
           },
+  };
+  return { trend, notAveraged: over.length - counted.length };
+}
+
+/** The answer, from what the adapter read of each category. */
+export function describeTrend(
+  series: readonly CategorySeries[],
+  format: BudgetFormat,
+  { today, missing }: { readonly today: string; readonly missing: number },
+): GetCategoryTrendOutput {
+  const [only, another] = series;
+  const single = another === undefined ? only : undefined;
+  const whole = single ?? together(series);
+  const { trend, notAveraged } = trendOf(whole, format, today);
+  const categories = series.map((one) => ({
+    ...one.category,
+    ...trendOf(one, format, today).trend,
+  }));
+  if (single === undefined) {
+    checkFits(categories, "Ask for fewer months, or fewer categories.");
+  }
+  return {
+    currency: currencyOf(format),
+    ...(single === undefined ? {} : { category: single.category }),
+    ...trend,
+    ...(single === undefined ? { categories } : {}),
     leftOut: leftOutOf([
       {
         what: "months before the budget starts",
@@ -159,21 +234,29 @@ export function describeTrend(
       },
       {
         what: "listed months not in the average",
-        count: over.length - counted.length,
-        why:
-          firstMonth === null
-            ? "The category has no transaction in an on-budget account."
-            : "They are before the category's first transaction.",
+        count: notAveraged,
+        why: whyNotAveraged(whole.firstMonth !== null, single !== undefined),
       },
     ]),
   };
 }
 
+function whyNotAveraged(hasTransactions: boolean, single: boolean): string {
+  if (single) {
+    return hasTransactions
+      ? "They are before the category's first transaction."
+      : "The category has no transaction in an on-budget account.";
+  }
+  return hasTransactions
+    ? "They are before the first transaction of any of the categories. Each one's average says the months it covers."
+    : "None of the categories has a transaction in an on-budget account.";
+}
+
 export const getCategoryTrend = defineTool({
   name: "get_category_trend",
-  title: "Show a category over time",
+  title: "Show categories over time",
   description:
-    "Shows one category month by month: what was spent (or received), what was budgeted, and the balance, with the total and the monthly average. The last twelve months unless given `start` and `end`. Every number is the one Actual's budget page shows for that month.",
+    "Shows one category, or several side by side, month by month: what was spent (or received), what was budgeted, and the balance, with the total and the monthly average. The last twelve months unless given `start` and `end`. Each category's months are as Actual's budget page shows them.",
   input,
   output,
   hints: READS_ONLY,
@@ -186,25 +269,25 @@ export const getCategoryTrend = defineTool({
           group: group.name,
         })),
       );
-      const category = pick(categories, wanted, "category");
+      const wantedOnes = pickAll(categories, wanted, "category");
       const now = today();
       const all = await reader.budgetMonths();
       const { months, missing } = monthWindow(all, asked, now);
       const read: BudgetMonth[] = [];
       for (const month of months) read.push(await reader.budgetMonth(month));
-      return describeTrend(
-        category,
-        linesOf(read, category.id),
-        await reader.format(),
-        {
-          today: now,
-          firstMonth: firstMonthOf(
-            category.id,
-            await reader.accounts(),
-            await reader.transactions({ categoryId: category.id }),
-          ),
-          missing,
-        },
-      );
+      const accounts = await reader.accounts();
+      const series: CategorySeries[] = [];
+      for (const category of wantedOnes) {
+        const rows = await reader.transactions({ categoryId: category.id });
+        series.push({
+          category,
+          lines: linesOf(read, category.id),
+          firstMonth: firstMonthOf(category.id, accounts, rows),
+        });
+      }
+      return describeTrend(series, await reader.format(), {
+        today: now,
+        missing,
+      });
     }),
 });

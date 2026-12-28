@@ -12,7 +12,7 @@ import type { Tool } from "./types.js";
 
 export const GUIDE: readonly string[] = [
   "What was spent in a period is `get_spending_summary`; don't add up `search_transactions`, which finds single ones.",
-  "One category over several months is `get_category_trend`; what is left to spend in a month, `get_budget_month`; months side by side, `list_budget_months`.",
+  "Categories over several months are `get_category_trend`; what is left to spend in a month, `get_budget_month`; months side by side, `list_budget_months`.",
   "Balances now are `list_accounts`; what the person has and owes over time, `get_net_worth`; what is due, `list_schedules`.",
   "Whether an account matches its bank is `get_account_reconciliation`, with the bank's balance as the person says it: ask, never copy `clearedBalance`.",
   "`list_accounts`, `list_categories` and `list_payees` give the names and ids other tools take.",

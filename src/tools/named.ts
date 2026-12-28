@@ -15,6 +15,7 @@ export interface Named {
 const LISTED_BY = {
   account: "list_accounts (with includeClosed)",
   category: "list_categories (with includeHidden)",
+  "category group": "list_categories (with includeHidden)",
   payee: "list_payees (with includeTransfers)",
 } as const;
 
@@ -27,6 +28,17 @@ export function namedInput(kind: Kind) {
     .describe(
       `The ${kind}'s id, or its exact name (upper or lower case). One that matches nothing, or several, is an error.`,
     );
+}
+
+/** The most things one argument names. */
+const MAX_NAMED = 50;
+
+/** One id or name, or a list of them; the tool describes it. */
+export function severalInput(kind: Kind) {
+  const one = z.string().min(1);
+  return z.union([one, z.array(one).min(1).max(MAX_NAMED)], {
+    error: `Give one ${kind}, or a list of 1 to ${MAX_NAMED}, by id or exact name.`,
+  });
 }
 
 const fold = (name: string) => name.trim().toLocaleLowerCase("en-US");
@@ -55,6 +67,16 @@ export function pick<T extends Named>(
     );
   }
   return match;
+}
+
+/** Each item named, once, in the order asked; any that `pick` refuses fails. */
+export function pickAll<T extends Named>(
+  items: readonly T[],
+  wanted: string | readonly string[],
+  kind: Kind,
+): readonly T[] {
+  const names = typeof wanted === "string" ? [wanted] : wanted;
+  return [...new Set(names.map((name) => pick(items, name, kind)))];
 }
 
 export const namedSchema = z.strictObject({ id: z.string(), name: z.string() });
