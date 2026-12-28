@@ -78,4 +78,5 @@ revisit it.
 | [0036](0036-several-budgets-through-one-connection.md) | One person uses several budgets through one connection, each named in the call |
 | [0037](0037-rules-fill-in-what-is-left-empty.md) | The person's rules fill in an empty category or notes of a new transaction, and nothing else (supersedes part of 0019 and 0030) |
 | [0038](0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md) | Budgeted amounts are set, or moved, from what they are now |
+| [0039](0039-a-statement-is-compared-and-its-missing-lines-added.md) | A bank statement is compared by this server's rule, and its missing lines are added in one call |
 | [0041](0041-one-set-of-filters-for-every-report.md) | The report tools share one set of filters, and a filtered total says what it leaves out |

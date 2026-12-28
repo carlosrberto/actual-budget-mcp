@@ -19,9 +19,9 @@ changes.
   never its name), the tool, the outcome and how long it took; never a key, a token or a
   password. A change has a line of its own (`write`), with the ids of the
   transaction (of a transfer it made, both sides; of several marked cleared or
-  uncleared, each one that changed), of an account it reconciled, of the
-  categories whose budgeted amount it changed, of the
-  payee if it made one, and
+  uncleared, each one that changed; of several added from a statement, each
+  one), of an account it reconciled, of the categories whose budgeted amount
+  it changed, of the payee if it made one, and
   of the account, payee and category that an update or a delete took away:
   random-looking codes that say nothing by themselves, but find the row for
   whoever has the budget. What an amount, a day or a note was before is only
@@ -66,8 +66,9 @@ are off for everyone by default. With them on, through this server:
 - **Your AI client can,** one at a time, add a transaction or a transfer
   between your accounts (making a payee, if asked), change a transaction
   (its account, day, amount, payee, notes or category) and delete one. It can
-  also mark up to 100 transactions at once as cleared or uncleared, and
-  reconcile an account, which locks its cleared transactions and dates it.
+  also add up to 100 at once from a bank statement, mark up to 100 at once as
+  cleared or uncleared, and reconcile an account, which locks its cleared
+  transactions and dates it.
   It can set what is budgeted for up to 100 categories in a month, or move
   part of it between two. It can't change anything else of your accounts or
   your budget, nor your categories, schedules or rules.
@@ -91,6 +92,14 @@ are off for everyone by default. With them on, through this server:
 - **Text in the budget can mislead a model,** such as a payee or a note
   that came with a bank import. Read what the client is about to do before
   you allow it.
+
+## A bank statement
+
+- **The statement itself goes to your AI provider,** as anything you give the
+  client does. This server gets each line's day and amount, never the bank's
+  text, and then what you agree to add: those days and amounts, with the
+  payees, categories and notes the client chose.
+- **Neither is logged,** as for every tool: only the ids of what was added.
 
 ## Who can do what
 

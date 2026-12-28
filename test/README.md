@@ -56,6 +56,10 @@ looking further.
   envelope and a tracking budget. `writes-off.test.ts` has
   writes on for one of two people over HTTP. No other test may use these
   budgets, and no other budget may be changed.
+- `seed/user-n.ts` is a November of bank statement lines, each kind a
+  statement meets, worked out by hand next to the rows:
+  `e2e/statements-user-n.test.ts` alone compares it, adds what is missing,
+  loses an answer, and reconciles the account with the bank.
 - `seed/several.ts` has four small budgets, for users K and L, who have two
   each (0036): `e2e/several-budgets.test.ts` alone reads and changes them. Both
   people call theirs by the same names. User K has one key for both, one of

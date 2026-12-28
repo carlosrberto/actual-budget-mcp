@@ -17,12 +17,14 @@ out, and why.
 | `list_budget_months` | The months the budget has, with each one's totals. |
 | `list_payees` | Payees, or those whose name contains some text. |
 | `get_account_reconciliation` | Where an account stands against its bank: its cleared and uncleared balances, how many transactions reconciling would lock, and when it was last reconciled. Given the bank's balance, the difference too. |
+| `get_statement_comparison` | Up to 100 lines of a bank statement against one account: each line matched, missing or [doubtful](#a-bank-statement), and the account's transactions that no line has. |
 
 With [writes on](writes.md), and only then:
 
 | tool | what it changes |
 | --- | --- |
 | `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. One payment can be divided among categories (a split). Your rules in Actual [fill in](writes.md#what-your-rules-fill-in) a category or notes left out. |
+| `create_statement_transactions` | Adds to one account up to 100 transactions that a statement has and it hasn't, all of them or none, each cleared. |
 | `create_transfer` | Moves money between two of your accounts: both sides, linked. |
 | `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
 | `update_transactions_cleared` | Marks up to 100 transactions cleared, or uncleared, in one call: all of them or none. |
@@ -67,6 +69,36 @@ What is budgeted for a category isn't what it has left: with 0 budgeted, it can
 still have money from last month. Both tools that change it take what is
 *budgeted* now, and answer with both, before and after, and in an envelope
 budget with To Budget too.
+
+## A bank statement
+
+Give the client the statement, as a file or pasted, and ask it to check one
+account. It sends the server each line's day and amount, and nothing else:
+the bank's text stays with the client, which finds each line again by its
+place in the list.
+
+- **A line matches** a transaction with exactly its amount, at most 7 days
+  before or after it, as Actual's own import does. A split is matched by its
+  whole, as the bank shows it; a transfer by this account's side.
+- **A line is doubtful** when it could be more than one transaction, or two
+  lines the same one: three equal bus fares, say. The server never picks one;
+  the client shows you the group, and you say which is which. Where there are
+  more lines than transactions, it says how many are missing whichever they
+  are.
+- **Money out is negative,** also on a card's statement that prints purchases
+  without a sign. When more lines would match the other way round, the answer
+  says so (`signsLookReversed`).
+- **The account's starting balance** is no line's: it is left out, and the
+  answer says so.
+- **A longer statement** is compared in parts, each with its own days. A
+  transaction dated outside a part's days is marked: the next part may match it
+  too.
+- **An uncleared transaction near the end** with no line may just not have
+  reached the bank yet.
+
+With writes on, the client then adds the missing lines you agree to, in one
+call, each cleared ([how](writes.md#a-bank-statement)), marks cleared what
+matched, and reconciles the account with the bank's balance.
 
 A transfer between your accounts is not spending, except one with a
 category into an off-budget account. Money in with no category is not

@@ -32,6 +32,7 @@ process opens each person's budget.
 | `list_payees` | payees, optionally filtered by name |
 | `list_schedules` | scheduled payments: what's due, missed or coming up |
 | `get_account_reconciliation` | whether an account matches its bank: cleared and uncleared balances, what isn't reconciled yet, and when it last was |
+| `get_statement_comparison` | a bank statement's lines against an account: which match, which are missing, which are doubtful |
 
 Someone with [several budgets](docs/tools.md#with-several-budgets) uses
 them all through one connection, and says which in each question.
@@ -43,6 +44,7 @@ change:
 | tool | does |
 | --- | --- |
 | `create_transaction` | adds a transaction, splits included |
+| `create_statement_transactions` | adds what a bank statement has and the account hasn't, up to 100 at once, cleared |
 | `create_transfer` | moves money between two of your accounts |
 | `update_transaction` | changes a transaction's account, date, amount, payee or notes |
 | `update_transaction_category` | sets or clears the category of a transaction, or of one line of a split |

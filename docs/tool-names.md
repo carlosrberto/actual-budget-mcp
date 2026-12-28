@@ -16,6 +16,7 @@ there is no `update_<things>`.
 | `search_<things>` | a filtered, paged query over a large set | reads only |
 | `get_<thing>` | one item, or one computed view or report | reads only |
 | `create_<thing>` | adds one | writes, not destructive |
+| `create_<things>` | adds several, all or none ([decision 0039](decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md)) | writes, not destructive |
 | `update_<thing>` | changes several fields of one | writes, destructive |
 | `update_<thing>_<field>` | changes that field only | writes, destructive |
 | `update_<things>_<field>` | sets that field to one value on several, all or none | writes, destructive |

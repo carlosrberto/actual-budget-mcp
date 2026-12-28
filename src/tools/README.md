@@ -73,6 +73,9 @@ returns plain data. It knows nothing about MCP, auth or people.
   A tool spreads `filterInput` in its input, filters rows with `filtersOf`,
   and answers with what was applied. A filtered total says what the filters
   left out.
+- How a bank statement's lines meet an account's transactions, and what
+  may be there already, is `statement-match.ts`'s alone
+  ([decision 0039](../../docs/decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md)).
 - An answer by month is held to a length by `answer-size.ts`.
 - The day it is comes from the context (`today`), never from a clock in
   a tool, so a test chooses it.

@@ -254,6 +254,32 @@ flowchart TD
     F -- no --> U[write-unconfirmed]
 ```
 
+### Checking a bank statement
+
+Issue #36. How a line is matched, why Actual's import isn't used, and how
+several are added at once, are
+[decision 0039](../decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `get_statement_comparison` | 1 to 100 lines against one account: matched, missing, doubtful | reads only |
+| `create_statement_transactions` | adds 1 to 100 transactions to one account, cleared, all or none | not destructive, idempotent |
+
+The way through a statement, with the person's yes at each change:
+
+```mermaid
+flowchart TD
+    A["the statement, read by the client:<br/>each line's day and amount"] --> B[get_statement_comparison]
+    B --> D{"doubtful?"}
+    D -- yes --> P["the person says<br/>which is which"]
+    D -- no --> M
+    P --> M{"missing?"}
+    M -- yes --> C["create_statement_transactions:<br/>one call, each cleared"]
+    M -- no --> U
+    C --> U["update_transactions_cleared:<br/>what matched and isn't cleared"]
+    U --> R["reconcile_account,<br/>with the bank's balance"]
+```
+
 ### Order and done
 
 The order of the work:
