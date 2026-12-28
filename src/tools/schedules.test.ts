@@ -115,7 +115,7 @@ describe("create_schedule_payment", () => {
   });
 
   it("refuses one that may be there, unless it is linked or told to be another", async () => {
-    const near = row({ id: "there", amount: -9000 });
+    const near = row({ id: "there", date: "2026-12-27", amount: -9000 });
     const { call, refused } = setup(createSchedulePayment, {
       transactions: async () => [near],
     });
@@ -123,10 +123,58 @@ describe("create_schedule_payment", () => {
     expect(code).toBe("possible-duplicate");
     expect(message).toContain("the id there");
     await call({ ...ARGS, allowDuplicate: true });
+    await setup(createSchedulePayment, {
+      transactions: async () => [{ ...near, date: "2026-12-28" }],
+    }).call(ARGS);
     const paidBefore = { ...near, schedule: { id: SCHEDULE_ID, name: "Rent" } };
     await setup(createSchedulePayment, {
       transactions: async () => [paidBefore, row({ amount: -1 })],
     }).call(ARGS);
+  });
+
+  it("refuses the day again when an early payment of it is linked", async () => {
+    const early = row({
+      id: "early",
+      date: "2027-01-02",
+      amount: -9000,
+      schedule: { id: SCHEDULE_ID, name: "Rent" },
+    });
+    const transactions = async () => [early];
+    const { call, refused, paid } = setup(createSchedulePayment, {
+      transactions,
+    });
+    const { code, message } = await refused(ARGS);
+    expect(code).toBe("possible-duplicate");
+    expect(message).toContain("the id early");
+    expect(message).toContain("update_schedule_next_date");
+    expect(paid).toEqual([]);
+    await call({ ...ARGS, allowDuplicate: true });
+    // A day already paid, or not the next, is the adapter's to refuse.
+    const occurrences = [{ date: "2027-01-05", paid: true }];
+    await setup(createSchedulePayment, {
+      transactions,
+      schedules: async () => [schedule({ occurrences })],
+    }).call(ARGS);
+    const once = await setup(createSchedulePayment, {
+      transactions,
+      schedules: async () => [schedule({ recurrence: null })],
+    }).refused(ARGS);
+    expect(once.message).not.toContain("update_schedule_next_date");
+  });
+
+  it("lets a repeat with the same key through", async () => {
+    const first = setup(createSchedulePayment);
+    await first.call(ARGS);
+    const schedule = { id: SCHEDULE_ID, name: "Rent" };
+    const there = [
+      row({ id: first.paid[0]?.id ?? "", amount: -9000, schedule }),
+      row({ id: "early", date: "2027-01-02", amount: -9000, schedule }),
+    ];
+    const again = setup(createSchedulePayment, {
+      transactions: async () => there,
+    });
+    await again.call(ARGS);
+    expect(again.paid).toHaveLength(1);
   });
 });
 

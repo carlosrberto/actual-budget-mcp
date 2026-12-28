@@ -6,7 +6,9 @@
 // - an amount that the schedule only says about how much: nobody paid the
 //   middle of a range, so it must be said;
 // - a payment with the same amount within a week, which a bank import may have
-//   brought under another payee.
+//   brought under another payee;
+// - an early payment that was linked to the schedule, which goes on expecting
+//   the day (early-payment.ts).
 
 import * as z from "zod";
 import { addDays } from "../actual/days.js";
@@ -16,7 +18,9 @@ import type {
   SchedulePayment,
   Transaction,
 } from "../actual/index.js";
+import { STANDING_DAYS, standingOf } from "../actual/schedule-status.js";
 import { defineChange, ON_YES } from "./define-change.js";
+import { earlyPaymentOf, NEAR_DAYS } from "./early-payment.js";
 import { currencyOf, currencySchema, signedCents } from "./money.js";
 import { namedInput, pick } from "./named.js";
 import { idFor, requestKeyInput } from "./request-key.js";
@@ -39,9 +43,6 @@ import {
 } from "./transaction-input.js";
 import { describer, transactionSchema } from "./transaction-row.js";
 import { ToolFailure } from "./types.js";
-
-/** How many days around the payment a likely duplicate is looked for. */
-const NEAR_DAYS = 7;
 
 const input = z.strictObject({
   schedule: scheduleInput,
@@ -104,21 +105,46 @@ function amountPaid(
   );
 }
 
+const ANOTHER =
+  "Only if they say that this is another one, repeat with `allowDuplicate`.";
+
 /** Refuses one that is there already, whatever its payee. */
 function checkDuplicate(
-  { id, amount }: SchedulePayment,
-  near: readonly Transaction[],
+  { id, date, dueDate, amount }: SchedulePayment,
+  planned: Schedule,
+  rows: readonly Transaction[],
+  today: string,
 ): void {
   // A repeat: the adapter answers it with the first one.
-  if (near.some((row) => row.id === id)) return;
+  if (rows.some((row) => row.id === id)) return;
   // One linked to a schedule paid a day of that one.
-  const there = near.find(
-    (row) => row.amount === amount && row.schedule === null,
+  const there = rows.find(
+    (row) =>
+      row.amount === amount &&
+      row.schedule === null &&
+      row.date >= addDays(date, -NEAR_DAYS) &&
+      row.date <= addDays(date, NEAR_DAYS),
   );
-  if (there === undefined) return;
+  if (there !== undefined) {
+    throw new ToolFailure(
+      "possible-duplicate",
+      `The account has a transaction of that amount within ${NEAR_DAYS} days, linked to no schedule, with the id ${there.id}: nothing was added. Find it with search_transactions and show it to the person. If it is this payment, link it with update_transaction_schedule. ${ANOTHER}`,
+    );
+  }
+  // Another day than the next, or one that is paid, is the adapter's to refuse.
+  const { status, nextDate } = standingOf(planned, today);
+  if (nextDate !== dueDate || status === "paid" || status === "completed") {
+    return;
+  }
+  const early = earlyPaymentOf(planned, { dueDate, amount }, rows);
+  if (early === undefined) return;
+  const over =
+    planned.recurrence === null
+      ? "the schedule is paid, and they can complete it in Actual"
+      : "skip that day with update_schedule_next_date instead";
   throw new ToolFailure(
     "possible-duplicate",
-    `The account has a transaction of that amount within ${NEAR_DAYS} days, linked to no schedule, with the id ${there.id}: nothing was added. Find it with search_transactions and show it to the person. If it is this payment, link it with update_transaction_schedule. Only if they say that this is another one, repeat with \`allowDuplicate\`.`,
+    `The account has a payment of ${early.date} that is linked to this schedule already, with the id ${early.id}, and may be that day's, paid early: nothing was added. Find it with search_transactions and show it to the person. If it is this payment, ${over}. ${ANOTHER}`,
   );
 }
 
@@ -147,7 +173,7 @@ export const createSchedulePayment = defineChange({
       const groups = await open.categoryGroups();
       const payees = await open.payees();
       const format = await open.format();
-      const schedules = await open.schedules(now);
+      const schedules = await open.schedules(addDays(now, STANDING_DAYS));
       const planned = pickSchedule(schedules, asked.schedule);
       const { date, requestKey } = asked;
       const wanted: SchedulePayment = {
@@ -170,14 +196,17 @@ export const createSchedulePayment = defineChange({
         ...(asked.applyRules ? { fillFromRules: true as const } : {}),
       };
       if (!asked.allowDuplicate && planned.accountId !== null) {
+        const [first = date] = [date, asked.dueDate].sort();
         checkDuplicate(
           wanted,
+          planned,
           await open.transactions({
-            start: addDays(date, -NEAR_DAYS),
+            start: addDays(first, -NEAR_DAYS),
             end: addDays(date, NEAR_DAYS),
             accountId: planned.accountId,
             whole: true,
           }),
+          now,
         );
       }
       // Nothing is read after the change: a failure then would look like

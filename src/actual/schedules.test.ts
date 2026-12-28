@@ -67,3 +67,21 @@ it("doesn't take what it can't tell for no day", async () => {
   }
   expect(getScheduleDates).not.toHaveBeenCalled();
 });
+
+it("tells the days of the week before the next, or that it can't", async () => {
+  const before = async (_date: unknown) => {
+    data.schedules = [{ id: SCHEDULE_ID, next_date: DUE, _date }];
+    const read = await readSchedule(SCHEDULE_ID, "2026-12-31");
+    return read?.schedule.weekBefore;
+  };
+  expect(await before(DUE)).toEqual([]);
+  expect(getScheduleDates).not.toHaveBeenCalled();
+  getScheduleDates.mockResolvedValueOnce(["2026-12-29", DUE]);
+  expect(await before(WEEKLY)).toEqual(["2026-12-29"]);
+  expect(getScheduleDates).toHaveBeenCalledWith(WEEKLY, {
+    start: "2026-12-29",
+    end: "2027-01-04",
+  });
+  getScheduleDates.mockRejectedValueOnce(new Error("Invalid date config"));
+  expect(await before(WEEKLY)).toBeNull();
+});

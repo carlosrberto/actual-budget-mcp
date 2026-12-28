@@ -125,10 +125,19 @@ stored date is past the day named.
 | paying or skipping a day that is paid, or a completed schedule | `invalid-request` |
 | skipping a payment made once, or the last day | `invalid-request` |
 | paying one with no account or a closed one, one whose rule splits it, or one with no exact amount without saying it | `invalid-request` |
-| paying what may be there: an unlinked transaction of that amount within 7 days | `possible-duplicate` |
+| paying what may be there: an unlinked transaction of that amount within 7 days, or an early payment that is linked | `possible-duplicate` |
 | skipping, or paying with the date to be moved, when its later days can't be told | `invalid-request` |
 | creating one with a name that is taken | `invalid-request` |
 | creating one like another that isn't completed: payee, account and amount | `possible-duplicate` |
+
+**An early payment that is linked is a likely duplicate.** The link leaves the
+schedule expecting the day, so paying it would add the payment twice. It is one
+in the week before the day, with the amount paid or one that the schedule
+could expect, which Actual doesn't count for the day. A schedule that falls on
+another day of that week too, as a daily or weekly one does, has that day's
+payment there as well: the first since then is taken for it, and only another is
+early. With one alone, a late payment and an early one look the same, and a
+normal next payment must not be refused, so it goes through.
 
 **Not refused, only shown:** a linked transaction whose payee, account or
 amount isn't the schedule's. Actual looks at none of them, and a bill that

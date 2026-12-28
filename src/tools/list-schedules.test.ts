@@ -21,6 +21,7 @@ function schedule(name: string, fields: Partial<Schedule>): Schedule {
     upcomingLength: "7",
     recurrence: null,
     occurrences: [{ date, paid: false }],
+    weekBefore: [],
     expanded: true,
     ...fields,
   };

@@ -117,3 +117,46 @@ it("has one payment of each, but for an early one that is only linked", async ()
     ),
   ).toEqual([1009]);
 });
+
+it("doesn't add a payment that is there already, linked to its schedule", async () => {
+  // Paid yesterday for a day still to come, and only linked.
+  const early = await paidOn(YESTERDAY, "20.01");
+  const lastWeek = await paidOn(addDays(TODAY, -7), "20.02");
+  const lastDay = await paidOn(YESTERDAY, "20.03");
+  const repeats = (frequency: string, start: string) => ({
+    dates: { repeats: { frequency, start } },
+  });
+  await planned("20.01", "", repeats("monthly", LATER));
+  await planned("20.02", "", repeats("weekly", addDays(TODAY, -7)));
+  await planned("20.03", "", repeats("daily", addDays(TODAY, -3)));
+  expect((await link(early, "20.01")).paysNextDate).toBe(false);
+  await link(lastWeek, "20.02");
+  await link(lastDay, "20.03");
+
+  const before = await q.messages();
+  const twice = {
+    schedule: "Bill 20.01",
+    dueDate: LATER,
+    date: TODAY,
+    requestKey: "q-pay-20.01-twice",
+  };
+  const refused = await q.refused("create_schedule_payment", twice);
+  expect(refused).toContain("possible-duplicate");
+  expect(refused).toContain(early);
+  expect(await q.messages()).toBe(before);
+
+  // Another one after all; and the same call again adds nothing.
+  const another = { ...twice, allowDuplicate: true };
+  const { created } = await q.call("create_schedule_payment", another);
+  expect(created).toBe(true);
+  const again = await q.call("create_schedule_payment", twice);
+  expect(again.created).toBe(false);
+
+  // Last week's payment, and yesterday's, are of the days before.
+  await pay("20.02", TODAY, TODAY);
+  await pay("20.03", TODAY, TODAY);
+  const rows = await q.rows({ start: addDays(TODAY, -7), account: "Checking" });
+  const times = (cents: number) =>
+    rows.filter(({ amount }) => amount.cents === cents).length;
+  expect([-2001, -2002, -2003].map(times)).toEqual([2, 2, 2]);
+});

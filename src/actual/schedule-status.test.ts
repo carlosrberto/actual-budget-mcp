@@ -35,6 +35,7 @@ function schedule(days: string[], fields: Partial<Schedule> = {}): Schedule {
     upcomingLength: "7",
     recurrence: null,
     occurrences,
+    weekBefore: [],
     expanded: true,
     ...fields,
   };

@@ -43,6 +43,7 @@ export function schedule(fields: Partial<Schedule> = {}): Schedule {
     upcomingLength: "7",
     recurrence: monthly("2026-01-05"),
     occurrences: nextDate === null ? [] : [{ date: nextDate, paid: false }],
+    weekBefore: [],
     expanded: true,
     ...fields,
   };

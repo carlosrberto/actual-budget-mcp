@@ -223,10 +223,42 @@ async function scheduleReader(
           (lastPaid.get(row.id) ?? "") >=
           countsFrom(date, approximateDay, postsAutomatically),
       })),
+      weekBefore: await weekBefore(row._date, nextDate),
       expanded,
     };
   };
   return { toSchedule };
+}
+
+/** A recurrence as Actual can expand it, whichever way weekends go. */
+const expandable = (config: Record<string, unknown>) =>
+  ({
+    ...config,
+    ...(config.skipWeekend === true && config.weekendSolveMode == null
+      ? { weekendSolveMode: "after" }
+      : {}),
+  }) as unknown as DateConfig;
+
+/** The days it fell on in the week before `nextDate`; null if it can't be told. */
+async function weekBefore(
+  date: unknown,
+  nextDate: string | null,
+): Promise<readonly string[] | null> {
+  if (nextDate === null) return null;
+  // Paid once.
+  if (typeof date === "string") return [];
+  if (!isRecurring(date)) return null;
+  try {
+    const days = await read(() =>
+      api.getScheduleDates(expandable(date), {
+        start: addDays(nextDate, -7),
+        end: addDays(nextDate, -1),
+      }),
+    );
+    return days.filter((day) => day < nextDate);
+  } catch {
+    return null;
+  }
 }
 
 /** `nextDate`, and every later day the schedule falls on, up to `through`. */
@@ -240,15 +272,12 @@ async function datesOf(
   const onlyNext = { dates: [nextDate], expanded: true };
   const config = row._date;
   if (nextDate > through || !isRecurring(config)) return onlyNext;
-  const date = {
-    ...config,
-    ...(config.skipWeekend === true && config.weekendSolveMode == null
-      ? { weekendSolveMode: "after" }
-      : {}),
-  } as unknown as DateConfig;
   try {
     const dates = await read(() =>
-      api.getScheduleDates(date, { start: nextDate, end: through }),
+      api.getScheduleDates(expandable(config), {
+        start: nextDate,
+        end: through,
+      }),
     );
     const later = dates.filter((day) => day > nextDate);
     return { dates: [nextDate, ...later], expanded: true };

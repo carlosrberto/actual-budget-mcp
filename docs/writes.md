@@ -243,8 +243,11 @@ isn't in the account yet.
 - **Say what you paid** if the schedule has only an approximate amount or a
   range.
 - **It may be there already** (`possible-duplicate`): the account has a
-  transaction with that amount within 7 days, linked to no schedule. Link that
-  one, or say that this is another.
+  transaction with that amount within 7 days, linked to no schedule: link that
+  one. Or it has a payment linked to this schedule in the week before the day,
+  which may be that day's, paid early: skip the day instead. If neither is this
+  payment, say that this is another. When the schedule falls on another day of
+  that week too, an early payment is only noticed if that day has its own.
 - **A schedule that divides its payment** among categories is paid with
   `create_transaction` and `splits`.
 - **Paid after several missed days,** it counts for all of them, as in Actual.
