@@ -1,13 +1,12 @@
-# Privacy
+# Who sees your budget
 
 Read this before you connect anything. The server shows your budget to an AI
-provider and, with [writes on](#what-a-write-changes), lets its model make
-changes.
+company and, if you [turn changes on](#what-a-write-changes), lets its model
+make them.
 
-- **What a tool returns goes to your AI provider.** The answers (your
-  accounts, balances, payees, transactions) are sent to the company
-  whose model you are talking to. Running the server on your own machine
-  changes where it runs, not where its answers go.
+- **What a tool returns goes to the company behind your AI app.** The answers
+  (your accounts, balances, payees, transactions) are sent there. Running the
+  server on your own machine changes where it runs, not where its answers go.
 - **On a shared server, you can read and change the budget of everyone you
   invite.** The server holds their Actual keys, and Actual has no read-only
   keys: you could use one without this server, even with writes off. Tell them
@@ -48,7 +47,7 @@ at the provider.
 Nothing, unless you [turn writes on](writes.md) for that budget: they are off
 for everyone by default. With them on, through this server:
 
-- **Your AI client can change your transactions.** One at a time, it can add a
+- **Your AI app can change your transactions.** One at a time, it can add a
   transaction or a transfer between your accounts (making a payee, if asked),
   change a transaction (its account, day, amount, payee, notes or category)
   and delete one. It can also add up to 100 at once from a bank statement,
@@ -68,9 +67,9 @@ for everyone by default. With them on, through this server:
 - **A schedule that posts by itself** goes on adding payments, in Actual,
   after the call that created it. It does so only if the call asked for it.
 - **Adding one may take its category and notes from your rules** in Actual,
-  when the call leaves them out, and nothing else they would do is done.
-  What a rule writes in the notes comes back in the answer, and so reaches
-  your AI provider: an account's balance too, if the rule puts it there.
+  when the call leaves them out, and nothing else they would do is done. What
+  a rule writes in the notes comes back in the answer, and so reaches the AI
+  company: an account's balance too, if the rule puts it there.
 - **Moving a budgeted amount writes a line in the month's notes** in Actual,
   as its app does, with the two categories' names, the amount and the day.
 - **Only in the budget of whoever asks,** with their own key. With [several
@@ -78,18 +77,18 @@ for everyone by default. With them on, through this server:
   you turned writes on, and only in the one the call names.
 - **What you ask it to save is sent to Actual,** and seen by everyone who
   shares that budget, as if you had typed it in the app.
-- **Whether you are asked first is up to your client.** The server tells
+- **Whether you are asked first is up to your AI app.** The server tells
   it which tools write; it can't see whether a user said yes.
-- **Text in the budget can mislead a model,** such as a payee or a note
-  that came with a bank import. Read what the client is about to do before
-  you allow it.
+- **Text in the budget can mislead a model,** such as a payee or a note that
+  came with a bank import. Read what the app is about to do before you allow
+  it.
 
 ## A bank statement
 
-- **The statement itself goes to your AI provider,** as anything you give the
-  client does. This server gets each line's day and amount, never the bank's
+- **The statement itself goes to the AI company,** as anything you give the
+  app does. This server gets each line's day and amount, never the bank's
   text, and then what you agree to add: those days and amounts, with the
-  payees, categories and notes the client chose.
+  payees, categories and notes the app chose.
 - **Neither is logged,** as for every tool: only the ids of what was added.
 
 ## What the server logs
@@ -145,14 +144,13 @@ link to them.
 
 ## Claude Code
 
-- **The answers go to the model Claude Code uses:** Anthropic's, or the
-  provider you configured it to use.
-- **Your key, or your access token, is in plain text** in its
-  configuration (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR` if
-  you set it). Anyone who can read your files can read it. Over stdio, a
-  [principals
-  file](auth/stdio.md#keeping-the-key-out-of-the-clients-configuration) keeps
-  the key out of it.
+- **The answers go to the model Claude Code uses:** Anthropic's, or another
+  company's if you configured it so.
+- **Your key, or your access token, is in plain text** in its configuration
+  (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR` if you set it).
+  Anyone who can read your files can read it. The guide for [your
+  computer](setup/on-your-computer.md) keeps the key out of it, in a file of
+  its own.
 - **Your conversations stay on your disk,** tool answers included, [in plain
   text](https://code.claude.com/docs/en/claude-directory.md#plaintext-storage)
   under `~/.claude/projects/` (in `CLAUDE_CONFIG_DIR` if you set it), for 30
@@ -210,7 +208,7 @@ link to them.
    It stops at once, whoever holds it. Nobody else has to do anything.
 2. Stop the server, or take your entry off it. With [the enrollment
    page](enrolling.md), remove your key there.
-3. Remove the server from your client:
+3. Remove the server from your AI app:
    [Claude Code](clients/claude-code.md#changing-or-removing-it), or your
    connectors in claude.ai or ChatGPT.
 4. Delete the conversations you don't want kept.

@@ -1,35 +1,38 @@
 # ChatGPT
 
-ChatGPT signs in with OAuth or not at all, and [can't present a key of
-yours](https://developers.openai.com/plugins/build/auth.md#client-identification).
-So your server has to be one where users sign in: the [`oidc`](../auth/oidc.md)
-mode, which [the guide](../setup/sign-in.md) sets up. (Or [an OAuth
-proxy](../auth/README.md#an-oauth-proxy-in-front) signs you in, in front of
-the `tokens` mode.)
+ChatGPT on the web connects only to a server where you sign in. Set that up
+first, with [On a server, with sign-in](../setup/sign-in.md): this page is its
+last step. It doesn't work in ChatGPT's phone apps.
+
+**Before you start the guide,** check that your ChatGPT account has **Add
+custom MCP server** (step 1 below): not every plan does.
+
+The ChatGPT **desktop** app can also use the server on your own computer, with
+no sign-in: see [On your computer](../setup/on-your-computer.md#codex).
 
 ## Connect it
 
 From OpenAI's [Add custom MCP
 server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
 
-Connect your own first; your users then do the same, each in their own account.
-
 1. Open [ChatGPT Plugins](https://chatgpt.com/plugins), choose the plus
    button, then **Add custom MCP server**.
 2. Give it a name, and under **Connection** enter the server's address,
    the `/mcp` path included, such as `https://mcp.example.com/mcp`.
-3. Choose **OAuth**. If your provider expects a client made beforehand, enter
-   its client ID here, and its secret if it has one. They name ChatGPT to the
-   provider, not you.
+3. Choose **OAuth**. It shows a redirect address: copy it, and [tell Keycloak
+   about it](../setup/sign-in.md#chatgpt) or [your own
+   provider](#in-the-provider). Then enter the client ID you made for ChatGPT
+   (`chatgpt`, in the guide), and its secret if it has one. It identifies
+   ChatGPT, not you.
 4. Read the risk warning, select **I understand and want to continue**,
    then **Create as a plugin**, and sign in **as yourself**: whoever signs
    in is whose budget it shows.
 
 ### In the provider
 
-Once, for all your users: register a client for ChatGPT, with PKCE, as for [any
+Register a client for ChatGPT, with PKCE, as for [any
 app](../auth/oidc.md#register-each-app). With the guide's provider, that is
-[one command](../setup/sign-in.md#add-chatgpt).
+[one command](../setup/sign-in.md#chatgpt).
 
 - **The redirect address** is the one ChatGPT shows as you add the server,
   `https://chatgpt.com/connector/oauth/…`; copy it exactly. [For some
@@ -64,7 +67,7 @@ app](../auth/oidc.md#register-each-app). With the guide's provider, that is
 - ChatGPT asks before a tool that writes. Each of this server's tools says
   whether it does, which [ChatGPT
   respects](https://developers.openai.com/api/docs/guides/custom-mcp-server.md);
-  none does unless [writes are on](../writes.md) for you.
+  none does unless you [let it change a budget](../writes.md).
 - After an update of this server that changes its tools, ChatGPT may need
   to read them again: in a workspace, an admin does it with **Refresh**.
 
@@ -75,5 +78,7 @@ The server's log says why it refused a request.
 look, and what each `code` means. OpenAI's pages linked here say nothing of an
 `Origin` header; for `origin-not-allowed`, there are [two
 ways](../troubleshooting.md#the-origin-check).
+
+**To invite someone,** see [the guide](../setup/sign-in.md#invite-someone).
 
 Next: [where your answers go](../privacy.md#chatgpt).

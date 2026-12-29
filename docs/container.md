@@ -1,12 +1,11 @@
-# Running it as a container
+# The container image
 
-The image runs the server over HTTP, on port 8080, for several users. **To set
-it up,** follow a guide, which has the whole `compose.yaml` and every step:
-[with access tokens](setup/tokens.md), or [with sign-in](setup/sign-in.md).
-This page is the reference: what the image has, and how to update, check and
-build it.
+If you followed a guide for a server, [with access tokens](setup/tokens.md) or
+[with sign-in](setup/sign-in.md), you have done this. Come here to [update
+it](#update-it), to pick a version, or to run it another way.
 
-For one user over stdio, [run it from npm](install.md#from-npm).
+The image runs the server over HTTP, on port 8080. On your own computer you
+don't need it: [follow this instead](setup/on-your-computer.md).
 
 ## The image
 

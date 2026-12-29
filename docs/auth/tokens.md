@@ -1,19 +1,19 @@
-# `tokens`: multiple users with access tokens
+# Access tokens: every case
 
-One server for everyone, over HTTP. You make an **access token** for each
-user, or for each of their devices: a long random password. Their app sends it
-with every request, so the server knows whose budget to open. A request
-without a good one is refused before any budget is touched.
+This page is the reference for a server with access tokens. **To set one up,
+follow [the guide](../setup/tokens.md),** which has every step and file. The
+setting is `ACTUAL_AUTH_MODE=tokens`, the default.
 
-**To set it up,** follow [the guide](../setup/tokens.md). It has every step
-and file, with the container and HTTPS. This page is the reference: every
-case, and how it works.
+You make an **access token** for each user, or for each of their devices: a
+long random password. Their app sends it with every request, so the server
+knows whose budget to open. A request without a good one is refused before any
+budget is touched.
 
 **Use it when** several users share one server, or when your app isn't on the
 server's machine: Claude Code anywhere, or [claude.ai and the Claude
-apps](../clients/claude.md) on a personal plan. For yourself on one machine,
-[`stdio`](stdio.md) is simpler. ChatGPT, and Claude on a Team or Enterprise
-plan, need users to sign in: [`oidc`](oidc.md).
+apps](../clients/claude.md) on a personal plan. For yourself on one computer,
+[no server is needed](../setup/on-your-computer.md). ChatGPT, and Claude on a
+Team or Enterprise plan, need users to [sign in](oidc.md).
 
 ## Make, list and revoke tokens
 
@@ -55,7 +55,8 @@ make the tokens file: the next step does.
 
 ```sh
 files="$HOME/actual-budget-mcp-files"
-mkdir -p -m 700 "$files" "$files/data"
+mkdir -p "$files/config/secrets" "$files/data"
+chmod 700 "$files" "$files/config" "$files/config/secrets" "$files/data"
 export ACTUAL_PRINCIPALS_FILE="$files/config/principals.json"
 export ACTUAL_TOKENS_FILE="$files/data/tokens.json"
 ```
@@ -95,9 +96,9 @@ You should see a line with `"event":"start","outcome":"ok"`. It serves MCP at
   [the container](../container.md).
 
 Then [put HTTPS in front](#let-users-reach-it), connect your app ([Claude
-Code](../clients/claude-code.md#over-http-with-a-token), or [claude.ai and the
+Code](../clients/claude-code.md#with-an-access-token), or [claude.ai and the
 Claude apps](../clients/claude.md#with-a-token-on-a-personal-plan)), and
-[invite your users](../setup/tokens.md#10-invite-your-users).
+[invite others](../setup/tokens.md#invite-someone).
 
 ## Let users reach it
 
@@ -132,7 +133,7 @@ A proxy that checks a server's health can ask `GET /health`, which answers
 
 ```mermaid
 sequenceDiagram
-    participant C as the user's client
+    participant C as the user's AI app
     participant H as HTTP handler
     participant A as auth (tokens)
     participant P as the users served (pool)
@@ -211,7 +212,9 @@ it, the server goes on and drops lines, then says how many
 
 ## When a user leaves
 
-In this order:
+In a container, [the
+guide](../setup/tokens.md#when-someone-leaves-or-loses-a-laptop) has each
+command. In this order:
 
 1. **Revoke each of their tokens** (`token list`, `token revoke <id>`).
    That stops them at once.

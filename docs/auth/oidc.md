@@ -1,24 +1,22 @@
-# `oidc`: multiple users with sign-in
+# Sign-in: every case, and any provider
 
-One server for everyone, over HTTP. Each user signs in, in their browser, at
-an **OAuth provider**: the service where they have an account, which you
-choose and run or rent. The provider gives their app a short-lived token,
-which the app sends with every request. This server checks it and looks up
-whose it is. It isn't one of the access tokens of [the other mode](tokens.md):
-nobody makes it, sees it or hands it out. This server keeps no password of
-theirs, and has no login page of its own.
+This page is the reference for a server where users sign in. **To set one up,
+follow [the guide](../setup/sign-in.md),** which has every step and file, and
+says [what to do with a provider you
+have](../setup/sign-in.md#if-you-have-a-provider-already). The setting is
+`ACTUAL_AUTH_MODE=oidc`.
 
-**To set it up,** follow [the guide](../setup/sign-in.md). It has every step
-and file, with the container, HTTPS and an example provider, and says [what to
-do with one you have](../setup/sign-in.md#if-you-have-a-provider-already).
-This page is the reference: what any provider has to do, each choice, and how
-it works.
+Each user signs in, in their browser, at a **sign-in provider**: the service
+where they have an account, which you choose and run or rent. The provider
+gives their app a short-lived token, which the app sends with every request.
+This server checks it and looks up whose it is. It isn't one of [the access
+tokens you make](tokens.md): nobody makes it, sees it or hands it out. This
+server keeps no password of theirs, and has no login page of its own.
 
 **Use it when** an app can only sign in with OAuth
-([ChatGPT](../clients/chatgpt.md), or
-[Claude on a Team or Enterprise plan](../clients/claude.md)), or when your
-users already have accounts at a provider. If neither is so,
-[`tokens`](tokens.md) is less to run.
+([ChatGPT](../clients/chatgpt.md), or [Claude on a Team or Enterprise
+plan](../clients/claude.md)), or when your users already have accounts at a
+provider. If neither is so, [access tokens](tokens.md) are less to run.
 
 ## What the provider has to do
 
@@ -29,7 +27,7 @@ Any OpenID Connect provider will do if it:
   only the provider can read, is refused (`malformed-token`);
 - **publishes its discovery document** at
   `<issuer>/.well-known/openid-configuration`, over HTTPS, with `S256` in
-  `code_challenge_methods_supported`: MCP clients refuse to go on without it;
+  `code_challenge_methods_supported`: AI apps refuse to go on without it;
 - **can put something in the token's `aud` that is for this server only:** see
   [the audience](#the-audience);
 - **can be reached** by this server, by the browser of whoever signs in, and by
@@ -38,7 +36,27 @@ Any OpenID Connect provider will do if it:
 - **knows the app:** you register it as a *client* or, if the provider supports
   Client ID Metadata Documents or dynamic registration, it does so by itself.
 
-If yours can't, there is [another way](README.md#an-oauth-proxy-in-front).
+If yours can't, there is [another way](#if-your-provider-cant-do-this).
+
+## If your provider can't do this
+
+The other way to sign in is an *OAuth proxy*: a program in front of a server
+that takes [access tokens](tokens.md), which signs users in and then adds the
+token. It is yours to choose and run; none is part of this project or of its
+tests. It has to:
+
+- sign each user in, and speak the OAuth that the AI app expects;
+- **send each user's own token** to this server, as the request's one
+  `Authorization: Bearer abm_…` header, in place of the one the app sent;
+- refuse whoever it has no token for;
+- pass on a `Host` that this server allows (`ACTUAL_HTTP_ALLOWED_HOSTS`), and
+  drop the app's `Origin` ([why](../troubleshooting.md#the-origin-check));
+- pass the answer on as it comes, without holding it back.
+
+> [!WARNING]
+> **One token for everyone would make everyone the same user,** and this
+> server couldn't tell. The proxy also holds everyone's token, so it needs the
+> same care as the server.
 
 ## The settings
 
@@ -72,7 +90,7 @@ authorization code flow, PKCE, and the app's redirect address:
 
 | app | redirect address |
 | --- | --- |
-| [Claude Code](../clients/claude-code.md#over-http-signing-in) | `http://localhost:3118/callback`, with a port you choose |
+| [Claude Code](../clients/claude-code.md#with-sign-in) | `http://localhost:3118/callback`, with a port you choose |
 | [claude.ai and the Claude apps](../clients/claude.md#signing-in-with-oauth) | `https://claude.ai/api/mcp/auth_callback` |
 | [ChatGPT](../clients/chatgpt.md#connect-it) | the one ChatGPT shows as you add the server |
 
@@ -107,17 +125,9 @@ whoever runs one of them can use the tokens it receives to read budgets here.
 > `aud`: then no ID token is for this server. If yours can't, use that client
 > for nothing else, and make its tokens short-lived.
 
-Why: an ID token tells the app who signed in, and is for the client's ID. If
-that is this server's audience, it is for this server as well. ID tokens are
-handled with less care. An app may send an old one back to the provider in the
-address of its sign-in page (`id_token_hint`, which [ChatGPT may
-do](https://developers.openai.com/plugins/build/auth.md)), and addresses end
-up in browser histories and logs.
-
-This server refuses an ID token when it can tell, which is only when it has a
-`c_hash`. With the usual sign-in (the authorization code flow) it is optional:
-a provider may put it in no ID token, or in that of a sign-in and not of a
-refresh. One without it looks just like an access token.
+This server refuses an ID token when it can tell, which isn't always. An ID
+token says who signed in, and apps handle it with less care than an access
+token: it can end up in browser histories and logs.
 
 ## What says who a user is
 
@@ -143,7 +153,7 @@ claim, dots and all.
 
 ## Whose budget is whose
 
-[Let users enroll themselves](../enrolling.md) on a page of the server's, or
+[Let users add their own key](../enrolling.md) on a page of the server's, or
 list each in the [principals file](../principals.md) with that claim's value
 as `oidcIdentity`:
 
@@ -209,9 +219,9 @@ says:
 ```mermaid
 sequenceDiagram
     actor U as user A
-    participant C as user A's client
+    participant C as user A's AI app
     participant S as this server
-    participant P as the OAuth provider
+    participant P as the sign-in provider
     C->>S: POST /mcp, with no token
     S-->>C: 401, and where the metadata is
     C->>S: GET /.well-known/oauth-protected-resource/mcp
@@ -268,15 +278,18 @@ each means.
 - **A claim users can edit,** or an id that is unique only within one of
   several sources: see [what says who a user is](#what-says-who-a-user-is).
 - **Another address than users type.** With `https://mcp.example.com/mcp`
-  configured and `https://www.example.com/mcp` typed, the client refuses to
+  configured and `https://www.example.com/mcp` typed, the app refuses to
   sign in.
 - **Long-lived access tokens.** This server can't cancel one.
 - **Leaving out the metadata's path** in the reverse proxy, or putting a
-  login of the proxy's own in front of it: clients can't fill that in.
+  login of the proxy's own in front of it: AI apps can't fill that in.
 - **Plain HTTP.** Every address must be `https://`, but for one on this
   machine, to try it.
 
 ## When a user leaves
+
+With the guide's container and provider, [it has each
+command](../setup/sign-in.md#when-someone-leaves). In this order:
 
 1. **Take them off the principals file,** delete their key's file, and
    **restart the server;** or, if they enrolled themselves, [disable or remove

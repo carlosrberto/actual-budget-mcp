@@ -1,116 +1,34 @@
 # Claude Code
 
-Claude Code can use this server in three ways:
+Finish a guide first. How you connect Claude Code depends on which one:
 
-| the server | how you connect |
+| you set it up | go to |
 | --- | --- |
-| is a program on your own machine | [over stdio](#over-stdio-for-yourself) |
-| runs somewhere else, [with access tokens](../auth/tokens.md) | [over HTTP, with a token](#over-http-with-a-token) |
-| runs somewhere else, [with sign-in](../auth/oidc.md) | [over HTTP, signing in](#over-http-signing-in) |
+| [on your computer](../setup/on-your-computer.md) | [the guide's own step](../setup/on-your-computer.md#claude-code) |
+| [on a server, with access tokens](../setup/tokens.md) | [with an access token](#with-an-access-token) |
+| [on a server, with sign-in](../setup/sign-in.md) | [with sign-in](#with-sign-in) |
 
-Then [check that it works](#check-that-it-works). Your users do the same on
-their own computers, each with their own token or account.
+Then [check that it works](#check-that-it-works).
 
 Its own docs are [Connect Claude Code to tools via
 MCP](https://code.claude.com/docs/en/mcp).
 
-The commands that ask for a secret don't show it, and keep it out of your
-shell's history and off the command line. They need `jq`, and work in zsh and
-bash. **Run them in a terminal, not from inside a Claude Code session** (as
-with `!`): there Claude Code refuses to read a configuration from stdin.
-
-## Over stdio, for yourself
-
-**[The guide](../setup/single-user.md) goes step by step,** and keeps your key
-in a file. This is the short way: one command that asks for everything. Your
-key then goes in Claude Code's configuration, in plain text.
-
-You need [Node 26](../install.md), and [your API key and the Sync
-ID](../actual-key.md).
-
-**On a slow connection,** first run this, which downloads the server now, so
-that Claude Code doesn't have to wait for it (it gives up after 30 seconds):
-
-```sh
-npx -y -p @carlosrberto/actual-budget-mcp@0.8 true
-```
-
-This asks for the Actual server's address, the Sync ID, the API key and the
-encryption password. Press Enter at the last one if the budget isn't
-end-to-end encrypted.
-
-```sh
-{
-  printf 'Actual server URL: '; IFS= read -r url
-  printf 'Sync ID: '; IFS= read -r sync
-  printf 'Actual API key: '; IFS= read -rs key; echo
-  printf 'Encryption password (Enter if none): '; IFS= read -rs encryption; echo
-  key="$key" encryption="$encryption" jq -n \
-    --arg bin "$(dirname "$(node -p process.execPath)")" \
-    --arg url "$url" --arg sync "$sync" \
-    '{type: "stdio", command: ($bin + "/npx"),
-      args: ["-y", "@carlosrberto/actual-budget-mcp@0.8"],
-      env: ({PATH: ($bin + ":/usr/bin:/bin"),
-             ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
-             ACTUAL_API_KEY: $ENV.key}
-            + if $ENV.encryption == "" then {}
-              else {ACTUAL_ENCRYPTION_PASSWORD: $ENV.encryption} end)}' \
-    | claude mcp add-json --scope user actual-budget-mcp -
-  unset key encryption
-}
-```
-
-You should see `Added stdio MCP server actual-budget-mcp`. Now
-[check that it works](#check-that-it-works).
-
-> [!WARNING]
-> Don't use `--scope project`. It writes the configuration, key included, to
-> `.mcp.json` in the folder, a file meant to be committed.
-
-What is in the command, and why:
-
-- **`actual-budget-mcp`** is the name Claude Code tells its servers apart by.
-  It won't clash with another Actual MCP server you may have.
-- **`--scope user`** makes it available in every folder, for you only.
-  `--scope local` makes it available in the current folder only.
-- **The version** in the package's name is the minor one to run:
-  [which to name](../install.md#which-version-to-name), and how to update it.
-- **`node -p process.execPath`** gives the full path of the Node you run now.
-  Its folder has `npx`, and goes first in the server's `PATH`. So Claude Code
-  runs that Node, whatever its own `PATH` is and whatever folder it starts in.
-  If you remove that Node version later, add the server again.
-- **Not `command -v node`:** with Volta, asdf or mise that is a small program
-  that picks a Node per folder. In a project pinned to an older Node, the
-  server would refuse to start.
-- **`IFS= read`** keeps spaces at either end of what you type: they may be
-  part of an encryption password.
-
-### From a build of your own
-
-If you [built the server](../install.md#from-the-source), run the command
-above in its folder, with two changes: `--arg entry "$PWD/dist/index.js"`
-added after the `--arg bin` line, and these for the command and its
-arguments:
-
-```text
-command: ($bin + "/node"), args: [$entry],
-```
-
-### With a principals file
-
-This keeps the key out of Claude Code's configuration. It is [step 6 of the
-guide](../setup/single-user.md#claude-code), which makes the files too. If the
-server is there already, [remove it](#changing-or-removing-it) first.
-
-## Over HTTP, with a token
+## With an access token
 
 You need the server's address, such as `https://mcp.example.com/mcp`, and a
-token for yourself (`abm_` and 43 more characters), which you [make on the
-server](../auth/tokens.md#make-list-and-revoke-tokens).
+token (`abm_` and 43 more characters), which you [make on the
+server](../setup/tokens.md#5-create-your-access-token). On the computer with
+Claude Code you also need `jq` ([how to install
+it](https://jqlang.org/download/)).
+
+This asks for both. It doesn't show the token, and keeps it out of your
+shell's history. **Run it in a terminal, not from inside a Claude Code
+session** (as with `!`): there Claude Code refuses to read a configuration
+from stdin.
 
 ```sh
 {
-  printf 'MCP address (https://…/mcp): '; IFS= read -r url
+  printf 'Server address (https://…/mcp): '; IFS= read -r url
   printf 'Token: '; IFS= read -rs token; echo
   token="$token" jq -n --arg url "$url" \
     '{type: "http", url: $url,
@@ -124,32 +42,35 @@ You should see `Added http MCP server actual-budget-mcp`. Now
 [check that it works](#check-that-it-works).
 
 > [!WARNING]
-> Don't use `--scope project` here either: it would put your token in a file
+> Don't use `--scope project`: it would put your token in `.mcp.json`, a file
 > meant to be committed.
 
-## Over HTTP, signing in
+## With sign-in
 
-For a server in the [`oidc`](../auth/oidc.md) mode. You need its address and,
-usually, a client ID, which names Claude Code to your provider. [Register that
-client](../auth/oidc.md#register-each-app) there, once for all your users,
-with this redirect address, on a port you choose, here 3118:
+You need the server's address and, usually, a client ID, which names Claude
+Code to your sign-in provider. In the guide it is `claude-code`, with the port
+3118. With a provider of your own, [register that
+client](../auth/oidc.md#register-each-app) there once, with this redirect
+address, on a port you choose:
 
 ```text
 http://localhost:3118/callback
 ```
 
-With both, and that port:
+Then:
 
 ```sh
 claude mcp add --transport http --scope user \
-  --client-id the-client-id --callback-port 3118 \
+  --client-id claude-code --callback-port 3118 \
   actual-budget-mcp https://mcp.example.com/mcp
 claude mcp login actual-budget-mcp
 ```
 
 - Your browser opens at the provider: sign in **as yourself**. On a machine
-  without one, `claude mcp login actual-budget-mcp --no-browser` prints the
-  address, and takes back the one you end up at ([its
+  without one, add `--no-browser` to the last command. It prints an address.
+  Open it in any browser and sign in. The browser ends on a page that fails to
+  load: copy that page's address from the address bar, and paste it in the
+  terminal ([its
   docs](https://code.claude.com/docs/en/mcp#authenticate-from-the-command-line)).
 - If the client has a secret, add `--client-secret`, with nothing after it:
   it asks for it.
@@ -173,8 +94,7 @@ You don't need both; the one added here wins when the address is the same.
    claude mcp get actual-budget-mcp
    ```
 
-   You should see `Status: ✔ Connected`, and the key or the token as
-   `[REDACTED]`.
+   You should see `Status: ✔ Connected`, and an access token as `[REDACTED]`.
 
 2. Start Claude Code, in a new session, and ask:
 
@@ -193,20 +113,24 @@ and accept it.
 
 **What "connected" proves:**
 
-- **Over stdio,** that your key, Sync ID and encryption password work. The
-  server opens your budget once when it starts, and stops if it can't.
-- **Over HTTP,** only that your token is good. The server opens no budget
+- **On your computer,** that your key, Sync ID and encryption password work.
+  The server opens your budget once when it starts, and stops if it can't.
+- **On a server,** only that your token is good. The server opens no budget
   until a question comes, so a wrong key shows at the first question.
 
 Each question downloads the budget again, so answers include every change
 synced to Actual.
 
 > [!WARNING]
-> If [writes are on](../writes.md) for you, don't let Claude Code stop asking
-> for the tools that change your budget.
+> If you [let it change a budget](../writes.md), don't let Claude Code stop
+> asking for the tools that do.
 
-[The tools](../tools.md) says what else you can ask, and
-[Privacy](../privacy.md) where the answers go.
+[What you can ask](../tools.md) has more, and [Who sees your
+budget](../privacy.md) says where the answers go.
+
+**To invite someone,** the guides end with it: [with access
+tokens](../setup/tokens.md#invite-someone), or [with
+sign-in](../setup/sign-in.md#invite-someone).
 
 ## Changing or removing it
 
@@ -219,12 +143,8 @@ also [revoke the key](../actual-key.md#what-to-know-about-the-key), or [revoke
 the token](../auth/tokens.md#make-list-and-revoke-tokens). If you signed in,
 the token expires by itself.
 
-## When it doesn't connect over HTTP
+## When it doesn't connect
 
-[Troubleshooting](../troubleshooting.md#claude-code-over-http) has each
-message, and what to do.
-
-## When it doesn't connect over stdio
-
-[Troubleshooting](../troubleshooting.md#claude-code-over-stdio) has each
-reason, and how to read the server's log.
+Troubleshooting has each message, and what to do: [on your
+computer](../troubleshooting.md#claude-code-on-your-computer), or [on a
+server](../troubleshooting.md#claude-code-with-a-server).

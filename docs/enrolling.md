@@ -1,16 +1,20 @@
-# A page where users enroll themselves
+# Let users add their own key
 
-An optional part of the server in the [`oidc`](auth/oidc.md) mode. Your users
-open a page of yours in a browser, sign in, paste their Actual API key and
-pick a budget. From then on their AI app reads it, with no restart. You say
-who may, and nobody has to pass a key on.
+With sign-in, the people you invite can add their own Actual API key on a page
+of your server, instead of giving it to you. They sign in there, paste the key
+and pick a budget. From then on their AI app reads it, with no restart. You
+choose who may use the page.
+
+You need this only if you invite others, and don't want to handle their keys.
+Doing it is called *enrolling* here, and in the settings.
 
 Without it, you collect each user's key and write their entry in the
-[principals file](principals.md). The two work side by side.
+[principals file](principals.md). The two work side by side, so you can stay
+in the file yourself.
 
 **To set it up from the start,** with the container and an example provider,
-follow [the guide](setup/sign-in.md#b-they-enroll-on-a-page). The steps below
-are for a server and a provider of your own.
+follow [the guide](setup/sign-in.md#let-users-add-their-own-key). The steps
+below are for a server without a container, or a provider of your own.
 
 - [Set it up](#set-it-up)
 - [Invite your users](#invite-your-users), and [what they can do
@@ -22,7 +26,7 @@ are for a server and a provider of your own.
 
 ## Set it up
 
-First set up [`oidc`](auth/oidc.md), with the server's address and the clients
+First set up [sign-in](auth/oidc.md), with the server's address and the clients
 for users' AI apps. Then:
 
 ### 1. Make a client for the page
@@ -83,10 +87,13 @@ A page admin may enroll only if the first list has them too.
 ### 3. Make the sealing key
 
 Users' Actual keys are encrypted in the database with it. Keep it out of the
-database's folder: the server refuses to start otherwise.
+database's folder: the server refuses to start otherwise. This makes both
+folders, and the key:
 
 ```sh
 files="$HOME/actual-budget-mcp-files"
+mkdir -p "$files/config/secrets" "$files/data"
+chmod 700 "$files" "$files/config" "$files/config/secrets" "$files/data"
 (umask 077; set -C; "$(node -p process.execPath)" dist/index.js enrollment new-key > "$files/config/secrets/sealing-key")
 ```
 
@@ -108,9 +115,9 @@ export ACTUAL_ENROLL_ALLOWED=budgets
 export ACTUAL_ENROLL_ADMINS=admins
 ```
 
-The database is made at the first start. Its folder must exist, on a disk of
-this machine rather than a network share, and only the server may be able to
-write there. [Settings](settings.md) has every variable.
+The database is made at the first start, in the folder that step 3 made. That
+has to be on a disk of this machine rather than a network share, and only the
+server may be able to write there. [Settings](settings.md) has every variable.
 
 - **Everyone who enrolls uses one Actual server,** the one you name. If its
   address changes, they are refused until they paste a key again: a key is
@@ -148,9 +155,13 @@ over HTTPS, unless that address is on this machine.
   from both: `/budget/enroll` goes to the server as `/enroll`.
 - **The proxy is also where** to send `Strict-Transport-Security`, and to
   limit how often one address may ask for `/enroll/callback`: the server sees
-  only the proxy's.
+  only the proxy's. With Caddy, [the
+  guide](setup/sign-in.md#let-users-add-their-own-key) has both.
 
-### 7. Start the server, and enroll yourself
+### 7. Start the server, and try the page
+
+If you are in the principals file, sign in and see the link **People**: you
+can't enroll as well. If not, add your own key:
 
 1. Open `https://mcp.example.com/enroll`, and sign in.
 2. [Make an API key in Actual](actual-key.md#make-an-api-key-as-yourself),
@@ -159,7 +170,7 @@ over HTTPS, unless that address is on this machine.
    password too. The server opens the budget once, to see that it works.
 
 You should see **You are connected**, and under it what to type in your AI
-app. [Connect it](clients/claude-code.md#over-http-signing-in), signing in
+app. [Connect it](clients/claude-code.md#with-sign-in), signing in
 there with the same account, and ask "What are my account balances?".
 
 ### In the container
@@ -185,8 +196,8 @@ and the others as in step 4. This makes the sealing key:
 
 ## Invite your users
 
-They do as you did in step 7. Tell the provider about each one first, so that
-they have an account and are allowed to enroll. Then send them this, with your
+Make each one's account at the sign-in provider first, and let it enroll: in
+the guide, that is the group `budgets`. Then send them this, with your
 address:
 
 ```text
@@ -279,7 +290,7 @@ two lines would be copied wrong.
 sequenceDiagram
     actor P as a user's browser
     participant S as the main process
-    participant O as the OAuth provider
+    participant O as the sign-in provider
     participant W as a worker
     participant A as Actual server
     P->>S: sign in
@@ -302,7 +313,7 @@ sequenceDiagram
     W->>A: downloads it
     W-->>S: it opens
     Note over S: Encrypts the key for this user's row,<br/>and only now writes it
-    S-->>P: connected, and what to type in the AI client
+    S-->>P: connected, and what to type in the AI app
 ```
 
 - **Nothing is stored until the budget has opened.** Until then the pasted key
@@ -327,7 +338,7 @@ Sync ID. Users of the principals file are listed by id, and changed there.
 
 | button | what it does |
 | --- | --- |
-| Disable | stops the user at once, their AI client included. They can't enroll again until enabled, though they can remove their key |
+| Disable | stops the user at once, their AI app included. They can't enroll again until enabled, though they can remove their key |
 | Enable | lets them back in, with the key they had. If they removed it, they enroll again |
 | Enable write tools, Disable write tools | turns [writes](writes.md) on or off in one of their budgets, and stops only what runs in that one. Every budget added starts with them off |
 | Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
@@ -335,9 +346,12 @@ Sync ID. Users of the principals file are listed by id, and changed there.
 A question being answered is cut short. A change being made may be saved or
 not (`write-unconfirmed`).
 
-**Taking a user out of the group at the provider doesn't stop them.** Who may
-enroll is asked when they sign in to the page, not at each question from their
-AI client. **To stop a user, disable them.** If they are leaving:
+> [!WARNING]
+> **Taking a user out of the group at the provider doesn't stop them.** Who
+> may enroll is asked when they sign in to the page, not at each question from
+> their AI app. To stop a user, disable them.
+
+If they are leaving:
 
 1. Disable or remove them on the page.
 2. Take them out of the group, or remove them at the provider.
@@ -348,8 +362,9 @@ whatever changes at the provider.
 
 ## Moving a user from the principals file
 
-A user found in both is refused (`ambiguous-identity`), and so is only them;
-the log warns at start. So, one after the other:
+A user who is in the file and also enrolled is refused (`ambiguous-identity`).
+Everyone else goes on working, and the log warns at start
+(`in-file-and-database`). So, one after the other:
 
 1. Take their entry off the file, and restart the server. They are refused
    from here until step 2.
@@ -458,6 +473,9 @@ with a `code`, and the user's id once they are known:
 | `claim-missing`, `email-not-verified` | the ID token doesn't say who they are: check `ACTUAL_OIDC_CLAIM`, and `ACTUAL_ENROLL_SCOPES` |
 | `identity-is-a-list` | `ACTUAL_OIDC_CLAIM` is a list, such as `groups`: with the page it must be one user's |
 | `identity-not-plain-text` | the claim that says who they are has over 512 characters, or some that can't be printed: use another in `ACTUAL_OIDC_CLAIM` |
+| `too-many-sign-ins` | many were signing in at that moment: they try again in a few seconds |
+| `bad-form-token` | the page was open since before they signed in again: they reload it, and do it again |
+| `no-such-person` | a page admin changed someone who was removed meanwhile |
 | `not-allowed` | they aren't in `ACTUAL_ENROLL_ALLOWED`: check the claim, and that the provider puts it **in the ID token** |
 | `in-the-file` | they are in the principals file |
 | `person-disabled` | a page admin stopped them |
@@ -468,7 +486,7 @@ with a `code`, and the user's id once they are known:
 | `row-broken`, `seal-broken`, `person-damaged` | the user's row, or one of their budgets', was changed outside the server, or damaged: remove them, and they enroll again |
 | `enrollment-unreadable` | the database can't be read or written: check its folder, and the disk |
 
-For their AI client's requests, the codes are those [of
+For their AI app's requests, the codes are those [of
 `oidc`](troubleshooting.md#with-oidc), and for users of the page also
 `person-disabled`, `server-changed` (they must paste a key again),
 `seal-broken` and, as a `503`, `enrollment-unreadable`.

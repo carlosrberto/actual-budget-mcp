@@ -1,8 +1,8 @@
-# The users: a principals file
+# The users file
 
-A *principal* is a user the server answers to. The **principals file** lists
-them, each with their own Actual server, budget and key. Anyone who isn't in it
-is refused.
+A *principal* is a user the server answers to. The **principals file**,
+`principals.json`, lists them, each with their own Actual server, budget and
+key. Anyone who isn't in it is refused.
 
 The file holds no secret. Each user's [API key](actual-key.md) and
 encryption password are in files of their own, which it names by path. Only
@@ -38,7 +38,7 @@ field.
 | `syncId` | yes | the budget's [Sync ID](actual-key.md#find-the-budgets-sync-id) |
 | `apiKeyFile` | yes | the path of the file with the key, and nothing else in it. Spaces and line breaks around the key are ignored |
 | `encryptionPasswordFile` | an encrypted budget | the path of the file with the encryption password. Only a final line break is dropped |
-| `oidcIdentity` | the [`oidc`](auth/oidc.md) mode | who the user is at the provider they sign in at. The other modes don't read it |
+| `oidcIdentity` | the [`oidc`](auth/oidc.md) mode | who the user is at the sign-in provider. The other modes don't read it |
 | `writes` | no | `true` lets this user [change their budget](writes.md) through the server; `false` if left out. Without quotes |
 | `budgets` | no | for a user with [more than one](#several-budgets-for-one-user) |
 
@@ -60,10 +60,10 @@ Over HTTP, set `ACTUAL_PRINCIPALS_FILE` to the file's path. The server serves
 everyone in it, and [`tokens`](auth/tokens.md) or [`oidc`](auth/oidc.md) says
 who is asking.
 
-Over [stdio](auth/stdio.md), it serves one user: set `ACTUAL_PRINCIPAL` to
-their id too. Don't set `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`,
-`ACTUAL_SYNC_ID`, `ACTUAL_ENCRYPTION_PASSWORD` or `ACTUAL_WRITES` as well: the
-server refuses to start with both forms.
+On your computer, where the AI app starts the server (*stdio*), it serves one
+user: set `ACTUAL_PRINCIPAL` to their id too. Don't set `ACTUAL_SERVER_URL`,
+`ACTUAL_API_KEY`, `ACTUAL_SYNC_ID`, `ACTUAL_ENCRYPTION_PASSWORD` or
+`ACTUAL_WRITES` as well: the server refuses to start with both forms.
 
 ## Several budgets for one user
 
@@ -92,11 +92,11 @@ both through one connection. Their entry has a `budgets` list instead of
 }
 ```
 
-- `name`: what the user will call it when they ask, in one line of up to
-  50 characters, none of them hidden (some emoji have one). It doesn't have to
-  be its name in Actual. One user's names must differ by more than upper and
-  lower case; another user may use the same ones. The user's AI provider
-  sees it, and the log never has it.
+- `name`: what the user will call it when they ask, in one line of up to 50
+  characters, none of them hidden (some emoji have one). It doesn't have to be
+  its name in Actual. One user's names must differ by more than upper and
+  lower case; another user may use the same ones. The AI company sees it, and
+  the log never has it.
 - `apiKeyFile`: a key made in Actual's app opens [one budget
   only](actual-key.md#make-an-api-key-as-yourself), so each budget usually has
   its own. If you have one key that opens all of them, put it once, beside
@@ -112,7 +112,7 @@ same name or `syncId` twice, or `writes`, `syncId` or
 
 What changes for the user is in [the tools](tools.md#with-several-budgets).
 To rename a budget, change its `name` and restart: the old name is then
-refused, and the client told the current ones. A user with one budget
+refused, and the AI app is told the current ones. A user with one budget
 needs no list, and sees no difference if they have one.
 
 ## How it runs

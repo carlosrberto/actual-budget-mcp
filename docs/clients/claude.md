@@ -4,14 +4,14 @@ A *connector* is how Claude reaches a server like this one. The web, the
 desktop app and the phone apps share one list of them, kept in your Claude
 account: add this server once, on the web, and it is in all of them.
 
-Connect your own first. Your users then do the same, each in their own
-account. How depends on the plan, and on your server's
-[mode](../auth/README.md).
+Finish a guide first: [on a server, with sign-in](../setup/sign-in.md), which
+fits every plan, or [with access tokens](../setup/tokens.md), for a personal
+plan alone.
 
-| your plan | with the server in `oidc` | with the server in `tokens` |
+| your plan | with sign-in | with an access token |
 | --- | --- | --- |
-| Free, Pro, Max, Ultra | [you sign in](#signing-in-with-oauth) | [with your access token](#with-a-token-on-a-personal-plan) |
-| Team, Enterprise | an Owner adds it, and [each member signs in](#signing-in-with-oauth) | **no** |
+| Free, Pro, Max, Ultra | [yes](#signing-in-with-oauth) | [yes](#with-a-token-on-a-personal-plan) |
+| Team, Enterprise | [yes](#signing-in-with-oauth) | **no** |
 
 On Free, you can have [one custom
 connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all.
@@ -26,11 +26,15 @@ connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all.
 ## Signing in with OAuth
 
 You need the server's address and, usually, a client ID, which names Claude to
-your provider: [register it](#in-the-provider) first.
+your sign-in provider. In the guide it is `claude`, with no secret. With a
+provider of your own, [register it](#in-the-provider) first.
 
-On a Team or Enterprise plan an Owner does this in the organization's settings,
-under **Connectors**, and each member then chooses **Connect** in theirs. On a
-personal plan, you do both.
+**On a Team or Enterprise plan:**
+
+1. An Owner adds it in the organization's settings, under **Connectors**.
+2. Each member chooses **Connect** in their own, and signs in as themselves.
+
+**On a personal plan,** you do these four:
 
 1. On claude.ai, open
    [Connectors](https://claude.ai/customize/connectors), then **Add**,
@@ -45,15 +49,15 @@ personal plan, you do both.
 
 ### In the provider
 
-Once, for all your users: register a client for Claude, with this redirect
-address ([Anthropic's
+Only with a provider of your own, and once: register a client for Claude, with
+this redirect address ([Anthropic's
 docs](https://claude.com/docs/connectors/building/authentication.md#callback-urls)):
 
 ```text
 https://claude.ai/api/mcp/auth_callback
 ```
 
-Your users need its client ID too, and its secret if it has one. A provider
+A provider
 that takes clients it doesn't know (Client ID Metadata Documents, or dynamic
 registration) needs none of this. If it offers the scope `offline_access`,
 Claude asks for it, to stay signed in.
@@ -87,12 +91,19 @@ sign-in settings can't be edited.
   before it uses a
   tool](https://claude.com/docs/connectors/getting-started.md): **Allow
   once**, or **Always allow** for that tool from then on. Every tool here only
-  reads, unless [writes are on](../writes.md) for you: then keep **Allow
-  once** for the [tools that change it](../tools.md), above all
-  `delete_transaction`.
+  reads, unless you [let it change a budget](../writes.md).
 - The connector carries a **Custom** label: Anthropic hasn't reviewed it.
 - **If you also use Claude Code** with the same account, the connector
   shows up there too.
+
+> [!WARNING]
+> With changes turned on, keep **Allow once** for the [tools that change a
+> budget](../tools.md#the-tools-that-change-a-budget), above all
+> `delete_transaction`.
+
+**To invite someone,** the guides end with it: [with
+sign-in](../setup/sign-in.md#invite-someone), or [with access
+tokens](../setup/tokens.md#invite-someone).
 
 An answer has to come within 240 seconds and fit in about 150,000 characters
 ([Claude's
@@ -119,7 +130,7 @@ the desktop app included. So:
   is refused.
 
 The guides set it up so: [with sign-in](../setup/sign-in.md), or [with access
-tokens](../setup/tokens.md). For `oidc`, the provider has to be on the public
+tokens](../setup/tokens.md). With sign-in, the provider has to be on the public
 internet too: Claude's servers [ask it
 directly](https://claude.com/docs/connectors/building/authentication.md), and
 give it 10 seconds to answer.

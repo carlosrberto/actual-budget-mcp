@@ -5,8 +5,8 @@ Find what you see, then the table that explains it.
 | where you are | what you see | go to |
 | --- | --- | --- |
 | any app, on your own computer | it can't start the server, or says it closed | [An app on your own computer](#an-app-on-your-own-computer) |
-| Claude Code, on your own computer | `✘ Failed to connect`, `Connection closed` | [Claude Code over stdio](#claude-code-over-stdio) |
-| Claude Code, with a server's address | `HTTP 401`, `HTTP 403`, `Unable to connect` | [Claude Code over HTTP](#claude-code-over-http) |
+| Claude Code, on your own computer | `✘ Failed to connect`, `Connection closed` | [Claude Code, on your computer](#claude-code-on-your-computer) |
+| Claude Code, with a server's address | `HTTP 401`, `HTTP 403`, `Unable to connect` | [Claude Code, with a server](#claude-code-with-a-server) |
 | claude.ai, the Claude apps, ChatGPT | the connection fails | [claude.ai and ChatGPT](#claudeai-and-chatgpt) |
 | a chat, after connecting | a question fails | [When a budget doesn't open](#when-a-budget-doesnt-open) |
 | the server's log | a line with a `code` | [Requests it refused](#requests-the-server-refused), or [budgets that don't open](#when-a-budget-doesnt-open) |
@@ -51,8 +51,8 @@ questions fail.
 Your app starts the server, and says that it failed, disconnected or closed.
 The server stopped as it started, and its log says why. The quickest way to
 see the reason is to [start the server by
-hand](setup/single-user.md#5-check-that-it-opens-your-budget), as the guide
-does.
+hand](setup/on-your-computer.md#5-check-that-it-opens-your-budget), as the
+guide does.
 
 If the line has a `code`, look it up [above](#when-a-budget-doesnt-open). If it
 has none, a setting is wrong:
@@ -70,8 +70,8 @@ setting, correct it in the app's configuration too.
 
 If it starts by hand and not from the app, the app was told something else, or
 can't find Node: compare its configuration with [the guide's step
-6](setup/single-user.md#6-add-it-to-your-ai-app). Each app keeps the server's
-log somewhere:
+6](setup/on-your-computer.md#6-add-it-to-your-ai-app). Each app keeps the
+server's log somewhere:
 
 | app | the log |
 | --- | --- |
@@ -80,7 +80,7 @@ log somewhere:
 | Cursor | the **Output** panel, under **MCP Logs** ([its docs](https://cursor.com/docs/mcp)) |
 | VS Code | **MCP: List Servers**, the server, **Show Output** ([its docs](https://code.visualstudio.com/docs/agents/run/manage-mcp-servers)) |
 
-## Claude Code over stdio
+## Claude Code, on your computer
 
 `claude mcp get actual-budget-mcp` says `✘ Failed to connect` and `Connection
 closed` when the server stopped as it started. See [the reasons
@@ -114,12 +114,13 @@ don't apply to stdio.
 Other lines you may see:
 
 - `"event":"worker"`: the process reading the budget started or stopped. With
-  `worker-output`, Actual's library wrote warnings: the line says how many, and
-  never what they said, as they may name a path.
+  `worker-output`, Actual's library wrote warnings: there is one such line per
+  process, at its end. It says how many, and never what they said, as they may
+  name a path.
 - `"event":"crash"` ("An unexpected error stopped the server"): the server
-  failed in a way it doesn't explain, so that no detail of your budget reaches
-  the log. Start it again (in Claude Code, `/mcp`, then reconnect). If it keeps
-  happening, it is a bug in this server.
+  failed in a way it doesn't explain, so that no detail of your budget or
+  server reaches the log. Start it again (in Claude Code, `/mcp`, then
+  reconnect). If it keeps happening, it is a bug in this server.
 
 ### `Connection closed`, and nothing from the server
 
@@ -133,7 +134,7 @@ The server didn't start at all.
   refused there.
 - **`command not found` from `npx`:** Claude Code runs in a clone of this
   repository, where npm takes the name for the folder's own project. Use a
-  [build of your own](clients/claude-code.md#from-a-build-of-your-own) there.
+  [build of your own](install.md#use-your-build-in-an-ai-app) there.
 
 ### Claude Code gives up waiting
 
@@ -150,7 +151,7 @@ The server didn't start at all.
 With the default start timeout the server stops first and says why, so you see
 `Connection closed` instead.
 
-## Claude Code over HTTP
+## Claude Code, with a server
 
 `claude mcp get actual-budget-mcp` says why. For a `401` or a `403` it always
 suggests checking the token. The server's own words come after, at `Error
@@ -178,7 +179,7 @@ log](#where-the-log-is):
   reaches doesn't work.
 - **A line with a `code`:** look it up in the next table.
 - **One `no-token` and nothing after it,** when you sign in: that line is how
-  each sign-in starts, and the client got no further. It couldn't read the
+  each sign-in starts, and the app got no further. It couldn't read the
   server's metadata or the provider's discovery document, or it isn't
   registered at the provider.
 
@@ -195,12 +196,14 @@ Over HTTP the log has a line for each: `"event":"request"` and a `code`.
 | --- | --- | --- |
 | 403 | `host-not-allowed` | add the server's own name to `ACTUAL_HTTP_ALLOWED_HOSTS`, and have the reverse proxy pass `Host` on |
 | 403 | `origin-not-allowed` | the request named a website that this server doesn't know: [the `Origin` check](#the-origin-check) |
+| 405 | `method-not-allowed` | normal when somebody opens the address in a browser: `/mcp` is for AI apps, which `POST` to it |
+| 413 | `body-too-large` | the request was over 256 KiB. Ask for less at once, such as part of a statement |
 
 ### With `tokens`
 
 | status | `code` | what to do |
 | --- | --- | --- |
-| 401 | `no-token` | the client was added without the token. In claude.ai, remove the connector, and choose **API key** this time |
+| 401 | `no-token` | the app was added without the token. In claude.ai, remove the connector, and choose **API key** this time |
 | 401 | `malformed-token` | what arrived isn't one of this server's tokens: often `Bearer` typed twice, or not at all |
 | 401 | `unknown-token` | mistyped or revoked: make another |
 | 403 | `unknown-principal` | the token is for a user added to the principals file since the server started: restart it |
@@ -210,15 +213,15 @@ Over HTTP the log has a line for each: `"event":"request"` and a `code`.
 
 | status | `code` | what it means |
 | --- | --- | --- |
-| 401 | `no-token` | the client hasn't signed in yet. One of these starts every sign-in. If nothing follows, the client couldn't read the metadata or the provider's discovery, or isn't registered there |
+| 401 | `no-token` | the app hasn't signed in yet. One of these starts every sign-in. If nothing follows, the app couldn't read the metadata or the provider's discovery, or isn't registered there |
 | 401 | `wrong-audience` | the token isn't for this server. Compare its `aud` with `ACTUAL_OIDC_AUDIENCE` or, without that setting, with the server's address: see [the audience](auth/oidc.md#the-audience) |
 | 401 | `wrong-issuer` | `ACTUAL_OIDC_ISSUER` isn't what the provider writes in `iss`, or the token is from another one |
 | 401 | `malformed-token` | not a JWT, or one without `exp`: an opaque token, or one of the `tokens` mode |
-| 401 | `expired-token` | normal: the client gets another. If it always says so, a clock is wrong |
+| 401 | `expired-token` | normal: the app gets another. If it always says so, a clock is wrong |
 | 401 | `token-not-valid-yet` | the provider's clock is over 30 seconds ahead of this one's |
 | 401 | `algorithm-not-allowed` | signed with a shared secret (`HS256`) or not at all: choose RS256 or ES256 in the provider |
 | 401 | `wrong-token-type` | a JWT of another kind, by its own header |
-| 401 | `id-token` | the client sent its ID token instead of the access token |
+| 401 | `id-token` | the app sent its ID token instead of the access token |
 | 401 | `unknown-key`, `bad-signature` | not signed with a key the provider publishes |
 | 403 | `unknown-identity` | a good token of a user who isn't listed: check `oidcIdentity`, and restart after changing it. With [the page](enrolling.md), they haven't enrolled, or the provider gives the page another `sub` for them |
 | 403 | `person-disabled` | they enrolled, and a page admin stopped them |
@@ -229,6 +232,7 @@ Over HTTP the log has a line for each: `"event":"request"` and a `code`.
 | 503 | `provider-unreachable` | the provider didn't answer this server, or not with a `200` within a few seconds |
 | 503 | `provider-misconfigured` | its discovery document names another issuer, has no key set over HTTPS, or is over 1 MiB: compare `ACTUAL_OIDC_ISSUER` with the document's `issuer` |
 | 503 | `key-not-known-yet` | the token names a key this server doesn't have and hasn't looked for yet: normal for up to 30 seconds after the provider changes its keys. If the provider has no such key, it becomes a 401 `unknown-key` at the next look |
+| at start | `in-file-and-database` | a warning: a user is in the principals file and has enrolled too, and is refused. [Take them off one of the two](enrolling.md#moving-a-user-from-the-principals-file) |
 | 503 | `enrollment-unreadable` | the database of those who enrolled can't be read, and the file doesn't have this user: check its folder, and the disk |
 
 ## The `Origin` check

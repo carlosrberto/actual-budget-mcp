@@ -1,14 +1,14 @@
-# Installing it
+# Run it from npm or from source
 
-The server is a program for [Node](https://nodejs.org). This page is about
-running it without a container: [from npm](#from-npm), which needs no
-installing, or [from its source](#from-the-source). To set it up from the
-start, see [the guides](setup/README.md).
+If you followed [On your computer](setup/on-your-computer.md), you have done
+this. Come here to update it, to pick a version, or to run it another way:
+[from npm](#from-npm), which needs no installing, or [from its
+source](#from-the-source).
 
 You need **Node 26** (`node --version`). On any other line the server refuses
 to start, and says why. If your system has another Node, a version manager
 installs 26 beside it. Then start the server with that Node's full path, as
-[the guide](setup/single-user.md#6-add-it-to-your-ai-app) does.
+[the guide](setup/on-your-computer.md#6-add-it-to-your-ai-app) does.
 
 Each release is tested on Linux, on amd64 with glibc. macOS and Linux on arm64
 should work the same, but no release is tested there. Windows is untested.
@@ -42,9 +42,9 @@ Before 1.0, a new minor version may need a change of yours.
 ### Update it
 
 With a minor version named, a fix comes by itself at the next start. For a new
-minor version, put it in your app's configuration, then restart the app. For
-Claude Code, that is [removing the server and adding it
-again](clients/claude-code.md#changing-or-removing-it).
+minor version, put it in your app's configuration, then restart the app. In
+Claude Code or Codex, [remove it](setup/on-your-computer.md#to-remove-it) and
+add it again.
 
 With [the enrollment page](enrolling.md), back its database up first: see
 [before upgrading](enrolling.md#before-upgrading).
@@ -94,10 +94,29 @@ pnpm build
 ```
 
 The server is now `dist/index.js` in this folder. Keep the folder where it is:
-your app runs the server from it. To add it to Claude Code, see [From a build
-of your own](clients/claude-code.md#from-a-build-of-your-own).
+your app runs the server from it.
 
-**To update it,** back the database up first if you have [the enrollment
+### Use your build in an AI app
+
+Follow [On your computer](setup/on-your-computer.md), with your build in place
+of `npx`: in step 5, `node dist/index.js`, and in step 6, the full path of
+Node and that of `dist/index.js`. For Claude Code, in the server's folder:
+
+```sh
+claude mcp add --scope user actual-budget-mcp \
+  -e ACTUAL_PRINCIPALS_FILE="$HOME/actual-budget-mcp-files/config/principals.json" \
+  -e ACTUAL_PRINCIPAL=user-a \
+  -- "$(node -p process.execPath)" "$PWD/dist/index.js"
+```
+
+Not `command -v node`: with Volta, asdf or mise that is a small program that
+picks a Node per folder, and in a project with an older Node the server would
+refuse to start.
+
+### Update your build
+
+
+Back the database up first if you have [the enrollment
 page](enrolling.md) ([before upgrading](enrolling.md#before-upgrading)). Then,
 in the same folder:
 

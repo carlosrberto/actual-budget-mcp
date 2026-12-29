@@ -7,16 +7,22 @@ the ones each setup needs, so this list is for looking one up.
 
 | the server is started by | set them |
 | --- | --- |
-| your AI app, over stdio | in the app's configuration, under `env` ([an example](setup/single-user.md#6-add-it-to-your-ai-app)); for Claude Code, `-e NAME=value` in [the command that adds it](setup/single-user.md#claude-code) |
+| your AI app, on your computer | in the app's configuration, under `env` ([an example](setup/on-your-computer.md#6-add-it-to-your-ai-app)); for Claude Code, `-e NAME=value` in [the command that adds it](setup/on-your-computer.md#claude-code) |
 | Docker | in `compose.yaml`, under `environment`: `NAME: value` ([an example](setup/tokens.md#4-write-what-runs)) |
 | you, in a terminal | with `export NAME=value` before you start it |
 
 A change needs a restart. The `ACTUAL_` ones are read once at start and then
 removed from the server's environment; `TZ` is Node's own.
 
-**What "required" says:** *one person* is for a single user with no files,
-*principals file* for the other, and *the page* for [the enrollment
-page](enrolling.md). HTTP ones are required only with `ACTUAL_HTTP_PORT` set.
+**What "required" says:**
+
+| it says | the setting is required |
+| --- | --- |
+| *one person* | for [a single user with no files](#a-single-user-with-no-files) |
+| *principals file* | with [the file that lists the users](principals.md), as in the guides |
+| *the page* | with [the enrollment page](enrolling.md) |
+
+Those for HTTP are required only with `ACTUAL_HTTP_PORT` set.
 
 | variable | required | what |
 | --- | --- | --- |
@@ -59,3 +65,36 @@ password opens every budget on the server, not one person's. Other
 `ACTUAL_` variables, such as `ACTUAL_PASSWORD` from another Actual
 tool, are not read: the server warns about them by name in its log, and
 removes them from its environment.
+
+## A single user with no files
+
+The [guide](setup/on-your-computer.md) keeps your key in a file of its own.
+You can give the key in your AI app's configuration instead, with no file at
+all.
+
+> [!WARNING]
+> Your key is then in that configuration, in plain text: whoever can read it
+> can read **and change** your budget. Don't share it, or put it in a
+> repository. In Claude Code, don't use `--scope project`, which writes it to
+> `.mcp.json` in the folder, a file meant to be committed.
+
+You need [Node 26](install.md) on the computer the app runs on, and [an API
+key and the Sync ID](actual-key.md). Tell the app this:
+
+| what | value |
+| --- | --- |
+| command | `npx`, by the full path of the one beside Node 26 |
+| arguments | `-y` and `@carlosrberto/actual-budget-mcp@0.8` ([which version to name](install.md#which-version-to-name)) |
+| environment | `PATH`, starting with Node 26's folder; `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD` |
+
+This prints that folder: `dirname "$(node -p process.execPath)"`.
+
+- **Leave `ACTUAL_ENCRYPTION_PASSWORD` out** if the budget isn't encrypted.
+  Set but empty, it is refused.
+- **A new value needs a restart** of the server: the variables are read once,
+  as the app starts it. With a key's file, a new key is picked up at the next
+  question.
+- **Not both forms.** The server refuses to start with these and a principals
+  file.
+- **For several budgets** you need [the
+  file](principals.md#several-budgets-for-one-user).

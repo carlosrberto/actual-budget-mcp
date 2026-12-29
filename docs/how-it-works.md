@@ -19,7 +19,7 @@ is that separate process. What each part is, in the code, is in
 
 ```mermaid
 flowchart TD
-    C([your AI client])
+    C([your AI app])
     subgraph main [the server's main process]
         T1["transport: stdio"]
         T2["transport: HTTP<br/>is it for this server, and for /mcp?"]
@@ -47,12 +47,11 @@ flowchart TD
 ```
 
 - **Transport** speaks MCP, and knows nothing about users.
-- **Auth** turns a request into a user's name or a refusal, and knows
-  nothing about Actual. Over stdio there is no request to recognise: the
-  settings name the user, and the server checks at start that they are in
-  the principals file. How it recognises one is the [auth
-  mode](auth/README.md): a token's hash in a file ([drawn
-  here](auth/tokens.md#what-happens-to-one-question)), or a provider's
+- **Auth** turns a request into a user's name or a refusal, and knows nothing
+  about Actual. Over stdio there is no request to recognise: the settings name
+  the user, and the server checks at start that they are in the principals
+  file. How it recognises one is the auth mode: a token's hash in a file
+  ([drawn here](auth/tokens.md#what-happens-to-one-question)), or a provider's
   signature ([drawn here](auth/oidc.md#what-happens-when-a-user-connects)).
 - **Principals** turns the name into that user's own source of budget reads,
   or refuses it. A user with [several budgets](#a-user-with-several-budgets)
@@ -74,6 +73,64 @@ Each refusal happens before anything after it runs: a request without a
 good token never has its body parsed or kept, starts no worker and asks Actual
 nothing. The HTTP checks, one by one, are in
 [src/transport/](../src/transport/README.md).
+
+**However it runs:**
+
+- **A user who isn't listed is refused.** An empty or wrong configuration
+  refuses to start; it never means "everyone".
+- **Each user has their own [Actual API key](actual-key.md).** It isn't what
+  their app sends to get in: it never leaves the server but to reach Actual.
+- **A server knows users in one way,** which the settings call the *auth
+  mode*. With `ACTUAL_HTTP_PORT` set, `ACTUAL_AUTH_MODE` is `tokens`, the
+  default, or `oidc`. To have both, run two servers, on two names. Without
+  that port there is no mode: the server talks to the one app that started it,
+  over *stdio*, the program's own input and output.
+
+## On your computer, from start to end
+
+There is no network address, no login and no token here: whoever starts the
+program is the one it serves.
+
+```mermaid
+sequenceDiagram
+    participant C as your AI app
+    participant S as the server
+    participant W as a worker process
+    participant A as Actual server
+    C->>S: starts it, with the settings in its environment
+    Note over S: Reads its settings, then removes<br/>them from its environment
+    alt a setting is missing or wrong
+        S-->>C: says which one in its log, and exits
+    else the settings are well formed
+        S->>W: check: can the budget be opened?
+        W->>A: downloads it, with your key
+        alt it can't, or not within 12 seconds
+            S-->>C: says why in its log, and exits
+        else it opens
+            Note over W: Removes its copy and exits
+            S-->>C: ready: the tools it has
+            loop each question
+                C->>S: calls a tool
+                S->>W: a new worker
+                W->>A: downloads the budget as it is now
+                A-->>W: the budget
+                W-->>S: what the tool asked for
+                Note over W: Removes its copy and exits
+                S-->>C: the answer
+            end
+        end
+    end
+    C->>S: closes, and the server exits
+```
+
+- **It checks before it serves.** At start it opens your budget once, so
+  "connected" means that your key, Sync ID and encryption password work. The
+  limit is `ACTUAL_START_TIMEOUT_SECONDS`, 12 by default.
+- **With [several budgets](principals.md#several-budgets-for-one-user)** the
+  check opens each of them in turn, within the same limit, and one that
+  doesn't open stops the start: the log says which by its place in the list.
+- **Each question reads the budget again,** in a process of its own that ends
+  with it: [a worker's life](#a-workers-life-for-one-read).
 
 ## A user with several budgets
 
@@ -237,10 +294,10 @@ Several users over HTTP, each with a token:
 
 ```mermaid
 flowchart TD
-    subgraph ca [user A's client]
+    subgraph ca [user A's AI app]
         TA[user A's token]
     end
-    subgraph cb [user B's client]
+    subgraph cb [user B's AI app]
         TB[user B's token]
     end
     subgraph host [the server's machine]
@@ -282,7 +339,7 @@ flowchart TD
         WA["user A's worker<br/>key, and a copy of the budget"]
     end
     A[(Actual server)]
-    O[OAuth provider]
+    O[sign-in provider]
     BA -- "over HTTPS" --> M
     SK --> M
     PS --> M
@@ -303,7 +360,7 @@ One user over stdio, with the settings in the environment:
 
 ```mermaid
 flowchart TD
-    CC["the client's configuration<br/>your key, in plain text"]
+    CC["the AI app's configuration<br/>your key, in plain text"]
     M["main process<br/>your key, in memory"]
     W["your worker<br/>key, and a copy of the budget"]
     A[(Actual server)]
@@ -314,12 +371,12 @@ flowchart TD
 
 | secret | kept in | who has it while running |
 | --- | --- | --- |
-| a user's Actual API key, and encryption password | a file of its own (principals file), or the client's configuration (one user) | that user's worker; the main process only in the one-user form, where it arrives with the environment |
+| a user's Actual API key, and encryption password | a file of its own (principals file), or the AI app's configuration (one user) | that user's worker; the main process only in the one-user form, where it arrives with the environment |
 | the same, of a user who [enrolled](enrolling.md) | the database, encrypted | that user's worker; the main process while they enroll, 10 minutes at most, and for a moment as each worker starts |
 | the sealing key | a file of its own, not in the database's folder | the main process |
 | the page's client secret | a file of its own | the main process |
 | a session of the page | the user's browser, in a cookie; the server keeps a hash, in memory | the main process, while it checks a request |
-| a user's token | their client; the server keeps a hash (`tokens`), or nothing (`oidc`) | the main process, while it checks a request; no tool or worker sees it |
+| a user's token | their AI app; the server keeps a hash (`tokens`), or nothing (`oidc`) | the main process, while it checks a request; no tool or worker sees it |
 | the decrypted budget | nowhere for good: a temporary folder for the length of a read, which also holds the key, as Actual's library saves it there | that user's worker |
 
 - **None of them is in the log,** which names the user, the tool and

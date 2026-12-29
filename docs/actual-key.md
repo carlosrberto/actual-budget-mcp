@@ -47,13 +47,14 @@ showing it or leaving it in your shell's history (zsh or bash):
 
 ```sh
 {
-  person=user-a
+  user=user-a
   files="$HOME/actual-budget-mcp-files"
-  mkdir -p -m 700 "$files" "$files/config" "$files/config/secrets"
-  printf "%s's Actual API key: " "$person"; IFS= read -rs key; echo
-  (umask 077; printf '%s' "$key" > "$files/config/secrets/$person-actual-key")
+  mkdir -p "$files/config/secrets"
+  chmod 700 "$files" "$files/config" "$files/config/secrets"
+  printf "%s's Actual API key: " "$user"; IFS= read -rs key; echo
+  (umask 077; printf '%s' "$key" > "$files/config/secrets/$user-actual-key")
   unset key
-  wc -c < "$files/config/secrets/$person-actual-key"
+  wc -c < "$files/config/secrets/$user-actual-key"
 }
 ```
 

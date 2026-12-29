@@ -85,9 +85,8 @@ flowchart TD
    with the run's summary, then approve it with 2FA. Until then nobody can
    install it. Reject one that no run of `main` staged. If several wait,
    approve the oldest first: each takes its dist-tag when approved.
-6. On a new minor version, change it in `docs/container.md` and
-   `docs/enrolling.md` (the image), and in `docs/install.md`,
-   `docs/auth/stdio.md` and `docs/clients/claude-code.md` (the package).
+6. On a new minor version, change it in every page of `docs/` that names it:
+   `rg -l 'actual-budget-mcp[:@]0\.' docs` lists them.
 
 After the first one:
 
