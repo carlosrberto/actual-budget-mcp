@@ -9,6 +9,7 @@ import { expect, it } from "vitest";
 const LIFECYCLE = ["init", "downloadBudget"];
 const READS = [
   "aqlQuery",
+  "getCategoryTemplateAmount",
   "getAccounts",
   "getBudgetMonth",
   "getBudgetMonths",
@@ -43,6 +44,7 @@ const ALLOWED: Readonly<
     messages: [
       "account-update",
       "budget/budget-amount",
+      "budget/set-category-automations",
       "budget/transfer-category",
       "payee-create",
       "schedule/create",
@@ -54,6 +56,17 @@ const ALLOWED: Readonly<
   // Runs the rules over a row to be added: a change may come of it, so only
   // what makes one uses it.
   "rules-run.ts": { calls: ["getRules"], messages: ["rules-run"] },
+  // Works a list of automations out, and writes nothing.
+  "automations.ts": {
+    calls: [],
+    messages: ["budget/dry-run-category-template"],
+  },
+  // Writes in the copy, also in categories nobody named: local.ts lets
+  // nothing be done with it afterwards.
+  "rehearse-automations.ts": {
+    calls: [],
+    messages: ["budget/apply-multiple-templates"],
+  },
   "deliver-change.ts": {
     calls: ["sync"],
     messages: ["save-prefs", "subscribe-set-token"],
@@ -184,6 +197,16 @@ it("has the rules run for a change alone", () => {
       .sort();
   expect(using("rules-run")).toEqual(["changes.ts", "schedule-link.ts"]);
   expect(using("schedule-link")).toEqual(["changes.ts"]);
+});
+
+it("has automations tried by local.ts alone, whose copy is spent by it", () => {
+  const using = modules.filter(({ source }) =>
+    source.includes('/rehearse-automations.js"'),
+  );
+  expect(using.map(({ name }) => name)).toEqual(["local.ts"]);
+  expect(using[0]?.source).toMatch(
+    /this\.#rehearsed = true;\s+return rehearseAutomations\(/,
+  );
 });
 
 it("has the changes made and sent by local.ts alone, for openToEdit", () => {

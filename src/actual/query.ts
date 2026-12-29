@@ -6,6 +6,9 @@
 import * as api from "@actual-app/api";
 import { ActualError, toOpenError } from "./errors.js";
 
+/** The library once started, for the messages it takes. */
+export type Library = Awaited<ReturnType<typeof api.init>>;
+
 export type Row = Record<string, unknown>;
 
 /** Runs a read; anything Actual throws becomes a fixed-message error. */

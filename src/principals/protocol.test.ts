@@ -58,6 +58,8 @@ describe("errors on the wire", () => {
     expect(reasonOf(1500, "setCleared")).toBe(1500);
     expect(reasonOf(1501, "setCleared")).toBeUndefined();
     expect(reasonOf(1500, "setBudgeted")).toBe(1500);
+    expect(reasonOf(2500, "rehearseAutomations")).toBe(2500);
+    expect(reasonOf(2501, "rehearseAutomations")).toBeUndefined();
     for (const method of [
       undefined,
       "open",
@@ -148,6 +150,60 @@ describe("parseToWorker", () => {
         categoryId: "c",
       },
     });
+  });
+});
+
+describe("parseToWorker, for automations", () => {
+  const FIXED = {
+    kind: "fixed-amount",
+    amount: 40000,
+    every: 1,
+    unit: "month",
+    starting: "2026-12-01",
+  };
+  const BY = {
+    kind: "save-by-date",
+    amount: 5,
+    month: "2027-12",
+    everyMonths: null,
+  };
+  const COVER = { kind: "cover-schedule", scheduleId: "s", whenDue: true };
+  const call = (method: string, arg: unknown) => ({
+    type: "call",
+    id: 1,
+    method,
+    arg,
+  });
+  const asked = { categoryId: "c", current: ["a"], month: "2026-12" };
+
+  it.each([
+    ["automations", { month: "2026-12" }],
+    ...[FIXED, BY, COVER].flatMap((terms) => [
+      [
+        "automations",
+        { month: "2026-12", proposed: { categoryId: "c", terms } },
+      ] as const,
+      ["createAutomation", { ...asked, terms }] as const,
+    ]),
+    ["rehearseAutomations", { month: "2026-12", categoryIds: ["c"] }],
+    ["deleteAutomation", { ...asked, automationId: "a" }],
+  ] as const)("takes %s %j, and nothing it doesn't know", (method, arg) => {
+    const taken = parseToWorker(call(method, { ...arg, more: 1 }));
+    expect(taken).toEqual(call(method, arg));
+  });
+
+  it.each([
+    ["automations", {}],
+    ["automations", { month: "2026-12", proposed: { terms: FIXED } }],
+    ["rehearseAutomations", { month: "2026-12", categoryIds: [1] }],
+    ["createAutomation", { ...asked, terms: { ...FIXED, unit: "decade" } }],
+    ["createAutomation", { ...asked, terms: { ...BY, everyMonths: "1" } }],
+    ["createAutomation", { ...asked, terms: { ...COVER, whenDue: 1 } }],
+    ["createAutomation", { ...asked, terms: { kind: "remainder" } }],
+    ["createAutomation", { ...asked, current: "a", terms: FIXED }],
+    ["deleteAutomation", asked],
+  ])("drops %s %j", (method, arg) => {
+    expect(parseToWorker(call(method, arg))).toBeNull();
   });
 });
 

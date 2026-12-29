@@ -40,6 +40,13 @@
 //   month's notes (`addMovementNotes`), in one `batchMessages`, so in one
 //   database transaction. The app sends the currency's code with it, "" for
 //   none, which says the decimals of the amount in the line.
+// - A category's automations are `budget/set-category-automations`
+//   (`storeTemplates`, src/server/budget/goal-template.ts), which replaces
+//   the list with the one given, as JSON text, and marks it as kept by
+//   Actual's form (`source: "ui"`), in one `batchMessages`. It checks
+//   nothing. With a month it then sets the goal of the category in it, as the
+//   app does, never what is budgeted; with `cleanup` left out, the category's
+//   end of month clean-up stays.
 // - A schedule is changed by the messages its app sends
 //   (src/server/schedules/app.ts). `schedule/update` replaces the conditions
 //   it is given in the schedule's rule and keeps the others
@@ -59,6 +66,7 @@
 //   `payee_mapping`, with an id of its own.
 
 import * as api from "@actual-app/api";
+import { readStoredCategories, workOutAutomations } from "./automations.js";
 import { readBudgetMonth } from "./budget-months.js";
 import { readCategoryGroups, readPayees } from "./categories.js";
 import {
@@ -118,6 +126,11 @@ async function readBudget(): Promise<BudgetParts> {
     ),
     payees: await readPayees(),
   };
+}
+
+async function storedAutomations(categoryId: string) {
+  const all = await readStoredCategories();
+  return all.find((category) => category.categoryId === categoryId) ?? null;
 }
 
 /** How far apart in `sort_order` Actual's import puts the rows it adds. */
@@ -249,6 +262,16 @@ function writerOf(
         from: fromId,
         to: toId,
         currencyCode,
+      });
+    },
+    async setAutomations(categoryId, list, month) {
+      await library.send("budget/set-category-automations", {
+        // Its types have no kind but its own; one it doesn't know stays.
+        categoriesWithTemplates: [
+          { id: categoryId, templates: [...list] as never },
+        ],
+        source: "ui",
+        month,
       });
     },
     async updateSchedule(id, { amount, dates }, approximateDay) {
@@ -388,6 +411,11 @@ export function createChanges(
     payees: readPayees,
     format: async () => budgetFormatFromPrefs(await readPrefs()),
     budgetMonth: readBudgetMonth,
+    storedAutomations,
+    workOutAutomations: async (month, categoryId) => {
+      const category = await storedAutomations(categoryId);
+      return workOutAutomations(library, month, category ? [category] : []);
+    },
     accountRows: readAccountRows,
     splitParts: readSplitParts,
     today,

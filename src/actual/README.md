@@ -22,6 +22,9 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   `transactions(range)`, `categoryGroups()`, `payees()`,
   `budgetMonths()` and `budgetMonth(month)` (the budget page's own
   cells, for an envelope or a tracking budget), `schedules(through)`,
+  `automations(asked)` (each category's, and what they would budget),
+  `rehearseAutomations(asked)` (what applying them would leave, tried in the
+  copy, which then takes nothing more),
   `accountReconciliation(id)` (where an account stands against its bank),
   `close()`. Reads only, from a private local copy, and nothing goes back to the server
   ([decision 0004](../../docs/decisions/0004-opening-a-budget-never-writes.md)).
@@ -37,7 +40,8 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   `createTransaction`, `createTransfer`, `setCategory`, `setCleared`,
   `reconcileAccount`, `updateTransaction`, `deleteTransaction`, `setBudgeted`,
   `moveBudgeted`, `setSchedule`, `updateSchedule`, `paySchedule`,
-  `skipSchedule`, `createSchedule`), of which one open takes one
+  `skipSchedule`, `createSchedule`, `createAutomation`,
+  `deleteAutomation`), of which one open takes one
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
   A new change is a module and one line there ([below](#adding-a-change)).
 - `BudgetList`: the budgets one API key opens, before any is chosen
@@ -64,7 +68,8 @@ import them directly too.
 
 Each kind of read is its own module, and `local.ts` only checks that
 the budget is open: `transactions.ts`, `categories.ts`,
-`budget-months.ts`, `schedules.ts`, `reconciliation.ts`. `query.ts` is how they ask the
+`budget-months.ts`, `schedules.ts`, `reconciliation.ts`, `automations.ts` and
+`rehearse-automations.ts`. `query.ts` is how they ask the
 library: every throw becomes a fixed message, and an answer of an
 unexpected shape is a failure.
 
@@ -76,7 +81,8 @@ A change is made in three steps, the first plain functions over plain data:
   several cleared, `reconcile-rules.ts` for reconciling an account,
   `budget-rules.ts` for what is budgeted, `schedule-rules.ts` for schedules.
   `schedule-terms.ts` says a schedule's amount and dates from Actual's
-  conditions, and back.
+  conditions, and back. `automation-rules.ts` is for budget automations, and
+  `automation-terms.ts` says one from what Actual stores, and back.
   `new-rows.ts` says which rows
   a new one becomes.
 - **Its kind makes it** (a module in `change-kinds/`), over the
@@ -91,7 +97,7 @@ A change is made in three steps, the first plain functions over plain data:
   ([decision 0040](../../docs/decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md)).
 
 `library-calls.test.ts` keeps the library's calls that write to `changes.ts`
-and `deliver-change.ts`, and running the rules to `rules-run.ts`, for
+and `deliver-change.ts`, trying automations to `rehearse-automations.ts`, and running the rules to `rules-run.ts`, for
 `changes.ts` and `schedule-link.ts` alone.
 
 ### Adding a change

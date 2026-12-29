@@ -3,6 +3,8 @@
 // and to log what was changed), and it never loads Actual's library. What
 // calls the library is behind `ChangeCopy` (changes.ts).
 
+import type { StoredCategory } from "../automation-rules.js";
+import type { StoredAutomation } from "../automation-terms.js";
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
 import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
@@ -15,6 +17,7 @@ import type {
   BudgetMonth,
   FoundSchedule,
   Linked,
+  MonthAutomations,
   NewSchedule,
   NewTransaction,
   Payee,
@@ -137,6 +140,15 @@ export interface ChangeWriter {
   skipSchedule(id: string, day: string): Promise<void>;
   completeSchedule(id: string): Promise<void>;
   createSchedule(asked: NewSchedule, payeeId: string): Promise<void>;
+  /**
+   * Replaces a category's list of automations, whole, and the goal that Actual
+   * shows for it in that month; not what is budgeted.
+   */
+  setAutomations(
+    categoryId: string,
+    list: readonly StoredAutomation[],
+    month: string,
+  ): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */
@@ -155,6 +167,13 @@ export interface ChangeCopy {
   format(): Promise<BudgetFormat>;
   /** A month of the budget; `not-found` if it has no such month. */
   budgetMonth(month: string): Promise<BudgetMonth>;
+  /** A category's automations as Actual stores them; null for no category. */
+  storedAutomations(categoryId: string): Promise<StoredCategory | null>;
+  /** The same, worked out for a month. */
+  workOutAutomations(
+    month: string,
+    categoryId: string,
+  ): Promise<MonthAutomations>;
   /** An account's transactions as reconciling needs them. */
   accountRows(accountId: string): Promise<AccountRows>;
   /** The parts of every split of the budget, whatever their account. */

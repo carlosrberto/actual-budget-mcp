@@ -85,3 +85,4 @@ revisit it.
 | [0043](0043-the-website-is-built-from-the-docs-with-hugo.md) | The website is built from the docs with Hugo, and published by the release |
 | [0044](0044-one-script-on-the-page.md) | The page runs one script of its own, to copy a value and choose a theme |
 | [0045](0045-setup-asks-with-clack.md) | A `setup` command connects a budget on a computer, and edits the principals file, asking with Clack |
+| [0046](0046-automations-are-worked-out-by-actual-in-a-copy.md) | Budget automations are worked out by Actual in a copy that is thrown away, and only the amounts of the categories named are saved |

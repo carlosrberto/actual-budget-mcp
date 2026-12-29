@@ -33,6 +33,8 @@ function viewOf(reader: BudgetReader): BudgetView {
     budgetMonths: () => reader.budgetMonths(),
     budgetMonth: (month) => reader.budgetMonth(month),
     schedules: (through) => reader.schedules(through),
+    automations: (asked) => reader.automations(asked),
+    rehearseAutomations: (asked) => reader.rehearseAutomations(asked),
     accountReconciliation: (id) => reader.accountReconciliation(id),
   };
 }

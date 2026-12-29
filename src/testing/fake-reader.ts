@@ -19,6 +19,8 @@ export function fakeReader(reads: Partial<BudgetReader> = {}): BudgetReader {
     budgetMonths: unused,
     budgetMonth: unused,
     schedules: unused,
+    automations: unused,
+    rehearseAutomations: unused,
     accountReconciliation: unused,
     close: async () => undefined,
     ...reads,

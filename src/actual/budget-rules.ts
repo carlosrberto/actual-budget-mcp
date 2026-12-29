@@ -140,6 +140,40 @@ export function checkAmounts(
   );
 }
 
+/**
+ * Throws unless every category has the amount the call says it has, or every
+ * one has its new amount: amounts worked out from each other are saved
+ * together, so anything else is another state than both. `checkAmounts` would
+ * take some of each, and set the rest: right for amounts that a call says,
+ * which a repeat says again, but not for ones worked out anew each time
+ * (decision 0046).
+ */
+export function checkTogether(
+  categories: BudgetedChange["categories"],
+  month: BudgetMonth,
+  format: BudgetFormat,
+): void {
+  if (haveAmounts(month, categories)) return;
+  const refused = categories.flatMap(({ categoryId, current }, index) => {
+    const now = categoryIn(month, categoryId)?.budgeted ?? 0;
+    return now === current
+      ? []
+      : [
+          `categories[${index}] has ${say(now, format)} budgeted now, not ${say(current, format)}.`,
+        ];
+  });
+  if (refused.length === 0) return;
+  const more = refused.length - MAX_REFUSED;
+  throw new ActualError("changed-since", {
+    reason: [
+      "None of them was changed.",
+      ...refused.slice(0, MAX_REFUSED),
+      ...(more > 0 ? [`And ${more} more have another amount.`] : []),
+      `An earlier, equal call may have been saved. ${READ_AGAIN}`,
+    ].join(" "),
+  });
+}
+
 /** What both sides of a move have once it is made. */
 export function amountsMoved(move: BudgetedMove): readonly BudgetedAmount[] {
   return [

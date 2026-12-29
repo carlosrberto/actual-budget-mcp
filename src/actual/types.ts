@@ -301,6 +301,165 @@ export interface Schedule {
   readonly expanded: boolean;
 }
 
+/** What an automation does, by the name Actual's app gives its form. */
+export type AutomationKind =
+  | "fixed-amount"
+  | "save-by-date"
+  | "cover-schedule"
+  | "percent-of-income"
+  | "from-history"
+  | "balance-cap"
+  | "refill-to-cap"
+  | "whatever-is-left"
+  | "long-term-goal"
+  /** One this server doesn't know: a later Actual may have more. */
+  | "unknown";
+
+export type AutomationUnit = "day" | "week" | "month" | "year";
+
+/** What an automation that this server can make says, integer cents. */
+export type AutomationTerms =
+  | {
+      readonly kind: "fixed-amount";
+      readonly amount: number;
+      /** Every this many of `unit`, counted from `starting`. */
+      readonly every: number;
+      readonly unit: AutomationUnit;
+      readonly starting: string;
+    }
+  | {
+      readonly kind: "save-by-date";
+      readonly amount: number;
+      /** `YYYY-MM`: the month that has it all. */
+      readonly month: string;
+      /** Null for a target met once. */
+      readonly everyMonths: number | null;
+    }
+  | {
+      readonly kind: "cover-schedule";
+      readonly scheduleId: string;
+      /** All of it in the month it falls, instead of a part each month. */
+      readonly whenDue: boolean;
+    };
+
+/** One of a category's automations (decision 0046). */
+export interface Automation {
+  /**
+   * Made from what is stored, as Actual gives it none: the same while it
+   * stays as it is, and shared by two that are alike.
+   */
+  readonly id: string;
+  readonly kind: AutomationKind;
+  /** Null unless `kind` is one made here, with nothing in it but its terms. */
+  readonly terms: AutomationTerms | null;
+  /** Lower ones are given money first; null for a kind that has none. */
+  readonly priority: number | null;
+  /** What the person wrote about it. */
+  readonly note: string | null;
+  /** As Actual stores it, amounts in units of the currency. */
+  readonly stored: Readonly<Record<string, unknown>>;
+  /** Its part of what the category would get; null when it can't be told. */
+  readonly amount: number | null;
+}
+
+/** Why Actual can't work out a category's automations. */
+export type AutomationProblem =
+  /** Income of an envelope budget, which nothing is budgeted for. */
+  | "income"
+  /** What is stored, or a line of the notes, can't be read. */
+  | "unreadable"
+  /** The schedule of one was deleted, or has no name. */
+  | "schedule-missing"
+  /** Those that save by a date or cover a schedule must share a priority. */
+  | "priorities-differ"
+  | "cannot-work-out";
+
+/** A category's automations, and what they would budget in a month. */
+export interface CategoryAutomations {
+  readonly categoryId: string;
+  /**
+   * Where Actual takes them from: its automations, or the lines in the
+   * category's notes, which are older and Actual's app moves on request.
+   */
+  readonly source: "automations" | "notes";
+  /** In Actual's order; none for `notes`. */
+  readonly automations: readonly Automation[];
+  /** The lines, for `notes`. */
+  readonly noteLines: readonly string[];
+  /** As if the category were alone, whatever there is to budget. */
+  readonly projected: number | null;
+  readonly problem: AutomationProblem | null;
+}
+
+/** The automations of a budget, as they stand in one month. */
+export interface MonthAutomations {
+  /** Whether Actual's app shows them: a feature that is off by default. */
+  readonly shownInActual: boolean;
+  /** Only the categories that have some, and the one proposed for. */
+  readonly categories: readonly CategoryAutomations[];
+}
+
+/** An automation that a category would have, to be told what it would do. */
+export interface ProposedAutomation {
+  readonly categoryId: string;
+  readonly terms: AutomationTerms;
+}
+
+export interface AutomationsAsked {
+  /** `YYYY-MM`; one that the budget has. */
+  readonly month: string;
+  /** Counted as if it were there, last. Nothing is saved. */
+  readonly proposed?: ProposedAutomation;
+}
+
+/** An automation to add to a category. */
+export interface NewAutomation extends ProposedAutomation {
+  /** The ids of those it has, in order: refused if it hasn't these by now. */
+  readonly current: readonly string[];
+  /** The month to work it out for, and to set the category's goal in. */
+  readonly month: string;
+}
+
+export interface AutomationRemoval {
+  readonly categoryId: string;
+  /** One of `current`. */
+  readonly automationId: string;
+  /** As in `NewAutomation`. */
+  readonly current: readonly string[];
+  readonly month: string;
+}
+
+/** What adding or removing an automation left. */
+export interface AutomationsChanged {
+  /** False when it was so already: nothing was sent. */
+  readonly changed: boolean;
+  readonly shownInActual: boolean;
+  /** The category as it is now. */
+  readonly now: CategoryAutomations;
+  /** The one removed; null when it was gone already, or nothing was removed. */
+  readonly removed: Automation | null;
+}
+
+/** Categories to apply the automations of in a month: all, or none. */
+export interface AutomationsApplying {
+  readonly month: string;
+  readonly categoryIds: readonly string[];
+}
+
+/** What applying would leave, worked out by Actual in a copy thrown away. */
+export interface AutomationsRehearsed {
+  /** The month as it is. */
+  readonly before: BudgetMonth;
+  /** In the order asked. */
+  readonly categories: readonly {
+    readonly categoryId: string;
+    /** What it would have budgeted. */
+    readonly amount: number;
+    /** What its automations ask for: more than `amount` when money ran out. */
+    readonly projected: number;
+  }[];
+}
+
 /** Where an account stands against its bank (decision 0035), integer cents. */
 export interface AccountReconciliation {
   /** Every cleared transaction, whatever its date; a split by its whole. */
@@ -334,6 +493,16 @@ export interface BudgetReader {
   budgetMonth(month: string): Promise<BudgetMonth>;
   /** Every schedule, with the days it falls on up to `through`. */
   schedules(through: string): Promise<readonly Schedule[]>;
+  /** Every category's automations, and what each would budget in a month. */
+  automations(asked: AutomationsAsked): Promise<MonthAutomations>;
+  /**
+   * What applying the automations of some categories, together, would leave.
+   * The last thing asked of an open budget: its copy isn't the budget's any
+   * more, so whatever comes after is refused.
+   */
+  rehearseAutomations(
+    asked: AutomationsApplying,
+  ): Promise<AutomationsRehearsed>;
   /** Of one account, closed or not; an unknown id is `not-found`. */
   accountReconciliation(accountId: string): Promise<AccountReconciliation>;
   /** Closes the budget and removes its local copy. */

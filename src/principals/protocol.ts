@@ -13,6 +13,11 @@
 // reason (ActualError), never as an exception's text, which may name a
 // URL, a path or a credential.
 
+import { MAX_APPLYING_REASON } from "../actual/automation-rules.js";
+import {
+  applyingFrom,
+  askedFrom,
+} from "../actual/change-kinds/automation-args.js";
 import {
   type ChangeMethod,
   changeKind,
@@ -78,6 +83,8 @@ const READ_ARGS: {
   budgetMonths: nothing,
   budgetMonth: text,
   schedules: text,
+  automations: askedFrom,
+  rehearseAutomations: applyingFrom,
   accountReconciliation: text,
 };
 
@@ -127,8 +134,9 @@ export function toWire(thrown: unknown): WireError {
 /** The longest reason taken: a longer one can't be the adapter's fixed text. */
 const MAX_REASON = 300;
 
-/** A change that names many rows in its refusal says that it needs more. */
+/** What names many rows in its refusal says that it needs more. */
 function maxReasonOf(method: Method | undefined): number {
+  if (method === "rehearseAutomations") return MAX_APPLYING_REASON;
   return isChangeMethod(method)
     ? (changeKind(method).maxReason ?? MAX_REASON)
     : MAX_REASON;

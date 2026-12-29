@@ -355,6 +355,8 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       budgetMonths: () => read("budgetMonths"),
       budgetMonth: (month) => read("budgetMonth", month),
       schedules: (through) => read("schedules", through),
+      automations: (asked) => read("automations", asked),
+      rehearseAutomations: (asked) => read("rehearseAutomations", asked),
       accountReconciliation: (id) => read("accountReconciliation", id),
       async close() {
         if (closed) return;

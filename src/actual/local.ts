@@ -78,6 +78,7 @@
 
 import { tmpdir } from "node:os";
 import * as api from "@actual-app/api";
+import { readAutomations } from "./automations.js";
 import { readBudgetMonth, readBudgetMonths } from "./budget-months.js";
 import { readCategoryGroups, readPayees } from "./categories.js";
 import { type BudgetChanges, changesThrough } from "./change-kinds/index.js";
@@ -94,6 +95,7 @@ import { integerData, read, readPrefs } from "./query.js";
 import { withRateLimit } from "./rate-limit.js";
 import { standingOf } from "./reconcile-rules.js";
 import { readAccountRows } from "./reconciliation.js";
+import { rehearseAutomations } from "./rehearse-automations.js";
 import { readSchedules } from "./schedules.js";
 import { readTransactions } from "./transactions.js";
 import type {
@@ -101,10 +103,14 @@ import type {
   AccountReconciliation,
   AccountTotals,
   ActualConnection,
+  AutomationsApplying,
+  AutomationsAsked,
+  AutomationsRehearsed,
   BudgetFormat,
   BudgetMonth,
   BudgetReader,
   CategoryGroup,
+  MonthAutomations,
   Payee,
   Schedule,
   Transaction,
@@ -305,6 +311,8 @@ class LocalBudgetReader implements BudgetReader {
   readonly #writes: Set<Promise<unknown>>;
   readonly #onClosed: () => void;
   #closed = false;
+  /** Something was tried in the copy: it isn't the budget any more. */
+  #rehearsed = false;
 
   constructor(copy: OpenCopy) {
     this.#library = copy.library;
@@ -399,6 +407,19 @@ class LocalBudgetReader implements BudgetReader {
     return readSchedules(through);
   }
 
+  async automations(asked: AutomationsAsked): Promise<MonthAutomations> {
+    this.checkOpen();
+    return readAutomations(this.#library, asked, dayOf(new Date()));
+  }
+
+  async rehearseAutomations(
+    asked: AutomationsApplying,
+  ): Promise<AutomationsRehearsed> {
+    this.checkOpen();
+    this.#rehearsed = true;
+    return rehearseAutomations(this.#library, asked);
+  }
+
   async accountReconciliation(
     accountId: string,
   ): Promise<AccountReconciliation> {
@@ -416,6 +437,11 @@ class LocalBudgetReader implements BudgetReader {
 
   checkOpen(): void {
     if (this.#closed) throw new ActualError("closed");
+    if (this.#rehearsed) {
+      throw new ActualError("invalid-request", {
+        reason: "Nothing is asked of a budget that automations were tried in.",
+      });
+    }
   }
 }
 
