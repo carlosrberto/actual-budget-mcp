@@ -67,7 +67,7 @@ export interface Variable {
   readonly required:
     | "yes"
     | "no"
-    | "one person"
+    | "one user"
     | "principals file"
     | "HTTP"
     | "the page"
@@ -135,19 +135,19 @@ const DEFAULT_AUTH_MODE = AUTH_MODES[0]?.name;
 export const VARIABLES: readonly Variable[] = [
   {
     name: ENV.serverUrl,
-    required: "one person",
+    required: "one user",
     secret: false,
     what: "The Actual server's URL, as you open it in a browser, with http:// or https://.",
   },
   {
     name: ENV.apiKey,
-    required: "one person",
+    required: "one user",
     secret: true,
     what: "Your Actual API key, made while signed in as you (Settings, General, Security, API keys).",
   },
   {
     name: ENV.syncId,
-    required: "one person",
+    required: "one user",
     secret: false,
     what: "The budget's Sync ID (Settings, Advanced, in Actual), not its Budget ID.",
   },
@@ -161,19 +161,19 @@ export const VARIABLES: readonly Variable[] = [
     name: ENV.writes,
     required: "no",
     secret: false,
-    what: "`true` offers the tools that change your budget too; off by default (`false`). With a principals file, each person's entry says it instead.",
+    what: "`true` offers the tools that change your budget too; off by default (`false`). With a principals file, each user's entry says it instead.",
   },
   {
     name: ENV.principalsFile,
     required: "principals file",
     secret: false,
-    what: "Instead of the five above: the path of a principals file, which lists several people and where each one's secrets are (see docs/principals.md). Not with any of the five.",
+    what: "Instead of the five above: the path of a principals file, which lists several users and where each one's secrets are (see docs/principals.md). Not with any of the five.",
   },
   {
     name: ENV.principal,
     required: "principals file",
     secret: false,
-    what: `With ${ENV.principalsFile}, over stdio: the id of the person this server is for. Not over HTTP, where the request says who is asking.`,
+    what: `With ${ENV.principalsFile}, over stdio: the id of the user this server is for. Not over HTTP, where the request says who is asking.`,
   },
   {
     name: ENV.startTimeout,
@@ -191,7 +191,7 @@ export const VARIABLES: readonly Variable[] = [
     name: ENV.httpPort,
     required: "HTTP",
     secret: false,
-    what: `Serves over HTTP on this port instead of over stdio, to the people in ${ENV.principalsFile}: a whole number from 1 to 65535.`,
+    what: `Serves over HTTP on this port instead of over stdio, to the users in ${ENV.principalsFile}: a whole number from 1 to 65535.`,
   },
   {
     name: ENV.authMode,
@@ -339,7 +339,7 @@ export function startTimeoutMsFromEnv(env: Env): number {
 }
 
 /** Which form the configuration takes (decision 0007). */
-export type ConfigForm = "one person" | "principals file";
+export type ConfigForm = "one user" | "principals file";
 
 interface CommonConfig {
   readonly form: ConfigForm;
@@ -726,7 +726,7 @@ export function serverConfigFromEnv(
   }
   return {
     ...common,
-    form: "one person",
+    form: "one user",
     map: onePersonMap(env),
     principalId: ONE_PERSON_ID,
   };

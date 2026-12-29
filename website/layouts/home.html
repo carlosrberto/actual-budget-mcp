@@ -10,34 +10,34 @@ and docs/: when one of those changes, look here too. */}}
         <a class="button" href="#start">How to start</a>
         <a class="button button-quiet" href="{{ "/docs/" | relURL }}">Read the docs</a>
       </p>
-      <p class="aside">actual-budget-mcp is an <a href="https://modelcontextprotocol.io">MCP</a> server: MCP is how an AI app uses other programs. It is an independent project, not an official Actual Budget one, free under the MIT license. It is before 1.0: tools and settings may still change.</p>
+      <p class="aside">actual-budget-mcp is an <a href="https://modelcontextprotocol.io">MCP</a> server. MCP is the standard that lets AI apps use other programs. This is an independent project, not an official Actual Budget one, and it is free under the MIT license. Tools and settings may still change before version 1.0.</p>
     </div>
     {{ partial "demo.html" . }}
   </section>
 
   <section class="band" id="start">
     {{ $guide := "docs/setup/on-your-computer.md" }}
-    <h2>Set it up on your computer</h2>
+    <h2>Running it locally</h2>
     <p>For Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor and VS Code. You need macOS or Linux, <a href="https://nodejs.org/en/download">Node 26</a>, and an Actual server of version 26.12 or later.</p>
     <ol class="quick">
       <li>
         <h3>Run the setup</h3>
         <p>Paste this in a terminal:</p>
         <div class="prose">{{ transform.Highlight (partial "func/block.html" (dict "file" $guide "has" "@latest setup")) "sh" }}</div>
-        <p>It asks for Actual’s address and an API key, and opens your budget to check them.</p>
+        <p>It asks for Actual’s address and an API key, then opens your budget to check that they work.</p>
       </li>
       <li>
         <h3>Choose your app</h3>
-        <p>It adds itself to Claude Code or Codex if you say yes. For the other apps, it prints what to paste, and says where.</p>
+        <p>The setup can add it to Claude Code or Codex for you. For other apps, it shows what to paste, and where.</p>
       </li>
       <li>
         <h3>Ask your first question</h3>
         <p>In a new chat: “What are my account balances in Actual?”</p>
       </li>
     </ol>
-    <p>Your budget’s answers go to the company behind your AI app: <a href="{{ "/docs/privacy/" | relURL }}">read this first</a>. <a href="{{ "/docs/setup/on-your-computer/" | relURL }}">The full guide</a> explains each step, and what to do if one fails. Or <a href="{{ "/docs/setup/agent/" | relURL }}">have an AI agent do it</a>.</p>
+    <p>What your app reads from your budget goes to the company behind it: <a href="{{ "/docs/privacy/" | relURL }}">read this first</a>. <a href="{{ "/docs/setup/on-your-computer/" | relURL }}">The full guide</a> explains each step, and what to do if one fails. Or <a href="{{ "/docs/setup/agent/" | relURL }}">have an AI agent do it</a>.</p>
     <h3 class="advanced">Advanced: self-hosting</h3>
-    <p>To use it with ChatGPT or Claude in a browser or on your phone, you host actual-budget-mcp yourself, on a server that is always on. You can then invite others. <a href="{{ "/docs/setup/" | relURL }}">See what self-hosting needs</a>.</p>
+    <p>To use it with ChatGPT or claude.ai in a browser, or with the Claude app on your phone, you host actual-budget-mcp yourself, on a server that is always on. You can then invite others. <a href="{{ "/docs/setup/" | relURL }}">See what self-hosting needs</a>.</p>
   </section>
 
   <section class="band">
@@ -55,7 +55,7 @@ and docs/: when one of those changes, look here too. */}}
         </ul>
       </div>
       <div>
-        <h3>With changes turned on</h3>
+        <h3>If you allow changes</h3>
         <ul>
           <li>I spent 24.50 at Corner Market today, on my credit card.</li>
           <li>I paid 80 at the supermarket from checking: 60 for groceries and 20 for the house.</li>
@@ -73,7 +73,7 @@ and docs/: when one of those changes, look here too. */}}
     <p>The server has 13 read-only tools and 15 write tools. These are some of them.</p>
     <div class="tools">
       <div>
-        <h3>Read-only, always on</h3>
+        <h3>Read-only tools, always on</h3>
         <dl>
           <dt><code>get_budget_month</code></dt><dd>What is left in each category</dd>
           <dt><code>get_spending_summary</code></dt><dd>Where your money went</dd>
@@ -83,7 +83,7 @@ and docs/: when one of those changes, look here too. */}}
         </dl>
       </div>
       <div>
-        <h3>Write, off by default</h3>
+        <h3>Write tools, off by default</h3>
         <dl>
           <dt><code>create_transaction</code></dt><dd>Record a payment, split if needed</dd>
           <dt><code>create_transfer</code></dt><dd>Record a transfer between accounts</dd>
@@ -106,7 +106,7 @@ and docs/: when one of those changes, look here too. */}}
     <div>
       <h2>Who sees your budget</h2>
       <p>Every answer goes to the company behind your AI app: accounts, balances, payees, transactions. This is true even when the server runs on your own machine.</p>
-      <p>If you invite others to your server, you can read and change their budgets, because it holds their keys, so tell them first. Questions and answers are never logged.</p>
+      <p>If you invite others to your server, tell them first that you could read and change their budgets: the server holds their keys. Questions and answers are never logged.</p>
       <p><a href="{{ "/docs/privacy/" | relURL }}">Read this before you connect anything</a></p>
     </div>
   </section>

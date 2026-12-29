@@ -1,23 +1,24 @@
-# On your computer
+# Running it locally
 
-The easiest way to start: there is no server to run. Your AI app starts
-actual-budget-mcp, a small program, when it needs it. It works with Claude Code,
-Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code and others.
+This is the easiest way to start: actual-budget-mcp runs on your own computer,
+and there is no server to host. Your AI app starts it when needed. It works
+with Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS
+Code and others.
 
-**At the end** you can ask your app "What are my account balances?" and get
-the answer from your budget. Access is read-only.
+**When you finish,** you can ask your app "What are my account balances?" and
+get the answer from your budget. Access is read-only.
 
 **The answers go to the company behind your AI app. Read [Who sees your
 budget](../privacy.md) first.**
 
-ChatGPT on the web, claude.ai and your phone can't start a program on your
-computer. [They need a server](README.md).
+ChatGPT on the web, claude.ai and the Claude app on your phone can't start a
+program on your computer. For those, see [When to self-host](README.md).
 
 ## What you need
 
 - **macOS or Linux.** Windows is untested.
 - **Node 26,** from [nodejs.org](https://nodejs.org/en/download). If you need
-  another version too, a version manager installs 26 beside it.
+  another version too, a version manager can keep both.
 - **An Actual server,** version 26.12 or later, with your budget synced to it.
 
 ## 1. Check your Node
@@ -48,7 +49,7 @@ It asks one question at a time, checks each answer, and says what to correct:
    the server, and runs it if you say yes. For the others, it prints some JSON
    and says where to put it: [your app's section](#your-ai-app) has the details.
 
-The key and the password show as dots. Each is saved in a file that only you
+The key and the password appear as dots. Each is saved in a file that only you
 can read, in `~/.config/actual-budget-mcp`. Nothing is saved until your budget
 has opened, and Ctrl+C stops it at any question.
 
@@ -86,7 +87,8 @@ yourself](../principals.md).
 
 ## Your AI app
 
-How to check that yours has the server, and what to do with the JSON:
+Find your app, to check that the server was added or to see where the JSON
+goes:
 
 - [Claude Code](#claude-code)
 - [Codex](#codex), and the ChatGPT desktop app
@@ -125,7 +127,7 @@ startup_timeout_sec = 30
 ```
 
 **To check it,** type `/mcp` in Codex to list the active servers. In the
-ChatGPT desktop app, restart the app, and see **Settings**, **MCP servers**.
+ChatGPT desktop app, restart it and open **Settings**, **MCP servers**.
 
 **No `codex` command?** The setup prints what to add at the end of
 `~/.codex/config.toml`, with the paths of your computer:
@@ -208,12 +210,13 @@ Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-lo
 **To check it,** open **Customize** in the sidebar, which lists the servers.
 The log is in the **Output** panel, under **MCP Logs**.
 
-Its docs: [Model context protocol](https://cursor.com/docs/mcp). Cursor's docs
-are now under the name Grok Build.
+Its docs: [Model context protocol](https://cursor.com/docs/mcp). The page now
+carries the name Grok Build.
 
 ### VS Code
 
-This is for Copilot's agent, which has a file of its own for all your projects.
+This is for Copilot's agent, which has one configuration file for all your
+projects.
 
 Put the JSON in `~/.copilot/mcp-config.json`, in your home folder. Make the file
 if it isn't there. For VS Code, the JSON has two more lines, `type` and `tools`.
@@ -227,10 +230,9 @@ reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration
 
 ### Another app
 
-Look in its docs for how to add a local MCP server. They may call it *stdio*,
-the way the two programs talk. Most take the JSON. If the app has
-a form, copy each value from it: the command, the arguments, and each
-environment variable.
+Look in its docs for how to add a local MCP server. Some call it a *stdio*
+server. Most accept the JSON. If the app has a form, copy each value from it:
+the command, the arguments, and each environment variable.
 
 actual-budget-mcp opens your budget at startup, which can take up to 12
 seconds. If your app has a startup timeout, set it higher.
@@ -254,7 +256,7 @@ configuration. If not, look up its `code`:
 | you see | what to do |
 | --- | --- |
 | `auth-failed` or `budget-not-found` | Actual refuses the key now. Make a new one, [run the setup again](#change-it-later) and change the key. |
-| `network-failure` | Actual can't be reached from this computer. If its address is another now, change it with the setup. |
+| `network-failure` | Actual can't be reached from this computer. If its address has changed, update it with the setup. |
 | `encryption-failed` | The budget's encryption changed in Actual. Change the password with the setup. |
 | `credential-unreadable` | The key's file is gone. Change the key with the setup. |
 
@@ -263,9 +265,9 @@ configuration. If not, look up its `code`:
 | you see | what to do |
 | --- | --- |
 | The app doesn't list the server | Look for a missing comma or brace in its file, and restart the app. |
-| It worked, and stopped after you updated or removed Node | The app has the path of the old Node. [Run the setup again](#change-it-later), choose **Add it to an AI app**, and replace the old one. |
+| It stopped working after you updated or removed Node | The app still has the path of the old Node. [Run the setup again](#change-it-later), choose **Add it to an AI app**, and replace the old one. |
 | `already exists in user config`, in Claude Code | It was added before. The setup asks whether to replace it. |
-| It gave up waiting | The first start downloads the server, and the test does that ahead. Try again. In Codex, see that [the 30 seconds](#codex) are there. |
+| The app gave up waiting | The first start downloads the server. The test above has done that now, so try again. In Codex, check that [the limit is 30 seconds](#codex). |
 
 [Troubleshooting](../troubleshooting.md) has the others.
 
@@ -288,13 +290,13 @@ configuration. If not, look up its `code`:
   transactions
 - [Use more than one budget](#change-it-later)
 - [Update it, or choose a version](../install.md#choosing-a-version)
-- [Use it from your phone or the web](README.md), with a server
+- [Use it on the web or your phone](README.md), by self-hosting it
 
 ### Uninstall
 
 - Claude Code: `claude mcp remove actual-budget-mcp --scope user`
 - Codex: `codex mcp remove actual-budget-mcp`
-- Another app: take the `actual-budget-mcp` part out of its file
+- Another app: remove the `actual-budget-mcp` part from its file
 
 If you stop using it for good, also [revoke the key in
 Actual](../actual-key.md#keeping-the-key-safe), and delete the folder

@@ -14,11 +14,11 @@ Each release is published as `ghcr.io/carlosrberto/actual-budget-mcp`, from
 
 | tag | what you get |
 | --- | --- |
-| `actual-budget-mcp:0.8` | the newest release of that minor version: it moves to each fix |
+| `actual-budget-mcp:0.8` | the newest release of that minor version, with its latest fixes |
 | `actual-budget-mcp:0.8.0` | that release, always |
 
-There is no `latest`: before 1.0, a new minor version may need a change of
-yours.
+There is no `latest`: before 1.0, a new minor version may need a change to your
+configuration.
 
 ## Volumes
 
@@ -64,8 +64,8 @@ In the folder of `compose.yaml`:
 | --- | --- |
 | see whether it runs | `docker compose ps` |
 | read its log | `docker compose logs actual-budget-mcp` |
-| take a change to `principals.json`, if you have one | `docker compose restart actual-budget-mcp` |
-| take a change to `compose.yaml` | `docker compose up -d` |
+| apply a change to `principals.json`, if you have one | `docker compose restart actual-budget-mcp` |
+| apply a change to `compose.yaml` | `docker compose up -d` |
 | make, list or revoke tokens | `docker compose run --rm -T actual-budget-mcp token list`, whether or not the server is up ([the others](auth/tokens.md#make-list-and-revoke-tokens)) |
 
 **Healthy only means the server is running.** Problems with a user's budget,

@@ -50,8 +50,8 @@ Read each command before you allow it, as with anything an agent runs.
    [Troubleshooting](../troubleshooting.md).
 5. **Ask before you replace** a file or a server that is there already, or run
    anything that deletes.
-6. **Leave writes off,** unless the user asks for them in so many words.
-   They let an AI app [change the budget](../writes.md).
+6. **Leave writes off,** unless the user clearly asks for them. They let an AI
+   app [change the budget](../writes.md).
 
 ## Choose the guide
 
@@ -60,7 +60,7 @@ AI app they want to use is. Take the first row that fits:
 
 | the answer | the guide |
 | --- | --- |
-| on this computer: Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [On your computer](on-your-computer.md) |
+| on this computer: Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [Running it locally](on-your-computer.md) |
 | ChatGPT on the web, claude.ai or the Claude apps, on any plan | [On a server, with sign-in](sign-in.md) |
 | Claude Code, on several computers | [On a server, with access tokens](tokens.md) |
 
@@ -76,7 +76,7 @@ may stop the whole setup.
 | check | how | for |
 | --- | --- | --- |
 | macOS or Linux; Linux for a server | `uname -s` | all |
-| Node 26 | `node --version` | On your computer |
+| Node 26 | `node --version` | running it locally |
 | Docker with compose, without root | `docker compose version`, `docker ps` | a server |
 | nothing on ports 80, 443 and 8080 | `ss -ltn`. If something has 80 or 443, ask whether it is a reverse proxy to use | a server |
 | about 1 GB of memory free | `free -m` | with sign-in |
@@ -109,7 +109,7 @@ to run it in another terminal window. For a server, each such block starts by
 going to the right folder: if one doesn't, tell them to run
 `cd ~/actual-budget-mcp-files` first.
 
-### On your computer
+### Running it locally
 
 Every step is in [on-your-computer.md](on-your-computer.md).
 

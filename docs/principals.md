@@ -8,10 +8,11 @@ The file contains no secrets, only the paths to each user's [API
 key](actual-key.md) and encryption password. Only the process opening that
 user's budget reads them.
 
-[On your computer](setup/on-your-computer.md), the `setup` command writes it, and
-[changes it](setup/on-your-computer.md#change-it-later) when you run it again. The
-guide [with access tokens](setup/tokens.md) writes one step by step. With sign-in, users are added
-on [the enrollment page](enrolling.md) instead. This page has every field.
+[Running it locally](setup/on-your-computer.md), the `setup` command writes it,
+and [changes it](setup/on-your-computer.md#change-it-later) when you run it
+again. The guide [with access tokens](setup/tokens.md) writes one step by step.
+With sign-in, users are added on [the enrollment page](enrolling.md) instead.
+This page has every field.
 
 ```json
 {
@@ -112,17 +113,16 @@ same name or `syncId` twice, or `writes`, `syncId` or
 `encryptionPasswordFile` beside the list. It says which budget by its place:
 `budgets[0]` is the first.
 
-What changes for the user is in [the tools](tools.md#several-budgets).
-To rename a budget, change its `name` and restart: the old name is then
-refused, and the AI app is told the current ones. A user with one budget
-needs no list, and sees no difference if they have one.
+See [several budgets](tools.md#several-budgets) for what changes for the user.
+To rename a budget, change its `name` and restart: the new name then works, and
+the old one doesn't. A user with one budget needs no list, and sees no
+difference if they have one.
 
 ## How it runs
 
 The server never loads Actual's library itself. For each read or change it
-starts a separate process for the user. That process reads the key,
-downloads the budget, answers and ends, and removes its copy of the budget as
-it goes.
+starts a separate process for the user. That process reads the key, downloads
+the budget, answers and ends, and removes its copy of the budget.
 
 - **A user's questions are read one at a time,** whichever of their budgets
   they are about. Up to 20 wait, and one more gets `busy`.

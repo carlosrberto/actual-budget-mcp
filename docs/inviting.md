@@ -65,8 +65,8 @@ I run a server that lets an AI app answer questions about your budget.
 2. Open https://mcp.example.com/enroll and sign in as user-b, with the password
    I send you separately. Paste the key on that page, and nowhere else. Then
    pick your budget.
-3. Add the server to your AI app. Connect an app, on the page, has the address and the
-   client ID to type, and these are the steps:
+3. Add the server to your AI app. "Connect an app", on the page, shows the
+   address and the client ID to type. The steps for each app:
    Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/setup/sign-in/#claude-code
    claude.ai: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude/#signing-in-with-oauth
    ChatGPT: https://actual-budget-mcp.carlosroberto.dev/docs/clients/chatgpt/#connect-it
@@ -77,7 +77,7 @@ I run the server, so I could read and change your budget: do this only if you ar
 fine with that. What the app reads also goes to the company behind it.
 ```
 
-Once they have added their budget, you see them in **Users**, on
+Once they have added their budget, they appear in **Users**, on
 `https://mcp.example.com/enroll`. It starts read-only. To let their app change
 it, turn on the switch beside it there, after you both read [what to know
 first](writes.md#before-you-turn-it-on).
@@ -213,11 +213,10 @@ cd "$HOME/actual-budget-mcp-files"
    }
    ```
 
-   You should see the accounts that are left, without theirs. Then remove
-   [the administrator's session](#3-remove-the-administrators-session).
-3. They [revoke the key in
-   Actual](actual-key.md#keeping-the-key-safe), since you have had
-   it, and take the server out of their AI app.
+   You should see the remaining accounts, without theirs. Then remove [the
+   administrator's session](#3-remove-the-administrators-session).
+3. They [revoke the key in Actual](actual-key.md#keeping-the-key-safe), because
+   your server had it, and remove the server from their AI app.
 
 ## Remove someone, with access tokens
 
@@ -227,7 +226,7 @@ Start in the folder:
 cd "$HOME/actual-budget-mcp-files"
 ```
 
-Here it is `user-b`. In this order:
+This removes `user-b`. Follow the order:
 
 1. Revoke each of their tokens. That stops them at once:
 
@@ -250,9 +249,8 @@ Here it is `user-b`. In this order:
 
    You should see no file of theirs, `(healthy)`, and no token of theirs. With
    no token at all, or one of a user who isn't in the file, it doesn't start.
-4. They [revoke the key in
-   Actual](actual-key.md#keeping-the-key-safe), since you have had
-   it, and take the server out of Claude Code:
+4. They [revoke the key in Actual](actual-key.md#keeping-the-key-safe), because
+   your server had it, and remove the server from Claude Code:
 
    ```sh
    claude mcp remove actual-budget-mcp --scope user

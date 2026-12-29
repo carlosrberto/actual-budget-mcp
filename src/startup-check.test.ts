@@ -137,7 +137,7 @@ describe("checkFailureOf", () => {
 
 describe("hints for the principals file", () => {
   it("are chosen by form", () => {
-    expect(hintsFor("one person")).toBe(HINTS);
+    expect(hintsFor("one user")).toBe(HINTS);
     expect(hintsFor("principals file")).toBe(FILE_HINTS);
   });
 

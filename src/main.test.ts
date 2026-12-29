@@ -159,7 +159,7 @@ describe("configure", () => {
       hints: HINTS,
     });
     expect(made()).toBe(1);
-    expect(config()?.form).toBe("one person");
+    expect(config()?.form).toBe("one user");
     expect(env).toEqual({ HOME: "/home/test" });
     expect(logged).toEqual([]);
   });

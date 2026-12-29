@@ -43,12 +43,12 @@ export const OIDC_MODE: AuthMode<OidcAuthConfig> = {
     {
       name: OIDC_ENV.oidcIssuer,
       required: true,
-      what: "The OAuth provider people sign in at: its issuer, exactly as its discovery document has it, with https://.",
+      what: "The OAuth provider users sign in at: its issuer, exactly as its discovery document has it, with https://.",
     },
     {
       name: OIDC_ENV.oidcPublicUrl,
       required: true,
-      what: `This server's address as people give it to their client, such as https://mcp.example.com/mcp. Its name must be in ${ENV.httpAllowedHosts} too.`,
+      what: `This server's address as users give it to their AI app, such as https://mcp.example.com/mcp. Its name must be in ${ENV.httpAllowedHosts} too.`,
     },
     {
       name: OIDC_ENV.oidcAudience,
@@ -58,7 +58,7 @@ export const OIDC_MODE: AuthMode<OidcAuthConfig> = {
     {
       name: OIDC_ENV.oidcClaim,
       required: false,
-      what: "With the `oidc` mode: the claim of a token that says who it is, compared with each person's `oidcIdentity` in the principals file. `sub` by default; a JSON Pointer, such as /federated_claims/user_id, for one inside another.",
+      what: "With the `oidc` mode: the claim of a token that says who it is, compared with each user's `oidcIdentity` in the principals file. `sub` by default; a JSON Pointer, such as /federated_claims/user_id, for one inside another.",
     },
     {
       name: OIDC_ENV.oidcScopes,

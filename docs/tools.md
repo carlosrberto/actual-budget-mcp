@@ -33,7 +33,7 @@ lists what it left out, and why.
 
 | tool | returns |
 | --- | --- |
-| `search_transactions` | Transactions by date, account, category, category group, payee, text, size or direction, or only the uncategorized ones. |
+| `search_transactions` | Transactions by date, account, category, category group, payee, text or amount, money in or out, or only the uncategorized ones. |
 | `get_spending_summary` | Spending in a period, by category, category group, payee or account, and by month. [Filters](#filters) narrow it down. |
 | `get_category_trend` | One category month by month, with its monthly average, or up to fifteen side by side with their total. |
 | `list_payees` | Payees, all or filtered by name. |
@@ -103,11 +103,11 @@ to your budget.
 
 You can have several budgets on one server: add them [on the enrollment
 page](enrolling.md#add-a-budget) with sign-in, or [in the principals
-file](principals.md#several-budgets-for-one-user) otherwise. You then also get
-`list_budgets`. Every other tool then takes a `budget` name, and repeats it in
-the answer. Name the budget in your question. There is no default: a call
-without a name is refused with the list of your budgets, and your app should
-ask you which one.
+file](principals.md#several-budgets-for-one-user) otherwise. With more than
+one, you also get `list_budgets`, and every other tool takes a `budget` name,
+which it repeats in the answer. Name the budget in your question. There is no
+default: a call without a name is refused with the list of your budgets, and
+your app should ask you which one.
 
 - **Each call covers one budget.** To compare two, the app makes two calls.
 - **Write tools** appear if you can change at least one of your budgets. On a

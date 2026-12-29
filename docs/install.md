@@ -1,13 +1,13 @@
 # The npm package
 
-The guide [On your computer](setup/on-your-computer.md) already sets this up.
+The guide [Running it locally](setup/on-your-computer.md) already sets this up.
 Use this page to update it or pick a version. For a server, use [the
 container](container.md).
 
-You need **Node 26** (`node --version`). On any other line the server refuses
-to start, and says why. If your system has another Node, a version manager
-installs 26 beside it. Then start the server with that Node's full path, as
-[the guide](setup/on-your-computer.md#your-ai-app) does.
+You need **Node 26** (`node --version`). With any other version the server
+refuses to start, and says why. If you need another Node too, a version manager
+can keep both. Then start the server with that Node's full path, as [the
+guide](setup/on-your-computer.md#your-ai-app) does.
 
 Each release is tested on Linux, on amd64 with glibc. macOS and Linux on arm64
 should work the same, but no release is tested there. Windows is untested.
@@ -48,8 +48,9 @@ it](setup/on-your-computer.md#uninstall) and add it again.
 
 ### Good to know
 
-- **Not in a clone of this repository.** There `npx` takes the name for the
-  folder's own project, and fails with `command not found`: use [your own build](building.md).
+- **`npx` doesn't work in a clone of this repository.** There it takes the name
+  for the folder's own project, and fails with `command not found`: use [your
+  own build](building.md).
 - **Its dependencies aren't locked.** The ones it names are pinned to the
   versions tested, but what those depend on is chosen when you install it. The
   [container](container.md) has the exact tree that was tested.

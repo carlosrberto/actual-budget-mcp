@@ -75,9 +75,8 @@ app](../auth/oidc.md#register-each-app). With the guide's provider, that is
 
 The server's log says why it refused a request.
 [Troubleshooting](../troubleshooting.md#claudeai-and-chatgpt) says where to
-look, and what each `code` means. OpenAI's pages linked here say nothing of an
-`Origin` header; for `origin-not-allowed`, there are [two
-ways](../troubleshooting.md#the-origin-check).
+look, and what each `code` means. For `origin-not-allowed`, there are [two ways
+to fix it](../troubleshooting.md#the-origin-check).
 
 **To add someone else,** see [Invite and remove
 users](../inviting.md#with-sign-in).

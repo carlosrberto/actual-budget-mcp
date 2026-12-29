@@ -59,7 +59,7 @@ proxy must:
 | setting | an example | what it is |
 | --- | --- | --- |
 | `ACTUAL_AUTH_MODE` | `oidc` | turns this mode on |
-| `ACTUAL_OIDC_ISSUER` | `https://id.example.com/realms/people` | the provider's address, as it writes it in its tokens. It is the `issuer` of its discovery document, to the last slash |
+| `ACTUAL_OIDC_ISSUER` | `https://id.example.com/realms/people` | the provider's address, as it writes it in its tokens. It is the `issuer` of its discovery document, including any final slash |
 | `ACTUAL_OIDC_PUBLIC_URL` | `https://mcp.example.com/mcp` | this server's address, as users give it to their app. It has to be exactly that everywhere: an app compares it with what this server says of itself |
 | `ACTUAL_HTTP_ALLOWED_HOSTS` | `mcp.example.com` | the name in that address |
 | `ACTUAL_OIDC_AUDIENCE` | `the-client-id` | only if the provider can't put this server's address in `aud` |
@@ -96,7 +96,7 @@ authorization code flow, PKCE, and the app's redirect address:
   otherwise.
 - **Let the client have refresh tokens,** so that users don't sign in again
   each time.
-- **Mind who can sign up.** Anyone who can make an account can get a good
+- **Check who can sign up.** Anyone who can make an account can get a good
   token. They are still refused here unless you list them, or let them use the
   enrollment page.
 
@@ -136,9 +136,9 @@ One without it looks just like an access token.
 
 A token is a list of *claims*, such as `sub` or `email`. By default the server
 identifies users by `sub`, unique to each user of a provider.
-`ACTUAL_OIDC_CLAIM` names another claim, if you must:
+`ACTUAL_OIDC_CLAIM` names another claim, if you need one:
 
-| `ACTUAL_OIDC_CLAIM` | when | mind that |
+| `ACTUAL_OIDC_CLAIM` | when | keep in mind |
 | --- | --- | --- |
 | `sub` (the default) | nearly always | it may look like noise: some providers that pass users on from another one (brokers) encode where they came from in it. Copy it as it is; this server never decodes it |
 | a path, such as `/account/id` | the id you want is inside another claim. A broker may give there the id as it was at the source | that id is unique only within that source. With several behind one provider, two users can have the same one: use `sub` |
@@ -276,18 +276,18 @@ each means.
 
 ## Common mistakes
 
-- **An audience shared with other services,** or no thought given to it.
-  [The audience](#the-audience) is what keeps another service's tokens out.
+- **An audience shared with other services.** [The audience](#the-audience) is
+  what keeps another service's tokens out.
 - **A claim users can edit,** or an id that is unique only within one of
   several sources: see [identifying users](#identifying-users).
-- **Another address than users type.** With `https://mcp.example.com/mcp`
-  configured and `https://www.example.com/mcp` typed, the app refuses to
-  sign in.
+- **An address that isn't the one users type.** With
+  `https://mcp.example.com/mcp` configured and `https://www.example.com/mcp`
+  typed, the app refuses to sign in.
 - **Long-lived access tokens.** This server can't cancel one.
 - **Leaving out the metadata's path** in the reverse proxy, or putting a
   login of the proxy's own in front of it: AI apps can't fill that in.
-- **Plain HTTP.** Every address must be `https://`, but for one on this
-  machine, to try it.
+- **Plain HTTP.** Every address must be `https://`, except on this machine, for
+  testing.
 
 ## Removing a user
 
@@ -300,6 +300,5 @@ for a server made with the guide. In this order:
    From then on they are refused, whatever token they have.
 2. **Remove them at the provider,** or from what it lets them use. Alone it
    isn't enough: a token they already have works until it expires.
-3. **They [revoke the key in
-   Actual](../actual-key.md#keeping-the-key-safe),** since you have had
-   it.
+3. **They [revoke the key in Actual](../actual-key.md#keeping-the-key-safe),**
+   because your server had it.

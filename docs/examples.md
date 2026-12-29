@@ -6,7 +6,7 @@ Ask in your own words, and your AI app picks the right [tools](tools.md).
 
 | you say | what happens |
 | --- | --- |
-| "How much do I have left for groceries this month?" | the category's balance, with what came from earlier months |
+| "How much do I have left for groceries this month?" | the category's balance, including what was left from earlier months |
 | "Where did most of my money go last month?" | spending by category, the largest first |
 | "How much do I usually spend on eating out?" | the category month by month, and its average |
 | "Which bills are due in the next two weeks?" | the payments due, from your schedules in Actual |
@@ -25,11 +25,11 @@ will change and wait for your yes.
 | you say | what happens |
 | --- | --- |
 | "I spent 24.50 at Corner Market today, on my credit card." | a transaction is added; your rules may give its category |
-| "I paid 80 at the supermarket from checking: 60 for groceries and 20 for the house." | one transaction, divided in two |
-| "Move 50 from eating out to groceries." | budgeted money is moved, this month |
+| "I paid 80 at the supermarket from checking: 60 for groceries and 20 for the house." | one transaction, split between two categories |
+| "Move 50 from eating out to groceries." | the money moves between the two in this month's budget |
 | "I paid the rent today." | the rent's scheduled payment is added. It needs a schedule in Actual |
 | "My gym now costs 45 a month. Update the scheduled payment." | the gym's schedule expects 45 from now on. It needs a schedule in Actual |
-| "I moved 300 from checking to savings." | a transfer is added, both sides; nothing moves at the bank |
+| "I moved 300 from checking to savings." | a transfer is added to both accounts in Actual; nothing moves at the bank |
 | "The cinema on the 20th was fun, not groceries." | its category is changed |
 | "Set 450 for groceries in January." | the budgeted amount is set |
 | "Skip the gym's next payment." | the schedule's next day is skipped |

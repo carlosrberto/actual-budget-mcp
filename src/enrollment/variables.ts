@@ -22,12 +22,12 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.database,
     required: false,
-    what: `Turns on the page where people enroll themselves, with the \`oidc\` mode: the path of the database it keeps them in, made if it isn't there, in a folder that is. ${ENV.principalsFile} may then be left out.`,
+    what: `Turns on the page where users enroll themselves, with the \`oidc\` mode: the path of the database it keeps them in, made if it isn't there, in a folder that is. ${ENV.principalsFile} may then be left out.`,
   },
   {
     name: ENROLL_ENV.keyFile,
     required: true,
-    what: "The path of the file with the key that seals people's Actual keys in the database, as `enrollment new-key` prints one. Not in the database's folder.",
+    what: "The path of the file with the key that seals users' Actual keys in the database, as `enrollment new-key` prints one. Not in the database's folder.",
   },
   {
     name: ENROLL_ENV.serverUrl,
@@ -37,7 +37,7 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.clientId,
     required: true,
-    what: "The page's own client at the OAuth provider, not the one people's AI clients use, nor one of ACTUAL_OIDC_AUDIENCE.",
+    what: "The page's own client at the OAuth provider, not the one users' AI apps use, nor one of ACTUAL_OIDC_AUDIENCE.",
   },
   {
     name: ENROLL_ENV.clientSecretFile,
@@ -62,11 +62,11 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.admins,
     required: true,
-    what: "Who may see the people enrolled, stop them, and turn their writes on: values of the same claim, separated by commas.",
+    what: "Who may see the users enrolled, stop them, and turn their writes on: values of the same claim, separated by commas.",
   },
   {
     name: ENROLL_ENV.detailsFile,
     required: false,
-    what: "The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled, in a box per client if it names them (see docs/enrolling.md).",
+    what: "The path of a file with what users must type in their AI app, such as a client ID, which the page shows to whoever is enrolled, in a box per app if it names them (see docs/enrolling.md).",
   },
 ];

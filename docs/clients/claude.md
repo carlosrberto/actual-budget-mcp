@@ -10,7 +10,7 @@ account: add this server once, on the web, and it is in all of them.
 
 Finish a guide first: [on a server, with sign-in](../setup/sign-in.md), which
 fits every plan, or [with access tokens](../setup/tokens.md), for a personal
-plan alone.
+plan only.
 
 | your plan | with sign-in | with an access token |
 | --- | --- | --- |
@@ -18,14 +18,14 @@ plan alone.
 | Team, Enterprise | [yes](#signing-in-with-oauth) | **no** |
 
 On Free, you can have [one custom
-connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all.
+connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in total.
 
 > [!WARNING]
 > **Never use a token on a Team or Enterprise plan.** There an Owner adds the
 > connector, with one key, and [every member's requests carry that same
 > key](https://claude.com/docs/connectors/building/authentication.md#static-credentials-in-request-headers).
-> This server would take them all for the user whose token it is, and show
-> everyone that user's budget. It can't tell.
+> This server can't tell those members apart. It would treat them all as the
+> owner of the token, and show everyone that user's budget.
 
 ## Signing in with OAuth
 
@@ -38,7 +38,7 @@ provider of your own, [register it](#register-claude-at-your-provider) first.
 1. An Owner adds it in the organization's settings, under **Connectors**.
 2. Each member chooses **Connect** in their own, and signs in as themselves.
 
-**On a personal plan,** you do these four:
+**On a personal plan:**
 
 1. On claude.ai, open
    [Connectors](https://claude.ai/customize/connectors), then **Add**,
@@ -116,21 +116,21 @@ Claude reaches the server [from Anthropic's servers, not from your
 device](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp),
 the desktop app included. So:
 
-- it has to be on the public internet, over HTTPS on port 443, with a
-  name that public DNS knows. A server only your home network or VPN
-  reaches doesn't work, even if you can open it yourself;
+- it has to be on the public internet, over HTTPS on port 443, with a name that
+  public DNS knows. A server that only your home network or VPN can reach
+  doesn't work, even if you can open it yourself;
 - the address has to be the final one: when it redirects to another name,
   [Claude drops the
   token](https://claude.com/docs/connectors/building/troubleshooting.md#your-server-url-redirects-to-a-different-host);
 - a firewall has to let in [Anthropic's
   addresses](https://platform.claude.com/docs/en/api/ip-addresses);
-- it may have to allow the site Claude names in its requests, if it names
-  one: [the `Origin` check](#the-origin-check). See to it if the first try
-  is refused.
+- it may have to allow the site Claude names in its requests, if it names one:
+  [the `Origin` check](#the-origin-check). Check this if the first try is
+  refused.
 
-The guides set it up so: [with sign-in](../setup/sign-in.md), or [with access
-tokens](../setup/tokens.md). With sign-in, the provider has to be on the public
-internet too: Claude's servers [ask it
+The guides take care of this: [with sign-in](../setup/sign-in.md), or [with
+access tokens](../setup/tokens.md). With sign-in, the provider has to be on the
+public internet too: Claude's servers [ask it
 directly](https://claude.com/docs/connectors/building/authentication.md), and
 give it 10 seconds to answer.
 

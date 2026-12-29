@@ -18,9 +18,9 @@ curl https://id.example.com/.well-known/openid-configuration
 
 | in the document | what it is for |
 | --- | --- |
-| `issuer` | the value of `ACTUAL_OIDC_ISSUER`, copied exactly, to the last slash |
-| `code_challenge_methods_supported` | has to have `S256` |
-| `scopes_supported` | if it has `offline_access`, keep it in `ACTUAL_OIDC_SCOPES`, so that users stay signed in. If not, leave `openid` alone there |
+| `issuer` | the value of `ACTUAL_OIDC_ISSUER`, copied exactly, including any final slash |
+| `code_challenge_methods_supported` | must include `S256` |
+| `scopes_supported` | if it has `offline_access`, keep it in `ACTUAL_OIDC_SCOPES`, so that users stay signed in. If not, use only `openid` |
 
 ## 2. Register the clients
 
@@ -37,8 +37,8 @@ Register these at the provider. All use the authorization code flow with PKCE:
 for](../enrolling.md#1-make-a-client-for-the-page) in the provider's settings.
 
 **The access tokens of the AI apps' clients must be for this server:** their
-`aud` has to be `https://mcp.example.com/mcp`, and nothing else's. If your
-provider can only put the client's ID there, read [the
+`aud` must be `https://mcp.example.com/mcp` and nothing else. If your provider
+can only put the client's ID there, read [the
 audience](../auth/oidc.md#the-audience) first, and set `ACTUAL_OIDC_AUDIENCE`.
 
 ## 3. Choose who may use it
@@ -54,7 +54,7 @@ a scope for them, add it to `ACTUAL_ENROLL_SCOPES`.
 
 **No groups?** Use email addresses: set `ACTUAL_ENROLL_CLAIM: email`, and put
 your address in both `ACTUAL_ENROLL_ALLOWED` and `ACTUAL_ENROLL_ADMINS`. The
-provider has to say that the address is verified.
+provider must mark the address as verified.
 
 ## What changes in the guide
 

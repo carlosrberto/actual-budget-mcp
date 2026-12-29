@@ -10,10 +10,9 @@ Connect Claude, ChatGPT or another AI app to [Actual
 Budget](https://actualbudget.org). It answers from your own budget, and
 changes it only if you let it.
 
-actual-budget-mcp is an [MCP](https://modelcontextprotocol.io) server: MCP is
-how an AI app uses other programs. You can invite others later. Each reaches
-only their own budgets, with their own Actual credentials, and a separate
-process opens each one's budget.
+actual-budget-mcp is an [MCP](https://modelcontextprotocol.io) server. MCP is
+the standard that lets AI apps use other programs. You can invite others later.
+Each user reaches only their own budgets, with their own Actual API key.
 
 ## What you can ask
 
@@ -26,7 +25,7 @@ Use your own words. About your budget:
 - "Here's my bank statement. Is anything missing in Actual?" (with the file
   attached)
 
-With changes turned on:
+If you allow changes:
 
 - "I spent 24.50 at Corner Market today, on my credit card."
 - "I paid 80 at the supermarket from checking: 60 for groceries and 20 for the
@@ -87,9 +86,9 @@ See [docs/tools.md](docs/tools.md) for the details of each tool.
 
 ## Where to start
 
-**[Set it up on your computer](docs/setup/on-your-computer.md),** in three steps.
-It works with Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor,
-VS Code and other apps with MCP support. You need Node 26, and an Actual server of
+**[Run it locally](docs/setup/on-your-computer.md),** in three steps. It works
+with Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS
+Code and other apps with MCP support. You need Node 26, and an Actual server of
 version 26.12 or later. You can also [have an AI agent do
 it](docs/setup/agent.md).
 

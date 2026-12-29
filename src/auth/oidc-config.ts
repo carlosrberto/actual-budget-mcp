@@ -10,7 +10,7 @@ export interface OidcAuthConfig {
   readonly mode: "oidc";
   /** The provider's name for itself, compared exactly. */
   readonly issuer: string;
-  /** This server's address as people give it to their client: the OAuth resource. */
+  /** This server's address as users give it to their AI app: the OAuth resource. */
   readonly publicUrl: string;
   /** What a token's `aud` may say for this server. */
   readonly audiences: readonly string[];

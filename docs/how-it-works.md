@@ -69,17 +69,17 @@ flowchart TD
 - **The adapter** runs only in a worker process. The main process never
   loads Actual's library (a test walks its imports).
 
-Each refusal happens before anything after it runs: a request without a
-good token never has its body parsed or kept, starts no worker and asks Actual
+The steps run in order, and a refusal stops the rest: a request without a good
+token never has its body parsed or kept, starts no worker and asks Actual
 nothing. The HTTP checks, one by one, are in
 [src/transport/](../src/transport/README.md).
 
-**However it runs:**
+**In every setup:**
 
 - **A user who isn't listed is refused.** An empty or wrong configuration
   refuses to start; it never means "everyone".
 - **Each user has their own [Actual API key](actual-key.md).** It isn't what
-  their app sends to get in: it never leaves the server but to reach Actual.
+  their app sends to get in: it leaves the server only to reach Actual.
 - **A server knows users in one way,** which the settings call the *auth
   mode*. With `ACTUAL_HTTP_PORT` set, `ACTUAL_AUTH_MODE` is `tokens`, the
   default, or `oidc`. To have both, run two servers, on two names. Without
@@ -162,7 +162,7 @@ flowchart TD
   so nothing there could mix two.
 - **The names are the user's own.** They are in that user's list of tools
   and in their answers. Another user may use the same ones for theirs.
-- **They share one line:** one copy at a time per user, not per budget.
+- **They share one queue:** one copy at a time per user, not per budget.
 - **A budget taken away** has its reads and changes stopped, and the user's
   others go on.
 - **A change with a request key used in another of their budgets is
@@ -320,10 +320,10 @@ flowchart TD
     WB -- "user B's key" --> A
 ```
 
-With the `oidc` mode the picture is the same but for the tokens: they come
-from the provider, expire by themselves, and there is no tokens file. The
-main process has the provider's public keys instead, which are no secret.
-This server has no secret of the provider's, unless it has the page below.
+With the `oidc` mode only the tokens differ: they come from the provider,
+expire by themselves, and there is no tokens file. The main process has the
+provider's public keys instead, which are no secret. This server has no secret
+of the provider's, unless it has the page below.
 
 With [the page](enrolling.md), the keys of those who enrolled are in a
 database, encrypted:

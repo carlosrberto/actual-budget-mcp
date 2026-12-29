@@ -158,7 +158,7 @@ detail`.
 
 | it says | what to do |
 | --- | --- |
-| `HTTP 401` | With a token: it is mistyped or revoked; [make another](auth/tokens.md#make-list-and-revoke-tokens). If you sign in: do it again, `claude mcp login actual-budget-mcp`. If it goes on, the server's log has [the reason](#requests-the-server-refused) |
+| `HTTP 401` | With a token: it is mistyped or revoked; [make another](auth/tokens.md#make-list-and-revoke-tokens). If you sign in: do it again, `claude mcp login actual-budget-mcp`. If it keeps happening, the server's log has [the reason](#requests-the-server-refused) |
 | `HTTP 403`, "This Host is not allowed" | add the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`, and check that the reverse proxy passes `Host` on |
 | `HTTP 403`, "This server doesn't serve you" | With a token: its user was added to the principals file after the server started, which needs a restart. If you sign in: that account has no budget on this server yet. Add one at `/enroll`, or sign in with the other account |
 | `HTTP 503`, "can't check tokens now" | With a token: the server can't read its tokens file, or the file is malformed; `token list` on the server says which. If you sign in: it can't reach the provider. Your token may be fine |

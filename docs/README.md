@@ -1,19 +1,19 @@
 # Documentation
 
-New here? [Set it up on your computer](setup/on-your-computer.md), in three steps.
+New here? [Run it locally](setup/on-your-computer.md), in three steps.
 
 | page | what it covers |
 | --- | --- |
 | [setup/on-your-computer.md](setup/on-your-computer.md) | The easiest way to start: an AI app on your computer, with no server to run. |
 | [privacy.md](privacy.md) | Where your data goes, who can read your budget, and what write tools can change. |
-| [setup/](setup/README.md) | For ChatGPT on the web, claude.ai and your phone: what a server needs, and which guide to follow. |
+| [setup/](setup/README.md) | Self-hosting, for ChatGPT on the web, claude.ai and the Claude apps: what you need, and which guide to follow. |
 | [setup/tokens.md](setup/tokens.md) | Step by step: Claude Code on any computer, self-hosted. |
 | [setup/sign-in.md](setup/sign-in.md) | Step by step: ChatGPT, claude.ai and the Claude apps, self-hosted. |
 | [setup/own-provider.md](setup/own-provider.md) | With sign-in: using a provider you already have, instead of Keycloak. |
 | [setup/agent.md](setup/agent.md) | A prompt for your AI agent, and the instructions it follows. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and checking that it works. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
-| [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT on the web, which has to sign in. |
+| [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT on the web, with sign-in. |
 | [examples.md](examples.md) | Example questions, and what happens for each. |
 | [tools.md](tools.md) | Every tool: what it returns, changes and refuses. |
 | [writes.md](writes.md) | Enabling `writes` for a budget, and the risks. |
@@ -29,9 +29,8 @@ New here? [Set it up on your computer](setup/on-your-computer.md), in three step
 | [container.md](container.md) | Updating the container, what it needs, and running it without compose. |
 | [how-it-works.md](how-it-works.md) | How a question is handled, and where secrets are kept. |
 
-For whoever works on the server: [decisions/](decisions/README.md) (what
-was chosen, and why), [plans/](plans/README.md) (what isn't built yet),
-[building.md](building.md) (building it from source),
-[tool-names.md](tool-names.md) (how a tool is named),
-[committing.md](committing.md) (what is checked in a commit) and
+For contributors: [decisions/](decisions/README.md) (what was chosen, and why),
+[plans/](plans/README.md) (what isn't built yet), [building.md](building.md)
+(building it from source), [tool-names.md](tool-names.md) (how a tool is
+named), [committing.md](committing.md) (what is checked in a commit) and
 [releasing.md](releasing.md).

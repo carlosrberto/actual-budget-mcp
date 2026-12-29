@@ -1,7 +1,7 @@
 # Building it from source
 
-For whoever works on the server, or runs a change of their own. To only use it,
-[set it up on your computer](setup/on-your-computer.md) instead. You need:
+For contributors, or to run a change of your own. To only use it, [run it
+locally](setup/on-your-computer.md) instead. You need:
 
 - **git;**
 - **Node 26.** The repo's `.node-version` names the line for fnm,
@@ -12,8 +12,8 @@ For whoever works on the server, or runs a change of their own. To only use it,
   switch, run `npx pnpm@<that version>` in place of `pnpm` below.
 
 With [mise](https://mise.jdx.dev/), `mise install` in the clone gets that Node
-and that pnpm. The file only names versions, so mise asks to trust it in its
-paranoid mode alone: read it, then run `mise trust`.
+and that pnpm. The file only names versions, so mise asks you to trust it only
+in its paranoid mode. If it does, read the file, then run `mise trust`.
 
 ```sh
 git clone https://github.com/carlosrberto/actual-budget-mcp.git
@@ -38,9 +38,9 @@ claude mcp add --scope user actual-budget-mcp \
   -- "$(node -p process.execPath)" "$PWD/dist/index.js"
 ```
 
-Not `command -v node`: with Volta, asdf or mise that is a small program that
-picks a Node per folder, and in a project with an older Node the server would
-refuse to start.
+Don't use `command -v node` for the path: with Volta, asdf or mise that is a
+small program that picks a Node per folder, and in a project with an older Node
+the server would refuse to start.
 
 ## Update your build
 

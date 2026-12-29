@@ -4,8 +4,7 @@ With sign-in, the server has a page at `/enroll`, such as
 `https://mcp.example.com/enroll`. There, users sign in, paste their Actual API
 key and pick their budget. Admins manage the users there too.
 
-**[The guide](setup/sign-in.md) sets it up.** This page has the details, for
-later:
+**[The guide](setup/sign-in.md) sets it up.** This page covers the details:
 
 - [The menu](#the-menu): **Budgets**, **Add a budget**, **Connect an app** and,
   for admins, **Users**. To add a user, see [Invite and remove
@@ -30,8 +29,8 @@ by side.
 | in the menu | what you do there | who sees it |
 | --- | --- | --- |
 | [Budgets](#budgets) | see your budgets, rename or remove one | everyone who signs in |
-| [Add a budget](#add-a-budget) | paste a key, for another budget or to replace one | whoever has a budget here |
-| [Connect an app](#connect-an-app) | copy what to type in your AI app | whoever is connected |
+| [Add a budget](#add-a-budget) | paste a key, for another budget or to replace one | anyone with a budget here |
+| [Connect an app](#connect-an-app) | copy what to type in your AI app | anyone connected |
 | [Users](#users) | stop a user, or allow changes to a budget | admins |
 
 The first time, **Budgets** asks for your key: [the guide](setup/sign-in.md#8-connect-your-budget)
@@ -50,19 +49,21 @@ your AI app can do in it. An admin [changes that](writes.md).
 
 Each budget has these below its name:
 
-- **Rename:** the old name is refused at once, and your app is told the current
-  ones. A name has up to 50 characters. Naming your first budget also stops what
-  your app was doing in it right then: ask again.
-- **Replace the key:** opens **Add a budget**. Paste the new key, choose **Check
-  the key**, then **Give it this key**. The budget keeps the rest, write tools
-  included. Then delete the old key [in Actual](actual-key.md#keeping-the-key-safe).
-- **Details:** its Sync ID, and the id an admin and the log know it by: `b-` and
-  12 characters. Only you and your AI app see its name.
-- **Remove:** stops at once what your app was doing in that budget, and nothing
-  in the others. With one budget left, you don't have to name it any more.
+- **Rename:** the new name works at once, and the old one stops working. A name
+  has up to 50 characters. Naming your first budget also stops what your app
+  was doing in it right then: ask again.
+- **Replace the key:** opens **Add a budget**. Paste the new key, choose
+  **Check the key**, then **Give it this key**. Everything else stays the same,
+  including whether its write tools are on. Then delete the old key [in
+  Actual](actual-key.md#keeping-the-key-safe).
+- **Details:** its Sync ID, and the id that admins and the log use for it: `b-`
+  and 12 characters. Only you and your AI app see its name.
+- **Remove:** anything your app was doing in that budget stops at once. Your
+  other budgets aren't affected. With only one left, you no longer name it in
+  your questions.
 
-**Remove all your budgets,** at the end of the page, removes them together,
-and their keys.
+**Remove all your budgets,** at the end of the page, removes them all at once,
+with their keys.
 
 ### Move to another Actual server
 
@@ -103,7 +104,7 @@ names.
   <img alt="The page Connect an app: the address of the server, and a client ID for each AI app, each with a button to copy it" src="images/connect-an-app-light.png">
 </picture>
 
-It has what to type in your AI app, each with a button to copy it: the server's
+It shows what to type in your AI app, with buttons to copy it: the server's
 address, and what you put in [the details file](#the-details-file), such as a
 client ID. The steps in each app are in its own guide: [Claude
 Code](clients/claude-code.md#with-sign-in), [claude.ai and the Claude
@@ -158,9 +159,9 @@ file from then on, so the only way back to it is the backup made before,
 which also undoes every change made on the page since. 0.8.0, for example,
 updates the database of 0.7.0.
 
-If the log also says `database-not-compacted`, the update is done and the
-file works; making it smaller needs free room for a copy of it, and is tried
-again at no later start.
+If the log also says `database-not-compacted`, the update is done and the file
+works. Only making the file smaller failed, which needs free space for a copy
+of it. The server doesn't try that again.
 
 ## Backing up
 
@@ -190,8 +191,8 @@ is everyone's budgets, so **keep the two apart.**
    one.
 3. Put the backup in the database's place, owned by the same account, with
    mode `600`.
-4. See that the sealing key it was made under is among the lines of the key
-   file.
+4. Check that the key file still has the sealing key that the backup was made
+   with.
 5. Start the server.
 6. Look at **Users**. Changes made after the backup are undone: disabled
    or removed users are active again, and so are their old budgets and names.
@@ -201,8 +202,8 @@ A backup made by an older version is updated when the server starts on it
 
 ## Changing the sealing key
 
-If it may have been seen, or once in a while. The file has one key a line: the
-first encrypts, all of them decrypt.
+Change it if someone may have seen it, or from time to time. The file has one
+key per line: the first encrypts, and all of them decrypt.
 
 1. Make a new one, and put it as the **first line**, above the old. In the
    guide's folder:
@@ -322,7 +323,7 @@ access to the server.
 - `ACTUAL_ENROLL_CLAIM` is the claim, `groups` by default.
 - `ACTUAL_ENROLL_ALLOWED` and `ACTUAL_ENROLL_ADMINS` are lists of its values,
   separated by commas, such as `budgets` and `admins`. Both are required, and
-  neither has a way to say "everyone".
+  neither can say "everyone".
 - With `email`, list addresses. One counts only when the provider says it is
   verified.
 
@@ -398,12 +399,12 @@ never the page's own.
 
 ### 6. Update the reverse proxy
 
-It passes `/enroll`, and all under it, to the server, with the original `Host`
-and `Origin`. The page answers only by the public address's name, and only
-over HTTPS, unless that address is on this machine.
+The proxy must pass `/enroll`, and everything under it, to the server, with the
+original `Host` and `Origin`. The page answers only by the public address's
+name, and only over HTTPS, unless that address is on this machine.
 
-- **If your address has more before `/mcp`,** the proxy takes the same away
-  from both: `/budget/enroll` goes to the server as `/enroll`.
+- **If your address has more before `/mcp`,** the proxy removes that part for
+  both: `/budget/enroll` goes to the server as `/enroll`.
 - **The proxy is also where** to send `Strict-Transport-Security`, and to
   limit how often one address may ask for `/enroll/callback`: the server sees
   only the proxy's. [The guide](setup/sign-in.md#5-set-up-https)
@@ -424,9 +425,10 @@ can't enroll as well. If not, add your own key:
 3. Pick the budget. If it has end-to-end encryption, type its encryption
    password too. The server opens the budget once, to see that it works.
 
-You should see **You are connected**. **Connect an app**, in the menu, has what to
-type in your AI app. [Connect it](clients/claude-code.md#with-sign-in), signing in
-there with the same account, and ask "What are my account balances?".
+You should see **You are connected**. **Connect an app**, in the menu, shows
+what to type in your AI app. [Connect it](clients/claude-code.md#with-sign-in),
+signing in there with the same account, and ask "What are my account
+balances?".
 
 ## The details file
 

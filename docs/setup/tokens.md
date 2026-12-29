@@ -2,18 +2,17 @@
 
 For Claude Code on several computers, with a server at your own address.
 
-You create an *access token*, a long random password. Claude Code sends it
-with every question, so the server knows whose budget to open. This guide
-sets the server up for you alone. You can [invite others](../inviting.md) once
-it works.
+You create an *access token*, a long random password. Claude Code sends it with
+every question, so the server knows whose budget to open. This guide sets the
+server up just for you. You can [invite others](../inviting.md) once it works.
 
-**At the end** you can ask Claude Code about your budget from any of your
+**When you finish,** you can ask Claude Code about your budget from any of your
 computers. Access is read-only.
 
 **Another app?** claude.ai on a personal plan [can send an access token
-too](../clients/claude.md#with-a-token-on-a-personal-plan), by Anthropic's
-docs. ChatGPT, and Claude on a Team or Enterprise plan, can't use one: they
-need [the server with sign-in](sign-in.md).
+too](../clients/claude.md#with-a-token-on-a-personal-plan), according to
+Anthropic's docs. ChatGPT, and Claude on a Team or Enterprise plan, can't use
+one: they need [the server with sign-in](sign-in.md).
 
 ```mermaid
 flowchart TD
@@ -47,7 +46,7 @@ it](#if-you-already-have-a-reverse-proxy) instead of Caddy.
 
 Replace these example values with your own:
 
-| in this guide | put |
+| in this guide | replace it with |
 | --- | --- |
 | `mcp.example.com` | the name of this server |
 | `https://actual.example.com` | your Actual server's address |
@@ -68,7 +67,7 @@ chmod 700 "$files" "$files/config" "$files/config/secrets" "$files/data"
 cd "$files"
 ```
 
-Stay in this folder for all the steps. At the end it has:
+Stay in this folder for all the steps. When you finish, it contains:
 
 ```
 actual-budget-mcp-files/
@@ -280,9 +279,9 @@ https://mcp.example.com/health
 ```
 
 You should see `{"status":"ok"}`. The same check can fail from the server
-itself, as some home routers don't let a machine reach its own public name.
-The certificate can take a minute the first time; `docker compose logs caddy`
-says how it goes.
+itself, as some home routers don't let a machine reach its own public name. The
+certificate can take a minute the first time; to follow it, use `docker compose
+logs caddy`.
 
 ## 8. Connect Claude Code
 

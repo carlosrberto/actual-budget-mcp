@@ -300,7 +300,7 @@ describe("serverConfigFromEnv", () => {
     );
     expect(config).toEqual({
       transport: "stdio",
-      form: "one person",
+      form: "one user",
       principalId: ONE_PERSON_ID,
       map: {
         principals: [

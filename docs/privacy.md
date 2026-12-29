@@ -33,7 +33,7 @@ for each user:
 | the database, or a backup of it | who enrolled, their Sync IDs and what they call their budgets; no Actual key |
 | the encryption key alone | nothing |
 | both, as you do | everyone's Actual key, and so their budgets |
-| an admin | each user's name and id, whether they are disabled, each budget's id in the log and whether its write tools are on, and since when. Not a key, a budget's name or its Sync ID; but they can turn write tools on or off in each, and stop a user |
+| an admin | each user's name and id, whether they are disabled, each budget's id in the log, whether its write tools are on, and since when. Never a key, a budget's name or its Sync ID. Admins can also turn write tools on or off, and stop a user |
 
 **When a user removes a budget on the page, its key, name and Sync ID are
 deleted** at once. Removing all of them deletes everything, unless an
@@ -105,15 +105,14 @@ A line for each event, with:
 - the account, payee, category and schedule that a change took away.
 
 They are random-looking codes that say nothing by themselves, but find the row
-for whoever has the budget. An id that isn't such a code, as an importer may
-give, is logged as its hash; when the change wasn't confirmed, only as
-`not-a-uuid`, as it may be no transaction's id.
+for whoever has the budget. Some importers use other ids. Those are logged as a
+hash or, when the change wasn't confirmed, only as `not-a-uuid`.
 
-What an amount, a day or a note was before is only in the tool's answer. When
-a delete's answer was lost, the log has the transaction's id alone, also after
-a repeat finds it deleted. When no schedule could be looked for, the line says
-why, by a fixed word. So it does when nothing was taken from your rules, and
-never what a rule says.
+Previous amounts, days and notes are only in the tool's answer. When a delete's
+answer was lost, the log has the transaction's id alone, also after a repeat
+finds it deleted. When the server couldn't look for a schedule, or used nothing
+from your rules, the line gives the reason as a fixed word. It never includes
+what a rule says.
 
 ## Who can access what
 
@@ -149,7 +148,7 @@ link to them.
 - **Your conversations stay on your disk,** tool answers included, [in plain
   text](https://code.claude.com/docs/en/claude-directory.md#plaintext-storage)
   under `~/.claude/projects/` (in `CLAUDE_CONFIG_DIR` if you set it), for 30
-  days by default (`cleanupPeriodDays`; 1 at least). Sessions of the desktop
+  days by default (`cleanupPeriodDays`, at least 1). Sessions of the desktop
   app are kept longer. `CLAUDE_CODE_SKIP_PROMPT_HISTORY` turns that off.
 - **It keeps the server's log** too, in its own cache, when it runs the
   server on your computer.
@@ -159,8 +158,8 @@ link to them.
 
 ## Claude Desktop, on your own computer
 
-This is for the setup [On your computer](setup/on-your-computer.md). If Claude
-Desktop uses a server at an address, read the next section instead.
+This is for the setup [Running it locally](setup/on-your-computer.md). If
+Claude Desktop uses a server at an address, read the next section instead.
 
 - **Claude Desktop starts actual-budget-mcp on your computer** ([its
   docs](https://modelcontextprotocol.io/docs/develop/connect-local-servers)).
@@ -168,7 +167,7 @@ Desktop uses a server at an address, read the next section instead.
   Your Actual key stays in its own file.
 - **The answers still go to Anthropic,** as part of your conversation. How long
   it keeps a chat, and what it may train on, is as in the next section. What it
-  says of raw content from connectors covers local MCP servers too.
+  says about raw content from connectors covers local MCP servers too.
 - **The server's log is on your disk,** in Claude Desktop's [own
   folder](troubleshooting.md#an-app-on-your-own-computer).
 
@@ -219,7 +218,7 @@ you added on claude.ai.
 
 1. [Revoke your key in Actual](actual-key.md#keeping-the-key-safe). Access
    stops at once, for everyone using that key.
-2. Stop the server, or take your entry off it. With [the enrollment
+2. Stop the server, or remove your entry from it. With [the enrollment
    page](enrolling.md), remove your key there.
 3. Remove the server from your AI app:
    [Claude Code](clients/claude-code.md#changing-or-removing-it), or your

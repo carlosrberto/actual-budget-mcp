@@ -159,8 +159,7 @@ command, for a server made with the guide. In this order:
 2. **Take them off the principals file,** and delete their key's file.
 3. **Restart the server.** Until then it still has them. It doesn't start
    if a token of theirs is left.
-4. **They [revoke the key in
-   Actual](../actual-key.md#keeping-the-key-safe),** since you have had
-   it.
+4. **They [revoke the key in Actual](../actual-key.md#keeping-the-key-safe),**
+   because your server had it.
 5. **With an OAuth proxy in front, take them off it too:** it has its own
    list of users, and a copy of their token.

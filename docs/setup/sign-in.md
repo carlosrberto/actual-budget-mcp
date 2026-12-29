@@ -1,18 +1,18 @@
 # On a server, with sign-in
 
 For ChatGPT on the web, claude.ai and the Claude apps, phones included. Claude
-Code works too. The server runs at your own address, and you sign in with your
-browser.
+Code works too. The server runs at an address of your own, and you sign in with
+your browser.
 
 This is the longest setup, because it adds a *sign-in provider*, the service
 in charge of user accounts. If you only use Claude Code, [access
 tokens](tokens.md) are simpler.
 
-This guide sets the server up for you alone. You can [invite
+This guide sets the server up just for you. You can [invite
 others](../inviting.md) once it works.
 
-**At the end** you add the server's address to your AI app, sign in, and ask
-about your budget. Access is read-only.
+**When you finish,** you add the server's address to your AI app, sign in, and
+ask about your budget. Access is read-only.
 
 ```mermaid
 flowchart TD
@@ -58,7 +58,7 @@ it](#if-you-already-have-a-reverse-proxy) instead of Caddy.
 
 Replace these example values with your own:
 
-| in this guide | put |
+| in this guide | replace it with |
 | --- | --- |
 | `mcp.example.com` | the name of this server |
 | `id.example.com` | the name of the sign-in provider |
@@ -66,7 +66,7 @@ Replace these example values with your own:
 | `1000:1000` | what `echo "$(id -u):$(id -g)"` prints |
 | `Etc/UTC` | your time zone, such as `Europe/Lisbon` |
 
-`user-a` is the name you sign in with. You can leave it, or put another in
+`user-a` is the name you sign in with. You can keep it, or choose another in
 lowercase, with letters, digits, `.`, `_` and `-`.
 
 ## 1. Make the folder
@@ -80,8 +80,8 @@ chmod 700 "$files" "$files/config" "$files/config/secrets" "$files/data" "$files
 cd "$files"
 ```
 
-Stay in this folder, and in this terminal, for all the steps. At the end it
-has:
+Stay in this folder, and in this terminal, for all the steps. When you finish,
+it contains:
 
 ```
 actual-budget-mcp-files/
@@ -102,8 +102,8 @@ paste the text, and save with Ctrl+O, Enter and Ctrl+X.
 
 ## 2. Make the passwords and the sealing key
 
-Keycloak needs one for its database and one for its administrator. This makes
-both at random and shows neither:
+Keycloak needs one for its database and one for its administrator. This creates
+two random passwords, without showing them:
 
 ```sh
 (
@@ -240,7 +240,7 @@ in it, three times.**
 }
 ```
 
-Keycloak runs as another account of the machine, so let it read this file:
+Keycloak runs under a different account, so let it read this file:
 
 ```sh
 chmod 644 keycloak/people-realm.json
@@ -410,14 +410,14 @@ https://id.example.com/realms/people/.well-known/openid-configuration
 
 You should see a long text containing
 `"issuer":"https://id.example.com/realms/people"`. If you don't yet, wait, and
-try again. The same check can fail from the server itself, as some home
-routers don't let a machine reach its own public name. `docker compose logs
-caddy keycloak` says how it goes.
+try again. The same check can fail from the server itself, as some home routers
+don't let a machine reach its own public name. To follow the start, use `docker
+compose logs caddy keycloak`.
 
 ## 6. Make your account
 
-These define `kc`, a short name for Keycloak's own command, and sign it in as
-the administrator:
+This block defines `kc`, a short name for Keycloak's own command, and signs it
+in as the administrator:
 
 ```sh
 {
@@ -509,8 +509,8 @@ You paste a key from Actual on the server's own page, which looks like this:
    password from step 6. Keycloak then has you choose a new one.
 3. **Paste the key** under **API key**, and choose **Check the key**.
 4. **Pick your budget.** If it is end-to-end encrypted, type its encryption
-   password first. Choose **Use this budget**. The server opens it once, to see
-   that it works.
+   password first. Choose **Use this budget**. The server opens it once, to
+   check that it works.
 
 You should see **You are connected**, and more in the menu: **Budgets**, **Add a
 budget**, **Connect an app** and **Users**. [The enrollment
@@ -530,7 +530,7 @@ copy:
   <img alt="The page Connect an app: the address of the server, and a client ID for each AI app, each with a button to copy it" src="../images/connect-an-app-light.png">
 </picture>
 
-Go to yours: [Claude Code](#claude-code), [claude.ai and the Claude
+Go to your app: [Claude Code](#claude-code), [claude.ai and the Claude
 apps](#claudeai-and-the-claude-apps) or [ChatGPT](#chatgpt).
 
 ### Claude Code
@@ -624,7 +624,7 @@ each request it refused.
 | you see | what to do |
 | --- | --- |
 | `provider-unreachable` | Keycloak hasn't started yet, or the server can't reach `https://id.example.com`. Wait two minutes after the first start, then open the address of step 5 again. |
-| `no-token` and nothing after it | Normal as each sign-in starts. If the sign-in fails there, the app can't reach `id.example.com`, or its client ID isn't one of the realm's. |
+| `no-token` and nothing after it | Every sign-in starts with this line. If nothing follows it, the app can't reach `id.example.com`, or its client ID isn't one of the realm's. |
 | `wrong-audience` | The address in `people-realm.json` wasn't exactly `https://mcp.example.com/mcp`, with your name. Correct it as below. |
 | `unknown-identity` | You signed in with an account that has no budget yet. Do step 8 with that account. |
 | `not-allowed`, on the page | The account isn't in the group `budgets`: see step 6. |
@@ -689,7 +689,7 @@ there. It has to:
 
 - pass on the original `Host`, and `X-Forwarded-For`, `X-Forwarded-Proto` and
   `X-Forwarded-Host`;
-- pass each answer on as it comes, without holding it back;
+- forward responses without buffering them;
 - for `id.example.com`, pass only `/realms/people/`, `/resources/` and
   `/.well-known/`, so that nobody reaches Keycloak's administration from the
   internet;

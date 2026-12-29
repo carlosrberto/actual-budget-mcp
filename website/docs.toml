@@ -16,7 +16,7 @@ on_github = [
 [[group]]
 title = "Start here"
 page = [
-  { file = "docs/setup/on-your-computer.md", name = "Set it up on your computer" },
+  { file = "docs/setup/on-your-computer.md", name = "Running it locally" },
   { file = "docs/setup/agent.md", name = "Have an AI agent do it" },
   { file = "docs/privacy.md", name = "Who sees your budget" },
 ]
