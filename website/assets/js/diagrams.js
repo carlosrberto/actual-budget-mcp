@@ -2,6 +2,7 @@
 // theme changes. The library is only on pages that have one, loaded before
 // this (layouts/_partials/head/assets.html).
 
+import { makeEnlarger } from "./enlarge.js";
 import { onTheme, theme } from "./theme.js";
 
 // How much of its own size a diagram keeps at least: its text is 16px, and 12
@@ -87,7 +88,7 @@ function nameOf(box) {
     )
     .at(-1);
   // Without the link that follows a heading's text.
-  return `Diagram: ${above.textContent.replace(/#$/, "")}`;
+  return above.textContent.replace(/#$/, "").trim();
 }
 
 export function startDiagrams() {
@@ -95,6 +96,7 @@ export function startDiagrams() {
   if (boxes.length === 0) return;
   const { mermaid } = globalThis;
   const sources = boxes.map((box) => box.textContent);
+  const enlarger = makeEnlarger();
   let count = 0;
   const draw = async () => {
     for (const [index, box] of boxes.entries()) {
@@ -104,9 +106,11 @@ export function startDiagrams() {
       box.innerHTML = svg;
       box.dataset.drawn = "";
       const drawing = box.querySelector("svg");
-      drawing.setAttribute("aria-label", nameOf(box));
+      const name = nameOf(box);
+      drawing.setAttribute("aria-label", `Diagram: ${name}`);
       const natural = Number.parseFloat(drawing.style.maxWidth);
       drawing.style.minWidth = `${natural * SMALLEST}px`;
+      enlarger.drawn(box, name);
     }
   };
   // One drawing at a time: Mermaid keeps its configuration for all.

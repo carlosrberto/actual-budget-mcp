@@ -1143,6 +1143,88 @@ to know the theme. */
   .mermaid svg {
     margin: 0 auto;
   }
+  /* Its button (assets/js/enlarge.js) has a line of its own, not to cover it. */
+  .diagram {
+    position: relative;
+  }
+  .prose .diagram pre.mermaid {
+    padding-top: 2.6rem;
+  }
+  .diagram svg {
+    cursor: zoom-in;
+  }
+
+  /* A diagram, large. */
+  .large {
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: clamp(0.5rem, 2.5vw, 2rem);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+  }
+  .large[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .large-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .large-bar p {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .large-bar button {
+    flex: none;
+    min-height: 2.5rem;
+    padding: 0 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--soft);
+  }
+  .large-bar button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .large-stage {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    padding: clamp(0.5rem, 2vw, 1.5rem);
+    cursor: zoom-out;
+    overflow: hidden;
+    scrollbar-gutter: stable; /* its size doesn't change as it scrolls */
+    touch-action: manipulation; /* no wait for a second tap */
+    user-select: none;
+  }
+  .large-stage[data-near] {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .large-stage:focus-visible {
+    outline-offset: -3px;
+  }
+  /* In the middle by its margins, which unlike centering never put the start
+  of a larger one out of reach. */
+  .large-stage svg {
+    flex: none;
+    margin: auto;
+    cursor: zoom-in;
+  }
+  .large-stage[data-near] svg {
+    cursor: zoom-out;
+  }
 
   /* The search box. */
   .search {
@@ -1158,10 +1240,10 @@ to know the theme. */
     display: flex;
     flex-direction: column;
   }
-  .search::backdrop {
+  :is(.search, .large)::backdrop {
     background: rgb(10 17 34 / 0.6);
   }
-  html:has(.search[open]) {
+  html:has(dialog[open]) {
     overflow: hidden;
   }
   .search form {

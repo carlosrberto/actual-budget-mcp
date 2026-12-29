@@ -1,6 +1,7 @@
 // The search box: the button or "/" opens it, the arrows go through what it
 // finds. It reads search.json, which this site makes, on first use.
 
+import { closeOutside } from "./dialog.js";
 import { excerpt, search } from "./match.ts";
 
 function result(section, query) {
@@ -64,7 +65,8 @@ export function startSearch() {
     note.textContent = status(found.length, input.value);
   };
   const open = () => {
-    if (dialog.open) return;
+    // Nor over a diagram that is open.
+    if (document.querySelector("dialog[open]")) return;
     dialog.showModal();
     input.select();
     show();
@@ -100,17 +102,5 @@ export function startSearch() {
   list.addEventListener("click", ({ target }) => {
     if (target.closest("a")) dialog.close();
   });
-  // For browsers without `closedby`: a click outside the box is on the dialog
-  // itself, outside its edges.
-  if (!("closedBy" in HTMLDialogElement.prototype)) {
-    dialog.addEventListener("click", ({ target, clientX, clientY }) => {
-      const { left, right, top, bottom } = dialog.getBoundingClientRect();
-      const inside =
-        clientX >= left &&
-        clientX <= right &&
-        clientY >= top &&
-        clientY <= bottom;
-      if (target === dialog && !inside) dialog.close();
-    });
-  }
+  closeOutside(dialog);
 }
