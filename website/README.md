@@ -145,6 +145,10 @@ double line that accountants draw under a total. That line is also for where
 you are, and under a table's head. The social card adds the red double rule at
 the margin.
 
+- **The logo** is a chat bubble ruled like that book, `static/favicon.svg`. The
+  header uses its symbol `mark`. Its margin and its two thin lines are on whole
+  pixels at 16 pixels, the size of a browser's tab: keep them there. `static/apple-touch-icon.png` is the
+  same, 130 pixels wide in the middle of a square of 180, on `#e8f0fc`.
 - **Colors** are variables at the top of `assets/css/main.css`, each a pair for
   light and dark. Text has a contrast of at least 4.5 to 1 in both.
 - **The theme** follows the system until someone uses the switch
@@ -169,8 +173,8 @@ the margin.
   `1`, `l` and `I`, can't be taken for each other.
 - **Without scripts** the pages read the same, with no search, switch or Copy
   buttons, and a diagram shows its source.
-- **The social card** is `social-card.html`. After changing it, make its
-  picture again, in this folder:
+- **The social card** is `social-card.html`. After changing it, or the logo, make
+  its picture again, in this folder:
 
   ```sh
   chrome --headless --window-size=1200,630 --hide-scrollbars \

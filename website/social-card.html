@@ -17,7 +17,8 @@ in a browser at 1200 by 630 and take a picture (website/README.md). -->
   .out { color: #b3261e; }
   .total { font-weight: 700; }
   .total b { padding-left: 40px; border-bottom: 9px double; }
-  .name { font-weight: 700; }
+  .name { display: flex; align-items: center; gap: 16px; font-weight: 700; }
+  .name img { width: 52px; }
 </style>
 <div class="margin"></div>
 <div class="row"><p class="who">You</p><p class="what asked">What’s left for groceries?</p></div>
@@ -25,5 +26,5 @@ in a browser at 1200 by 630 and take a picture (website/README.md). -->
 <div class="row"><p class="who"></p><p class="what"><span>Budgeted</span><span>450.00</span></p></div>
 <div class="row"><p class="who"></p><p class="what"><span>Spent</span><span class="out">-356.10</span></p></div>
 <div class="row"><p class="who"></p><p class="what total"><span>Left</span><b>126.40</b></p></div>
-<div class="row"><p class="who"></p><p class="what"><span class="name">actual-budget-mcp</span><span>MCP server for Actual Budget</span></p></div>
+<div class="row"><p class="who"></p><p class="what"><span class="name"><img src="static/favicon.svg" alt="">actual-budget-mcp</span><span>MCP server for Actual Budget</span></p></div>
 </html>
