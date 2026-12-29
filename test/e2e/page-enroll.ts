@@ -32,6 +32,17 @@ const HEADERS = {
   "x-frame-options": "DENY",
 };
 
+/** Pastes a key: on the first page, or, with a budget already, on its own. */
+export async function pasteKey(
+  browser: Browser,
+  apiKey: string,
+): Promise<void> {
+  if (!browser.forms().some((form) => form.includes('name="api_key"'))) {
+    await browser.follow("Add a budget");
+  }
+  await browser.submit({ api_key: apiKey }, "/key");
+}
+
 /**
  * Pastes a key, and picks the budget of `person`, with the names it needs
  * when it is another.
@@ -42,7 +53,7 @@ export async function enroll(
   person: SeededPerson,
   names: { readonly name?: string; readonly first_name?: string } = {},
 ): Promise<void> {
-  await browser.submit({ api_key: apiKey }, "/key");
+  await pasteKey(browser, apiKey);
   await browser.submit(
     {
       sync_id: person.syncId,
@@ -181,6 +192,7 @@ export function itEnrollsPeople(
       expect(rows()).toEqual([]);
       await a.submit({ sync_id: userA.syncId }, "/budget");
       expect(a.page.html).toContain("You are connected");
+      await a.follow("Connect an app");
       expect(a.page.html).toContain(running().publicUrl);
       clientA = await connect("user-a");
       expect(whoseAccounts(await accountsOf(clientA), userA, userB)).toBe(
@@ -336,18 +348,18 @@ export function itEnrollsPeople(
     it("a budget's name, and a person's, are shown as text", async () => {
       await renameBudget(serverUrl, session, userE.cloudFileId, ODD_NAME);
       await b.open(running().pageUrl);
-      await b.submit({ api_key: userE.apiKey }, "/key");
+      await pasteKey(b, userE.apiKey);
       expect(b.page.html).toContain("&#60;script&#62;alert(1)");
       for (const { page } of browsers) {
-        expect(page.html).not.toContain("<script");
+        expect(page.html).not.toContain("<script>");
       }
       // Forgets that key; the one enrolled stays.
-      await b.submit({ api_key: userB.apiKey }, "/key");
+      await pasteKey(b, userB.apiKey);
     });
 
     it("a wrong key is refused, and changes nothing", async () => {
       const before = rows();
-      await b.submit({ api_key: `actual_${"x".repeat(43)}` }, "/key");
+      await pasteKey(b, `actual_${"x".repeat(43)}`);
       expect(b.page.status).toBe(422);
       expect(b.page.html).toContain("Actual refused that key");
       expect(rows()).toEqual(before);
@@ -365,7 +377,7 @@ export function itEnrollsPeople(
       files.withPeople((people) => people.setWrites(id, userA.syncId, true));
       expect(await names()).toContain("create_transaction");
       await a.open(pageUrl);
-      expect(a.page.html).toContain("and change it");
+      expect(a.page.html).toContain("Read and write<");
       // A second budget: each tool then takes which, and changes stay the
       // first one's.
       await enroll(a, userD.apiKey, userD, {

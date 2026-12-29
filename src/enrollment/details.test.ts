@@ -1,4 +1,4 @@
-// What to type in an AI client: taken as text, grouped by client when the
+// What to type in an AI app: taken as text, grouped by client when the
 // file names them, with a value in the list or in a file of its own; and
 // refused by its place in the list, as one of them may be a secret.
 

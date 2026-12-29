@@ -10,17 +10,18 @@ const STEPS = [
   { id: "connected", text: "Connected" },
 ] as const;
 
-export type Step = (typeof STEPS)[number]["id"];
+/** Whoever is connected is shown their budgets instead of the steps. */
+export type Step = Exclude<(typeof STEPS)[number]["id"], "connected">;
 
 /**
- * The steps before `now` are done; the last is done once it is reached. The
+ * The steps before `now` are done. The
  * mark that says so is only drawn, so it is said in words too; which step is
  * now, `aria-current` says. Safari takes a list without markers for no list,
  * hence the role.
  */
 export function steps(now: Step): Html {
   const at = STEPS.findIndex(({ id }) => id === now);
-  const isDone = (index: number) => index < at || now === "connected";
+  const isDone = (index: number) => index < at;
   return html`<ol class="steps" role="list">
 ${STEPS.map(
   ({ text }, index) =>

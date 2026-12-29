@@ -163,7 +163,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   },
   "no-such-person": {
     status: 409,
-    title: "That person isn't here",
+    title: "That user isn't here",
     text: "They left or were removed after you opened the list. Reload the list.",
   },
   "nothing-to-allow": {
@@ -190,7 +190,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "needs-budget-name": {
     status: 422,
     title: "Name your budgets",
-    text: "With more than one, each needs a name, which your AI client calls it by. Go back, and type a name for each.",
+    text: "With more than one, each needs a name, which your AI app calls it by. Go back, and type a name for each.",
   },
   "same-budget-name": {
     status: 422,

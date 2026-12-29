@@ -7,6 +7,7 @@ import { ALLOWED, pageTests, SERVER } from "../testing/page.js";
 import { SESSION_COOKIE, SIGN_IN_COOKIE } from "./cookies.js";
 import { personId } from "./people.js";
 import { MAX_FORM_BYTES } from "./request-checks.js";
+import { COPY_SCRIPT } from "./views/copy-script.js";
 
 const setup = pageTests();
 let key: SigningKey;
@@ -299,6 +300,7 @@ describe("every answer", () => {
     const answers = [
       await visitor.get("/enroll"),
       await visitor.get("/enroll/style.css"),
+      await visitor.get("/enroll/copy.js"),
       await visitor.get("/enroll/sign-in"),
       await visitor.get("/enroll/callback"),
       await visitor.get("/enroll/none"),
@@ -306,13 +308,13 @@ describe("every answer", () => {
       signedIn,
     ];
     expect(answers.map(({ status }) => status)).toEqual([
-      200, 200, 303, 403, 404, 405, 303,
+      200, 200, 200, 303, 403, 404, 405, 303,
     ]);
     for (const { headers } of answers) {
       expect(headers).toMatchObject({
         "Cache-Control": "no-store",
         "Content-Security-Policy":
-          "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+          "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
         "Referrer-Policy": "same-origin",
         "Cross-Origin-Opener-Policy": "same-origin",
         "Cross-Origin-Resource-Policy": "same-origin",
@@ -322,12 +324,26 @@ describe("every answer", () => {
     }
   });
 
+  it("has one script, a file of its own, and none within the page", async () => {
+    const { signIn } = setup(key);
+    const { browser } = await signIn();
+    const { body } = await browser.get("/enroll");
+    expect(body.match(/<script[\s\S]*?<\/script>/g)).toEqual([
+      '<script src="/enroll/copy.js" defer></script>',
+    ]);
+    const script = await browser.get("/enroll/copy.js");
+    expect(script.headers["Content-Type"]).toBe(
+      "text/javascript; charset=utf-8",
+    );
+    expect(script.body).toBe(COPY_SCRIPT);
+  });
+
   it("shows a name as text", async () => {
     const { signIn } = setup(key);
     const { browser } = await signIn({ name: `<script>"'&` });
     const { body } = await browser.get("/enroll");
     expect(body).toContain("&#60;script&#62;&#34;&#39;&#38;");
-    expect(body).not.toContain("<script");
+    expect(body).not.toContain("<script>");
   });
 
   it("links under what the public address has before /mcp", async () => {

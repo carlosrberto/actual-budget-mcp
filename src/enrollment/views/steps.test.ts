@@ -27,15 +27,6 @@ describe("the steps", () => {
         "Connected",
       ],
     ],
-    [
-      "connected",
-      [
-        "Sign in, done (done)",
-        "API key, done (done)",
-        "Budget, done (done)",
-        "Connected, done (done) (now)",
-      ],
-    ],
   ] as const)("at %s", (now, expected) => {
     expect(drawn(now)).toEqual(expected);
   });

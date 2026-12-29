@@ -45,7 +45,7 @@ export function itAdministers(running: () => PageServer): void {
     });
 
     it("sees who is enrolled, and no budget of theirs", async () => {
-      await admin.follow("People");
+      await admin.follow("Users");
       expect(admin.page.html).toContain(id);
       expect(admin.page.html).not.toContain(userA.syncId);
       await a.open(`${running().pageUrl}/admin`);

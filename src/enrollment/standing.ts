@@ -54,6 +54,26 @@ export function standingOf({ who }: Visitor, deps: StandingDeps): Standing {
   }
 }
 
+/** Whether their AI app is answered: only then is there an app to connect. */
+export const isServed = (standing: Standing): boolean =>
+  standing.kind === "enrolled" ||
+  (standing.kind === "in-file" &&
+    standing.file === "person" &&
+    standing.row === null);
+
+/** Whether they have budgets here and may add to them. */
+export const mayAdd = (visitor: Visitor, standing: Standing): boolean =>
+  standing.kind === "enrolled" && notToEnroll(visitor, standing) === null;
+
+/** The pages there are for them besides the first. */
+export const pagesFor = (
+  visitor: Visitor,
+  standing: Standing,
+): readonly ("key" | "connect")[] => [
+  ...(mayAdd(visitor, standing) ? (["key"] as const) : []),
+  ...(isServed(standing) ? (["connect"] as const) : []),
+];
+
 /** Why someone may not give a key here, or null when they may. */
 export function notToEnroll(
   { mayEnroll }: Visitor,

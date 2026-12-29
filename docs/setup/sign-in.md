@@ -504,7 +504,8 @@ sign in.
 4. **Choose your budget.** If it is end-to-end encrypted, type its encryption
    password first. The server opens the budget once, to see that it works.
 
-You should see **You are connected**.
+You should see **You are connected**. **Connect an app**, in the menu, has the
+address and client IDs to copy.
 
 > [!WARNING]
 > The key opens your budget and can change it. Paste it only on this page, never
@@ -631,7 +632,7 @@ while you are setting up:
 
 Then do step 6 again, which saves the new secret too, and restart the server
 with `docker compose restart actual-budget-mcp`. Your account is a new one, so
-add your budget again in step 8. In **People**, on the page, remove the old
+add your budget again in step 8. In **Users**, on the page, remove the old
 account. For ChatGPT, add its client again in step 9.
 
 ### If Actual runs on the same machine

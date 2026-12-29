@@ -15,13 +15,14 @@ import type { Changed, EnrolledPerson, NotChanged, People } from "./people.js";
 import type { RefusalCode } from "./refusals.js";
 import { layoutOf, type Reply, type Route } from "./router.js";
 import type { Session, Sessions } from "./sessions.js";
+import { pagesFor, standingOf } from "./standing.js";
 import { type Listed, peoplePage } from "./views/people.js";
 
 export interface AdminRoutesDeps {
   readonly links: Links;
   readonly people: Pick<
     People,
-    "all" | "byId" | "disable" | "enable" | "remove" | "setWrites"
+    "all" | "byId" | "find" | "disable" | "enable" | "remove" | "setWrites"
   >;
   /** The people of the principals file: shown, not changed here. */
   readonly file: Pick<PeopleList, "find">;
@@ -153,7 +154,9 @@ export function adminRoutes(deps: AdminRoutesDeps): Map<string, Route> {
             if (session === null) return { kind: "go", to: links.home };
             const code = adminsOnly(session);
             if (code !== null) return { kind: "refused", code };
-            const page = peoplePage(layoutOf(links, session), {
+            const { visitor } = session;
+            const more = pagesFor(visitor, standingOf(visitor, deps));
+            const page = peoplePage(layoutOf(links, session, more), {
               formToken: session.formToken,
               people: people.all().map(listed),
               fileIds: deps.fileIds,

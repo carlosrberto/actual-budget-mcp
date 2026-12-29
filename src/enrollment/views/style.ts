@@ -1,79 +1,84 @@
-// The page's style sheet: no script, no font and no picture goes with it,
-// and the page's policy would refuse one. So a mark is a character.
+// The page's style sheet: no font and no picture goes with it, and the
+// page's policy would refuse one. So a mark is a character, or drawn here.
 //
-// Colors: a dark band behind the top of a card, and one accent for what can
-// be pressed. Text has a contrast of 4.5:1 with what is behind it, and the
-// edge of a field or a mark 3:1, in both schemes. Each is a light-dark(),
-// even one that is the same in both: a browser without it drops them all,
-// and shows its own colors, never ours on its own.
+// Colors: the website's (website/assets/css/main.css), with one accent for
+// what can be pressed. Text has a contrast of 4.5:1 with what is behind it,
+// and the edge of a field or a mark 3:1, in both schemes. Each is a
+// light-dark(), even one that is the same in both: a browser without it drops
+// them all, and shows its own colors, never ours on its own.
 
 export const STYLE = `:root {
   color-scheme: light dark;
-  --band: light-dark(#1b3048, #16283c);
-  --on-band: light-dark(#f2f6fa, #f2f6fa);
-  --ground: light-dark(#e9eef3, #0e161f);
-  --card: light-dark(#fff, #1a2632);
-  --soft: light-dark(#f1f5f8, #223140);
-  --line: light-dark(#d3dce5, #34475a);
-  --edge: light-dark(#6f8192, #8296a9);
-  --text: light-dark(#17242f, #e8eef4);
-  --muted: light-dark(#516170, #a9b8c6);
-  --accent: light-dark(#6d2bb5, #cda8f7);
-  --on-accent: light-dark(#fff, #23103a);
-  --tint: light-dark(#f5effc, #2e2a45);
+  --card: light-dark(#ffffff, #111827);
+  --soft: light-dark(#e8f0fc, #18233a);
+  --here: light-dark(#ffffff, #2b3d60);
+  --line: light-dark(#bccfea, #354a70);
+  --edge: light-dark(#6b82a8, #7f97bd);
+  --text: light-dark(#14203a, #e8eefa);
+  --muted: light-dark(#52617d, #9cabc8);
+  --accent: light-dark(#1d4fb8, #9dbffa);
+  --on-accent: light-dark(#ffffff, #111c33);
   --good: light-dark(#17694a, #7fd6ae);
-  --good-soft: light-dark(#e8f5ee, #1b3a33);
+  --good-soft: light-dark(#e8f5ee, #16332d);
   --problem: light-dark(#8f4a00, #f5bd75);
-  --problem-soft: light-dark(#fdf3e3, #3b3022);
-  --danger: light-dark(#a61b1b, #ffa3a3);
+  --problem-soft: light-dark(#fdf3e3, #3a2d1c);
+  --danger: light-dark(#b3261e, #f5a59d);
+  --slab: Rockwell, "Roboto Slab", "Sitka Text", Georgia, serif;
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  padding-bottom: 4rem;
   color: var(--text);
-  background: var(--ground);
-  font: 1rem/1.55 system-ui, sans-serif;
-  overflow-wrap: anywhere;
-  accent-color: var(--accent);
-}
-
-/* The band, and the card that lies over its lower edge. */
-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem 1.5rem;
-  align-items: center;
-  padding: 1rem max(1rem, 50% - 33rem) 7rem;
-  color: var(--on-band);
-  background: var(--band);
-}
-.server { margin: 0 auto 0 0; font-weight: 650; }
-nav { display: flex; gap: 1.25rem; }
-header a { color: inherit; padding: .5rem 0; text-underline-offset: .3em; }
-header button.quiet { margin: 0; color: inherit; border-color: currentColor; }
-@media (width < 40rem) {
-  .server, header span { flex: 1 0 100%; }
-  nav { margin-right: auto; }
-}
-main {
-  width: min(100% - 2rem, 38rem);
-  margin: -5rem auto 0;
-  padding: clamp(1.25rem, 5vw, 2.5rem);
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: .75rem;
+  font: 1.0625rem/1.55 system-ui, sans-serif;
+  overflow-wrap: anywhere;
 }
-main:has(table) { max-width: 66rem; width: calc(100% - 2rem); }
-main > :last-child { margin-bottom: 0; }
 
-h1 { margin: 0 0 1.5rem; font-size: 1.75rem; line-height: 1.2; letter-spacing: -.015em; text-wrap: balance; }
+/* The menu: beside the page, or over it where there is no room. */
+header { padding: 1.5rem 1rem; background: var(--soft); }
+.server { display: flex; gap: .65rem; align-items: center; margin: 0; padding: 0 .75rem; font-weight: 700; }
+.server::before {
+  content: "";
+  flex: none;
+  width: 1.4rem;
+  height: 1.6rem;
+  border-radius: .2rem;
+  background: linear-gradient(90deg, transparent 22%, var(--on-accent) 22% 29%, transparent 29%) var(--accent);
+}
+nav p { margin: 1.5rem 0 .25rem; padding: 0 .75rem; color: var(--muted); font-size: .94rem; font-weight: 600; }
+nav ul { margin: 0; padding: 0; list-style: none; }
+nav a { display: block; padding: .6rem .75rem; border-radius: .4rem; color: inherit; text-decoration: none; }
+nav a:hover { text-decoration: underline; text-underline-offset: .2em; }
+nav [aria-current] { background: var(--here); color: var(--accent); font-weight: 700; }
+.who { padding: 0 .75rem; }
+.who strong { display: block; }
+.who button { margin-top: .6rem; }
+main { width: 100%; max-width: 56rem; padding: clamp(1.5rem, 5vw, 3.5rem) clamp(1rem, 5vw, 4rem) 4rem; }
+body:not(.with-menu) main { max-width: 46rem; margin: 0 auto; }
+main:has(table) { max-width: 76rem; }
+main > :last-child { margin-bottom: 0; }
+@media (width >= 52rem) {
+  .with-menu { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: 100vh; }
+  .with-menu header { display: flex; flex-direction: column; }
+  .who { margin-top: auto; padding-top: 2rem; }
+}
+@media (width < 52rem) {
+  .with-menu header { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; align-items: center; padding: 1rem .5rem; }
+  nav { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; }
+  nav p { display: none; }
+  nav ul { display: contents; }
+  .who { grid-row: 1; grid-column: 2; }
+  .who span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .who button { margin: 0; }
+}
+
+h1 { margin: 0 0 1.25rem; font: 600 clamp(1.8rem, 5vw, 2.25rem)/1.15 var(--slab); text-wrap: balance; }
 h2 { margin: 2.5rem 0 .5rem; padding-top: 2rem; border-top: 1px solid var(--line); font-size: 1.2rem; line-height: 1.3; }
-p { margin: 0 0 1rem; }
+h1 + h2 { margin-top: 0; padding-top: 0; border: 0; }
+p { max-width: 42rem; margin: 0 0 1rem; }
 form + p { margin-top: 1.25rem; }
 a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-header :focus-visible { outline-color: var(--on-band); }
 
 /* The steps: a mark each, joined by a line. */
 .steps {
@@ -158,6 +163,7 @@ header :focus-visible { outline-color: var(--on-band); }
 .problem::before { content: "!"; content: "!" / ""; color: var(--problem); }
 
 /* Forms. */
+form { max-width: 34rem; }
 label { display: block; font-weight: 600; margin: 1.25rem 0 .4rem; }
 input[type="password"], input[type="text"] {
   width: 100%;
@@ -170,22 +176,6 @@ input[type="password"], input[type="text"] {
   border-radius: .4rem;
 }
 ::placeholder { color: var(--muted); opacity: 1; }
-fieldset { min-width: 0; margin: 1rem 0; padding: 0; border: 0; }
-legend { padding: 0; font-weight: 600; }
-label.choice {
-  display: flex;
-  gap: .75rem;
-  align-items: center;
-  min-height: 3rem;
-  margin: .5rem 0 0;
-  padding: .6rem .9rem;
-  border: 1px solid var(--edge);
-  border-radius: .4rem;
-  font-weight: 400;
-  cursor: pointer;
-}
-label.choice:has(:checked) { border-color: var(--accent); background: var(--tint); }
-.choice input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; }
 button, .button {
   display: inline-block;
   min-height: 2.75rem;
@@ -202,24 +192,36 @@ button, .button {
   cursor: pointer;
 }
 button:hover, .button:hover { text-decoration: underline; text-underline-offset: .2em; }
-button.quiet, button.danger { color: inherit; background: none; border-color: var(--edge); }
+button.quiet, .button.quiet, button.danger { color: inherit; background: none; border-color: var(--edge); }
 button.danger { color: var(--danger); border-color: currentColor; }
 summary { width: fit-content; padding: .35rem 0; color: var(--accent); cursor: pointer; }
 .hint { margin: .75rem 0 0; color: var(--muted); font-size: .9rem; }
 
-/* A person's budgets, and those a key opens: a box each. */
-.budgets { margin: 1rem 0 0; padding: 0; list-style: none; }
-.budget, .pick {
+/* A user's budgets: a row each, with what they can do under it. */
+.budgets { margin: 1.5rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.budget { padding: 1.4rem 0; border-bottom: 1px solid var(--line); }
+.title { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
+.budget h2 { margin: 0; padding: 0; border: 0; font-size: 1.35rem; }
+.badge { padding: .1rem .65rem; border-radius: 1rem; background: var(--soft); font-size: .94rem; white-space: nowrap; }
+.badge.can-write { background: var(--accent); color: var(--on-accent); }
+.budget .hint { margin: .2rem 0 .5rem; }
+.budget .note { margin: .75rem 0; }
+.budget .actions { gap: 0 1.5rem; align-items: baseline; }
+.budget details[open] { flex: 1 0 100%; padding-bottom: 1rem; }
+.budget dl { margin: 0; }
+.remove > summary { color: var(--danger); }
+.next { display: flex; flex-wrap: wrap; gap: .75rem; max-width: none; }
+.next .button { margin-top: 1.5rem; }
+
+/* The budgets a key opens: a box each. */
+.pick {
   margin: 1rem 0 0;
   padding: 1rem clamp(.75rem, 4vw, 1.25rem);
   border: 1px solid var(--edge);
   border-radius: .5rem;
 }
-.budget h3, .pick h3 { margin: 0; font-size: 1.05rem; line-height: 1.3; }
-.budget .note { margin: .75rem 0 0; }
-.budget dl { margin: 0 0 .5rem; }
-.budget dt:first-of-type { margin-top: .75rem; }
-.budget details form, .pick form { margin-bottom: .25rem; }
+.pick h3 { margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.pick form { margin-bottom: .25rem; }
 .pick p:not(.hint) { margin: .5rem 0 0; }
 .pick + p { margin-top: 1rem; }
 
@@ -229,6 +231,11 @@ dl { margin: 0 0 1rem; }
 dt { margin-top: 1rem; color: var(--muted); font-size: .9rem; }
 dd { margin: 0; }
 dd code { user-select: all; }
+.copy-row { display: flex; gap: .5rem; align-items: center; }
+.copy-row code { min-width: 0; }
+.copy .copy-row { margin-top: .3rem; }
+.copy .copy-row code { flex: 1; margin: 0; }
+.copy-button { flex: none; min-width: 6.5rem; margin: 0; padding: .4rem .8rem; }
 .copy dt { color: inherit; font-size: 1rem; font-weight: 600; }
 .copy code {
   display: block;
@@ -237,7 +244,7 @@ dd code { user-select: all; }
   border: 1px solid var(--line);
   border-radius: .4rem;
 }
-/* Each AI client's details in a box of its own, so that several clients
+/* Each AI app's details in a box of its own, so that several clients
    don't read as one long list. */
 .client {
   margin: 1rem 0 0;
@@ -245,14 +252,14 @@ dd code { user-select: all; }
   border: 1px solid var(--edge);
   border-radius: .5rem;
 }
-.client h3 { margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.client h2 { margin: 0; padding: 0; border: 0; font-size: 1.1rem; }
 .client dl { margin-bottom: 0; }
 .client dt:first-child { margin-top: .75rem; }
 
-/* The people: a table, or a block each where there is no room for one. */
-.people { container-type: inline-size; margin-top: 1.5rem; }
+/* The users: a table, or a block each where there is no room for one. */
+.users { container-type: inline-size; margin-top: 1.5rem; }
 /* An id is read whole: it is copied, and said to someone. */
-.people code { white-space: nowrap; }
+.users code { white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; text-align: left; overflow-wrap: break-word; }
 th, td { padding: .9rem 1.25rem .9rem 0; border-top: 1px solid var(--line); vertical-align: top; }
 th:last-child, td:last-child { padding-right: 0; }

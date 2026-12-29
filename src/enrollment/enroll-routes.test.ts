@@ -224,7 +224,7 @@ describe("enrolling", () => {
     await paste(visitor, "key-odd");
     const { body } = await visitor.get("/enroll");
     expect(body).toContain("&#60;script&#62;alert(&#34;x&#34;)");
-    expect(body).not.toContain("<script");
+    expect(body).not.toContain("<script>");
   });
 });
 
@@ -312,7 +312,7 @@ describe("who it isn't for", () => {
         expect(body).toContain('class="note problem"');
         expect(body).not.toContain("already connected");
         expect(body).not.toContain("access twice");
-        expect(body).not.toContain("Connect your AI client");
+        expect(body).not.toContain("Connect your AI app");
         expect(body.includes("Remove my key")).toBe(hasRow);
       }
     },
@@ -376,9 +376,9 @@ describe("someone enrolled", () => {
     const { visitor, people, stored, refreshed, dropped, codes } =
       await enrolled();
     people.setWrites(ID_A, HOME.syncId, true);
-    expect((await visitor.get("/enroll")).body).toContain("and change it");
-    await paste(visitor, "key-both");
-    const { body } = await visitor.get("/enroll");
+    expect((await visitor.get("/enroll")).body).toContain("Read and write<");
+    expect((await paste(visitor, "key-both")).location).toBe("/enroll/key");
+    const { body } = await visitor.get("/enroll/key");
     expect(body).toContain("Budgets this key opens");
     expect(body).toContain(
       "You have it here. This gives it the key you pasted.",
@@ -553,11 +553,11 @@ describe("several budgets", () => {
   it("are two once one is added, with a name for each", async () => {
     const { visitor, people, refreshed, dropped, codes, logged } =
       await withShopKey();
-    const { body } = await visitor.get("/enroll");
+    const { body } = await visitor.get("/enroll/key");
     expect(body).toContain("What to call it");
     expect(body).toContain('value="First budget"');
     expect(body).toContain("must say which budget each question is about");
-    expect(body).toContain("Naming the one you have stops what your AI client");
+    expect(body).toContain("Naming the one you have stops what your AI app");
     await pick(visitor, SHOP.syncId, "", {
       name: "Shop",
       first_name: "Home",
@@ -576,7 +576,7 @@ describe("several budgets", () => {
     expect(after).toContain("Your budgets");
     expect(after).toContain(budgetId(SHOP.syncId));
     expect(after).toContain("Remove this budget");
-    expect(after).toContain("With one budget left, your AI client names none");
+    expect(after).toContain("With one budget left, your AI app names none");
   });
 
   it.each<[string, { name?: string; first_name?: string }, string]>([
@@ -625,7 +625,7 @@ describe("several budgets", () => {
     const { visitor } = made;
     await pick(visitor, SHOP.syncId, "", { name: "Shop", first_name: "Home" });
     await paste(visitor, "key-both");
-    const { body } = await visitor.get("/enroll");
+    const { body } = await visitor.get("/enroll/key");
     expect(body).not.toContain("First budget");
     expect(body).toContain("You have it here, as <strong>Home</strong>");
     await pick(visitor, VAULT.syncId, VAULT_PASSWORD, { name: "Vault" });
@@ -639,7 +639,10 @@ describe("several budgets", () => {
     await pick(visitor, HOME.syncId);
     // The key opens more, so it is still there, without the budget that
     // has it now.
-    const { body } = await visitor.get("/enroll");
+    expect((await visitor.get("/enroll")).body).toContain(
+      "The key you pasted opens another budget",
+    );
+    const { body } = await visitor.get("/enroll/key");
     expect(body).toContain("Budgets this key opens");
     expect(body.match(/action="\/enroll\/budget"/g)).toHaveLength(2);
     expect(body).not.toContain("Give it this key");
@@ -650,7 +653,7 @@ describe("several budgets", () => {
     expect(namesOf(made)).toEqual(["Home", "Shop", "Vault"]);
     expect(checks.listed).toEqual(["key-all"]);
     // Each is theirs now: the key is forgotten.
-    expect((await visitor.get("/enroll")).body).not.toContain(
+    expect((await visitor.get("/enroll/key")).body).not.toContain(
       "Budgets this key opens",
     );
     expect((await pick(visitor, HOME.syncId)).status).toBe(409);
@@ -771,15 +774,7 @@ describe("the steps", () => {
     await paste(visitor, "key-home");
     expect(await at()).toBe("Budget");
     await pick(visitor, HOME.syncId);
-    expect(await at()).toBe("Connected");
-  });
-
-  it("stay at the last for someone connected who pastes another key", async () => {
-    const { visitor } = await enrolled();
-    await paste(visitor, "key-both");
-    const { body } = await visitor.get("/enroll");
-    expect(body).toContain("Budgets this key opens");
-    expect(now(body)).toBe("Connected");
+    expect(await at()).toBeNull();
   });
 
   it("aren't there for someone who can't enroll", async () => {
@@ -790,6 +785,52 @@ describe("the steps", () => {
     people.remove(ID_A);
     file.answers.set("subject-a", found(fakePerson("user-a")));
     expect(await at()).toBeNull();
+  });
+});
+
+describe("the menu", () => {
+  /** Its links' texts, and which one is of the page shown. */
+  const menuOf = (body: string) => {
+    const [nav = ""] = /<nav[\s\S]*?<\/nav>/.exec(body) ?? [];
+    return {
+      items: [...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map(
+        ([, text]) => text,
+      ),
+      now: /aria-current="page">([^<]*)</.exec(nav)?.[1],
+    };
+  };
+  const ALL = ["Budgets", "Add a budget", "Connect an app"];
+
+  it("has the pages there are for them, and marks the one shown", async () => {
+    const { visitor, people, browser } = await visiting();
+    const at = async (path: string) => menuOf((await visitor.get(path)).body);
+    expect((await browser().get("/enroll")).body).not.toContain("<nav");
+    expect(await at("/enroll")).toEqual({ items: ["Budgets"], now: "Budgets" });
+    await paste(visitor, "key-home");
+    await pick(visitor, HOME.syncId);
+    expect(await at("/enroll")).toEqual({ items: ALL, now: "Budgets" });
+    expect(await at("/enroll/key")).toEqual({ items: ALL, now: ALL[1] });
+    expect(await at("/enroll/connect")).toEqual({ items: ALL, now: ALL[2] });
+    people.disable(ID_A);
+    expect(await at("/enroll")).toEqual({ items: ["Budgets"], now: "Budgets" });
+  });
+
+  it("has the users for an admin alone", async () => {
+    const admin = await visiting(ADMIN);
+    const { body } = await admin.visitor.get("/enroll/admin");
+    expect(menuOf(body).items).toContain("Users");
+    expect(menuOf(body).now).toBe("Users");
+  });
+
+  it("sends whoever a page isn't for to the first one", async () => {
+    const { visitor, people, browser } = await enrolled();
+    for (const path of ["/enroll/key", "/enroll/connect"]) {
+      expect((await browser().get(path)).location).toBe("/enroll");
+    }
+    people.disable(ID_A);
+    for (const path of ["/enroll/key", "/enroll/connect"]) {
+      expect((await visitor.get(path)).location).toBe("/enroll");
+    }
   });
 });
 
@@ -812,8 +853,8 @@ describe("the connection details", () => {
   it("are for whoever is enrolled, or in the file, and nobody else", async () => {
     const { visitor, people, file } = await enrolled({ details });
     const shown = async () =>
-      (await visitor.get("/enroll")).body.includes("an-id");
-    const { body } = await visitor.get("/enroll");
+      (await visitor.get("/enroll/connect")).body.includes("an-id");
+    const { body } = await visitor.get("/enroll/connect");
     expect(body).toContain("https://mcp.example.com/mcp");
     expect(body).toContain(
       "<details><summary>Show</summary><code>a &#60;secret&#62;</code></details>",
@@ -838,9 +879,9 @@ describe("the connection details", () => {
     const { visitor } = await enrolled({
       details: [box("Claude", "id-1"), box("ChatGPT", "id-2")],
     });
-    const { body } = await visitor.get("/enroll");
+    const { body } = await visitor.get("/enroll/connect");
     const names = [
-      ...body.matchAll(/class="client"[^>]*>\s*<h3 id="[^"]*">([^<]*)<\/h3>/g),
+      ...body.matchAll(/class="client"[^>]*>\s*<h2 id="[^"]*">([^<]*)<\/h2>/g),
     ].map(([, n]) => n);
     expect(names).toEqual(["Claude", "ChatGPT"]);
     expect(body.indexOf("https://mcp.example.com/mcp")).toBeLessThan(

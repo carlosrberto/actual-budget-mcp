@@ -64,11 +64,11 @@ instead.
 
 1. Open `/enroll` on your server, such as `https://mcp.example.com/enroll`, and
    sign in.
-2. Open **People**. You see it if you are a [page
+2. Open **Users**. You see it if you are a [page
    admin](enrolling.md#page-admins), as the guide makes you.
 3. Choose **Enable write tools** beside the budget. The list shows a budget by
-   its id, such as `b-` and 12 characters. On their own page, under **Your
-   budget**, each user sees which id is which.
+   its id, such as `b-` and 12 characters. On their own page, under
+   **Details**, each user sees which id is which.
 
 Nothing needs a restart. If you list your users in `principals.json` instead of
 using the page, do as with access tokens.
@@ -112,7 +112,7 @@ If the tools are missing, start a new conversation or reconnect the server.
 
 ## Turn it off
 
-Choose **Disable write tools** in **People**, or remove the line from
+Choose **Disable write tools** in **Users**, or remove the line from
 `principals.json` and restart. The write tools
 disappear, and any call to them is refused.
 

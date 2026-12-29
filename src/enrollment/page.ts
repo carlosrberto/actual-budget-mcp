@@ -20,7 +20,9 @@ import { createRouter, layoutOf, type Route } from "./router.js";
 import { judge } from "./rule.js";
 import { createSessions } from "./sessions.js";
 import { signInRoutes } from "./sign-in-routes.js";
-import { notToEnroll, standingOf } from "./standing.js";
+import { isServed, notToEnroll, pagesFor, standingOf } from "./standing.js";
+import { connectPage } from "./views/connect.js";
+import { COPY_SCRIPT } from "./views/copy-script.js";
 import { homePage } from "./views/home.js";
 import { signedOutPage } from "./views/pages.js";
 import { STYLE } from "./views/style.js";
@@ -73,18 +75,26 @@ export function createPage(deps: PageDeps): EnrollmentPage {
   const { links } = linksOf(publicUrl);
   const sessions = createSessions(deps);
   const routes = new Map<string, Route>([
+    [
+      PATHS.script,
+      { get: { run: () => ({ kind: "script", text: COPY_SCRIPT }) } },
+    ],
     [PATHS.style, { get: { run: () => ({ kind: "style", text: STYLE }) } }],
     [
       PATHS.home,
       {
         get: {
           run: ({ session }) => {
-            const layout = layoutOf(links, session);
             if (session === null) {
-              return { kind: "page", page: signedOutPage(layout) };
+              return { kind: "page", page: signedOutPage({ links }) };
             }
             const { visitor, formToken } = session;
             const standing = standingOf(visitor, deps);
+            const layout = layoutOf(
+              links,
+              session,
+              pagesFor(visitor, standing),
+            );
             const stranger =
               standing.row === null &&
               !visitor.isAdmin &&
@@ -98,11 +108,25 @@ export function createPage(deps: PageDeps): EnrollmentPage {
                 mayEnroll: notToEnroll(visitor, standing) === null,
                 isAllowed: visitor.mayEnroll,
                 budgets: sessions.budgetsOf(session),
-                address: publicUrl,
-                details: deps.details,
                 serverUrl: deps.serverUrl,
               }),
             };
+          },
+        },
+      },
+    ],
+    [
+      PATHS.connect,
+      {
+        get: {
+          run: ({ session }) => {
+            if (session === null) return { kind: "go", to: links.home };
+            const standing = standingOf(session.visitor, deps);
+            if (!isServed(standing)) return { kind: "go", to: links.home };
+            const more = pagesFor(session.visitor, standing);
+            const layout = layoutOf(links, session, more);
+            const page = connectPage(layout, publicUrl, deps.details);
+            return { kind: "page", page };
           },
         },
       },

@@ -16,11 +16,11 @@ const detail = (label: string, value: string, more: Partial<Detail> = {}) => ({
 const boxes = (text: string) =>
   [
     ...text.matchAll(
-      /<section class="client" aria-labelledby="(client-\d+)">\s*<h3 id="\1">([^<]*)<\/h3>([\s\S]*?)<\/section>/g,
+      /<section class="client" aria-labelledby="(client-\d+)">\s*<h2 id="\1">([^<]*)<\/h2>([\s\S]*?)<\/section>/g,
     ),
   ].map(([, id = "", name = "", body = ""]) => ({ id, name, body }));
 
-describe("what to type in an AI client", () => {
+describe("what to type in an AI app", () => {
   it("is the address, then the list, with no box, when it names no client", () => {
     const { text } = connect(ADDRESS, [
       {
@@ -31,8 +31,9 @@ describe("what to type in an AI client", () => {
         ],
       },
     ]);
-    expect(text).toBe(`<h2>Connect your AI client</h2>
-<p>Add this server to it as a remote MCP server, then sign in as you did here.</p>
+    expect(
+      text,
+    ).toBe(`<p>Add this server to your AI app as a remote MCP server, then sign in as you did here.</p>
 <dl class="copy">
 <dt>Address</dt><dd><code>${ADDRESS}</code></dd>
 <dt>Client ID</dt><dd><code>an-id</code></dd>

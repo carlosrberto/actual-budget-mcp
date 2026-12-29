@@ -77,7 +77,7 @@ I run the server, so I could read and change your budget: do this only if you ar
 fine with that. What the app reads also goes to the company behind it.
 ```
 
-Once they have added their budget, you see them in **People**, on
+Once they have added their budget, you see them in **Users**, on
 `https://mcp.example.com/enroll`. It starts read-only. To let their app change
 it, choose **Enable write tools** there, after you both read [what to know
 first](writes.md#before-you-turn-it-on).
@@ -199,7 +199,7 @@ cd "$HOME/actual-budget-mcp-files"
 
 ## Remove someone, with sign-in
 
-1. On `https://mcp.example.com/enroll`, open **People** and choose **Remove**
+1. On `https://mcp.example.com/enroll`, open **Users** and choose **Remove**
    beside them. Their AI app stops at once, and their key is deleted.
 2. Remove their account at Keycloak. This step alone isn't enough, as their
    app's current token works until it expires. If `kc` isn't found, define it

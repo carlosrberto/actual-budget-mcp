@@ -4,7 +4,7 @@
 
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
-import { form, type Layout, page } from "./layout.js";
+import { access, form, type Layout, page } from "./layout.js";
 
 export interface Listed {
   readonly id: string;
@@ -54,18 +54,19 @@ export function peoplePage(
   const { links } = layout;
   return page(
     layout,
-    "People",
-    html`<p>Disabling someone cuts them off at once, and they can't enroll again until
-you enable them. Removing someone also deletes their key, but if they're still
+    "admin",
+    "Users",
+    html`<p>Disabling a user cuts them off at once, and they can't enroll again until
+you enable them. Removing a user also deletes their key, but if they're still
 allowed to enroll, they can come back. The name comes from the sign-in service;
-the id is the one in this server's log. Write tools are turned on for each
-budget alone, which is named by its id in the log: the person sees it on their
-page. Every budget added starts with them off.</p>`,
+the id is the one in this server's log. A
+budget is shown by its id, which its user finds under Details on their own page.
+Each starts read-only, until you enable its write tools.</p>`,
     people.length === 0
       ? html`<p class="note">Nobody has enrolled yet.</p>`
-      : html`<div class="people"><table>
+      : html`<div class="users"><table>
 <thead><tr>
-<th scope="col">Person</th>
+<th scope="col">User</th>
 <th scope="col">${STATE}</th>
 <th scope="col">${BUDGETS}</th>
 <th scope="col">${ENROLLED}</th>
@@ -122,7 +123,7 @@ function entry(links: Links, token: string, person: Listed): Html {
       ? "None"
       : html`<ul class="writes" role="list">
 ${budgets.map(
-  (budget) => html`<li><code>${budget.id}</code> ${budget.writes ? "On" : "Off"}
+  (budget) => html`<li><code>${budget.id}</code> ${access(budget.writes)}
 ${form(
   budget.writes ? links.writesOff : links.writesOn,
   token,
@@ -142,8 +143,8 @@ ${
     : button(links.disable, "Disable")
 }
 </div>
-<details><summary>Remove</summary>
-${button(links.adminRemove, "Remove this person", "danger")}
+<details class="remove"><summary>Remove</summary>
+${button(links.adminRemove, "Remove this user", "danger")}
 </details></td>
 </tr>
 `;

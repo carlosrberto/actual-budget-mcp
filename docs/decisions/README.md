@@ -83,3 +83,4 @@ revisit it.
 | [0041](0041-one-set-of-filters-for-every-report.md) | The report tools share one set of filters, and a filtered total says what it leaves out |
 | [0042](0042-several-budgets-on-the-page.md) | On the page, each budget of a person is a row with its own key, writes and name; a change to one stops only its work |
 | [0043](0043-the-website-is-built-from-the-docs-with-hugo.md) | The website is built from the docs with Hugo, and published by the release |
+| [0044](0044-one-script-on-the-page-to-copy.md) | The page runs one script of its own, to copy a value |

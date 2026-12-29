@@ -9,11 +9,13 @@ export const PAGE_PATH = "/enroll";
 const PARTS = {
   home: "",
   style: "/style.css",
+  script: "/copy.js",
   signIn: "/sign-in",
   callback: "/callback",
   signOut: "/sign-out",
   key: "/key",
   budget: "/budget",
+  connect: "/connect",
   rename: "/rename",
   removeBudget: "/remove-budget",
   remove: "/remove",

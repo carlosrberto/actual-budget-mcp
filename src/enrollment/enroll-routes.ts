@@ -23,9 +23,16 @@ import {
   replacedBy,
 } from "./people.js";
 import type { RefusalCode } from "./refusals.js";
-import type { Reply, Route } from "./router.js";
+import { layoutOf, type Reply, type Route } from "./router.js";
 import type { Session, Sessions } from "./sessions.js";
-import { notToEnroll, type StandingDeps, standingOf } from "./standing.js";
+import {
+  mayAdd,
+  notToEnroll,
+  pagesFor,
+  type StandingDeps,
+  standingOf,
+} from "./standing.js";
+import { addPage } from "./views/key.js";
 
 export interface EnrollRoutesDeps extends StandingDeps {
   readonly links: Links;
@@ -103,6 +110,28 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
   const { links, people, sessions, checks, log } = deps;
   const home: Reply = { kind: "go", to: links.home };
 
+  /** Whoever has a budget goes on where they add another. */
+  const afterKey = ({ visitor }: Session): Reply => {
+    const adds = mayAdd(visitor, standingOf(visitor, deps));
+    return { kind: "go", to: adds ? links.key : links.home };
+  };
+
+  /** Where whoever has a budget adds another; anyone else does it at home. */
+  const add = (session: Session | null): Reply => {
+    if (session === null) return home;
+    const { visitor, formToken } = session;
+    const standing = standingOf(visitor, deps);
+    if (!mayAdd(visitor, standing)) return home;
+    const layout = layoutOf(links, session, pagesFor(visitor, standing));
+    const page = addPage(layout, {
+      formToken,
+      budgets: sessions.budgetsOf(session),
+      person: standing.row,
+      serverUrl: deps.serverUrl,
+    });
+    return { kind: "page", page };
+  };
+
   const notFor = ({ visitor }: Session) =>
     notToEnroll(visitor, standingOf(visitor, deps));
 
@@ -170,7 +199,7 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     const budgets = listed.value;
     if (budgets.length === 0) return refused("key-opens-nothing");
     sessions.keepKey(session, { apiKey, budgets });
-    return home;
+    return afterKey(session);
   };
 
   interface Picked {
@@ -298,6 +327,7 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     [
       PATHS.key,
       {
+        get: { run: ({ session }) => add(session) },
         post: {
           fields: ["api_key"],
           notFor,

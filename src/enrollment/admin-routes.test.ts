@@ -87,7 +87,7 @@ describe("the list", () => {
     const [, head = ""] = /<thead>(.*?)<\/thead>/s.exec(body) ?? [];
     const heads = [...head.matchAll(/<th scope="col">([^<]*)<\/th>/g)];
     expect(heads.map(([, text]) => text)).toEqual([
-      "Person",
+      "User",
       "State",
       "Budgets and write tools",
       "Enrolled",
@@ -102,7 +102,9 @@ describe("the list", () => {
       heads.slice(1, -1).map(([, text]) => text),
     );
     expect(row.match(/<td/g)).toHaveLength(heads.length - 1);
-    expect(row).toContain(`<li><code>${budgetId(HOME.syncId)}</code> Off`);
+    expect(row).toContain(
+      `<li><code>${budgetId(HOME.syncId)}</code> <span class="badge">Read-only<`,
+    );
     expect(row).toContain("Enable write tools");
   });
 
@@ -118,8 +120,12 @@ describe("the list", () => {
     });
     people.setWrites(ID_A, SHOP.syncId, true);
     const body = await list();
-    expect(body).toContain(`<li><code>${budgetId(HOME.syncId)}</code> Off`);
-    expect(body).toContain(`<li><code>${budgetId(SHOP.syncId)}</code> On`);
+    expect(body).toContain(
+      `<li><code>${budgetId(HOME.syncId)}</code> <span class="badge">Read-only<`,
+    );
+    expect(body).toContain(
+      `<li><code>${budgetId(SHOP.syncId)}</code> <span class="badge can-write">Read and write<`,
+    );
     expect(body).toContain("Disable write tools");
     expect(body).toContain("Enable write tools");
     for (const hidden of ["Secret", SHOP.syncId]) {
@@ -135,7 +141,7 @@ describe("the list", () => {
     const { list } = await administered(`<script>"&`);
     const body = await list();
     expect(body).toContain("&#60;script&#62;&#34;&#38;");
-    expect(body).not.toContain("<script");
+    expect(body).not.toContain("<script>");
   });
 
   it("says who changes the file's people, and where", async () => {

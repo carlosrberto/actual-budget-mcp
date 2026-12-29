@@ -51,7 +51,7 @@ describe("the page, signed in to at Dex", () => {
   it("shows the name the provider gives as text", async () => {
     const { html } = (await signedIn(page, "user-c")).page;
     expect(html).toContain("&#60;script&#62;alert(1)");
-    expect(html).not.toContain("<script");
+    expect(html).not.toContain("<script>");
   });
 
   itEnrollsPeople(() => page, []);

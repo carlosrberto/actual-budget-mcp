@@ -31,8 +31,7 @@ effect at your app's next question.
 1. In Actual, open the other budget and [make a key
    there](actual-key.md#make-an-api-key-as-yourself): a key opens only the
    budget it was made in.
-2. On the page, under **Add a budget, or give one a new key**, paste it and
-   choose **Check the key**.
+2. On the page, open **Add a budget**, paste it and choose **Check the key**.
 3. Give the new budget a name, such as "Shop". The first time, name the one you
    have too, such as "Household". Then choose **Add this budget**.
 
@@ -47,18 +46,20 @@ names.
 
 ### Rename, replace a key, or remove
 
+On the page, under **Budgets**, each budget has these beside it.
+
 - **Rename:** the old name is refused at once, and your app is told the current
   ones. A name has up to 50 characters. Naming your first budget also stops what
   your app was doing in it right then: ask again.
-- **Give a budget a new key:** paste it in the same form, and choose **Give it
-  this key**. The budget keeps the rest, write tools included. Then delete the
+- **Replace the key:** paste the new one, and choose **Give it this key**. The budget keeps the rest, write tools included. Then delete the
   old key [in Actual](actual-key.md#keeping-the-key-safe).
 - **Remove one budget, or all:** it stops at once what your app was doing in it,
   and nothing in the others. With one budget left, you don't have to name it
   any more.
 
 **Only you and your AI app see the names.** The log and the list of users have
-an id instead: `b-` and 12 characters, which the page shows you too.
+an id instead: `b-` and 12 characters, which the page shows you too, under
+**Details**.
 
 **The page signs you out** after 15 minutes without using it, and after an hour
 in any case. Your AI app stays signed in.
@@ -74,7 +75,7 @@ removed.
 ## Page admins
 
 Users whose group is in `ACTUAL_ENROLL_ADMINS`, such as you, are *page
-admins*. They have a **People** link on the page. It lists who enrolled: the
+admins*. They have **Users** in the page's menu. It lists who enrolled: the
 name the provider gives, their id (the one in the server's log), whether they
 are disabled, each of their budgets by its id in the log, whether write tools
 are on in each, and since when. It never shows a key, a budget's name or a
@@ -220,13 +221,13 @@ sequenceDiagram
   is in memory, for 10 minutes at most, and it is never sent back to the
   browser.
 - **A user can have 5 keys checked in 10 minutes,** one at a time.
-- **The page runs no script,** and every change is a form that only the page
-  itself can send.
+- **The page runs one script of its own,** which adds the **Copy** buttons.
+  Every change is a form that only the page itself can send.
 
 Why it is built this way: decisions
 [0020](decisions/0020-enrolled-people-in-node-sqlite.md) to
-[0027](decisions/0027-connection-details-are-a-list.md), and
-[0031](decisions/0031-connection-details-by-client-and-from-files.md).
+[0027](decisions/0027-connection-details-are-a-list.md), [0031](decisions/0031-connection-details-by-client-and-from-files.md) and
+[0044](decisions/0044-one-script-on-the-page-to-copy.md).
 
 ## Set it up without the guide
 
@@ -366,7 +367,7 @@ over HTTPS, unless that address is on this machine.
 
 ### 7. Start the server and try the page
 
-If you are in the principals file, sign in and see the link **People**: you
+If you are in the principals file, sign in and see **Users** in the menu: you
 can't enroll as well. If not, add your own key:
 
 1. Open `https://mcp.example.com/enroll`, and sign in.
@@ -375,8 +376,8 @@ can't enroll as well. If not, add your own key:
 3. Pick the budget. If it has end-to-end encryption, type its encryption
    password too. The server opens the budget once, to see that it works.
 
-You should see **You are connected**, and under it what to type in your AI
-app. [Connect it](clients/claude-code.md#with-sign-in), signing in
+You should see **You are connected**, and under **Connect an app** what to type
+in your AI app. [Connect it](clients/claude-code.md#with-sign-in), signing in
 there with the same account, and ask "What are my account balances?".
 
 ### In the container
