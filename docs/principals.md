@@ -1,13 +1,15 @@
 # Several people: a principals file
 
-Instead of the one person's variables, the server can take a
-**principals file**: a list of people, each with their own Actual
-server, budget and key. Over HTTP it serves all of them (see
-[`tokens`](auth/tokens.md) and [`oidc`](auth/oidc.md)); over
-[stdio](auth/stdio.md), one: the one `ACTUAL_PRINCIPAL` names. The file
-holds no secret: each person's [API key](actual-key.md) and encryption
-password are in files of their own, named by path, and only the process
-that reads that person's budget reads them.
+A *principal* is a person the server answers to. The **principals file** lists
+them, each with their own Actual server, budget and key. Anyone who isn't in it
+is refused.
+
+The file holds no secret. Each person's [API key](actual-key.md) and
+encryption password are in files of their own, which it names by path. Only
+the process that reads that person's budget reads them.
+
+The [guides](setup/README.md) write one, step by step. This page has every
+field.
 
 ```json
 {
@@ -16,7 +18,7 @@ that reads that person's budget reads them.
       "id": "user-a",
       "serverUrl": "https://actual.example.com",
       "syncId": "the budget's Sync ID",
-      "apiKeyFile": "/run/secrets/user-a-actual-key"
+      "apiKeyFile": "secrets/user-a-actual-key"
     },
     {
       "id": "user-b",
@@ -29,29 +31,38 @@ that reads that person's budget reads them.
 }
 ```
 
-- `id`: a short name in lowercase letters, digits, `.`, `_` and `-`,
-  unique in the file. The log names the person by it.
-- `apiKeyFile`, `encryptionPasswordFile` (only for an encrypted
-  budget): a relative path is from the principals file's folder. The
-  key file holds the key alone (spaces and line breaks around it are
-  ignored); the password file holds the password, and only a final
-  line break is dropped. Make them readable by the server's user only
-  (`chmod 600`): the server doesn't check that they are.
-- `oidcIdentity` (only for the [`oidc`](auth/oidc.md) mode): who the
-  person is at the provider they sign in at. The other modes don't read
-  it.
-- `writes` (`true` or `false`, without quotes; `false` if left out):
-  whether this person may [change their
-  budget](writes.md) through the server.
-- `budgets`: for a person with [more than one](#several-budgets-for-one-person).
-- Any other field is refused, a key written into the file included: so
-  is an empty list, or two entries with one id. A refusal names the
-  entry and the field, never a value.
+| field | required | what |
+| --- | --- | --- |
+| `id` | yes | a short name in lowercase letters, digits, `.`, `_` and `-`, unique in the file. The log names the person by it |
+| `serverUrl` | yes | the Actual server's address, as this server reaches it |
+| `syncId` | yes | the budget's [Sync ID](actual-key.md#find-the-budgets-sync-id) |
+| `apiKeyFile` | yes | the path of the file with the key, and nothing else in it. Spaces and line breaks around the key are ignored |
+| `encryptionPasswordFile` | an encrypted budget | the path of the file with the encryption password. Only a final line break is dropped |
+| `oidcIdentity` | the [`oidc`](auth/oidc.md) mode | who the person is at the provider they sign in at. The other modes don't read it |
+| `writes` | no | `true` lets this person [change their budget](writes.md) through the server; `false` if left out. Without quotes |
+| `budgets` | no | for a person with [more than one](#several-budgets-for-one-person) |
 
-Over stdio, set `ACTUAL_PRINCIPALS_FILE` to the file's path and
-`ACTUAL_PRINCIPAL` to an id, and none of `ACTUAL_SERVER_URL`,
-`ACTUAL_API_KEY`, `ACTUAL_SYNC_ID`, `ACTUAL_ENCRYPTION_PASSWORD` and
-`ACTUAL_WRITES`: the server refuses to start with both forms.
+- **A relative path** is from the principals file's folder.
+- **Any other field is refused,** a key written into the file included. So is
+  an empty list, or two entries with one id. A refusal names the entry and the
+  field, never a value.
+- **A change to this file needs a restart** of the server. A new key in the same
+  key file doesn't: that file is read again for each question.
+
+> [!WARNING]
+> Make the key's and the password's files readable by the server's user only
+> (`chmod 600`). The server doesn't check that they are.
+
+## Which settings go with it
+
+Over HTTP, set `ACTUAL_PRINCIPALS_FILE` to the file's path. The server serves
+everyone in it, and [`tokens`](auth/tokens.md) or [`oidc`](auth/oidc.md) says
+who is asking.
+
+Over [stdio](auth/stdio.md), it serves one person: set `ACTUAL_PRINCIPAL` to
+their id too. Don't set `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`,
+`ACTUAL_SYNC_ID`, `ACTUAL_ENCRYPTION_PASSWORD` or `ACTUAL_WRITES` as well: the
+server refuses to start with both forms.
 
 ## Several budgets for one person
 
@@ -82,9 +93,9 @@ both through one connection. Their entry has a `budgets` list instead of
 
 - `name`: what the person will call it when they ask, in one line of up to
   50 characters, none of them hidden (some emoji have one). It doesn't have to
-  be its name in Actual. Two of one
-  person's can't have the same, not even in upper and lower case; another
-  person's can. The person's AI provider sees it, and the log never has it.
+  be its name in Actual. One person's names must differ by more than upper and
+  lower case; another person may use the same ones. The person's AI provider
+  sees it, and the log never has it.
 - `apiKeyFile`: a key made in Actual's app opens [one budget
   only](actual-key.md#make-an-api-key-as-yourself), so each budget usually has
   its own. If you have one key that opens all of them, put it once, beside
@@ -105,20 +116,23 @@ needs no list, and sees no difference if they have one.
 
 ## How it runs
 
-It is drawn in [How it works](how-it-works.md). Whichever form, the server
-never loads Actual's library itself. For each read, or change, it starts a separate process for the
-person, which reads the key, downloads the budget, answers and ends,
-removing its copy of the budget as it goes: over stdio, the first one at
-the check the server makes as it starts, then one per question. A person's
-questions are read one at a time, whichever of their budgets they are about,
-up to 20 waiting (one more gets `busy`); one whose turn is held longer than
-`ACTUAL_READ_TIMEOUT_SECONDS` by the one before it fails with
-`timeout`, as does a read that takes longer (its process is then
-stopped). A process killed or crashed has its copy removed by the
-server right after. Why it is built this way:
+The server never loads Actual's library itself. For each read or change it
+starts a separate process for the person. That process reads the key,
+downloads the budget, answers and ends, and removes its copy of the budget as
+it goes.
+
+- **A person's questions are read one at a time,** whichever of their budgets
+  they are about. Up to 20 wait, and one more gets `busy`.
+- **A question fails with `timeout`** if the one before it holds its turn
+  longer than `ACTUAL_READ_TIMEOUT_SECONDS`, or if its own read takes longer.
+  Its process is then stopped.
+- **A process killed or crashed** has its copy removed by the server right
+  after.
+
+[How it works](how-it-works.md) draws it. Why it is built this way:
 [decision 0007](decisions/0007-a-worker-per-person.md) and
 [decision 0009](decisions/0009-no-free-text-from-the-library.md).
 
-**Instead of a list,** or beside it, people can
-[enroll themselves](enrolling.md) on a page, with the `oidc` mode: each
-pastes their own key, which the server keeps encrypted.
+**Instead of a list,** or beside it, people can [enroll
+themselves](enrolling.md) on a page, with the `oidc` mode. Each pastes their
+own key, which the server keeps encrypted.

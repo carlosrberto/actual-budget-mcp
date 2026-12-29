@@ -35,17 +35,7 @@ node --version
 You should see a version that starts with `v26`. The server doesn't start on
 any other.
 
-## 2. Download the server
-
-```sh
-npx -y -p @carlosrberto/actual-budget-mcp@0.7 node --version
-```
-
-You should see your Node's version again, perhaps with notes from npm around
-it. The first time takes a while: this is the download. Doing it now
-means that Claude Code won't have to wait for it.
-
-## 3. Make an API key in Actual
+## 2. Make an API key in Actual
 
 An API key is what lets the server open your budget, instead of a password.
 
@@ -61,7 +51,7 @@ An API key is what lets the server open your budget, instead of a password.
 There is no **API keys** there? See
 [the key's own page](../actual-key.md#make-an-api-key-as-yourself).
 
-## 4. Save the key in a file
+## 3. Save the key in a file
 
 Copy all of this, paste it in the terminal and press Enter. When it asks for
 the key, paste the key and press Enter again. Nothing appears as you paste the
@@ -85,7 +75,7 @@ run it again and copy the whole key.
 > Whoever has this key can read **and change** your budget. Don't paste it in a
 > chat, with Claude Code either. This file is readable by you only.
 
-## 5. Say which budget it is
+## 4. Say which budget it is
 
 In Actual, with the same budget open, go to **Settings**, **Advanced**. Under
 **Budget file**, copy the **Sync ID**. It is not the Budget ID, which is just
@@ -123,9 +113,10 @@ it](../clients/claude-code.md#over-stdio-for-yourself).)
 **Is your budget end-to-end encrypted?** Then it needs
 [one more file and one more line](#if-your-budget-is-encrypted).
 
-## 6. Check that it opens your budget
+## 5. Check that it opens your budget
 
-This starts the server once, by hand. It opens the budget and stops:
+This starts the server once, by hand. It opens the budget and stops. The first
+time takes a while, as `npx`, which comes with Node, downloads the server.
 
 ```sh
 ACTUAL_PRINCIPALS_FILE="$HOME/actual-budget-mcp-files/config/principals.json" \
@@ -133,7 +124,8 @@ ACTUAL_PRINCIPAL=user-a \
 npx -y @carlosrberto/actual-budget-mcp@0.7 < /dev/null
 ```
 
-You should see two lines, and the second has `"event":"start","outcome":"ok"`:
+You should see two lines like these, perhaps with notes from npm around them.
+The second has `"outcome":"ok"`:
 
 ```
 {"time":"…","level":"info","event":"worker","message":"Started a worker.","principal":"user-a"}
@@ -143,7 +135,7 @@ You should see two lines, and the second has `"event":"start","outcome":"ok"`:
 If it says `"outcome":"failed"` or `"level":"error"`, its `message` says what to
 correct. [The usual ones](#if-something-goes-wrong) are below.
 
-## 7. Add it to Claude Code
+## 6. Add it to Claude Code
 
 ```sh
 bin="$(dirname "$(node -p process.execPath)")"
@@ -158,7 +150,7 @@ You should see `Added stdio MCP server actual-budget-mcp`. *stdio* means that
 Claude Code starts the program itself and talks to it directly, with no network
 address.
 
-## 8. Check the connection
+## 7. Check the connection
 
 Go to a folder where you already use Claude Code, and run:
 
@@ -172,7 +164,7 @@ starts, so this means that the key and the Sync ID work from Claude Code too.
 If it says `Not checked (folder not trusted…)`, run `claude` in that folder
 once, accept the folder, leave, and try again.
 
-## 9. Ask
+## 8. Ask
 
 Start Claude Code (a new session, if one was open) and ask:
 
@@ -186,10 +178,10 @@ the balances with the ones in Actual. They should be the same.
 | you see | what to do |
 | --- | --- |
 | `budget-not-found` | You copied the Budget ID instead of the Sync ID, or made the key with another budget open. |
-| `auth-failed` | Actual refused the key. Make a new one and repeat step 4. |
+| `auth-failed` | Actual refused the key. Make a new one and repeat step 3. |
 | `network-failure` | The address in `principals.json` can't be reached from this computer. Open it in a browser, and look for a typo. |
 | `encryption-failed` | The budget is encrypted: [add its password](#if-your-budget-is-encrypted). |
-| It worked, and stopped after you updated or removed Node | The path of the old Node is in Claude Code's configuration. Run `claude mcp remove actual-budget-mcp --scope user`, then step 7 again. |
+| It worked, and stopped after you updated or removed Node | The path of the old Node is in Claude Code's configuration. Run `claude mcp remove actual-budget-mcp --scope user`, then step 6 again. |
 
 [Troubleshooting](../troubleshooting.md#claude-code-over-stdio) has the others,
 and how to find the server's log in Claude Code.
@@ -215,7 +207,7 @@ the end of the line above:
       "encryptionPasswordFile": "secrets/user-a-encryption-password"
 ```
 
-Then go on with step 6.
+Then go on with step 5.
 
 ## What next
 

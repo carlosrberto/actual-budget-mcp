@@ -57,7 +57,7 @@ examples.
   is added.
 - **A split whose parts don't add up** to the amount, exactly.
 
-### What your rules fill in
+## What your rules fill in
 
 When `create_transaction` is asked for one without a category, or without
 notes, your rules in Actual may give them, as when you type it in the app.
@@ -89,7 +89,7 @@ notes, your rules in Actual may give them, as when you type it in the app.
   A schedule that it pays is linked all the same.
 - **Transfers, updates and deletes** fill in nothing.
 
-### Transfers, changes and reconciling
+## Transfers, changes and reconciling
 
 `create_transfer` refuses the same mistakes as `create_transaction`, and
 looks for a likely duplicate on both accounts, by day and amount: one side
@@ -155,7 +155,7 @@ transactions it will lock, which `get_account_reconciliation` gives.
 
 To undo it, unlock the transactions in Actual, one at a time.
 
-### A bank statement
+## A bank statement
 
 `create_statement_transactions` adds to one account the lines of a statement
 that `get_statement_comparison` found missing, and you said yes to: up to 100
@@ -187,7 +187,7 @@ to the schedule it pays, if any.
 A bank file you import into Actual later finds these, and merges into them
 instead of adding them again.
 
-### Budgeted amounts
+## Budgeted amounts
 
 `update_budget_month_amounts` sets what is budgeted for one or more
 categories, up to 100, in one month. It is all of them or none.
@@ -218,7 +218,7 @@ month, both sides or neither.
 To undo one, ask for the amounts that the answer says were there before. The
 line in the notes stays: remove it in Actual.
 
-### Schedules
+## Schedules
 
 Five tools change your scheduled payments, or what is linked to them. None
 deletes a schedule: do that in Actual.
@@ -290,7 +290,7 @@ accounts. Nothing is added to an account by the call.
   account and amount of another that isn't completed (`possible-duplicate`),
   unless you say that it is another.
 
-### A payment added twice
+## A payment added twice
 
 A schedule that posts by itself can still add a payment twice:
 
