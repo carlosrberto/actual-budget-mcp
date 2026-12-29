@@ -45,25 +45,25 @@ and docs/: when one of those changes, look here too. */}}
 
   <section class="band">
     <h2>Which apps</h2>
-    <p>The server follows the MCP standard, so it should work with any AI app that supports it. These have a guide. Where one is “from its docs”, we haven’t tried it yet.</p>
+    <p>The server follows the MCP standard, so it should work with any AI app that supports it. These have a guide.</p>
     <div class="apps">
       <h3>With the server on your computer</h3>
       <p>For a single user. The app starts the server by itself.</p>
-      {{ partial "apps.html" (dict "columns" (slice "app" "its guide") "rows" (slice
-        (dict "app" "Claude Code" "link" "/docs/setup/single-user/#claude-code" "cells" (slice "tried"))
-        (dict "app" "Codex" "link" "/docs/setup/single-user/#codex" "cells" (slice "tried; the ChatGPT desktop app, which shares its configuration, from its docs"))
-        (dict "app" "Claude Desktop" "link" "/docs/setup/single-user/#claude-desktop" "cells" (slice "from its docs"))
-        (dict "app" "Cursor" "link" "/docs/setup/single-user/#cursor" "cells" (slice "from its docs"))
-        (dict "app" "VS Code, with Copilot" "link" "/docs/setup/single-user/#vs-code" "cells" (slice "from its docs"))
-      )) }}
+      <ul>
+        <li><a href="{{ "/docs/setup/single-user/#claude-code" | relURL }}">Claude Code</a></li>
+        <li><a href="{{ "/docs/setup/single-user/#codex" | relURL }}">Codex, and the ChatGPT desktop app</a></li>
+        <li><a href="{{ "/docs/setup/single-user/#claude-desktop" | relURL }}">Claude Desktop</a></li>
+        <li><a href="{{ "/docs/setup/single-user/#cursor" | relURL }}">Cursor</a></li>
+        <li><a href="{{ "/docs/setup/single-user/#vs-code" | relURL }}">VS Code, with Copilot</a></li>
+      </ul>
     </div>
     <div class="apps">
       <h3>With the server on the internet</h3>
       <p>For multiple users, or for your phone. The server is always on, at an HTTPS address.</p>
-      {{ partial "apps.html" (dict "columns" (slice "app" "how users get in" "tried") "rows" (slice
-        (dict "app" "Claude Code" "link" "/docs/clients/claude-code/" "cells" (slice "with an access token, or by signing in" "both"))
-        (dict "app" "claude.ai and the Claude apps" "link" "/docs/clients/claude/" "cells" (slice "by signing in, or with an access token on a personal plan" "signing in; the access token is from its docs"))
-        (dict "app" "ChatGPT, on the web" "link" "/docs/clients/chatgpt/" "cells" (slice "by signing in" "signing in"))
+      {{ partial "apps.html" (dict "columns" (slice "app" "how your users get in") "rows" (slice
+        (dict "app" "Claude Code" "link" "/docs/clients/claude-code/" "cells" (slice "with an access token, or by signing in"))
+        (dict "app" "claude.ai and the Claude apps" "link" "/docs/clients/claude/" "cells" (slice "by signing in, or with an access token on a personal plan"))
+        (dict "app" "ChatGPT, on the web" "link" "/docs/clients/chatgpt/" "cells" (slice "by signing in"))
       )) }}
     </div>
     <p>With another app, look in its docs for how to add an MCP server: a local one, or one at an address. <a href="{{ "/docs/setup/" | relURL }}">Which setup is for me?</a></p>
@@ -84,12 +84,12 @@ and docs/: when one of those changes, look here too. */}}
       </div>
       <div>
         <h3>Multiple users, on a server</h3>
-        <p>You need a machine that is always on, with Docker, and a name with HTTPS. Choose how users get in:</p>
+        <p>You need a machine that is always on, with Docker, and a name with HTTPS. Choose how your users get in:</p>
         <ul>
-          <li><a href="{{ "/docs/setup/tokens/" | relURL }}">With access tokens</a>: a long password you make for each user. For Claude Code.</li>
-          <li><a href="{{ "/docs/setup/sign-in/" | relURL }}">With sign-in</a>: users log in at a provider, which the guide sets up too. For ChatGPT, claude.ai and the Claude apps.</li>
+          <li><a href="{{ "/docs/setup/tokens/" | relURL }}">With access tokens</a>: a long password you make for each of your users. For Claude Code.</li>
+          <li><a href="{{ "/docs/setup/sign-in/" | relURL }}">With sign-in</a>: your users log in at a sign-in provider. For ChatGPT, claude.ai and the Claude apps.</li>
         </ul>
-        <p>Each user reaches only their own budgets.</p>
+        <p>Each of your users reaches only their own budgets.</p>
       </div>
     </div>
   </section>
@@ -97,14 +97,14 @@ and docs/: when one of those changes, look here too. */}}
   <section class="band plain">
     <div>
       <h2>It only reads, until you let it change</h2>
-      <p>The tools that change a budget are off. The server’s admin turns them on, for each budget.</p>
+      <p>The tools that change a budget are off. You turn them on, for each budget.</p>
       <p>Then the server tells the app to say what will change and wait for your yes. It can’t make sure of that, so don’t choose “always allow” in your app for the tools that change it. There is no undo.</p>
       <p><a href="{{ "/docs/writes/" | relURL }}">Letting it change a budget</a></p>
     </div>
     <div>
       <h2>Where your data goes</h2>
       <p>What a tool answers goes to the company whose AI you are talking to: accounts, balances, payees, transactions. Running the server on your own machine doesn’t change that.</p>
-      <p>On a shared server, the admin can read and change every user’s budget, because the server holds their keys. What you ask and what it answers is never in its log.</p>
+      <p>On a shared server, you can read and change the budgets of all your users, because the server holds their keys. What they ask and what it answers is never in its log.</p>
       <p><a href="{{ "/docs/privacy/" | relURL }}">Read Privacy before you connect anything</a></p>
     </div>
   </section>

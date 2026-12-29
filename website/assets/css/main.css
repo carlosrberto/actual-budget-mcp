@@ -673,7 +673,7 @@ to know the theme. */
     max-width: 52rem;
     margin-top: 2.5rem;
   }
-  .start :is(ol, ul) {
+  :is(.apps, .start) :is(ol, ul) {
     margin-top: 1rem;
     padding-left: 1.5rem;
     color: var(--soft);
@@ -681,13 +681,13 @@ to know the theme. */
   .start ol {
     list-style: decimal;
   }
-  .start ul {
+  :is(.apps, .start) ul {
     list-style: disc;
   }
   .start li + li {
     margin-top: 0.75rem;
   }
-  .start li::marker {
+  :is(.apps, .start) li::marker {
     color: var(--muted);
     font-weight: 700;
   }
