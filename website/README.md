@@ -37,6 +37,9 @@ A page for whoever works on the server goes in `on_github` instead.
 - **Links** are relative, as GitHub wants them. One to a page of the site goes
   there, and any other to GitHub: at the release's tag, or on `main` if the
   site isn't built from a release. Anchors are the ones GitHub makes.
+- **A code block with a language** has a Copy button. One without is shown as
+  what someone sees, such as a command's output. For an address or a text to
+  copy, the language is `text`.
 - **Boxes** are GitHub's five (`> [!NOTE]`), with no title of their own.
 - **Mermaid diagrams** are drawn in the browser. The check doesn't draw them:
   look at a new one, in both themes.

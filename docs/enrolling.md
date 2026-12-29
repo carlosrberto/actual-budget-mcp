@@ -39,7 +39,7 @@ At the provider, make another client, for the page alone. It uses the
 authorization code flow with PKCE (`S256`). Its redirect address is the
 server's, with `/enroll/callback` in place of `/mcp`:
 
-```
+```text
 https://mcp.example.com/enroll/callback
 ```
 

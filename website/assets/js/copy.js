@@ -1,4 +1,5 @@
-// A Copy button on each code block. Without scripts, or without a clipboard
+// A Copy button on each code block that has a language: one without is what
+// someone sees, such as a command's output. Without scripts, or without a clipboard
 // (a site not over HTTPS), there is none.
 
 const LABEL = "Copy";
@@ -17,9 +18,7 @@ async function copy(button, text) {
 
 export function startCopy() {
   if (!navigator.clipboard) return;
-  for (const code of document.querySelectorAll(
-    ".prose pre:not(.mermaid) code",
-  )) {
+  for (const code of document.querySelectorAll(".prose pre.chroma code")) {
     const pre = code.parentElement;
     const text = code.textContent.replace(/\n$/, "");
     const box = document.createElement("div");

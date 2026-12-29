@@ -164,7 +164,7 @@ console.log(JSON.stringify({ mcpServers: { "actual-budget-mcp": {
 
 You should see something like this, with your own folders:
 
-```json
+```
 {
   "mcpServers": {
     "actual-budget-mcp": {

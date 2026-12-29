@@ -706,7 +706,7 @@ to know the theme. */
   }
   /* What isn't text can be wider than it. */
   @media (min-width: 90rem) {
-    .docs-main .prose > :is(.table-box, .highlight, .code-box) {
+    .docs-main .prose > :is(.table-box, .highlight, pre) {
       margin-right: -5rem;
     }
   }
@@ -939,9 +939,15 @@ to know the theme. */
   .prose .note > .note-title + * {
     margin-top: 0.25rem;
   }
+  .note-note {
+    --kind: var(--muted);
+  }
   .note-warning,
   .note-caution {
     --kind: var(--red);
+  }
+  .docs-main .note :not(pre) > code {
+    background: var(--raised);
   }
   .prose code,
   .docs-main code,
@@ -1065,9 +1071,30 @@ to know the theme. */
   }
   /* One line has the button beside it, where there is the room. */
   @media (min-width: 40rem) {
-    .code-box.one-line pre {
-      padding: 0.75rem 5.5rem 0.75rem 1.1rem;
+    .one-line {
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: center;
+      border: 1px solid var(--line);
+      background: var(--paper);
     }
+    .one-line .copy {
+      position: static;
+      margin: 0.45rem;
+    }
+    .code-box.one-line pre {
+      flex: 1;
+      min-width: 0;
+      padding-block: 0.75rem;
+      border: 0;
+    }
+  }
+  /* A block without a language is what someone sees, not what they copy. */
+  .prose pre:not(.chroma, .mermaid) {
+    border-width: 0 0 0 4px;
+    border-style: double;
+    background: transparent;
+    color: var(--soft);
   }
 
   .prose pre.mermaid {

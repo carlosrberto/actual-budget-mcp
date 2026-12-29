@@ -95,7 +95,7 @@ above in its folder, with two changes: `--arg entry "$PWD/dist/index.js"`
 added after the `--arg bin` line, and these for the command and its
 arguments:
 
-```
+```text
 command: ($bin + "/node"), args: [$entry],
 ```
 
@@ -137,7 +137,7 @@ address, and usually a client ID, which names Claude Code to the
 provider you sign in at. They register that client there with this redirect
 address, on a port of their choice, here 3118:
 
-```
+```text
 http://localhost:3118/callback
 ```
 

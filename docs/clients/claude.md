@@ -55,7 +55,7 @@ For the server's admin, once. Register a client for Claude, with this redirect
 address ([Anthropic's
 docs](https://claude.com/docs/connectors/building/authentication.md#callback-urls)):
 
-```
+```text
 https://claude.ai/api/mcp/auth_callback
 ```
 
