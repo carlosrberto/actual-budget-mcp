@@ -57,6 +57,9 @@ There is no **API keys** there? See
 
 ## 3. Save the key in a file
 
+The key goes in a file named `user-a-actual-key`. Here `user-a` is only a label
+for you, and it is in the next steps too: leave it as it is.
+
 Copy all of this, paste it in the terminal and press Enter. When it asks for
 the key, paste the key and press Enter again. Nothing appears as you paste the
 key: that is on purpose.
@@ -86,9 +89,10 @@ In Actual, with the same budget open, go to **Settings**, **Advanced**. Under
 **Budget file**, copy the **Sync ID**. It is not the Budget ID, which is just
 above it.
 
-Copy all of this, paste it in the terminal and press Enter. It asks for your
-Actual server's address, with `https://` or `http://`, and for the Sync ID.
-Neither is a secret.
+This writes `principals.json`, the file that tells actual-budget-mcp which
+budget to open, and where its key is. Copy all of it, paste it in the terminal
+and press Enter. It asks for your Actual server's address, with `https://` or
+`http://`, and for the Sync ID. Neither is a secret.
 
 ```sh
 {
@@ -126,9 +130,8 @@ You should see the file it wrote, with your two values:
 }
 ```
 
-If a value is wrong, run it again. Leave `user-a` as it is: it is only a label
-for you. The file says where your key is and doesn't have it, so the key never
-goes in your AI app's own configuration.
+If a value is wrong, run it again. The file says where your key is and doesn't
+have it, so the key never goes in your AI app's own configuration.
 
 **Is your budget end-to-end encrypted?** Then it needs
 [one more file and one more line](#if-your-budget-is-encrypted).

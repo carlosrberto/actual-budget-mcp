@@ -162,7 +162,25 @@ link to them.
   years if you let your data improve its models; 30 days on commercial
   terms ([Data usage](https://code.claude.com/docs/en/data-usage)).
 
+## Claude Desktop, on your own computer
+
+This is for the setup [On your computer](setup/on-your-computer.md). If Claude
+Desktop uses a server at an address, read the next section instead.
+
+- **Claude Desktop starts actual-budget-mcp on your computer** ([its
+  docs](https://modelcontextprotocol.io/docs/develop/connect-local-servers)).
+  Anthropic's servers don't call it, and there is no token for them to keep.
+  Your Actual key stays in its own file.
+- **The answers still go to Anthropic,** as part of your conversation. How long
+  it keeps a chat, and what it may train on, is as in the next section. What it
+  says of raw content from connectors covers local MCP servers too.
+- **The server's log is on your disk,** in Claude Desktop's [own
+  folder](troubleshooting.md#an-app-on-your-own-computer).
+
 ## claude.ai and the Claude apps
+
+This is for a server at an address, which is also how the desktop app uses one
+you added on claude.ai.
 
 - **Your token,** pasted or got by signing in, **is stored by Anthropic,**
   encrypted ([its

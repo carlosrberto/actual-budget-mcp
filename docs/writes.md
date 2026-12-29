@@ -32,7 +32,13 @@ an account and [more](tools.md#the-tools-that-change-a-budget).
 | of a user who [added their own key on the page](enrolling.md) | a page admin does it on the page, with no restart |
 | in your app's configuration, [with no file](settings.md#a-single-user-with-no-files) | set `ACTUAL_WRITES=true` there, and restart the app |
 
-In `config/principals.json`, `"writes": true` goes in the entry of that user:
+Open the file, on the computer or the server where actual-budget-mcp runs:
+
+```sh
+nano ~/actual-budget-mcp-files/config/principals.json
+```
+
+`"writes": true` goes in the entry of that user:
 
 ```json
 {
@@ -44,19 +50,32 @@ In `config/principals.json`, `"writes": true` goes in the entry of that user:
 }
 ```
 
-`true` has no quotes, and the line above it ends with a comma. Then restart:
+`true` has no quotes, and the line above it ends with a comma. In `nano`,
+**Ctrl+O** and Enter save, and **Ctrl+X** closes. Then restart:
 
 - **On your computer:** close the AI app completely, and open it again. In
   Claude Code or Codex, start a new session.
 - **On a server:** `docker compose restart actual-budget-mcp`, in the folder of
   `compose.yaml`.
 
-**To check it,** ask for something small: "Add 1.00 at Test Shop today, from
-checking." The app should say what it will add, and ask you first. **Say no
+**To check it,** first see that the app has the new tools, which changes
+nothing. In any app, ask:
+
+> Which tools of actual-budget-mcp do you have?
+
+`create_transaction` should be among them. Two apps also list them: Claude
+Code in `/mcp`, in the server's menu, and Claude Desktop under **+**,
+**Connectors**, **Manage connectors**.
+
+Then ask for something small, with the name of one of your accounts:
+
+> Add 1.00 at Test Shop today, from Everyday Account.
+
+The app should say what it will add, and ask you first. **Say no
 there:** you have seen what you wanted, and nothing is added. If it did add
 it, ask it to delete that transaction.
 
-If it says that it has no such tool, have it read the tools again: in most
+If the tools aren't there, have it read the tools again: in most
 apps, start a new conversation or connect again.
 
 ## Turn it off

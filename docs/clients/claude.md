@@ -1,5 +1,9 @@
 # claude.ai and the Claude apps
 
+**Claude Desktop, with actual-budget-mcp on the same computer?** You need no
+server: follow [On your
+computer](../setup/on-your-computer.md#claude-desktop) instead.
+
 A *connector* is how Claude reaches a server like this one. The web, the
 desktop app and the phone apps share one list of them, kept in your Claude
 account: add this server once, on the web, and it is in all of them.
