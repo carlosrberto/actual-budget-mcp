@@ -6,7 +6,8 @@ pushed from a laptop. Why it works this way is
 package, [0032](decisions/0032-an-npm-package-staged-by-the-release.md); the
 workflows are `.github/workflows/release.yml`, `image.yml` for the image
 and `package.yml` for the package. `website.yml` publishes
-[the website](../website/README.md#publishing), which describes the release
+[the website](../website/README.md#publishing), which describes the newest
+full release
 ([0043](decisions/0043-the-website-is-built-from-the-docs-with-hugo.md)).
 
 ```mermaid
@@ -23,8 +24,12 @@ flowchart TD
     S --> V[attest, then verify]
     V --> G[tag the image: its exact version, and its minor one<br/>if it is the newest of that minor and no pre-release]
     G --> C[prune old untagged images]
-    C --> W[build the website from the tag,<br/>check it, publish it]
-    HW([started by hand for a tag, main or a branch]) --> W
+    C --> W[build the website from the tag, check it]
+    W --> WN{is it the newest release,<br/>and no pre-release?}
+    WN -- no --> XW([the site stays as it is])
+    WN -- yes --> WP[publish the website]
+    HW([started by hand for a tag, main or a branch]) --> WH[build the website from it,<br/>check it]
+    WH --> WP
     C --> N{is the version<br/>not on npm yet?}
     HP([started by hand for a tag]) --> N
     N -- no --> XP([stop])
@@ -53,7 +58,8 @@ flowchart TD
    `feat`, a `fix` or a breaking change since the last one, and follows
    every push. Read its changelog. For another version, push a commit
    with the footer `Release-As: x.y.z`. A pre-release (`x.y.z-rc.1`)
-   works too; it never moves the image's minor tag.
+   works too; it never moves the image's minor tag, nor changes the
+   website.
 2. Its CI starts by itself, as for anyone's PR. Wait for it.
 3. Merge it by squash or rebase (`main` is linear), with CI green:
    the release workflow tests the image and the package, not the code again. Its diff

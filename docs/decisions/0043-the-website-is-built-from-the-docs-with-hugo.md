@@ -43,7 +43,9 @@ contributor's page) goes to the file on GitHub:
 <https://actual-budget-mcp.carlosroberto.dev>. `release.yml` calls
 `website.yml` once the image is tagged, as it does for the npm package, and it
 can be started by hand. Never on a push to `main`: the site describes the
-version people install. The calling run is one of `main`, so the environment
+version people install. For the same reason a pre-release doesn't publish it,
+nor a patch to an older minor (`scripts/website-release.ts`); by hand, anything
+can be. The calling run is one of `main`, so the environment
 `github-pages` allows `main` only.
 
 **Everything comes from the site itself:** its fonts, its scripts, its search

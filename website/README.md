@@ -74,7 +74,8 @@ themes, and with the keyboard alone.
 `.github/workflows/website.yml` builds the site and puts it on GitHub Pages:
 
 - **with each release,** by itself, once the image is published
-  ([docs/releasing.md](../docs/releasing.md));
+  ([docs/releasing.md](../docs/releasing.md)). Not with a pre-release, nor with
+  a patch to an older minor: the site stays on the newest full release;
 - **by hand:** Actions, website, Run workflow, on `main`, with what to publish
   in `ref`: a release's tag, `main`, or a branch. A tag from before there was
   a website can't be built.

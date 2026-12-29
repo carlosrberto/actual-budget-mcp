@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read # the docs and the site, at the ref
+    outputs:
+      publish: ${{ steps.choose.outputs.publish }}
     steps:
       # Pinned by commit; the comment names the release it was taken from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,13 +49,30 @@ jobs:
       - run: node scripts/website.ts build
         env:
           SITE_REF: ${{ inputs.ref }}
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      # By hand, whatever the person chose. With a release, only the newest
+      # full one's: no pre-release, no patch to an older minor.
+      - id: choose
+        run: |
+          publish=true
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            tags=$(git ls-remote --tags origin)
+            publish=$(node scripts/website-release.ts "$REF" <<< "$tags")
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          if [ "$publish" != true ]; then
+            echo "::notice::$REF isn't the newest full release: the website stays as it is."
+          fi
+        env:
+          REF: ${{ inputs.ref }}
+      - if: steps.choose.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: website/public
 
   publish:
     name: publish
     needs: build
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Only main may use it: every run is of main, whatever it builds.
