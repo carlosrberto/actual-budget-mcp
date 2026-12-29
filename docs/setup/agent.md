@@ -116,13 +116,10 @@ Every step is in [on-your-computer.md](on-your-computer.md).
 | step | who | how to know it worked |
 | --- | --- | --- |
 | 1. Check Node | you | `node --version` starts with `v26` |
-| 2. Make an API key | the user, in Actual | they say so. They don't show it to you |
-| 3. Save the key | **the user,** in their terminal: it waits for the key | they see `50`. You can check with `wc -c < ~/.config/actual-budget-mcp/secrets/user-a-actual-key` |
-| 4. Write `principals.json` | you: write the file itself, as the block would wait for answers | `node -p 'JSON.parse(require("fs").readFileSync(process.env.HOME+"/.config/actual-budget-mcp/principals.json"))'` prints it |
-| the encryption password, if there is one | **the user,** in their terminal | the file isn't empty |
-| 5. Open the budget once | you | a line has `"event":"start","outcome":"ok"` |
-| 6. Add it to their AI app | you, by that app's section: no secret is in it. Keep what the app's file has already | the app's own check, in the same section |
-| 7. Ask | the user, in a **new** session: this one doesn't have the server yet | the balances are the ones in Actual |
+| 2. Connect the budget | **the user,** in Actual, and in their terminal: the block waits for the key | they see `"event":"start","outcome":"ok"`. You can check the key's length, `50`, with `wc -c < ~/.config/actual-budget-mcp/secrets/user-a-actual-key` |
+| the encryption password, if there is one | **the user,** in their terminal. Then you test it by hand | a line has `"event":"start","outcome":"ok"` |
+| 3. Add it to their AI app | you, by that app's section: no secret is in it. Keep what the app's file has already | the app's own check, in the same section |
+| 4. Ask | the user, in a **new** session: this one doesn't have the server yet | the balances are the ones in Actual |
 
 ### On a server, with access tokens
 

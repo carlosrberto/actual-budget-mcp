@@ -1,42 +1,36 @@
-# Choose your setup
+# When you need a server
 
-Where is the AI app you want to use?
+**Most people don't.** For an AI app on your computer, follow [On your
+computer](on-your-computer.md), on each one you use.
 
-| your AI app is | set it up | what you need |
-| --- | --- | --- |
-| **on your computer:** Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [On your computer](on-your-computer.md) | Node 26 |
-| **Claude Code, on several computers** | [On a server, with access tokens](tokens.md) | an always-on Linux machine with Docker; a domain name you own; ports 80 and 443 open to the internet |
-| **on the web or your phone:** ChatGPT on the web, claude.ai, the Claude apps | [On a server, with sign-in](sign-in.md) | the same, plus about 1 GB of memory for a sign-in provider (the guide sets one up, or you [use your own](own-provider.md)) |
+ChatGPT on the web, claude.ai and the Claude apps on your phone can't start a
+program on your computer. For those, you run actual-budget-mcp on a server that
+they reach over the internet.
 
-For all of them you need an Actual server of version 26.12 or later.
+## What you need
 
-**Not sure?** Start on your computer. It is the shortest setup, and you can
-move to a server later.
+- an always-on Linux machine with Docker, and about 1 GB of free memory;
+- a domain name you own;
+- ports 80 and 443 open to the internet;
+- an Actual server, version 26.12 or later.
 
-**You don't need a server for two computers,** or for two people with a laptop
-each. Follow [On your computer](on-your-computer.md) on each one.
+## Set it up
 
-**Would you rather have an AI agent do it?** [Give it this](agent.md).
+**Follow [On a server, with sign-in](sign-in.md).** It works with every app
+here. You sign in with your browser, with an account at a *sign-in provider*,
+which the guide sets up too. If you have a provider already, [use
+yours](own-provider.md).
 
-## Access tokens or sign-in?
+Then you can [invite others](../inviting.md). Users reach only their own
+budgets. The server holds their Actual keys, so you could read and change those
+budgets: [tell them](../privacy.md).
 
-- **An access token** is a long random password you create on the server. The
-  AI app sends it with every question, so the server knows whose budget to
-  open.
-- **With sign-in,** you log in with your browser, using an account at a
-  *sign-in provider*. There is no token to copy.
+## With access tokens, for Claude Code
+
+If you only use Claude Code, you can leave the sign-in provider out: see [On a
+server, with access tokens](tokens.md). You create a long random password on the
+server, and the app sends it with every question.
 
 claude.ai and the Claude apps can use [an access token
 too](../clients/claude.md#with-a-token-on-a-personal-plan), on a personal plan.
-
-**You can [invite others](../inviting.md) later.** Set the server up for
-yourself first. Users reach only their own budgets. The server holds their
-Actual keys, so you could read and change those budgets: [tell
-them](../privacy.md).
-
-## Good to know
-
-- **It is read-only** until you [allow it to change your
-  budget](../writes.md).
-- **Other apps with MCP support** should work too. Look in the app's docs for
-  how to add a local or a remote MCP server.
+ChatGPT can't.

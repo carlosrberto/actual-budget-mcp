@@ -1,0 +1,8 @@
+{{/* A command of a doc, for the home page to show the same one: the first
+code block, in sh, that has a text in it. Takes dict "file" and "has". */}}
+{{ $found := "" }}
+{{ range findRESubmatch "(?s)```sh\n(.*?)```" (resources.Get (printf "repo/%s" .file)).Content }}
+  {{ if and (not $found) (in (index . 1) $.has) }}{{ $found = index . 1 }}{{ end }}
+{{ end }}
+{{ if not $found }}{{ errorf "%s has no command with %q, which the home page shows" .file .has }}{{ end }}
+{{ return $found }}

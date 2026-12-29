@@ -16,26 +16,9 @@ on_github = [
 [[group]]
 title = "Start here"
 page = [
-  { file = "docs/setup/README.md", name = "Choose your setup" },
-  { file = "docs/privacy.md", name = "Who sees your budget" },
-]
-
-[[group]]
-title = "Set it up"
-page = [
-  { file = "docs/setup/on-your-computer.md", name = "On your computer" },
-  { file = "docs/setup/tokens.md", name = "On a server, with access tokens" },
-  { file = "docs/setup/sign-in.md", name = "On a server, with sign-in" },
-  { file = "docs/setup/own-provider.md", name = "Use your own sign-in provider" },
+  { file = "docs/setup/on-your-computer.md", name = "Set it up on your computer" },
   { file = "docs/setup/agent.md", name = "Have an AI agent do it" },
-]
-
-[[group]]
-title = "Connect an app to your server"
-page = [
-  { file = "docs/clients/claude-code.md", name = "Claude Code" },
-  { file = "docs/clients/claude.md", name = "claude.ai and the Claude apps" },
-  { file = "docs/clients/chatgpt.md", name = "ChatGPT" },
+  { file = "docs/privacy.md", name = "Who sees your budget" },
 ]
 
 [[group]]
@@ -48,16 +31,23 @@ page = [
 ]
 
 [[group]]
-title = "Invite others"
+title = "Advanced: your own server"
 page = [
+  { file = "docs/setup/README.md", name = "When you need a server" },
+  { file = "docs/setup/sign-in.md", name = "On a server, with sign-in" },
+  { file = "docs/setup/own-provider.md", name = "Use your own sign-in provider" },
+  { file = "docs/setup/tokens.md", name = "On a server, with access tokens" },
+  { file = "docs/clients/chatgpt.md", name = "Connect ChatGPT" },
+  { file = "docs/clients/claude.md", name = "Connect claude.ai and the Claude apps" },
+  { file = "docs/clients/claude-code.md", name = "Connect Claude Code" },
   { file = "docs/inviting.md", name = "Invite and remove users" },
+  { file = "docs/enrolling.md", name = "The enrollment page" },
 ]
 
 [[group]]
 title = "Reference"
 page = [
   { file = "docs/actual-key.md", name = "Your Actual API key and Sync ID" },
-  { file = "docs/enrolling.md", name = "The enrollment page" },
   { file = "docs/principals.md", name = "The users file" },
   { file = "docs/settings.md", name = "Settings" },
   { file = "docs/auth/tokens.md", name = "Access tokens" },

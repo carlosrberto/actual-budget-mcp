@@ -50,7 +50,7 @@ fail.
 
 Your app says the server failed, disconnected or closed. The server stopped at
 startup, and its log says why. The quickest way to see the reason is to [start
-the server by hand](setup/on-your-computer.md#5-test-it).
+the server by hand](setup/on-your-computer.md#test-it-by-hand).
 
 If the line has a `code`, look it up [above](#when-a-budget-doesnt-open). If it
 has none, a setting is wrong:
@@ -68,7 +68,7 @@ setting, correct it in the app's configuration too.
 
 If it starts by hand but not from the app, the app has a different
 configuration or can't find Node: compare its configuration with [the guide's
-step 6](setup/on-your-computer.md#6-add-it-to-your-ai-app). Each app keeps the
+step 3](setup/on-your-computer.md#3-add-it-to-your-ai-app). Each app keeps the
 server's log somewhere:
 
 | app | the log |

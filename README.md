@@ -87,18 +87,14 @@ See [docs/tools.md](docs/tools.md) for the details of each tool.
 
 ## Where to start
 
-Where is your AI app?
-
-| your AI app is | set it up | what you need |
-| --- | --- | --- |
-| **on your computer:** Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [On your computer](docs/setup/on-your-computer.md) | Node 26 |
-| **Claude Code, on several computers** | [On a server, with access tokens](docs/setup/tokens.md) | an always-on Linux machine with Docker; a domain name you own; ports 80 and 443 open to the internet |
-| **on the web or your phone:** ChatGPT on the web, claude.ai, the Claude apps | [On a server, with sign-in](docs/setup/sign-in.md) | the same, plus about 1 GB of memory for a sign-in provider (the guide sets one up) |
-
-For all of them you need an Actual server of version 26.12 or later. Other
-apps with MCP support should work too: see [Choose your
-setup](docs/setup/README.md). You can also [have an AI agent do
+**[Set it up on your computer](docs/setup/on-your-computer.md),** in four steps.
+It works with Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor,
+VS Code and other apps with MCP support. You need Node 26, and an Actual server of
+version 26.12 or later. You can also [have an AI agent do
 it](docs/setup/agent.md).
+
+**Advanced:** ChatGPT on the web, claude.ai and the Claude apps on your phone need
+actual-budget-mcp [on a server of yours](docs/setup/README.md).
 
 The docs for the latest release are at
 <https://actual-budget-mcp.carlosroberto.dev>, with search. In this

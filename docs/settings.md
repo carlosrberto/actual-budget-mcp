@@ -7,7 +7,7 @@ already include the ones you need.
 
 | the server is started by | set them |
 | --- | --- |
-| your AI app, on your computer | in the app's configuration, under `env` ([an example](setup/on-your-computer.md#6-add-it-to-your-ai-app)); for Claude Code, `-e NAME=value` in [the command that adds it](setup/on-your-computer.md#claude-code), but never a key or a password |
+| your AI app, on your computer | in the app's configuration, under `env` ([an example](setup/on-your-computer.md#3-add-it-to-your-ai-app)); for Claude Code, `-e NAME=value` in [the command that adds it](setup/on-your-computer.md#claude-code), but never a key or a password |
 | Docker | in `compose.yaml`, under `environment`: `NAME: value` ([an example](setup/tokens.md#4-write-the-compose-file)) |
 | you, in a terminal | with `export NAME=value` before you start it |
 

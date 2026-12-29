@@ -67,9 +67,10 @@ all, with their descriptions, as <https://llmstxt.org> says. Hugo makes both fro
 same files (`layouts/docs/page.md.md`, `layouts/home.llms.txt`), with each link to
 another doc pointing to its Markdown.
 
-`/docs/` links to the page that chooses a setup, then lists every page. The home
+`/docs/` links to the guide for one computer, then lists every page. The home
 page, `layouts/home.html`, is the only one with words of its own: when a fact it
-repeats changes in the docs, change it too.
+repeats changes in the docs, change it too. The two commands it shows are the
+ones of that guide, `docs/setup/on-your-computer.md`, taken from it.
 
 ## The check
 

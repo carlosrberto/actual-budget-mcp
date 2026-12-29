@@ -1,8 +1,8 @@
 # On your computer
 
-For AI apps on your computer: Claude Code, Claude Desktop, Codex, the ChatGPT
-desktop app, Cursor, VS Code and others. The app starts actual-budget-mcp, a
-small program, when it needs it.
+The easiest way to start: there is no server to run. Your AI app starts
+actual-budget-mcp, a small program, when it needs it. It works with Claude Code,
+Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code and others.
 
 **At the end** you can ask your app "What are my account balances?" and get
 the answer from your budget. Access is read-only.
@@ -10,22 +10,15 @@ the answer from your budget. Access is read-only.
 **The answers go to the company behind your AI app. Read [Who sees your
 budget](../privacy.md) first.**
 
-ChatGPT and claude.ai on the web, and your phone, can't start a program on
-your computer. For those, set it up [on a server](README.md).
+ChatGPT on the web, claude.ai and your phone can't start a program on your
+computer. [They need a server](README.md).
 
 ## What you need
 
-- **An AI app with support for local MCP servers.** *MCP* is how an AI app
-  uses other programs, and *local* means the program runs on your computer.
-  [Step 6](#6-add-it-to-your-ai-app) lists the apps with instructions here.
-  For others, check the app's docs.
-- **An Actual server,** version 26.12 or later, with your budget synced to it.
-  You need its address, the one you open in the browser.
+- **macOS or Linux.** Windows is untested.
 - **Node 26,** from [nodejs.org](https://nodejs.org/en/download). If you need
   another version too, a version manager installs 26 beside it.
-- **macOS or Linux.** Windows is untested.
-
-Your key and settings go in one folder, `~/.config/actual-budget-mcp`.
+- **An Actual server,** version 26.12 or later, with your budget synced to it.
 
 ## 1. Check your Node
 
@@ -37,67 +30,32 @@ node --version
 
 You should see a version starting with `v26`. Other versions don't work.
 
-## 2. Make an API key in Actual
+## 2. Connect your budget
 
-The API key gives actual-budget-mcp access to your budget, without your
-password.
+Open Actual in your browser, with **the budget you want to ask about**. The next
+command asks you for three things from it, in this order:
 
-1. In Actual, open **the budget you want to ask about**. The key will open that
-   one only.
-2. Go to **Settings**, **General**. Under **Security**, find **API keys** and
-   choose **Add key**.
-3. Name it, for example `AI app on my laptop`. Leave **Allow bank sync
-   using shared connections** unchecked. Choose **Create key**.
-4. Leave the key on the screen. Actual shows it only once, and the next step
-   needs it.
+| it asks for | where it is |
+| --- | --- |
+| Actual's address | in the browser's address bar, such as `https://actual.example.com` |
+| the Sync ID | in **Settings**, **Advanced**, under **Budget file**. Not the Budget ID above it |
+| an API key | in **Settings**, **General**, under **Security**, **API keys**. Choose **Add key**, give it a name such as `AI app on my laptop`, and choose **Create key**. Actual shows it once |
 
-There is no **API keys** there? See
-[the key's own page](../actual-key.md#make-an-api-key-as-yourself).
-
-## 3. Save the key in a file
-
-The key goes in a file named `user-a-actual-key`. `user-a` is only a label for
-you, used in the next steps too. Leave it as it is.
-
-Copy all of this, paste it in the terminal and press Enter. When it asks for
-the key, paste the key and press Enter again. Nothing appears as you paste the
-key, on purpose.
+Copy all of this, paste it in the terminal and press Enter. Paste each answer,
+and press Enter after it. Nothing appears as you paste the key, on purpose.
+If you set this up before, it replaces what you had.
 
 ```sh
 {
-  config="$HOME/.config/actual-budget-mcp"
-  mkdir -p "$config/secrets"
-  chmod 700 "$config" "$config/secrets"
-  printf 'Actual API key: '; IFS= read -rs key; echo
-  (umask 077; printf '%s' "$key" > "$config/secrets/user-a-actual-key")
-  unset key
-  wc -c < "$config/secrets/user-a-actual-key"
-}
-```
-
-You should see `50`, the number of characters in a key. With any other number,
-run it again and copy the whole key.
-
-> [!WARNING]
-> Anyone with this key can read **and change** your budget. Never paste it in
-> a chat with an AI. This file is readable by you only.
-
-## 4. Choose the budget
-
-In Actual, with the same budget open, go to **Settings**, **Advanced**. Under
-**Budget file**, copy the **Sync ID**. Don't copy the Budget ID just above it.
-
-This writes `principals.json`, with your budget's address and the location of
-its key. Copy all of it, paste it in the terminal and press Enter. It asks for
-your Actual server's address, with `https://` or `http://`, and for the Sync
-ID. Neither is a secret.
-
-```sh
-{
-  file="$HOME/.config/actual-budget-mcp/principals.json"
-  printf "Actual server's address: "; read -r url
+  folder="$HOME/.config/actual-budget-mcp"
+  mkdir -p "$folder/secrets"
+  chmod 700 "$folder" "$folder/secrets"
+  printf "Actual's address: "; read -r url
   printf 'Sync ID: '; read -r sync
-  cat > "$file" <<JSON
+  printf 'API key (hidden): '; IFS= read -rs key; echo
+  (umask 077; printf '%s' "$key" > "$folder/secrets/user-a-actual-key")
+  unset key
+  cat > "$folder/principals.json" <<JSON
 {
   "principals": [
     {
@@ -109,54 +67,34 @@ ID. Neither is a secret.
   ]
 }
 JSON
-  cat "$file"
+  echo "Opening your budget. The first time takes a while."
+  ACTUAL_PRINCIPALS_FILE="$folder/principals.json" ACTUAL_PRINCIPAL=user-a \
+    npx -y @carlosrberto/actual-budget-mcp@latest < /dev/null
 }
 ```
 
-You should see the file it wrote, with your two values:
+The last line should have `"outcome":"ok"`:
 
 ```
-{
-  "principals": [
-    {
-      "id": "user-a",
-      "serverUrl": "https://actual.example.com",
-      "syncId": "00000000-0000-0000-0000-000000000000",
-      "apiKeyFile": "secrets/user-a-actual-key"
-    }
-  ]
-}
-```
-
-If a value is wrong, run it again. The file only points to your key, so the
-key itself never ends up in your AI app's configuration.
-
-**Is your budget end-to-end encrypted?** Then it needs
-[one more file and one more line](#if-your-budget-is-encrypted).
-
-## 5. Test it
-
-This starts actual-budget-mcp once, by hand. It opens the budget and stops.
-The first time takes a while, as `npx`, which comes with Node, downloads it.
-
-```sh
-ACTUAL_PRINCIPALS_FILE="$HOME/.config/actual-budget-mcp/principals.json" \
-ACTUAL_PRINCIPAL=user-a \
-npx -y @carlosrberto/actual-budget-mcp@latest < /dev/null
-```
-
-You should see two lines like these, perhaps with notes from npm around them.
-The second has `"outcome":"ok"`:
-
-```
-{"time":"…","level":"info","event":"worker","message":"Started a worker.","budget":"b-…","principal":"user-a"}
 {"time":"…","level":"info","event":"start","outcome":"ok","durationMs":489,"principal":"user-a"}
 ```
 
 If it says `"outcome":"failed"` or `"level":"error"`, its `message` says what
-to correct. [The usual ones](#if-something-goes-wrong) are below.
+to correct: see [the usual ones](#if-something-goes-wrong), and run it again.
 
-## 6. Add it to your AI app
+It saved the key in a file that only you can read, and the rest in
+`principals.json`, both in `~/.config/actual-budget-mcp`. `user-a`
+is a label for you: leave it as it is.
+
+> [!WARNING]
+> Anyone with this key can read **and change** your budget. Never paste it in
+> a chat with an AI.
+
+**No API keys in Actual?** See [the key's own
+page](../actual-key.md#make-an-api-key-as-yourself). **Is your budget end-to-end
+encrypted?** It needs [its password too](#if-your-budget-is-encrypted).
+
+## 3. Add it to your AI app
 
 Go to yours:
 
@@ -354,7 +292,7 @@ environment variable.
 actual-budget-mcp opens your budget at startup, which can take up to 12
 seconds. If your app has a startup timeout, set it higher.
 
-## 7. Ask your first question
+## 4. Ask your first question
 
 Start a new chat or session in your app, and ask:
 
@@ -365,32 +303,42 @@ the balances match Actual.
 
 ## If something goes wrong
 
-**First, do [step 5](#5-test-it) again.** If it works, the problem is in the
-app's configuration. If it doesn't, look up its `code`:
+### Test it by hand
+
+This opens your budget once, and stops:
+
+```sh
+ACTUAL_PRINCIPALS_FILE="$HOME/.config/actual-budget-mcp/principals.json" \
+ACTUAL_PRINCIPAL=user-a \
+npx -y @carlosrberto/actual-budget-mcp@latest < /dev/null
+```
+
+If the last line has `"outcome":"ok"`, the problem is in the app's
+configuration. If not, look up its `code`:
 
 | you see | what to do |
 | --- | --- |
 | `budget-not-found` | You copied the Budget ID instead of the Sync ID, or made the key with another budget open. |
-| `invalid-connection` | The saved key is incomplete. Repeat step 3, and check that it says `50`. |
-| `auth-failed` | Actual refused the key. Make a new one and repeat step 3. |
-| `network-failure` | The address in `principals.json` can't be reached from this computer. Open it in a browser, and look for a typo. |
+| `invalid-connection` | The saved key is incomplete. Repeat step 2, and copy the whole key. |
+| `auth-failed` | Actual refused the key. Make a new one and repeat step 2. |
+| `network-failure` | Actual's address can't be reached from this computer. Open it in a browser, and look for a typo. |
 | `encryption-failed` | The budget is encrypted: [add its password](#if-your-budget-is-encrypted). |
 
-**If step 5 works, and the app doesn't connect:**
+**If the test works, and the app doesn't connect:**
 
 | you see | what to do |
 | --- | --- |
 | The app doesn't list the server | Look for a missing comma or brace in its file, and restart the app. |
-| It worked, and stopped after you updated or removed Node | The app has the path of the old Node. In Claude Code or Codex, [remove it](#uninstall), then run the command of step 6 again. In another app, print the JSON again, and put it in place of the old entry. |
+| It worked, and stopped after you updated or removed Node | The app has the path of the old Node. In Claude Code or Codex, [remove it](#uninstall), then run the command of step 3 again. In another app, print the JSON again, and put it in place of the old entry. |
 | `already exists in user config`, in Claude Code | It was added before. [Remove it](#uninstall), then add it again. |
-| It gave up waiting | The first start downloads the server, and step 5 does that ahead. Try again. In Codex, see that [the 30 seconds](#codex) are there. |
+| It gave up waiting | The first start downloads the server, and the test does that ahead. Try again. In Codex, see that [the 30 seconds](#codex) are there. |
 
 [Troubleshooting](../troubleshooting.md) has the others.
 
 ## If your budget is encrypted
 
 Only if Actual asks for an encryption password when you open the budget on a
-new device. Save that password as you saved the key:
+new device. After step 2, save that password:
 
 ```sh
 {
@@ -414,7 +362,7 @@ above:
       "encryptionPasswordFile": "secrets/user-a-encryption-password"
 ```
 
-Save it with Ctrl+O, Enter and Ctrl+X, and go on with step 5.
+Save it with Ctrl+O, Enter and Ctrl+X, and [test it](#test-it-by-hand).
 
 ## Things to avoid
 
@@ -426,7 +374,7 @@ Save it with Ctrl+O, Enter and Ctrl+X, and go on with step 5.
   above keep the key out of the configuration.
 - **Don't use plain `node` or `npx` in your app's configuration.** They may
   point to a different Node version, and actual-budget-mcp needs Node 26. Use
-  the full path and set `PATH`, as in step 6.
+  the full path and set `PATH`, as in step 3.
 
 ## Next steps
 

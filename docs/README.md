@@ -1,12 +1,12 @@
 # Documentation
 
-New here? [Choose your setup](setup/README.md), and follow its guide.
+New here? [Set it up on your computer](setup/on-your-computer.md), in four steps.
 
 | page | what it covers |
 | --- | --- |
-| [setup/](setup/README.md) | Which guide to follow, depending on your AI app. |
+| [setup/on-your-computer.md](setup/on-your-computer.md) | The easiest way to start: an AI app on your computer, with no server to run. |
 | [privacy.md](privacy.md) | Where your data goes, who can read your budget, and what write tools can change. |
-| [setup/on-your-computer.md](setup/on-your-computer.md) | Step by step: an AI app on your computer, with no server to run. |
+| [setup/](setup/README.md) | For ChatGPT on the web, claude.ai and your phone: what a server needs, and which guide to follow. |
 | [setup/tokens.md](setup/tokens.md) | Step by step: Claude Code on any computer, with a server of yours. |
 | [setup/sign-in.md](setup/sign-in.md) | Step by step: ChatGPT, claude.ai and the Claude apps, with a server of yours. |
 | [setup/own-provider.md](setup/own-provider.md) | With sign-in: using a provider you already have, instead of Keycloak. |

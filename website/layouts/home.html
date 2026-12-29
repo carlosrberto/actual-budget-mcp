@@ -15,6 +15,33 @@ and docs/: when one of those changes, look here too. */}}
     {{ partial "demo.html" . }}
   </section>
 
+  <section class="band" id="start">
+    {{ $guide := "docs/setup/on-your-computer.md" }}
+    <h2>Set it up on your computer</h2>
+    <p>For Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor and VS Code. You need macOS or Linux, <a href="https://nodejs.org/en/download">Node 26</a>, and an Actual server of version 26.12 or later.</p>
+    <ol class="quick">
+      <li>
+        <h3>Connect your budget</h3>
+        <p>Open your budget in Actual, and paste this in a terminal. It asks for Actual’s address, the Sync ID (<b>Settings</b>, <b>Advanced</b>) and an API key (<b>Settings</b>, <b>General</b>, <b>API keys</b>), then opens your budget to check.</p>
+        <div class="prose">{{ transform.Highlight (partial "func/block.html" (dict "file" $guide "has" "Sync ID: ")) "sh" }}</div>
+        <p>The last line should say <code>"outcome":"ok"</code>.</p>
+      </li>
+      <li>
+        <h3>Add it to your app</h3>
+        <p>For Claude Code:</p>
+        <div class="prose">{{ transform.Highlight (partial "func/block.html" (dict "file" $guide "has" "claude mcp add")) "sh" }}</div>
+        <p>Another app? <a href="{{ "/docs/setup/on-your-computer/#3-add-it-to-your-ai-app" | relURL }}">Here is how to add it to yours</a>.</p>
+      </li>
+      <li>
+        <h3>Ask your first question</h3>
+        <p>In a new chat: “What are my account balances in Actual?”</p>
+      </li>
+    </ol>
+    <p>Your budget’s answers go to the company behind your AI app: <a href="{{ "/docs/privacy/" | relURL }}">read this first</a>. <a href="{{ "/docs/setup/on-your-computer/" | relURL }}">The full guide</a> explains each step, and what to do if one fails. Or <a href="{{ "/docs/setup/agent/" | relURL }}">have an AI agent do it</a>.</p>
+    <h3 class="advanced">Advanced: ChatGPT on the web, claude.ai or your phone</h3>
+    <p>These can’t reach a program on your computer, so you run actual-budget-mcp on a server of your own. You can then invite others. <a href="{{ "/docs/setup/" | relURL }}">See what a server needs</a>.</p>
+  </section>
+
   <section class="band">
     <h2>What you can ask</h2>
     <p>Use your own words. The app picks the tool, and answers in your budget’s currency.</p>
@@ -69,29 +96,6 @@ and docs/: when one of those changes, look here too. */}}
       </div>
     </div>
     <p><a href="{{ "/docs/tools/" | relURL }}">See all 28 tools</a></p>
-  </section>
-
-  <section class="band" id="start">
-    <h2>Where is your AI app?</h2>
-    <div class="start">
-      <div>
-        <h3>On your computer</h3>
-        <p>Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor or VS Code. The app starts actual-budget-mcp by itself.</p>
-        <p>You need Node 26.</p>
-        <p><a href="{{ "/docs/setup/on-your-computer/" | relURL }}">Set it up on your computer</a></p>
-      </div>
-      <div>
-        <h3>On the web, your phone, or several computers</h3>
-        <p>ChatGPT on the web, claude.ai and the Claude apps, or Claude Code from several computers. You run actual-budget-mcp on your own server.</p>
-        <p>You need an always-on Linux machine with Docker, a domain name you own, and ports 80 and 443 open to the internet.</p>
-        <ul>
-          <li><a href="{{ "/docs/setup/tokens/" | relURL }}">On a server, with access tokens</a>, for Claude Code</li>
-          <li><a href="{{ "/docs/setup/sign-in/" | relURL }}">On a server, with sign-in</a>, for ChatGPT, claude.ai and the Claude apps</li>
-        </ul>
-        <p>You can invite others later. Users reach only their own budgets.</p>
-      </div>
-    </div>
-    <p>For both, you need an Actual server of version 26.12 or later. Other apps with MCP support should work too: see <a href="{{ "/docs/setup/" | relURL }}">Choose your setup</a>. Or <a href="{{ "/docs/setup/agent/" | relURL }}">have an AI agent do it</a>.</p>
   </section>
 
   <section class="band plain">
