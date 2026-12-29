@@ -9,6 +9,7 @@ that page, then your client's.
 | [setup/just-me.md](setup/just-me.md) | Step by step: you alone, with Claude Code on your computer. |
 | [setup/tokens.md](setup/tokens.md) | Step by step: a few people with a token each, in a container behind HTTPS. |
 | [setup/sign-in.md](setup/sign-in.md) | Step by step: people who sign in, with Keycloak, in a container behind HTTPS. |
+| [setup/agent.md](setup/agent.md) | Have an AI agent set it up: what to paste, and what the agent has to ask, do and check. |
 | [tools.md](tools.md) | What you can ask, and what each tool answers or changes. |
 | [install.md](install.md) | Running the server from npm, or building it from its source, and updating it. |
 | [container.md](container.md) | Running the published image, with or without compose. |

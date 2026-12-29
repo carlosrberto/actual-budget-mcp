@@ -15,6 +15,7 @@ page = [
   { file = "docs/setup/just-me.md", name = "Just me, Claude Code" },
   { file = "docs/setup/tokens.md", name = "A token each" },
   { file = "docs/setup/sign-in.md", name = "People who sign in" },
+  { file = "docs/setup/agent.md", name = "With an AI agent" },
 ]
 
 [[group]]
