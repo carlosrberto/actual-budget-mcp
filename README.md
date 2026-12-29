@@ -6,33 +6,37 @@
 > [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
 > say what changed.
 
-An [MCP](https://modelcontextprotocol.io) server for [Actual
-Budget](https://actualbudget.org) that several users can share. MCP is the
-protocol that lets an AI app use other programs. You ask your AI app about
-your money, and it answers from your budget.
+Connect Claude, ChatGPT or another AI app to [Actual
+Budget](https://actualbudget.org). It answers from your own budget, and
+changes it only if you let it.
 
-It can also change the budget for you, such as adding a transaction, moving
-budgeted money or reconciling an account, once you turn that on for that
-budget: until then, it only reads. Each user reaches only their own budgets,
-with their own Actual credentials, and a separate process opens each user's
-budget.
+actual-budget-mcp is an [MCP](https://modelcontextprotocol.io) server: MCP is
+how an AI app uses other programs. You can invite others later. Each reaches
+only their own budgets, with their own Actual credentials, and a separate
+process opens each one's budget.
 
-## What it can do
+## What you can ask
 
-Ask in your own words. For example:
+Use your own words. About your budget:
 
-- "How much did I spend on food by month this year, without holidays?"
-- "What's left for groceries?"
-- "What bills are coming up?"
-- "Check this statement against my checking account."
+- "How much do I have left for groceries this month?"
+- "Where did most of my money go last month?"
+- "How much do I usually spend on eating out?"
+- "Which bills are due in the next two weeks?"
+- "Here's my bank statement. Is anything missing in Actual?" (with the file
+  attached)
 
-And, where changes are turned on:
+To change it, where that is turned on:
 
+- "I spent 24.50 at Corner Market today, on my credit card."
+- "I paid 80 at the supermarket from checking: 60 for groceries and 20 for the
+  house."
+- "Move 50 from eating out to groceries."
 - "I paid the rent today."
-- "Move 50 from holidays to groceries."
-- "The gym went up to 45."
+- "My gym now costs 45 a month. Update the scheduled payment."
 
-[More examples](docs/tools.md#what-to-ask) are in the docs.
+[More examples](docs/tools.md#what-to-ask) are in the docs, with what each
+needs.
 
 **Read tools**, for everyone:
 
@@ -77,7 +81,7 @@ budget. Each call makes one change:
 | `create_schedule` | creates a scheduled payment, income or transfer |
 
 When you leave out the category or the notes of a transaction it adds, your
-own rules in Actual [may fill them in](docs/writes.md#what-your-rules-fill-in),
+own rules in Actual [may fill them in](docs/tools.md#what-your-rules-fill-in),
 and the answer says so.
 
 [docs/tools.md](docs/tools.md) has the details: what each tool takes, signs,
@@ -85,22 +89,18 @@ what each answer leaves out.
 
 ## Where to start
 
-| I want to | read |
-| --- | --- |
-| use it alone, with an AI app on my computer | [Single user](docs/setup/single-user.md): about ten minutes, with Claude Code, Claude Desktop, Codex, Cursor, VS Code or another app |
-| share it with a few users of Claude Code | [Multiple users with access tokens](docs/setup/tokens.md): a container, behind HTTPS |
-| use it with ChatGPT or claude.ai, or have users sign in | [Multiple users with sign-in](docs/setup/sign-in.md): the same, and a sign-in provider |
-| find out which of these is for me | [Which setup is for me?](docs/setup/README.md) |
-| have an AI agent set it up | [With an AI agent](docs/setup/agent.md): what to paste, and what stays yours to do |
-| fix something that doesn't work | [Troubleshooting](docs/troubleshooting.md) |
+Where is your AI app?
 
-You need an Actual server of version 26.12 or later, with your budget synced
-to it.
+| your AI app is | set it up | what you need |
+| --- | --- | --- |
+| **on your computer:** Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [On your computer](docs/setup/on-your-computer.md) | Node 26 |
+| **Claude Code, on several computers** | [On a server, with access tokens](docs/setup/tokens.md) | a machine that is always on, with Docker; a domain name you own; ports 80 and 443 open to it from the internet |
+| **on the web or your phone:** ChatGPT on the web, claude.ai, the Claude apps | [On a server, with sign-in](docs/setup/sign-in.md) | the same, and about 1 GB of memory for the sign-in provider that the guide sets up |
 
-The server follows the MCP standard, so it should work with any AI app that
-supports it, though only the apps above have a guide. The app has to run the
-server on your own machine (stdio), or connect to one over HTTPS, with an
-access token or by signing in.
+For all of them you need an Actual server of version 26.12 or later. Any other
+app that supports the MCP standard should work too: [Choose your
+setup](docs/setup/README.md) says more. You can also [have an AI agent do
+it](docs/setup/agent.md).
 
 The same docs, in order and with a search, are at
 <https://actual-budget-mcp.carlosroberto.dev>, for the latest release.
@@ -108,11 +108,12 @@ Every setting is in [Settings](docs/settings.md).
 [docs/](docs/README.md) indexes every page, and
 [the plans](docs/plans/README.md) cover what's still being built.
 
-## Privacy
+## Who sees your budget
 
-What a tool returns goes to your AI provider, wherever the server runs.
-If others use your server, you can read their budgets. Read
-[Privacy](docs/privacy.md) before you connect anything.
+What a tool returns goes to the company behind your AI app, wherever the
+server runs. If you invite others, you can read and change their budgets, as
+the server holds their keys. Read [Who sees your budget](docs/privacy.md)
+before you connect anything.
 
 ## License
 

@@ -5,12 +5,12 @@ and docs/: when one of those changes, look here too. */}}
   <section class="hero">
     <div class="hero-words">
       <h1>Ask about your money, record payments and plan your month</h1>
-      <p class="lead">actual-budget-mcp is an <a href="https://modelcontextprotocol.io">MCP</a> server for <a href="https://actualbudget.org">Actual Budget</a>. Through it, Claude, ChatGPT and other AI apps answer from your own budget, and change it if you let them.</p>
+      <p class="lead">Connect Claude, ChatGPT or another AI app to <a href="https://actualbudget.org">Actual Budget</a>. It answers from your own budget, and changes it only if you let it.</p>
       <p class="actions">
         <a class="button" href="#start">How to start</a>
         <a class="button button-quiet" href="{{ "/docs/" | relURL }}">Read the docs</a>
       </p>
-      <p class="aside">An independent project, not an official Actual Budget one. It is free, under the MIT license, and before 1.0: tools and settings may still change.</p>
+      <p class="aside">actual-budget-mcp is an <a href="https://modelcontextprotocol.io">MCP</a> server: MCP is how an AI app uses other programs. It is an independent project, not an official Actual Budget one, free under the MIT license. It is before 1.0: tools and settings may still change.</p>
     </div>
     {{ partial "demo.html" . }}
   </section>
@@ -22,90 +22,62 @@ and docs/: when one of those changes, look here too. */}}
       <div>
         <h3>About your budget</h3>
         <ul>
-          <li>How much did I spend on food by month this year, without holidays?</li>
-          <li>What do I spend on groceries a month, on average?</li>
-          <li>How has my net worth changed this year?</li>
-          <li>What bills are coming up?</li>
-          <li>Check this statement against my checking account.</li>
+          <li>How much do I have left for groceries this month?</li>
+          <li>Where did most of my money go last month?</li>
+          <li>How much do I usually spend on eating out?</li>
+          <li>Which bills are due in the next two weeks?</li>
+          <li>Here’s my bank statement. Is anything missing in Actual? (with the file attached)</li>
         </ul>
       </div>
       <div>
         <h3>To change it, where that is turned on</h3>
         <ul>
+          <li>I spent 24.50 at Corner Market today, on my credit card.</li>
+          <li>I paid 80 at the supermarket from checking: 60 for groceries and 20 for the house.</li>
+          <li>Move 50 from eating out to groceries.</li>
           <li>I paid the rent today.</li>
-          <li>80 at Corner Market yesterday, 60 of it groceries and 20 fun.</li>
-          <li>Budget 450 for groceries in January.</li>
-          <li>The gym went up to 45.</li>
-          <li>Skip the gym’s next payment.</li>
+          <li>My gym now costs 45 a month. Update the scheduled payment.</li>
         </ul>
       </div>
     </div>
     <p><a href="{{ "/docs/tools/" | relURL }}">Everything it can answer and change</a></p>
   </section>
 
-  <section class="band">
-    <h2>Which apps</h2>
-    <p>The server follows the MCP standard, so it should work with any AI app that supports it. These have a guide.</p>
-    <div class="apps">
-      <h3>With the server on your computer</h3>
-      <p>For a single user. The app starts the server by itself.</p>
-      <ul>
-        <li><a href="{{ "/docs/setup/single-user/#claude-code" | relURL }}">Claude Code</a></li>
-        <li><a href="{{ "/docs/setup/single-user/#codex" | relURL }}">Codex, and the ChatGPT desktop app</a></li>
-        <li><a href="{{ "/docs/setup/single-user/#claude-desktop" | relURL }}">Claude Desktop</a></li>
-        <li><a href="{{ "/docs/setup/single-user/#cursor" | relURL }}">Cursor</a></li>
-        <li><a href="{{ "/docs/setup/single-user/#vs-code" | relURL }}">VS Code, with Copilot</a></li>
-      </ul>
-    </div>
-    <div class="apps">
-      <h3>With the server on the internet</h3>
-      <p>For multiple users, or for your phone. The server is always on, at an HTTPS address.</p>
-      {{ partial "apps.html" (dict "columns" (slice "app" "how your users get in") "rows" (slice
-        (dict "app" "Claude Code" "link" "/docs/clients/claude-code/" "cells" (slice "with an access token, or by signing in"))
-        (dict "app" "claude.ai and the Claude apps" "link" "/docs/clients/claude/" "cells" (slice "by signing in, or with an access token on a personal plan"))
-        (dict "app" "ChatGPT, on the web" "link" "/docs/clients/chatgpt/" "cells" (slice "by signing in"))
-      )) }}
-    </div>
-    <p>With another app, look in its docs for how to add an MCP server: a local one, or one at an address. <a href="{{ "/docs/setup/" | relURL }}">Which setup is for me?</a></p>
-  </section>
-
   <section class="band" id="start">
-    <h2>How to start</h2>
+    <h2>Where is your AI app?</h2>
     <div class="start">
       <div>
-        <h3>Single user, on your computer</h3>
-        <p>You need Node 26, and an Actual server of version 26.12 or later. It takes about ten minutes.</p>
-        <ol>
-          <li>Make an API key in Actual.</li>
-          <li>Save it, and say which budget it opens.</li>
-          <li>Add the server to your AI app, such as Claude Code.</li>
-        </ol>
-        <p><a href="{{ "/docs/setup/single-user/" | relURL }}">Set it up for a single user</a></p>
+        <h3>On your computer</h3>
+        <p>Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor or VS Code. The app starts actual-budget-mcp by itself.</p>
+        <p>You need Node 26.</p>
+        <p><a href="{{ "/docs/setup/on-your-computer/" | relURL }}">Set it up on your computer</a></p>
       </div>
       <div>
-        <h3>Multiple users, on a server</h3>
-        <p>You need a machine that is always on, with Docker, and a name with HTTPS. Choose how your users get in:</p>
+        <h3>On a server</h3>
+        <p>ChatGPT on the web, claude.ai and the Claude apps, on your phone too, or Claude Code from several computers.</p>
+        <p>You need a machine that is always on, with Docker, a domain name you own, and ports 80 and 443 open to it from the internet.</p>
         <ul>
-          <li><a href="{{ "/docs/setup/tokens/" | relURL }}">With access tokens</a>: a long password you make for each of your users. For Claude Code.</li>
-          <li><a href="{{ "/docs/setup/sign-in/" | relURL }}">With sign-in</a>: your users log in at a sign-in provider. For ChatGPT, claude.ai and the Claude apps.</li>
+          <li><a href="{{ "/docs/setup/tokens/" | relURL }}">On a server, with access tokens</a>, for Claude Code</li>
+          <li><a href="{{ "/docs/setup/sign-in/" | relURL }}">On a server, with sign-in</a>, for ChatGPT, claude.ai and the Claude apps</li>
         </ul>
-        <p>Each of your users reaches only their own budgets.</p>
+        <p>You can invite others later. Each reaches only their own budgets.</p>
       </div>
     </div>
+    <p>For both, you need an Actual server of version 26.12 or later. Any other app that supports the MCP standard should work too: <a href="{{ "/docs/setup/" | relURL }}">Choose your setup</a> says how. Or <a href="{{ "/docs/setup/agent/" | relURL }}">have an AI agent do it</a>.</p>
   </section>
 
   <section class="band plain">
     <div>
       <h2>It only reads, until you let it change</h2>
-      <p>The tools that change a budget are off. You turn them on, for each budget.</p>
+      <p>The tools that change a budget are off. You turn them on, for one budget at a time.</p>
       <p>Then the server tells the app to say what will change and wait for your yes. It can’t make sure of that, so don’t choose “always allow” in your app for the tools that change it. There is no undo.</p>
-      <p><a href="{{ "/docs/writes/" | relURL }}">Letting it change a budget</a></p>
+      <p><a href="{{ "/docs/writes/" | relURL }}">Let it change a budget</a></p>
     </div>
     <div>
-      <h2>Where your data goes</h2>
+      <h2>Who sees your budget</h2>
       <p>What a tool answers goes to the company whose AI you are talking to: accounts, balances, payees, transactions. Running the server on your own machine doesn’t change that.</p>
-      <p>On a shared server, you can read and change the budgets of all your users, because the server holds their keys. What they ask and what it answers is never in its log.</p>
-      <p><a href="{{ "/docs/privacy/" | relURL }}">Read Privacy before you connect anything</a></p>
+      <p>If you invite others to your server, you can read and change their budgets, because it holds their keys: tell them. What anyone asks, and what it answers, is never in its log.</p>
+      <p><a href="{{ "/docs/privacy/" | relURL }}">Read Who sees your budget before you connect anything</a></p>
     </div>
   </section>
 </main>
