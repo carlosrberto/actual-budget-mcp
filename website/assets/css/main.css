@@ -655,9 +655,6 @@ to know the theme. */
     color: var(--muted);
     font-weight: 700;
   }
-  .start .prose {
-    margin-top: 0.5rem;
-  }
 
   .lost {
     width: 100%;

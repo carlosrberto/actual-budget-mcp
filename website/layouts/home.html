@@ -1,8 +1,6 @@
 {{/* The only words written for the site. What they say comes from README.md
 and docs/: when one of those changes, look here too. */}}
 {{ define "main" }}
-{{ $version := split hugo.Data.package.version "." }}
-{{ $minor := printf "%s.%s" (index $version 0) (index $version 1) }}
 <main id="content" class="home">
   <section class="hero">
     <div class="hero-words">
@@ -70,9 +68,6 @@ and docs/: when one of those changes, look here too. */}}
         <ol>
           <li>Have <a href="{{ "/docs/install/" | relURL }}">Node 26</a>, and an Actual server of version 26.12 or later.</li>
           <li>In Actual, <a href="{{ "/docs/actual-key/" | relURL }}">make an API key and find your budget’s Sync ID</a>.</li>
-          <li>Download the server:
-            <div class="prose">{{ transform.Highlight (printf "npx -y -p @carlosrberto/actual-budget-mcp@%s node --version" $minor) "sh" }}</div>
-          </li>
           <li><a href="{{ "/docs/clients/claude-code/#over-stdio-for-yourself" | relURL }}">Add it to Claude Code</a>: paste the commands of that page in a terminal. They need <code>jq</code>, and ask for your Actual server’s address, the Sync ID, the key and, if the budget has one, its encryption password.</li>
         </ol>
       </div>
