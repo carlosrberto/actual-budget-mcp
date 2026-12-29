@@ -50,6 +50,19 @@ describe("withOwnIds", () => {
     );
   });
 
+  it("takes an id with any character", () => {
+    const markup = `<svg id="d"><g id="d.a:b(1)"/><g id="d.a"/><path fill="url(#d.a:b(1))" stroke="url(#d.a)"/><style>#d.c{}</style></svg>`;
+    expect(withOwnIds(markup, "-x")).toBe(
+      `<svg id="d-x"><g id="d.a:b(1)-x"/><g id="d.a-x"/><path fill="url(#d.a:b(1)-x)" stroke="url(#d.a-x)"/><style>#d-x.c{}</style></svg>`,
+    );
+  });
+
+  it("leaves a drawing without ids", () => {
+    expect(withOwnIds("<svg><text>#1</text></svg>", "-x")).toBe(
+      "<svg><text>#1</text></svg>",
+    );
+  });
+
   it("leaves what isn't one of its ids", () => {
     const markup = `<svg id="d-1" data-id="d-1"><path fill="#d1d1d1"/><text>#2, d-1</text></svg>`;
     expect(withOwnIds(markup, "-x")).toBe(

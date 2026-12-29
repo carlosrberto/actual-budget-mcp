@@ -42,12 +42,18 @@ export function near(drawing: Size, room: Size, page: number): number {
  */
 export function withOwnIds(markup: string, suffix: string): string {
   const ids = new Set(
-    [...markup.matchAll(/\sid="([\w-]+)"/g)].map(([, id = ""]) => id),
+    [...markup.matchAll(/\sid="([^"]+)"/g)].map(([, id = ""]) => id),
   );
+  if (ids.size === 0) return markup;
   const own = (id: string) => (ids.has(id) ? id + suffix : id);
+  // The longest first: "a.b" is not "a" and a class.
+  const any = [...ids]
+    .sort((one, other) => other.length - one.length)
+    .map((id) => id.replace(/[^\w-]/g, "\\$&"))
+    .join("|");
   return markup
-    .replace(/(\sid=")([\w-]+)"/g, (_, before, id) => `${before}${own(id)}"`)
-    .replace(/#([\w-]+)/g, (_, id) => `#${own(id)}`)
+    .replace(/(\sid=")([^"]+)"/g, (_, before, id) => `${before}${own(id)}"`)
+    .replace(new RegExp(`#(${any})(?![\\w-])`, "g"), (_, id) => `#${own(id)}`)
     .replace(
       /(\saria-(?:labelledby|describedby)=")([^"]*)"/g,
       (_, before, list) => `${before}${list.split(" ").map(own).join(" ")}"`,

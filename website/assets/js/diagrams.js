@@ -79,7 +79,7 @@ function configuration(source, room) {
   };
 }
 
-/** What a diagram is called: the heading it is under. */
+/** What a diagram is called: the heading it is under, if there is one. */
 function nameOf(box) {
   const above = [...document.querySelectorAll("h1, .prose :is(h2, h3, h4)")]
     .filter(
@@ -87,6 +87,7 @@ function nameOf(box) {
         heading.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING,
     )
     .at(-1);
+  if (!above) return "Untitled";
   // Without the link that follows a heading's text.
   return above.textContent.replace(/#$/, "").trim();
 }

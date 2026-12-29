@@ -76,6 +76,8 @@ function makeDialog() {
   };
   const fill = () => {
     const copy = document.createElement("template");
+    // Safe as markup: it is what Mermaid drew, at securityLevel "strict", from
+    // this repo's own docs, and the page's policy runs no script but the site's.
     copy.innerHTML = withOwnIds(shown.querySelector("svg").outerHTML, "-large");
     const drawing = copy.content.querySelector("svg");
     // The page's sizes: here it has its own.
