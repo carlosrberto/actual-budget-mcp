@@ -79,7 +79,7 @@ fine with that. What the app reads also goes to the company behind it.
 
 Once they have added their budget, you see them in **Users**, on
 `https://mcp.example.com/enroll`. It starts read-only. To let their app change
-it, choose **Enable write tools** there, after you both read [what to know
+it, turn on the switch beside it there, after you both read [what to know
 first](writes.md#before-you-turn-it-on).
 
 **If they use ChatGPT,** they first tell you the redirect address it shows

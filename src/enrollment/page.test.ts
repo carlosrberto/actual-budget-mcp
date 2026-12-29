@@ -7,7 +7,7 @@ import { ALLOWED, pageTests, SERVER } from "../testing/page.js";
 import { SESSION_COOKIE, SIGN_IN_COOKIE } from "./cookies.js";
 import { personId } from "./people.js";
 import { MAX_FORM_BYTES } from "./request-checks.js";
-import { COPY_SCRIPT } from "./views/copy-script.js";
+import { SCRIPT } from "./views/script.js";
 
 const setup = pageTests();
 let key: SigningKey;
@@ -300,7 +300,7 @@ describe("every answer", () => {
     const answers = [
       await visitor.get("/enroll"),
       await visitor.get("/enroll/style.css"),
-      await visitor.get("/enroll/copy.js"),
+      await visitor.get("/enroll/page.js"),
       await visitor.get("/enroll/sign-in"),
       await visitor.get("/enroll/callback"),
       await visitor.get("/enroll/none"),
@@ -329,13 +329,13 @@ describe("every answer", () => {
     const { browser } = await signIn();
     const { body } = await browser.get("/enroll");
     expect(body.match(/<script[\s\S]*?<\/script>/g)).toEqual([
-      '<script src="/enroll/copy.js" defer></script>',
+      '<script src="/enroll/page.js"></script>',
     ]);
-    const script = await browser.get("/enroll/copy.js");
+    const script = await browser.get("/enroll/page.js");
     expect(script.headers["Content-Type"]).toBe(
       "text/javascript; charset=utf-8",
     );
-    expect(script.body).toBe(COPY_SCRIPT);
+    expect(script.body).toBe(SCRIPT);
   });
 
   it("shows a name as text", async () => {

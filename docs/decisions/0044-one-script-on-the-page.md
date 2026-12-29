@@ -1,24 +1,27 @@
-# 0044. The page runs one script of its own, to copy a value
+# 0044. The page runs one script of its own, to copy a value and choose a theme
 
 Date: 2026-12-29
-Status: accepted; the user asked for a copy button
+Status: accepted; the user asked for copy buttons and a theme switch
 
 ## Context
 
 Connecting an app takes an address and a client ID typed exactly, so the page
 should copy them. Only a script can write to the clipboard
 ([Clipboard API](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText)),
-and the page's policy let none run (0022).
+and the page's policy let none run (0022). A theme other than the
+system's, kept for the next visit, takes one too, or a cookie and a form.
 
 ## Decision
 
-**One script, `/enroll/copy.js`, served by this server.** The policy gains
+**One script, `/enroll/page.js`, served by this server.** The policy gains
 `script-src 'self'` and nothing else: no `'unsafe-inline'`, no other site.
 
-- **It only adds the Copy buttons.** Without scripts, or without a clipboard
-  (a browser gives one over HTTPS or on this computer alone), there is no
-  button, and one click still selects the value. Nothing else on the page may
+- **It only adds the copy buttons and the theme switch.** Without scripts
+  neither is there: one click still selects a value, and the page follows the
+  system's theme. A browser gives a clipboard over HTTPS or on this computer
+  alone; elsewhere there are no copy buttons. Nothing else on the page may
   need a script.
+- **The theme is the one thing it keeps,** in the browser's `localStorage`.
 - **It asks nothing of the network,** which `default-src 'none'` refuses it.
 
 ## What this costs

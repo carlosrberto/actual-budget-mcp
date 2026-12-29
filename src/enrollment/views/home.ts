@@ -197,8 +197,8 @@ ${
           ? "Its key is for an Actual server this server no longer uses. Give it a key from the server now below, or remove it."
           : "Its key is for an Actual server this server no longer uses. Paste a key from the server now below, and pick the budget there: it takes this one's place."
       }</p>\n`
-}<div class="actions">
-<details><summary>Rename</summary>
+}<div class="choices">
+<details name="${id}"><summary>Rename</summary>
 ${form(
   links.rename,
   token,
@@ -210,7 +210,7 @@ ${form(
 </details>${
     mayReplace ? html`\n<a href="${links.key}">Replace the key</a>` : null
   }
-<details><summary>Details</summary>
+<details name="${id}"><summary>Details</summary>
 <dl>
 <dt>What your AI app can do</dt><dd>${
     writes
@@ -221,7 +221,7 @@ ${form(
 <dt>Its id, for an admin of this server</dt><dd><code>${budgetId(syncId)}</code></dd>
 </dl>
 </details>
-<details class="remove"><summary>Remove</summary>
+<details class="remove" name="${id}"><summary>Remove</summary>
 ${
   several
     ? html`<p>Your AI app stops reaching this budget at once; the others stay. Delete its

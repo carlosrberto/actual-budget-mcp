@@ -61,7 +61,7 @@ you enable them. Removing a user also deletes their key, but if they're still
 allowed to enroll, they can come back. The name comes from the sign-in service;
 the id is the one in this server's log. A
 budget is shown by its id, which its user finds under Details on their own page.
-Each starts read-only, until you enable its write tools.</p>`,
+Each starts read-only, until you turn on its write tools.</p>`,
     people.length === 0
       ? html`<p class="note">Nobody has enrolled yet.</p>`
       : html`<div class="users"><table>
@@ -102,49 +102,49 @@ function moved(budgets: Listed["budgets"]): Html {
 /** To the minute, in UTC. */
 const when = (at: string) => `${at.slice(0, 16).replace("T", " ")} UTC`;
 
+/** On or off, and pressed to send the form that makes it the other. */
+const toggle = (isOn: boolean, name: string) =>
+  html`<button class="switch" role="switch" aria-checked="${isOn ? "true" : "false"}" aria-label="${name}"></button>`;
+
 function entry(links: Links, token: string, person: Listed): Html {
   const { id, label, state, budgets } = person;
   const hidden = (more: Html | null = null) =>
     html`<input type="hidden" name="id" value="${id}">${more}`;
-  const button = (action: string, text: string, kind = "quiet") =>
-    form(
-      action,
-      token,
-      html`${hidden()}
-<button class="${kind}">${text}</button>`,
-    );
+  const isOn = state !== "person-disabled";
   return html`<tr>
 <th scope="row">${label === "" ? "(no name)" : label}<br><code>${id}</code></th>
-<td data-label="${STATE}">${
+<td data-label="${STATE}"><div class="switched">${form(
+    isOn ? links.disable : links.enable,
+    token,
+    hidden(),
+    toggle(isOn, `Access of ${label === "" ? id : label}`),
+  )} <span>${
     state === "server-changed" ? moved(budgets) : STATES[state]
-  }${budgets.length > 0 ? null : ", and they removed their key"}</td>
+  }${budgets.length > 0 ? null : ", and they removed their key"}</span></div></td>
 <td data-label="${BUDGETS}">${
     budgets.length === 0
       ? "None"
       : html`<ul class="writes" role="list">
 ${budgets.map(
-  (budget) => html`<li><code>${budget.id}</code> ${access(budget.writes)}
-${form(
-  budget.writes ? links.writesOff : links.writesOn,
-  token,
-  hidden(html`<input type="hidden" name="budget" value="${budget.id}">`),
-  html`
-<button class="quiet">${budget.writes ? "Disable write tools" : "Enable write tools"}<span class="visually-hidden"> for ${budget.id}</span></button>`,
-)}</li>
+  (budget) => html`<li><code>${budget.id}</code>
+<div class="switched">${form(
+    budget.writes ? links.writesOff : links.writesOn,
+    token,
+    hidden(html`<input type="hidden" name="budget" value="${budget.id}">`),
+    toggle(budget.writes, `Write tools for ${budget.id}`),
+  )} ${access(budget.writes)}</div></li>
 `,
 )}</ul>`
   }</td>
 <td class="when" data-label="${ENROLLED}">${when(person.createdAt)}</td>
 <td class="when" data-label="${CHANGED}">${when(person.changedAt)}</td>
-<td><div class="actions">
-${
-  state === "person-disabled"
-    ? button(links.enable, "Enable")
-    : button(links.disable, "Disable")
-}
-</div>
-<details class="remove"><summary>Remove</summary>
-${button(links.adminRemove, "Remove this user", "danger")}
+<td><details class="remove"><summary>Remove</summary>
+${form(
+  links.adminRemove,
+  token,
+  hidden(),
+  html`<button class="danger">Remove this user</button>`,
+)}
 </details></td>
 </tr>
 `;

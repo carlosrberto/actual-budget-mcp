@@ -71,8 +71,9 @@ export interface RouterDeps {
 }
 
 /**
- * No script but the page's own file (decision 0044), no frame around it, and nothing kept. `same-origin`, as a
- * browser told `no-referrer` sends a form's `Origin` as `null`.
+ * No script but the page's own file (decision 0044), no frame around it, and
+ * nothing kept. `same-origin`, as a browser told `no-referrer` sends a form's
+ * `Origin` as `null`.
  */
 const HEADERS = {
   "Cache-Control": "no-store",

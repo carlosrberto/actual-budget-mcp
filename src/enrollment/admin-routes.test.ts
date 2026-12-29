@@ -62,6 +62,10 @@ async function administered(label = "User A") {
   return { ...made, admin, act, list, enroll };
 }
 
+/** The switch of a budget's write tools, as it is drawn and read. */
+const switchOf = (syncId: string, isOn: boolean) =>
+  `role="switch" aria-checked="${isOn}" aria-label="Write tools for ${budgetId(syncId)}"`;
+
 describe("the list", () => {
   it("has who enrolled and who is in the file, and no budget or key", async () => {
     const { list, people } = await administered();
@@ -102,10 +106,8 @@ describe("the list", () => {
       heads.slice(1, -1).map(([, text]) => text),
     );
     expect(row.match(/<td/g)).toHaveLength(heads.length - 1);
-    expect(row).toContain(
-      `<li><code>${budgetId(HOME.syncId)}</code> <span class="badge">Read-only<`,
-    );
-    expect(row).toContain("Enable write tools");
+    expect(row).toContain(switchOf(HOME.syncId, false));
+    expect(row).toContain('aria-checked="true" aria-label="Access of User A"');
   });
 
   it("shows each budget by its id in the log, never its name, with its own button", async () => {
@@ -120,14 +122,8 @@ describe("the list", () => {
     });
     people.setWrites(ID_A, SHOP.syncId, true);
     const body = await list();
-    expect(body).toContain(
-      `<li><code>${budgetId(HOME.syncId)}</code> <span class="badge">Read-only<`,
-    );
-    expect(body).toContain(
-      `<li><code>${budgetId(SHOP.syncId)}</code> <span class="badge can-write">Read and write<`,
-    );
-    expect(body).toContain("Disable write tools");
-    expect(body).toContain("Enable write tools");
+    expect(body).toContain(switchOf(HOME.syncId, false));
+    expect(body).toContain(switchOf(SHOP.syncId, true));
     for (const hidden of ["Secret", SHOP.syncId]) {
       expect(body).not.toContain(hidden);
     }
@@ -160,7 +156,7 @@ describe("the list", () => {
     people.leave(ID_A);
     const body = await list();
     expect(body).toContain("they removed their key");
-    expect(body).not.toContain("Enable write tools");
+    expect(body).not.toContain("Write tools for");
     people.enroll(whoIs("subject-b"), {
       label: "",
       serverUrl: "https://old.example.test",

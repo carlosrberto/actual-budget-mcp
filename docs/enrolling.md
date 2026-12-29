@@ -81,11 +81,11 @@ are disabled, each of their budgets by its id in the log, whether write tools
 are on in each, and since when. It never shows a key, a budget's name or a
 Sync ID. Users of the principals file are listed by id, and changed there.
 
-| button | what it does |
+| control | what it does |
 | --- | --- |
-| Disable | stops the user at once, their AI app included. They can't enroll again until enabled, though they can remove their key |
-| Enable | lets them back in, with the key they had. If they removed it, they enroll again |
-| Enable write tools, Disable write tools | turns [writes](writes.md) on or off in one of their budgets, and stops only what runs in that one. Every budget added starts with them off |
+| The switch under **State**, off | stops the user at once, their AI app included. They can't enroll again until enabled, though they can remove their key |
+| The same switch, on | lets them back in, with the key they had. If they removed it, they enroll again |
+| The switch beside a budget | turns [writes](writes.md) on or off in one of their budgets, and stops only what runs in that one. Every budget added starts with them off |
 | Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
 
 A question being answered is cut short. A change being made may be saved or
@@ -221,13 +221,14 @@ sequenceDiagram
   is in memory, for 10 minutes at most, and it is never sent back to the
   browser.
 - **A user can have 5 keys checked in 10 minutes,** one at a time.
-- **The page runs one script of its own,** which adds the **Copy** buttons.
+- **The page runs one script of its own,** for the copy buttons and
+  the light or dark theme.
   Every change is a form that only the page itself can send.
 
 Why it is built this way: decisions
 [0020](decisions/0020-enrolled-people-in-node-sqlite.md) to
 [0027](decisions/0027-connection-details-are-a-list.md), [0031](decisions/0031-connection-details-by-client-and-from-files.md) and
-[0044](decisions/0044-one-script-on-the-page-to-copy.md).
+[0044](decisions/0044-one-script-on-the-page.md).
 
 ## Set it up without the guide
 

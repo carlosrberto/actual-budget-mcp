@@ -22,9 +22,9 @@ import { createSessions } from "./sessions.js";
 import { signInRoutes } from "./sign-in-routes.js";
 import { isServed, notToEnroll, pagesFor, standingOf } from "./standing.js";
 import { connectPage } from "./views/connect.js";
-import { COPY_SCRIPT } from "./views/copy-script.js";
 import { homePage } from "./views/home.js";
 import { signedOutPage } from "./views/pages.js";
+import { SCRIPT } from "./views/script.js";
 import { STYLE } from "./views/style.js";
 
 /** How many codes are traded at once; each for 5 seconds at most. */
@@ -75,10 +75,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
   const { links } = linksOf(publicUrl);
   const sessions = createSessions(deps);
   const routes = new Map<string, Route>([
-    [
-      PATHS.script,
-      { get: { run: () => ({ kind: "script", text: COPY_SCRIPT }) } },
-    ],
+    [PATHS.script, { get: { run: () => ({ kind: "script", text: SCRIPT }) } }],
     [PATHS.style, { get: { run: () => ({ kind: "style", text: STYLE }) } }],
     [
       PATHS.home,

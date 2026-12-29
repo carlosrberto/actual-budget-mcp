@@ -25,6 +25,9 @@ export const STYLE = `:root {
   --danger: light-dark(#b3261e, #f5a59d);
   --slab: Rockwell, "Roboto Slab", "Sitka Text", Georgia, serif;
 }
+/* A theme chosen with the switch. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -50,9 +53,11 @@ nav ul { margin: 0; padding: 0; list-style: none; }
 nav a { display: block; padding: .6rem .75rem; border-radius: .4rem; color: inherit; text-decoration: none; }
 nav a:hover { text-decoration: underline; text-underline-offset: .2em; }
 nav [aria-current] { background: var(--here); color: var(--accent); font-weight: 700; }
-.who { padding: 0 .75rem; }
+.who { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding: 0 .75rem; }
+.who span { flex: 1 0 100%; }
 .who strong { display: block; }
-.who button { margin-top: .6rem; }
+.who button { margin: 0; }
+body:not(.with-menu) header { display: flex; justify-content: space-between; align-items: center; }
 main { width: 100%; max-width: 56rem; padding: clamp(1.5rem, 5vw, 3.5rem) clamp(1rem, 5vw, 4rem) 4rem; }
 body:not(.with-menu) main { max-width: 46rem; margin: 0 auto; }
 main:has(table) { max-width: 76rem; }
@@ -69,7 +74,6 @@ main > :last-child { margin-bottom: 0; }
   nav ul { display: contents; }
   .who { grid-row: 1; grid-column: 2; }
   .who span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .who button { margin: 0; }
 }
 
 h1 { margin: 0 0 1.25rem; font: 600 clamp(1.8rem, 5vw, 2.25rem)/1.15 var(--slab); text-wrap: balance; }
@@ -206,9 +210,18 @@ summary { width: fit-content; padding: .35rem 0; color: var(--accent); cursor: p
 .badge.can-write { background: var(--accent); color: var(--on-accent); }
 .budget .hint { margin: .2rem 0 .5rem; }
 .budget .note { margin: .75rem 0; }
-.budget .actions { gap: 0 1.5rem; align-items: baseline; }
-.budget details[open] { flex: 1 0 100%; padding-bottom: 1rem; }
-.budget dl { margin: 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: baseline; }
+.choices details[open] { flex: 1 0 100%; }
+/* What opens goes under the row, which stays as it was. */
+@supports selector(::details-content) {
+  .choices details { display: contents; }
+  .choices details::details-content { display: none; }
+  .choices details[open]::details-content { display: block; order: 1; flex: 1 0 100%; }
+}
+.choices details > :not(summary) { margin-top: .75rem; }
+.choices details > :last-child { margin-bottom: .5rem; }
+.choices label { margin-top: 0; }
+.choices dt:first-child { margin-top: 0; }
 .remove > summary { color: var(--danger); }
 .next { display: flex; flex-wrap: wrap; gap: .75rem; max-width: none; }
 .next .button { margin-top: 1.5rem; }
@@ -235,7 +248,10 @@ dd code { user-select: all; }
 .copy-row code { min-width: 0; }
 .copy .copy-row { margin-top: .3rem; }
 .copy .copy-row code { flex: 1; margin: 0; }
-.copy-button { flex: none; min-width: 6.5rem; margin: 0; padding: .4rem .8rem; }
+.icon-button { display: grid; place-items: center; flex: none; width: 2.75rem; margin: 0; padding: 0; }
+.icon-button svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-button svg path:nth-child(2) { fill: currentColor; stroke: none; }
+.copy-said { color: var(--muted); font-size: .9rem; }
 .copy dt { color: inherit; font-size: 1rem; font-weight: 600; }
 .copy code {
   display: block;
@@ -267,12 +283,29 @@ thead th { border-top: 0; color: var(--muted); font-size: .9rem; font-weight: 60
 tbody th { font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
 tbody th code { font-weight: 400; font-size: .8rem; white-space: nowrap; }
 .when { min-width: 7.25rem; }
-.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.actions button, td details button, .writes button { min-height: 2.5rem; margin: 0; padding: .4rem .8rem; }
+.switched { display: flex; gap: .65rem; align-items: center; }
+.switched form { flex: none; line-height: 0; }
+/* The knob is a border, which forced colors keep. */
+.switch {
+  position: relative;
+  width: 2.9rem;
+  min-height: 0;
+  height: 1.6rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: var(--edge);
+}
+.switch::before { content: ""; position: absolute; top: .2rem; left: .2rem; border: .55rem solid var(--card); border-radius: 50%; }
+.switch::after { content: ""; position: absolute; inset: -.6rem -.3rem; }
+.switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"]::before { left: auto; right: .2rem; }
 .writes { margin: 0; padding: 0; list-style: none; }
-.writes li + li { margin-top: .75rem; }
-.writes form { margin-top: .35rem; }
-td details { margin-top: .35rem; }
+.writes li + li { margin-top: 1.25rem; }
+.writes .switched { margin-top: .5rem; }
+td summary { padding-top: 0; white-space: nowrap; }
+td details button { margin-top: .5rem; }
 @container (width < 54rem) {
   table, tbody, tr, th, td { display: block; }
   thead { display: none; }
