@@ -80,6 +80,9 @@ themes, and with the keyboard alone.
   in `ref`: a release's tag, `main`, or a branch. A tag from before there was
   a website can't be built.
 
+Don't start one by hand while a release runs: they don't wait for each other,
+and the site is of whichever ends last.
+
 A run that fails leaves the site as it was. To go back to what a release
 said, publish its tag.
 

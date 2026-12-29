@@ -18,10 +18,13 @@ on:
         type: string
         required: true
 
-# One at a time, whatever it publishes; one that waits gives way to a newer.
-# Not the caller's group, which would wait for itself.
+# Started by hand, one at a time; one that waits gives way to a newer. A
+# release's run has a group of its own: GitHub cancels what waits in a shared
+# one, and doesn't say whether the calling run, which may be staging the npm
+# package, goes with it (its docs on concurrency, read 2026-12-28). In a called
+# workflow, `github` is the caller's.
 concurrency:
-  group: website
+  group: website-${{ github.event_name == 'workflow_dispatch' && 'by-hand' || github.run_id }}
   cancel-in-progress: false
 
 # Each job asks for what it needs.
