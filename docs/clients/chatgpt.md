@@ -21,14 +21,14 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
    the `/mcp` path included, such as `https://mcp.example.com/mcp`.
 3. Choose **OAuth**. It shows a redirect address: copy it, and [tell Keycloak
    about it](../setup/sign-in.md#chatgpt) or [your own
-   provider](#in-the-provider). Then enter the client ID you made for ChatGPT
+   provider](#register-chatgpt-at-your-provider). Then enter the client ID you made for ChatGPT
    (`chatgpt`, in the guide), and its secret if it has one. It identifies
    ChatGPT, not you.
-4. Read the risk warning, select **I understand and want to continue**,
-   then **Create as a plugin**, and sign in **as yourself**: whoever signs
-   in is whose budget it shows.
+4. Read the risk warning, select **I understand and want to continue**, then
+   **Create as a plugin**, and sign in **as yourself**. ChatGPT sees the
+   budget of the account you sign in with.
 
-### In the provider
+### Register ChatGPT at your provider
 
 Register a client for ChatGPT, with PKCE, as for [any
 app](../auth/oidc.md#register-each-app). With the guide's provider, that is
@@ -60,18 +60,18 @@ app](../auth/oidc.md#register-each-app). With the guide's provider, that is
 > token (`401`). And if a proxy adds one user's token to requests nobody
 > signed in for, anyone who finds the address reads that user's budget.
 
-## What you see
+## Using it
 
 - Install the plugin, start a new chat, type `@` and choose it.
 - Each tool call can be opened, and shows all that was sent and answered.
-- ChatGPT asks before a tool that writes. Each of this server's tools says
-  whether it does, which [ChatGPT
-  respects](https://developers.openai.com/api/docs/guides/custom-mcp-server.md);
-  none does unless you [let it change a budget](../writes.md).
+- [ChatGPT
+  asks](https://developers.openai.com/api/docs/guides/custom-mcp-server.md)
+  before using a write tool. There are none unless you [allow the MCP to
+  change your budget](../writes.md).
 - After an update of this server that changes its tools, ChatGPT may need
   to read them again: in a workspace, an admin does it with **Refresh**.
 
-## When it doesn't connect
+## Connection problems
 
 The server's log says why it refused a request.
 [Troubleshooting](../troubleshooting.md#claudeai-and-chatgpt) says where to

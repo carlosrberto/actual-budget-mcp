@@ -1,8 +1,8 @@
 # The container image
 
-If you followed a guide for a server, [with access tokens](setup/tokens.md) or
-[with sign-in](setup/sign-in.md), you have done this. Come here to [update
-it](#update-it), to pick a version, or to run it another way.
+The server guides, [with access tokens](setup/tokens.md) or [with
+sign-in](setup/sign-in.md), already set this up. Use this page to [update
+it](#update-it), pick a version, or run it without compose.
 
 The image runs the server over HTTP, on port 8080. On your own computer you
 don't need it: [follow this instead](setup/on-your-computer.md).
@@ -20,7 +20,7 @@ Each release is published as `ghcr.io/carlosrberto/actual-budget-mcp`, from
 There is no `latest`: before 1.0, a new minor version may need a change of
 yours.
 
-## What to mount
+## Volumes
 
 | in the container | what | mount it |
 | --- | --- | --- |
@@ -68,9 +68,8 @@ In the folder of `compose.yaml`:
 | take a change to `compose.yaml` | `docker compose up -d` |
 | make, list or revoke tokens | `docker compose run --rm -T actual-budget-mcp token list`, whether or not the server is up ([the others](auth/tokens.md#make-list-and-revoke-tokens)) |
 
-**Healthy means that the server answers,** not that anyone's budget opens. A
-wrong key, or an Actual that is down, is that user's alone, and is in the
-log.
+**Healthy only means the server is running.** Problems with a user's budget,
+such as a wrong key, are in the log.
 
 ## Update it
 
@@ -107,7 +106,7 @@ abm -d --name actual-budget-mcp --restart unless-stopped \
 docker exec actual-budget-mcp node dist/index.js token list
 ```
 
-## Check who built it
+## Verify the image
 
 Each release carries an attestation that GitHub built it from this
 repository's `main`:

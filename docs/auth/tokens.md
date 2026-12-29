@@ -1,13 +1,12 @@
-# Access tokens: every case
+# Access token reference
 
-This page is the reference for a server with access tokens. **To set one up,
-follow [the guide](../setup/tokens.md),** which has every step and file. The
-setting is `ACTUAL_AUTH_MODE=tokens`, the default.
+Reference for servers with access tokens (`ACTUAL_AUTH_MODE=tokens`, the
+default). **To set one up, follow [the guide](../setup/tokens.md).**
 
 You make an **access token** for each user, or for each of their devices: a
 long random password. Their app sends it with every request, so the server
-knows whose budget to open. A request without a good one is refused before any
-budget is touched.
+knows whose budget to open. Requests without a valid token are refused before
+any budget is opened.
 
 **Use it when** several users share one server, or when your app isn't on the
 server's machine: Claude Code anywhere, or [claude.ai and the Claude
@@ -23,23 +22,24 @@ server runs:
 | the server runs | the command |
 | --- | --- |
 | in [the container](../container.md) | `docker compose run --rm -T actual-budget-mcp token …` |
-| from npm | `npx -y @carlosrberto/actual-budget-mcp@0.8 token …` |
+| from npm | `npx -y @carlosrberto/actual-budget-mcp@latest token …` |
 | from [a build of your own](../install.md#from-the-source) | `node dist/index.js token …`, in its folder |
 
-| in place of `token …` | what it does |
+| command | what it does |
 | --- | --- |
 | `token create user-a --name "User A's laptop"` | makes a token for a user of the principals file, and prints it **once** |
 | `token list` | each token's id, user, date and name |
 | `token revoke <id>` | the token stops working at once |
 
-- **None needs a restart.** A change to the principals file does.
+- **Token changes need no restart.** Changes to the principals file do.
 - **A token is `abm_` and 43 more characters.** The tokens file keeps only its
   hash, so a lost one is replaced, not recovered.
-- **One for each user, or for each of their devices.** Then a lost laptop's
-  can be revoked alone.
+- **Make one for each user or device,** so you can revoke a lost laptop's
+  token without affecting the others.
 - **Run it as the account the server runs as,** never as root. The tokens file
-  is readable only by whoever ran the command last. If that is another
-  account, the server can't read the file, and answers everyone with `503`.
+  is readable only by the account that last ran the command. If that is
+  another account, the server can't read the file, and answers everyone with
+  `503`.
 
 ## Without a container
 
@@ -54,11 +54,12 @@ The server and the `token` command read the same settings. You don't
 make the tokens file: the next step does.
 
 ```sh
-files="$HOME/actual-budget-mcp-files"
-mkdir -p "$files/config/secrets" "$files/data"
-chmod 700 "$files" "$files/config" "$files/config/secrets" "$files/data"
-export ACTUAL_PRINCIPALS_FILE="$files/config/principals.json"
-export ACTUAL_TOKENS_FILE="$files/data/tokens.json"
+config="$HOME/.config/actual-budget-mcp"
+data="$HOME/.local/share/actual-budget-mcp"
+mkdir -p "$config/secrets" "$data"
+chmod 700 "$config" "$config/secrets" "$data"
+export ACTUAL_PRINCIPALS_FILE="$config/principals.json"
+export ACTUAL_TOKENS_FILE="$data/tokens.json"
 ```
 
 These last as long as the terminal. Don't start Claude Code from it if it runs
@@ -71,8 +72,8 @@ start with both forms.
 node dist/index.js token create user-a --name "User A's laptop"
 ```
 
-You should see the token, and `Made token … for user-a`. Give it to that
-user only, as you would a password: whoever has it reads their budget.
+You should see the token, and `Made token … for user-a`. Give it only to that
+user. Anyone with it can read their budget.
 
 ### 3. Start the server
 
@@ -95,18 +96,17 @@ You should see a line with `"event":"start","outcome":"ok"`. It serves MCP at
 - **It stops with the terminal.** To keep it running, use a service manager, or
   [the container](../container.md).
 
-Then [put HTTPS in front](#let-users-reach-it), connect your app ([Claude
+Then [put HTTPS in front](#reverse-proxy-and-https), connect your app ([Claude
 Code](../clients/claude-code.md#with-an-access-token), or [claude.ai and the
 Claude apps](../clients/claude.md#with-a-token-on-a-personal-plan)), and
 [invite others](../setup/tokens.md#invite-someone).
 
-## Let users reach it
+## Reverse proxy and HTTPS
 
-The server speaks plain HTTP, and a token sent over it can be read on the way.
-So a reverse proxy with TLS goes in front. [The
-guide](../setup/tokens.md#7-put-https-in-front) has one with Caddy. Any will
-do, if it passes on the original `Host` and the `Authorization` header, and
-passes each answer on as it comes.
+The server speaks plain HTTP, so put a reverse proxy with TLS in front to
+protect the tokens. [The guide](../setup/tokens.md#7-set-up-https) uses Caddy.
+Any proxy works if it forwards the original `Host` and `Authorization` headers
+and doesn't buffer responses.
 
 Set `ACTUAL_HTTP_ALLOWED_HOSTS` to the name in the address, such as
 `mcp.example.com`.
@@ -118,18 +118,18 @@ Set `ACTUAL_HTTP_ALLOWED_HOSTS` to the name in the address, such as
 | on another machine | this machine's address on a private network that the proxy is on too: `ACTUAL_HTTP_ADDRESS` or, with compose, `ports: ["10.0.0.5:8080:8080"]` |
 
 > [!WARNING]
-> With the proxy on another machine, that hop is plain HTTP: whoever can watch
-> that network can read the tokens and the answers. Have a firewall let only
-> the proxy reach the port.
+> With the proxy on another machine, traffic between the two is plain HTTP:
+> anyone watching that network can read the tokens and answers. Use a firewall
+> so that only the proxy can reach the port.
 >
-> Don't listen on every network (`0.0.0.0`, or `ports: ["8080:8080"]`).
-> Whoever reaches the port goes around the proxy and its TLS. The allowed
-> names don't stop them, as a client can send any `Host`.
+> Don't listen on every network (`0.0.0.0`, or `ports: ["8080:8080"]`). Anyone
+> who reaches the port bypasses the proxy and its TLS. The allowed names don't
+> stop them, as a client can send any `Host`.
 
 A proxy that checks a server's health can ask `GET /health`, which answers
 `200` to anyone, by an allowed name.
 
-## What happens to one question
+## How a request is handled
 
 ```mermaid
 sequenceDiagram
@@ -193,27 +193,26 @@ The server's log, on its stderr, says why it refused a request
 it, the server goes on and drops lines, then says how many
 (`"event":"log"`).
 
-## Mistakes it invites
+## Common mistakes
 
-- **One token for several users.** The server takes them all for one user, and
-  shows them that user's budget. The server can't tell. This is what a shared
-  connector on a Claude Team or Enterprise plan does, and a proxy that adds
-  the same token to everything.
-- **Serving it without TLS,** or leaving its port open beside the proxy. The
-  token crosses the network readable, and works for whoever read it until it
-  is revoked.
-- **Leaving the files open to others.** Whoever can write the tokens file can
-  let themselves in as anyone in the principals file, and whoever can read a
-  key's file has that budget. The server doesn't check their permissions.
+- **Sharing one token between users.** The server treats them as one user and
+  shows everyone the same budget. A shared connector on a Claude Team or
+  Enterprise plan has this effect, and so does a proxy adding the same token
+  to every request.
+- **Serving it without TLS,** or leaving its port open beside the proxy.
+  Anyone on the network can read the token, and use it until it is revoked.
+- **Loose file permissions.** Write access to the tokens file lets someone in
+  as any user, and read access to a key file gives them that budget. The
+  server doesn't check permissions.
 - **Forgetting the name in `ACTUAL_HTTP_ALLOWED_HOSTS`,** or a proxy that
   replaces `Host`: every request is a `403`, "This Host is not allowed".
 - **Waiting for a token to expire.** None does, and nothing says when one was
   last used. Revoke it when a device is lost or someone leaves.
 
-## When a user leaves
+## Removing a user
 
 In a container, [the
-guide](../setup/tokens.md#when-someone-leaves-or-loses-a-laptop) has each
+guide](../setup/tokens.md#revoke-access) has each
 command. In this order:
 
 1. **Revoke each of their tokens** (`token list`, `token revoke <id>`).
@@ -222,7 +221,7 @@ command. In this order:
 3. **Restart the server.** Until then it still has them. It doesn't start
    if a token of theirs is left.
 4. **They [revoke the key in
-   Actual](../actual-key.md#what-to-know-about-the-key),** since you have had
+   Actual](../actual-key.md#keeping-the-key-safe),** since you have had
    it.
 5. **With an OAuth proxy in front, take them off it too:** it has its own
    list of users, and a copy of their token.

@@ -1,14 +1,14 @@
 # Settings
 
-Every setting is an environment variable. The [guides](setup/README.md) set
-the ones each setup needs, so this list is for looking one up.
+Every setting is an environment variable. The [guides](setup/README.md)
+already include the ones you need.
 
 **Where to set them:**
 
 | the server is started by | set them |
 | --- | --- |
 | your AI app, on your computer | in the app's configuration, under `env` ([an example](setup/on-your-computer.md#6-add-it-to-your-ai-app)); for Claude Code, `-e NAME=value` in [the command that adds it](setup/on-your-computer.md#claude-code), but never a key or a password |
-| Docker | in `compose.yaml`, under `environment`: `NAME: value` ([an example](setup/tokens.md#4-write-what-runs)) |
+| Docker | in `compose.yaml`, under `environment`: `NAME: value` ([an example](setup/tokens.md#4-write-the-compose-file)) |
 | you, in a terminal | with `export NAME=value` before you start it |
 
 > [!WARNING]
@@ -25,7 +25,7 @@ removed from the server's environment; `TZ` is Node's own.
 | it says | the setting is required |
 | --- | --- |
 | *one person* | for [a single user with no files](#a-single-user-with-no-files) |
-| *principals file* | with [the file that lists the users](principals.md), as in the guides |
+| *principals file* | with [the principals file](principals.md), as in the guides |
 | *the page* | with [the enrollment page](enrolling.md) |
 
 Those for HTTP are required only with `ACTUAL_HTTP_PORT` set.
@@ -64,7 +64,7 @@ Those for HTTP are required only with `ACTUAL_HTTP_PORT` set.
 | `ACTUAL_ENROLL_DETAILS_FILE` | no | The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled, in a box per client if it names them (see docs/enrolling.md). |
 | `TZ` | no | The time zone whose day is "today" in the answers, such as Europe/Lisbon. The machine's by default, which in a container is UTC; a name it doesn't know is read as UTC. |
 
-## What it doesn't take
+## Ignored settings
 
 The server never takes Actual's server password: in Actual, that
 password opens every budget on the server, not one person's. Other
@@ -79,8 +79,8 @@ You can give the key in your AI app's configuration instead, with no file at
 all.
 
 > [!WARNING]
-> Your key is then in that configuration, in plain text: whoever can read it
-> can read **and change** your budget. Don't share it, or put it in a
+> Your key is then in that configuration, in plain text. Anyone who can read
+> it can read **and change** your budget. Don't share it, or put it in a
 > repository. In Claude Code, don't use `--scope project`, which writes it to
 > `.mcp.json` in the folder, a file meant to be committed.
 
@@ -90,7 +90,7 @@ key and the Sync ID](actual-key.md). Tell the app this:
 | what | value |
 | --- | --- |
 | command | `npx`, by the full path of the one beside Node 26 |
-| arguments | `-y` and `@carlosrberto/actual-budget-mcp@0.8` ([which version to name](install.md#which-version-to-name)) |
+| arguments | `-y` and `@carlosrberto/actual-budget-mcp@latest` ([or another version](install.md#choosing-a-version)) |
 | environment | `PATH`, starting with Node 26's folder; `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD` |
 
 Write them in the app's configuration file, in an editor. Don't add the key

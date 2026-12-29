@@ -1,15 +1,14 @@
 # On a server, with access tokens
 
-For Claude Code, from any computer. The server is always on, at an address of
-yours.
+For Claude Code on several computers, with a server at your own address.
 
 You create an *access token*, a long random password. Claude Code sends it
 with every question, so the server knows whose budget to open. You set it up
-for yourself first, and can invite others at the end: each has their own
-token, and reaches only their own budget.
+for yourself first, and can invite others at the end. Each user has their own
+token and reaches only their own budget.
 
-**At the end** you ask Claude Code about your budget, from any of your
-computers. It can read the budget, and change nothing.
+**At the end** you can ask Claude Code about your budget from any of your
+computers. Access is read-only.
 
 **Another app?** claude.ai on a personal plan [can send an access token
 too](../clients/claude.md#with-a-token-on-a-personal-plan), by Anthropic's
@@ -36,24 +35,22 @@ flowchart TD
 
 ## What you need
 
-- **A machine that is always on,** with Linux and
-  [Docker](https://docs.docker.com/engine/install/). `docker compose version`
-  prints a version. Use an account of the machine that can run `docker`, and
-  not root.
+- **An always-on machine** with Linux and
+  [Docker](https://docs.docker.com/engine/install/), including `docker
+  compose`. Use an account with access to `docker`, not root.
 - **A domain name you own.** The server gets a name in it, such as
   `mcp.example.com`.
-- **Ports 80 and 443 of that machine, open to the internet,** so that the name
-  leads to it. This guide uses [Caddy](https://caddyserver.com), which gets a
-  certificate for the name by itself, and needs them for that.
-- **An Actual server,** version 26.12 or later, that this machine can reach.
+- **Ports 80 and 443 open to the internet** on that machine. This guide uses
+  [Caddy](https://caddyserver.com), which needs them to get an HTTPS
+  certificate.
+- **An Actual server,** version 26.12 or later, reachable from this machine.
 
-**Do you have a reverse proxy already,** a program that receives HTTPS and
-passes it on? [Use it](#if-you-already-have-a-reverse-proxy), and leave Caddy
-out.
+**Already have a reverse proxy?** [Use
+it](#if-you-already-have-a-reverse-proxy) instead of Caddy.
 
-### What to replace
+### Values to replace
 
-These are the invented values in this guide. Put yours wherever they appear:
+Replace these example values with your own:
 
 | in this guide | put |
 | --- | --- |
@@ -100,7 +97,7 @@ detail](../actual-key.md#make-an-api-key-as-yourself)). The key opens that
 budget only. Leave it on the screen, as Actual shows it once.
 
 Run this at the server's terminal. When it asks, paste the key and press
-Enter. Nothing appears as you paste it: that is on purpose.
+Enter. Nothing appears as you paste it, on purpose.
 
 ```sh
 {
@@ -118,13 +115,13 @@ You should see `50`, the number of characters in a key.
 > [!WARNING]
 > The key opens your budget and can change it. Never paste it in an AI chat.
 
-## 3. Say which budget it is
+## 3. Choose the budget
 
 In Actual, with the same budget open, go to **Settings**, **Advanced**. Under
-**Budget file**, copy the **Sync ID**. It is not the Budget ID above it.
+**Budget file**, copy the **Sync ID**. Don't copy the Budget ID above it.
 
-Save this as `config/principals.json`. A *principal* is a user the server
-answers to: anyone who isn't in this file is refused.
+Save this as `config/principals.json`. It lists the server's users
+(*principals*). Anyone else is refused.
 
 ```json
 {
@@ -154,7 +151,7 @@ key, in `config/secrets/user-a-encryption-password`, and add
 `"encryptionPasswordFile": "secrets/user-a-encryption-password"` to the entry,
 with a comma at the end of the line above.
 
-## 4. Write what runs
+## 4. Write the compose file
 
 Save this as `compose.yaml`:
 
@@ -208,17 +205,15 @@ The server doesn't start without one.
 docker compose run --rm -T actual-budget-mcp token create user-a --name "User A's laptop"
 ```
 
-You should see a line that starts with `abm_`, which is the token, and then
-`Made token … for user-a`. The first time, Docker downloads the image before
-that.
+You should see the token, starting with `abm_`, and then `Made token … for
+user-a`. The first run also downloads the image.
 
 > [!WARNING]
-> The token is shown only this once, and whoever has it reads your budget.
-> Keep it in a password manager until step 8.
+> The token is shown only once, and anyone with it can read your budget. Keep
+> it in a password manager until step 8.
 
-A lost token can't be recovered: [revoke
-it](#when-someone-leaves-or-loses-a-laptop), and make another. You can have
-one for each of your computers, so that one can be revoked alone.
+A lost token can't be recovered: [revoke it](#revoke-access), and make
+another. You can make one for each computer, and revoke them separately.
 
 ## 6. Start the server and check it
 
@@ -231,9 +226,8 @@ docker compose ps
 You should see `(healthy)` in the `STATUS` column. If it says `Restarting`,
 `docker compose logs actual-budget-mcp` has the reason.
 
-*Healthy* means that the server answers. To check that the budget opens too,
-ask a question on this machine, before there is any HTTPS. When it asks, paste
-your token:
+*Healthy* means the server is running. To check that the budget opens too,
+send it a test question from this machine. Paste your token when it asks:
 
 ```sh
 {
@@ -256,20 +250,18 @@ You should see `200`, and then a line of the log with `"outcome":"ok"`:
 {"time":"…","level":"info","event":"tool","tool":"list_accounts","outcome":"ok","durationMs":209,"budget":"b-…","principal":"user-a"}
 ```
 
-`200` only means that the server answered. The log line says whether the
-budget opened: if it has `"outcome":"failed"`, look its `code` up
-[below](#if-something-goes-wrong). Your balances aren't shown, and the log
-never has them.
+`200` only means the server answered. The log line shows whether the budget
+opened. If it has `"outcome":"failed"`, look up its `code`
+[below](#if-something-goes-wrong). Your balances are never logged.
 
-## 7. Put HTTPS in front
+## 7. Set up HTTPS
 
-A token sent over plain HTTP can be read on the way. So a *reverse proxy*, a
-small program that speaks HTTPS, stands between the internet and this server.
+Without HTTPS, anyone on the network path could read your token. A *reverse
+proxy* adds HTTPS in front of the server.
 
-1. At whoever has your domain's DNS, make a record that points
-   `mcp.example.com` to this machine's public address: type `A` for an IPv4
-   address, `AAAA` for an IPv6 one. Open ports 80 and 443
-   to it, in the firewall and in the router.
+1. At your domain's DNS provider, add a record pointing `mcp.example.com` to
+   this machine's public address: type `A` for an IPv4 address, `AAAA` for an
+   IPv6 one. Open ports 80 and 443 to it, in the firewall and in the router.
 2. Save this as `Caddyfile`:
 
    ```caddyfile
@@ -292,10 +284,10 @@ computer elsewhere, open this address, with your domain name in place of
 https://mcp.example.com/health
 ```
 
-You should see `{"status":"ok"}`. From the server itself it can fail even when
-all is well, as some home routers don't let a machine reach itself by its
-public name. The certificate can take a minute the first time;
-`docker compose logs caddy` says how it goes.
+You should see `{"status":"ok"}`. The same check can fail from the server
+itself, as some home routers don't let a machine reach its own public name.
+The certificate can take a minute the first time; `docker compose logs caddy`
+says how it goes.
 
 ## 8. Connect Claude Code
 
@@ -330,7 +322,7 @@ You should see `Status: ✔ Connected`, and the token as `[REDACTED]`.
 > Don't use `--scope project` here: it would put your token in a file meant to
 > be committed.
 
-## 9. Ask
+## 9. Ask your first question
 
 In a new Claude Code session:
 
@@ -351,7 +343,8 @@ restart.
 
 ## Invite someone
 
-Each person gets a key, an entry and a token of their own. Here it is `user-b`.
+Each user has their own key, entry and token. This example adds `user-b`.
+
 Start in the folder:
 
 ```sh
@@ -359,20 +352,18 @@ cd "$HOME/actual-budget-mcp-files"
 ```
 
 > [!WARNING]
-> **Their key opens their budget and can change it.** The best way to pass it
-> on is for them to paste it at the server's terminal themselves. If they
-> can't be there, have them send it through a password manager, never by email
-> or chat. **Never paste it in an AI chat,** and tell them the same.
+> **Their key can read and change their budget.** Ideally, they paste it at
+> the server's terminal themselves. Otherwise, have them send it through a
+> password manager, never by email or chat. **Never paste it in an AI chat,**
+> and tell them the same.
 >
 > **Their token** is as good as a password. Give it to them through a password
-> manager, and to nobody else. **Never put it in the message below.**
->
-> **Never one token for two users:** the server would take both for the same
-> one, and show them the same budget.
+> manager, and to nobody else. **Never put it in the message below.** **Never
+> share one token between users:** they would all see the same budget.
 
-1. **Tell them that you could read and change their budget,** as the server
-   holds their key, and that what they ask goes to the company behind their AI
-   app too.
+1. **Tell them who can see their budget.** You could read and change it,
+   because the server holds their key. Their questions and answers also go to
+   the company behind their AI app.
 2. **They make an API key** in Actual, with their own budget open, as in [step
    2 above](#2-save-your-actual-key), and give you the budget's Sync ID. Then,
    at the server's terminal, run that step's block with `user=user-b` in it,
@@ -401,7 +392,7 @@ cd "$HOME/actual-budget-mcp-files"
 
    Is their budget encrypted? Save its password the same way, in
    `config/secrets/user-b-encryption-password`, and add the line for it to
-   their entry, as in [step 3 above](#3-say-which-budget-it-is).
+   their entry, as in [step 3 above](#3-choose-the-budget).
 4. **Check that their budget opens.** This opens it once, and stops:
 
    ```sh
@@ -424,8 +415,8 @@ cd "$HOME/actual-budget-mcp-files"
    ```
 
    You should see the token, and then `(healthy)`.
-6. **Send them this,** with your address. **Never put the token in it:** that
-   goes through the password manager.
+6. **Send them this,** with your address. **Don't include the token:** send
+   that through the password manager.
 
    ```text
    You can now ask Claude Code about your budget.
@@ -448,14 +439,13 @@ cd "$HOME/actual-budget-mcp-files"
 | `ACTUAL_PRINCIPALS_FILE is wrong. The file could not be read` | `user` in `compose.yaml` isn't you: put what `echo "$(id -u):$(id -g)"` prints. |
 | `network-failure` | The container can't reach Actual at `serverUrl`. [Is it on the same machine?](#if-actual-runs-on-the-same-machine) |
 | `budget-not-found` | The Budget ID was copied instead of the Sync ID, or the key was made with another budget open. |
-| `invalid-connection` | What was saved isn't a whole key. Repeat step 2, and see that it says `50`. |
-| `port is already allocated`, or `address already in use` | Something on this machine has that port. For 8080, change the left side in `compose.yaml`, as in `"127.0.0.1:8081:8080"`, and use 8081 in step 6 too. For 80 or 443, you probably have a reverse proxy already: [use it](#if-you-already-have-a-reverse-proxy), and leave Caddy out. |
+| `invalid-connection` | The saved key is incomplete. Repeat step 2, and check that it says `50`. |
+| `port is already allocated`, or `address already in use` | Another program is using that port. For 8080, change the left side in `compose.yaml`, as in `"127.0.0.1:8081:8080"`, and use 8081 in step 6 too. For 80 or 443, you probably have a reverse proxy already: [use it](#if-you-already-have-a-reverse-proxy), and leave Caddy out. |
 | `HTTP 401` | The token was mistyped, or revoked. |
 | `HTTP 403`, "This Host is not allowed" | `ACTUAL_HTTP_ALLOWED_HOSTS` isn't the name in the address, or your proxy doesn't pass `Host` on. |
 | `HTTP 403`, "This server doesn't serve you" | You added a user to `principals.json` after the server started: `docker compose restart actual-budget-mcp`. |
 
-[Troubleshooting](../troubleshooting.md) has the other codes you are likely to
-see.
+See [Troubleshooting](../troubleshooting.md) for other codes.
 
 ### If Actual runs on the same machine
 
@@ -465,7 +455,7 @@ only has a port, look at how Actual's own `compose.yaml` publishes it:
 | under `ports` | does this server reach it? |
 | --- | --- |
 | `"5006:5006"` | yes |
-| `"127.0.0.1:5006:5006"` | not on Linux: that is for programs on the machine, and not for other containers |
+| `"127.0.0.1:5006:5006"` | not on Linux: other containers can't reach it |
 
 For the second, add a port on Docker's own address, which other machines don't
 use. This shows it, after `inet`; it is usually `172.17.0.1`:
@@ -489,13 +479,13 @@ Then `docker compose up -d` in Actual's folder. Don't change it to
 
 Leave the `caddy` service and its volume out of `compose.yaml`, and skip the
 `Caddyfile`. Send the name to `http://127.0.0.1:8080`, with a certificate.
-Your proxy has to pass on the original `Host` and the `Authorization` header,
-and pass each answer on as it comes, without holding it back.
+Your proxy must forward the original `Host` and `Authorization` headers, and
+must not buffer responses.
 
 If it runs in a container, or on another machine, `127.0.0.1` isn't this one:
-see [where the server listens](../auth/tokens.md#let-users-reach-it).
+see [where the server listens](../auth/tokens.md#reverse-proxy-and-https).
 
-## When someone leaves, or loses a laptop
+## Revoke access
 
 Start in the folder:
 
@@ -515,8 +505,8 @@ docker compose run --rm -T actual-budget-mcp token revoke the-id
 
 1. Revoke each of their tokens, as above. That stops them at once.
 2. Take their entry out of `config/principals.json`, and the comma before it.
-3. Delete their key, and their encryption password if there is one. Restart the
-   server, which has them until then:
+3. Delete their key, and their encryption password if there is one. Then
+   restart the server, which still has them in memory:
 
    ```sh
    rm -f config/secrets/user-b-actual-key config/secrets/user-b-encryption-password
@@ -530,19 +520,17 @@ docker compose run --rm -T actual-budget-mcp token revoke the-id
    You should see no file of theirs, `(healthy)`, and no token of theirs. With
    no token at all, or one of a user who isn't in the file, it doesn't start.
 4. They [revoke the key in
-   Actual](../actual-key.md#what-to-know-about-the-key), since you have had
+   Actual](../actual-key.md#keeping-the-key-safe), since you have had
    it, and take the server out of Claude Code:
 
    ```sh
    claude mcp remove actual-budget-mcp --scope user
    ```
 
-## What next
+## Next steps
 
-- [What you can ask](../tools.md#what-to-ask), with examples.
-- [Let it change a budget](../writes.md), yours or another user's. It is off
-  until you turn it on.
-- [Use more than one budget](../principals.md#several-budgets-for-one-user).
-- [Update it](../container.md#update-it).
-- [Access tokens: every case](../auth/tokens.md), and how the server knows
-  users by them.
+- [Example questions](../tools.md#example-questions)
+- [Allow the MCP to change your budget](../writes.md), or another user's
+- [Use more than one budget](../principals.md#several-budgets-for-one-user)
+- [Update it](../container.md#update-it)
+- [Access token reference](../auth/tokens.md)

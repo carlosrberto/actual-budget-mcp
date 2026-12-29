@@ -31,7 +31,7 @@ connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all.
 
 You need the server's address and, usually, a client ID, which names Claude to
 your sign-in provider. In the guide it is `claude`, with no secret. With a
-provider of your own, [register it](#in-the-provider) first.
+provider of your own, [register it](#register-claude-at-your-provider) first.
 
 **On a Team or Enterprise plan:**
 
@@ -48,10 +48,10 @@ provider of your own, [register it](#in-the-provider) first.
 3. Choose **OAuth** (or **Sign in now**). Under **OAuth client**, if you
    registered a client, choose **Your own OAuth client** and enter its ID; if
    not, keep what Claude chose.
-4. Choose **Add**, then **Connect**, and sign in **as yourself**: whoever
-   signs in is whose budget it shows.
+4. Choose **Add**, then **Connect**, and sign in **as yourself**. Claude sees
+   the budget of the account you sign in with.
 
-### In the provider
+### Register Claude at your provider
 
 Only with a provider of your own, and once: register a client for Claude, with
 this redirect address ([Anthropic's
@@ -87,22 +87,21 @@ The dialog has more than one form, so a label may differ.
 To change the token later, remove the connector and add it again: its
 sign-in settings can't be edited.
 
-## What you see
+## Using it
 
 - In a chat, turn it on with **+**, then **Connectors**.
 - Ask, for example, "What are my account balances in Actual?" Claude can [ask
   before it uses a
   tool](https://claude.com/docs/connectors/getting-started.md): **Allow
-  once**, or **Always allow** for that tool from then on. Every tool here only
-  reads, unless you [let it change a budget](../writes.md).
+  once**, or **Always allow** for that tool from then on. All tools are
+  read-only unless you [allow the MCP to change your budget](../writes.md).
 - The connector carries a **Custom** label: Anthropic hasn't reviewed it.
 - **If you also use Claude Code** with the same account, the connector
   shows up there too.
 
 > [!WARNING]
-> With changes turned on, keep **Allow once** for the [tools that change a
-> budget](../tools.md#the-tools-that-change-a-budget), above all
-> `delete_transaction`.
+> With `writes` enabled, keep **Allow once** for the [write
+> tools](../tools.md#write-tools), above all `delete_transaction`.
 
 **To invite someone,** the guides end with it: [with
 sign-in](../setup/sign-in.md#invite-someone), or [with access
@@ -113,7 +112,7 @@ An answer has to come within 240 seconds and fit in about 150,000 characters
 limits](https://claude.com/docs/connectors/building/index.md#design-within-the-size-and-timeout-limits));
 this server's are well under both unless many questions wait in line.
 
-## What the server needs
+## Server requirements
 
 Claude reaches the server [from Anthropic's servers, not from
 your
@@ -138,7 +137,7 @@ internet too: Claude's servers [ask it
 directly](https://claude.com/docs/connectors/building/authentication.md), and
 give it 10 seconds to answer.
 
-## When it doesn't connect
+## Connection problems
 
 The server's log says why it refused a request.
 [Troubleshooting](../troubleshooting.md#claudeai-and-chatgpt) says where to

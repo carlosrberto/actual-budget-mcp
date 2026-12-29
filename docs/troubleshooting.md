@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Find what you see, then the table that explains it.
+Find your problem in this table:
 
 | where you are | what you see | go to |
 | --- | --- | --- |
@@ -10,33 +10,33 @@ Find what you see, then the table that explains it.
 | claude.ai, the Claude apps, ChatGPT | the connection fails | [claude.ai and ChatGPT](#claudeai-and-chatgpt) |
 | a chat, after connecting | a question fails | [When a budget doesn't open](#when-a-budget-doesnt-open) |
 | the server's log | a line with a `code` | [Requests it refused](#requests-the-server-refused), or [budgets that don't open](#when-a-budget-doesnt-open) |
-| the enrollment page | it refuses you | [its own table](enrolling.md#when-it-refuses) |
+| the enrollment page | it refuses you | [its own table](enrolling.md#error-codes) |
 
-## Where the log is
+## Find the log
 
-Most answers are in the server's log. It never has a key, a token, or what a
-budget says. It does name users, by their id in your files.
+Most answers are in the server's log. It names users by id, and never contains
+keys, tokens or budget data.
 
 - **In a container:** `docker compose logs actual-budget-mcp`, in the folder of
   your `compose.yaml`.
 - **Started by hand:** in the terminal it runs in. (It writes to stderr.)
-- **Started by your AI app:** the app keeps it.
-  [Where each one does](#an-app-on-your-own-computer) is below.
+- **Started by your AI app:** in [the app's own
+  logs](#an-app-on-your-own-computer).
 
-Each line is JSON. `message` says what is wrong, often naming the setting to
-check, and `code` is a short name to look up here.
+Each line is JSON. `message` describes the problem, often with the setting to
+check. Look up its `code` on this page.
 
 ## When a budget doesn't open
 
-The server knows who is asking, and can't open their budget with what it has.
-On your computer it stops as it starts. On a server it starts, and only that
-user's questions fail.
+The server recognized the user, but couldn't open their budget. On your
+computer, the server stops at startup. On a server, only that user's questions
+fail.
 
 | `code` | what it means | what to do |
 | --- | --- | --- |
 | `budget-not-found` | the key can't reach a budget with that Sync ID | copy the **Sync ID**, not the Budget ID above it; make the key with this budget open |
 | `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted when the server's password changed, or the server is older than 26.12 | [make a new key](actual-key.md), and put it where the old one was |
-| `invalid-connection` | what is in the key's file isn't an Actual API key: a character is missing, or it is a password | save the key again: `actual_` and 43 more characters |
+| `invalid-connection` | the key's file doesn't contain a valid Actual API key: a character is missing, or it is a password | save the key again: `actual_` and 43 more characters |
 | `encryption-failed` | the budget is encrypted, and its encryption password is missing or wrong | give the right one: `encryptionPasswordFile` in the principals file, or `ACTUAL_ENCRYPTION_PASSWORD` |
 | `network-failure` | nothing answered at that address | open it from the machine the server runs on. In a container, `localhost` is the container itself. Look for a typo, a VPN, or a certificate that Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its certificate file) |
 | `timeout` | the budget took too long | as `network-failure`. For a large budget on a slow link, raise `ACTUAL_READ_TIMEOUT_SECONDS` or, at a start on your computer, [`ACTUAL_START_TIMEOUT_SECONDS`](#claude-code-gives-up-waiting) |
@@ -48,11 +48,9 @@ user's questions fail.
 
 ## An app on your own computer
 
-Your app starts the server, and says that it failed, disconnected or closed.
-The server stopped as it started, and its log says why. The quickest way to
-see the reason is to [start the server by
-hand](setup/on-your-computer.md#5-check-that-it-opens-your-budget), as the
-guide does.
+Your app says the server failed, disconnected or closed. The server stopped at
+startup, and its log says why. The quickest way to see the reason is to [start
+the server by hand](setup/on-your-computer.md#5-test-it).
 
 If the line has a `code`, look it up [above](#when-a-budget-doesnt-open). If it
 has none, a setting is wrong:
@@ -68,9 +66,9 @@ has none, a setting is wrong:
 After a change to the principals file, restart the app. After a change to a
 setting, correct it in the app's configuration too.
 
-If it starts by hand and not from the app, the app was told something else, or
-can't find Node: compare its configuration with [the guide's step
-6](setup/on-your-computer.md#6-add-it-to-your-ai-app). Each app keeps the
+If it starts by hand but not from the app, the app has a different
+configuration or can't find Node: compare its configuration with [the guide's
+step 6](setup/on-your-computer.md#6-add-it-to-your-ai-app). Each app keeps the
 server's log somewhere:
 
 | app | the log |
@@ -141,7 +139,7 @@ The server didn't start at all.
 `connection timed out after 30000ms` has two usual causes:
 
 - **The first download.** Run this once in a terminal, which only downloads the
-  server, and try again: `npx -y -p @carlosrberto/actual-budget-mcp@0.8 true`.
+  server, and try again: `npx -y -p @carlosrberto/actual-budget-mcp@latest true`.
 - **A start timeout above 12 seconds,** with a budget slow to open. Claude Code
   waits 30 seconds in all, and starts the server twice. If you raised
   `ACTUAL_START_TIMEOUT_SECONDS`, start Claude Code with an `MCP_TIMEOUT` (in
@@ -170,9 +168,8 @@ detail`.
 
 ## claude.ai and ChatGPT
 
-They reach the server from their own servers, never from your device. So first
-see whether the request arrived at all, in [the server's
-log](#where-the-log-is):
+These apps connect from their own servers, never from your device. First check
+in [the server's log](#find-the-log) whether the request arrived:
 
 - **Nothing in the log:** it didn't arrive. Check the DNS name, port 443, the
   certificate and the firewall. An address that only your home network or VPN
@@ -188,7 +185,8 @@ connector](https://claude.com/docs/connectors/building/troubleshooting.md).
 
 ## Requests the server refused
 
-On a server, the log has a line for each: `"event":"request"` and a `code`.
+The log has a line for each refused request, with `"event":"request"` and a
+`code`.
 
 ### In any mode
 
@@ -237,9 +235,8 @@ On a server, the log has a line for each: `"event":"request"` and a `code`.
 
 ## The `Origin` check
 
-A request can name the website it comes from, in an `Origin` header. This
-server refuses one that names a site it doesn't know, and takes one that names
-none.
+Requests can include an `Origin` header with the website they come from. This
+server refuses unknown origins, and accepts requests without the header.
 
 Anthropic lists, among the causes of a failed connection, [an overly strict
 `Origin` check that rejects its

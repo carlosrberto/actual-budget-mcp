@@ -1,12 +1,12 @@
 # The users file
 
-A *principal* is a user the server answers to. The **principals file**,
-`principals.json`, lists them, each with their own Actual server, budget and
-key. Anyone who isn't in it is refused.
+The **principals file**, `principals.json`, lists the server's users
+(*principals*), each with their own Actual server, budget and key. Anyone else
+is refused.
 
-The file holds no secret. Each user's [API key](actual-key.md) and
-encryption password are in files of their own, which it names by path. Only
-the process that reads that user's budget reads them.
+The file contains no secrets, only the paths to each user's [API
+key](actual-key.md) and encryption password. Only the process opening that
+user's budget reads them.
 
 The [guides](setup/README.md) write one, step by step. This page has every
 field.
@@ -54,7 +54,7 @@ field.
 > machine that the server runs as (`chmod 600`). The server doesn't check that
 > they are.
 
-## Which settings go with it
+## Related settings
 
 Over HTTP, set `ACTUAL_PRINCIPALS_FILE` to the file's path. The server serves
 everyone in it, and [`tokens`](auth/tokens.md) or [`oidc`](auth/oidc.md) says
@@ -110,7 +110,7 @@ same name or `syncId` twice, or `writes`, `syncId` or
 `encryptionPasswordFile` beside the list. It says which budget by its place:
 `budgets[0]` is the first.
 
-What changes for the user is in [the tools](tools.md#with-several-budgets).
+What changes for the user is in [the tools](tools.md#several-budgets).
 To rename a budget, change its `name` and restart: the old name is then
 refused, and the AI app is told the current ones. A user with one budget
 needs no list, and sees no difference if they have one.

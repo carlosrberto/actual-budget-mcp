@@ -36,7 +36,7 @@ page = [
 title = "Use it"
 page = [
   { file = "docs/tools.md", name = "What you can ask" },
-  { file = "docs/writes.md", name = "Let it change a budget" },
+  { file = "docs/writes.md", name = "Allow the MCP to change your budget" },
   { file = "docs/troubleshooting.md", name = "When something goes wrong" },
 ]
 
@@ -52,8 +52,8 @@ page = [
   { file = "docs/actual-key.md", name = "Your Actual API key and Sync ID" },
   { file = "docs/principals.md", name = "The users file" },
   { file = "docs/settings.md", name = "Settings" },
-  { file = "docs/auth/tokens.md", name = "Access tokens: every case" },
-  { file = "docs/auth/oidc.md", name = "Sign-in: every case, and any provider" },
+  { file = "docs/auth/tokens.md", name = "Access tokens" },
+  { file = "docs/auth/oidc.md", name = "Sign-in and providers" },
   { file = "docs/install.md", name = "Run it from npm or from source" },
   { file = "docs/container.md", name = "The container image" },
   { file = "docs/how-it-works.md", name = "How it works" },

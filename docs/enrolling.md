@@ -5,13 +5,13 @@ tokens](setup/tokens.md#invite-someone), or [with
 sign-in](setup/sign-in.md#invite-someone). This page is another way, for
 sign-in only.
 
-With sign-in, the people you invite can add their own Actual API key on a page
-of your server, instead of giving it to you. They sign in there, paste the key
-and pick a budget. From then on their AI app reads it, with no restart. You
-choose who may use the page.
+With sign-in, the users you invite can add their own Actual API key on a page
+of your server, instead of giving it to you. They sign in, paste the key and
+pick a budget, and their AI app can use it right away. You choose who may use
+the page.
 
-You need this only if you invite others, and don't want to handle their keys.
-Doing it is called *enrolling* here, and in the settings.
+You only need this if you invite others and don't want to handle their keys.
+These docs and the settings call it *enrolling*.
 
 Without it, you collect each user's key and write their entry in the
 [principals file](principals.md). The two work side by side, so you can stay
@@ -23,11 +23,11 @@ below are for a server without a container, or a provider of your own.
 
 - [Set it up](#set-it-up)
 - [Invite your users](#invite-your-users), and [what they can do
-  later](#what-your-users-can-do-later)
-- [Stop a user, and allow changes](#what-a-page-admin-does)
+  later](#managing-their-own-budgets)
+- [Stop a user, and allow changes](#page-admins)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
-- [When it refuses](#when-it-refuses)
+- [When it refuses](#error-codes)
 
 ## Set it up
 
@@ -86,7 +86,7 @@ access to the server.
 A page admin may enroll only if the first list has them too.
 
 > [!WARNING]
-> Whoever manages that claim at the provider can add users, and make
+> Anyone who manages that claim at the provider can add users, and make
 > themselves a page admin.
 
 ### 3. Make the sealing key
@@ -96,10 +96,11 @@ database's folder: the server refuses to start otherwise. This makes both
 folders, and the key:
 
 ```sh
-files="$HOME/actual-budget-mcp-files"
-mkdir -p "$files/config/secrets" "$files/data"
-chmod 700 "$files" "$files/config" "$files/config/secrets" "$files/data"
-(umask 077; set -C; "$(node -p process.execPath)" dist/index.js enrollment new-key > "$files/config/secrets/sealing-key")
+config="$HOME/.config/actual-budget-mcp"
+data="$HOME/.local/share/actual-budget-mcp"
+mkdir -p "$config/secrets" "$data"
+chmod 700 "$config" "$config/secrets" "$data"
+(umask 077; set -C; "$(node -p process.execPath)" dist/index.js enrollment new-key > "$config/secrets/sealing-key")
 ```
 
 > [!WARNING]
@@ -111,11 +112,11 @@ chmod 700 "$files" "$files/config" "$files/config/secrets" "$files/data"
 Besides those of `oidc`:
 
 ```sh
-export ACTUAL_ENROLL_DATABASE="$files/data/people.sqlite"
-export ACTUAL_ENROLL_KEY_FILE="$files/config/secrets/sealing-key"
+export ACTUAL_ENROLL_DATABASE="$data/people.sqlite"
+export ACTUAL_ENROLL_KEY_FILE="$config/secrets/sealing-key"
 export ACTUAL_ENROLL_SERVER_URL=https://actual.example.com
 export ACTUAL_ENROLL_CLIENT_ID=enrollment-page
-export ACTUAL_ENROLL_CLIENT_SECRET_FILE="$files/config/secrets/page-client-secret"
+export ACTUAL_ENROLL_CLIENT_SECRET_FILE="$config/secrets/page-client-secret"
 export ACTUAL_ENROLL_ALLOWED=budgets
 export ACTUAL_ENROLL_ADMINS=admins
 ```
@@ -130,11 +131,11 @@ server may be able to write there. [Settings](settings.md) has every variable.
 - **You may leave out the principals file,** or keep it.
 - **One server per database.** A second one refuses to start.
 
-### 5. Say what users type in their AI app
+### 5. Add the connection details
 
-Only if they must type something: a client ID, and perhaps a secret, when the
-provider doesn't register apps by itself. Put it in a file, and name the file
-in `ACTUAL_ENROLL_DETAILS_FILE`:
+If your users need to type a client ID or a secret in their AI app, the page
+can show it to them. Put the details in a file, and set
+`ACTUAL_ENROLL_DETAILS_FILE` to its path:
 
 ```json
 [
@@ -145,12 +146,12 @@ in `ACTUAL_ENROLL_DETAILS_FILE`:
 ]
 ```
 
-The page shows them, in this order, to whoever is enrolled or in the
+The page shows them, in this order, to enrolled users and users in the
 principals file. They come under the server's address, which every app needs.
 [Each field](#the-details-file) is explained below. These are the AI apps',
 never the page's own.
 
-### 6. Have the reverse proxy pass `/enroll`
+### 6. Update the reverse proxy
 
 It passes `/enroll`, and all under it, to the server, with the original `Host`
 and `Origin`. The page answers only by the public address's name, and only
@@ -163,7 +164,7 @@ over HTTPS, unless that address is on this machine.
   only the proxy's. [The guide](setup/sign-in.md#let-users-add-their-own-key)
   has the header for Caddy. It has no limit: Caddy needs a plugin for that.
 
-### 7. Start the server, and try the page
+### 7. Start the server and try the page
 
 If you are in the principals file, sign in and see the link **People**: you
 can't enroll as well. If not, add your own key:
@@ -224,13 +225,13 @@ fine with that. What the app reads also goes to the company behind it.
 > keys. Users should enroll only if they trust you with that.
 > [Privacy](privacy.md) says who sees what.
 
-## What your users can do later
+## Managing their own budgets
 
 All of it on the same page, and it takes effect at their app's next question:
 
 - **Give a budget a new key.** It keeps what the budget had, write tools
   included. They then delete the old key [in
-  Actual](actual-key.md#what-to-know-about-the-key).
+  Actual](actual-key.md#keeping-the-key-safe).
 - **Remove one budget, or all.** It stops at once what their app was doing in
   it, and nothing in the others.
 - **Add another budget.** Actual makes a key for the budget that is open, so
@@ -289,7 +290,7 @@ two lines would be copied wrong.
   as secret as what is in it.
 - **All of it is read at start,** so a change needs a restart.
 
-## What happens when a user enrolls
+## How enrollment works
 
 ```mermaid
 sequenceDiagram
@@ -333,7 +334,7 @@ Why it is built this way: decisions
 [0027](decisions/0027-connection-details-are-a-list.md), and
 [0031](decisions/0031-connection-details-by-client-and-from-files.md).
 
-## What a page admin does
+## Page admins
 
 Page admins have a **People** link on the page. It lists who enrolled: the
 name the provider gives, their id (the one in the server's log), whether they
@@ -360,7 +361,7 @@ If they are leaving:
 
 1. Disable or remove them on the page.
 2. Take them out of the group, or remove them at the provider.
-3. They [revoke the key in Actual](actual-key.md#what-to-know-about-the-key).
+3. They [revoke the key in Actual](actual-key.md#keeping-the-key-safe).
 
 A page admin who signed in stays one until that session ends, an hour at most,
 whatever changes at the provider.
@@ -395,7 +396,7 @@ again at no later start.
 While the server runs, with `ACTUAL_ENROLL_DATABASE` set as the server has it:
 
 ```sh
-"$(node -p process.execPath)" dist/index.js enrollment backup "$files/data/people-backup.sqlite"
+"$(node -p process.execPath)" dist/index.js enrollment backup "$data/people-backup.sqlite"
 ```
 
 In the container:
@@ -414,7 +415,7 @@ of a change.
 IDs and the names they gave their budgets. With the sealing key beside it, it
 is everyone's budgets, so **keep the two apart.**
 
-### Restore one
+### Restore a backup
 
 1. Stop the server.
 2. If there is a `people.sqlite-journal` beside the database, delete it. It
@@ -425,9 +426,8 @@ is everyone's budgets, so **keep the two apart.**
 4. See that the sealing key it was made under is among the lines of the key
    file.
 5. Start the server.
-6. Look at the People list. Whoever was disabled or removed after the backup
-   is back as they were, and so is every budget added, renamed or removed
-   since.
+6. Look at the People list. Changes made after the backup are undone: disabled
+   or removed users are active again, and so are their old budgets and names.
 
 A backup made by an older version is updated when the server starts on it
 ([before upgrading](#before-upgrading)).
@@ -448,7 +448,7 @@ If the old line goes too early, the server refuses to start and says so; put
 it back. If someone may have had the database **and** the sealing key, changing
 it isn't enough: everyone has to revoke their key in Actual.
 
-## In the log
+## Log events
 
 Each change made on the page is a line `"event":"enroll"`, `"outcome":"ok"`,
 with the user's id and a `code`: `enrolled`, `budget-added`, `key-changed`,
@@ -461,7 +461,7 @@ has its id in `budget`, never its name.
 At the start, `"event":"start"` with `database-updated` says the database was
 updated to this version's format ([before upgrading](#before-upgrading)).
 
-## When it refuses
+## Error codes
 
 The page says what to do. The log has a line per refusal, `"event":"enroll"`
 with a `code`, and the user's id once they are known:

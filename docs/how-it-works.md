@@ -1,10 +1,10 @@
 # How it works
 
-What a question goes through, from your AI app to Actual and back. You don't
-need this page to use the server or to set it up. In short:
+How a question travels from your AI app to Actual and back. You don't need
+this page to set up or use the server. In short:
 
 1. Your app sends the question's tool call, with your token if it is over HTTP.
-2. The server finds out whose call it is, or refuses it.
+2. The server identifies you, or refuses the call.
 3. It starts a separate process for you, which downloads your budget with your
    Actual key.
 4. That process answers, deletes its copy and ends.
@@ -15,7 +15,7 @@ is that separate process. What each part is, in the code, is in
 [AGENTS.md](../AGENTS.md#layout) and in the `README.md` of each folder of
 `src/`.
 
-## The layers a request goes through
+## Request layers
 
 ```mermaid
 flowchart TD
@@ -51,8 +51,8 @@ flowchart TD
   about Actual. Over stdio there is no request to recognise: the settings name
   the user, and the server checks at start that they are in the principals
   file. How it recognises one is the auth mode: a token's hash in a file
-  ([drawn here](auth/tokens.md#what-happens-to-one-question)), or a provider's
-  signature ([drawn here](auth/oidc.md#what-happens-when-a-user-connects)).
+  ([drawn here](auth/tokens.md#how-a-request-is-handled)), or a provider's
+  signature ([drawn here](auth/oidc.md#how-a-connection-works)).
 - **Principals** turns the name into that user's own source of budget reads,
   or refuses it. A user with [several budgets](#a-user-with-several-budgets)
   has a source for each.
@@ -62,7 +62,7 @@ flowchart TD
   user changes something, or a page admin stops them, what they have running is
   stopped, and their next request finds them as they are now. To check a key
   or a budget it starts a worker too, as below
-  ([drawn here](enrolling.md#what-happens-when-a-user-enrolls)).
+  ([drawn here](enrolling.md#how-enrollment-works)).
 - **Tools** get that one source. Those that change a budget exist only
   for a user whose writes are on. They can't name another user, or ask
   who is calling.
@@ -86,10 +86,10 @@ nothing. The HTTP checks, one by one, are in
   that port there is no mode: the server talks to the one app that started it,
   over *stdio*, the program's own input and output.
 
-## On your computer, from start to end
+## On your computer
 
-There is no network address, no login and no token here: whoever starts the
-program is the one it serves.
+There is no network address, login or token here: the program serves the user
+who started it.
 
 ```mermaid
 sequenceDiagram
@@ -130,7 +130,7 @@ sequenceDiagram
   check opens each of them in turn, within the same limit, and one that
   doesn't open stops the start: the log says which by its place in the list.
 - **Each question reads the budget again,** in a process of its own that ends
-  with it: [a worker's life](#a-workers-life-for-one-read).
+  with it: [a worker's life](#the-worker-process).
 
 ## A user with several budgets
 
@@ -176,7 +176,7 @@ there; a change to one stops what ran in it at once, and nothing in the others
 ([0042](decisions/0042-several-budgets-on-the-page.md)). Why it is built this
 way: [0036](decisions/0036-several-budgets-through-one-connection.md).
 
-## A worker's life, for one read
+## The worker process
 
 ```mermaid
 sequenceDiagram
@@ -234,7 +234,7 @@ sequenceDiagram
   adapter prevents it
   ([decision 0004](decisions/0004-opening-a-budget-never-writes.md)).
 
-## A change, for a user whose writes are on
+## How changes are saved
 
 A change has a worker of its own, which starts, waits its turn and ends
 as a read's does. Only that worker is told that it may write; one started
@@ -288,7 +288,7 @@ Why a process per user, and per read:
 [0007](decisions/0007-a-worker-per-person.md) and
 [0010](decisions/0010-a-worker-per-read.md).
 
-## Who holds which secret
+## Where secrets are kept
 
 Several users over HTTP, each with a token:
 
@@ -383,5 +383,5 @@ flowchart TD
   the outcome.
 - **The limit of this:** the main process and the workers run as one account
   of the machine. Keeping users apart protects them from this server's
-  mistakes, not from whoever controls that account, who can read every key
+  mistakes, not from anyone controlling that account, who can read every key
   file, the sealing key's included ([Privacy](privacy.md)).

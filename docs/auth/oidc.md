@@ -1,62 +1,58 @@
-# Sign-in: every case, and any provider
+# Sign-in reference
 
-This page is the reference for a server where users sign in. **To set one up,
-follow [the guide](../setup/sign-in.md),** which has every step and file, and
-says [what to do with a provider you
-have](../setup/sign-in.md#if-you-have-a-provider-already). The setting is
-`ACTUAL_AUTH_MODE=oidc`.
+Reference for servers with sign-in (`ACTUAL_AUTH_MODE=oidc`). **To set one up,
+follow [the guide](../setup/sign-in.md),** which also covers [using your own
+provider](../setup/sign-in.md#using-your-own-provider).
 
-Each user signs in, in their browser, at a **sign-in provider**: the service
-where they have an account, which you choose and run or rent. The provider
-gives their app a short-lived token, which the app sends with every request.
-This server checks it and looks up whose it is. It isn't one of [the access
-tokens you make](tokens.md): nobody makes it, sees it or hands it out. This
-server keeps no password of theirs, and has no login page of its own.
+Users sign in with their browser at a **sign-in provider** of your choice,
+where they have an account. The provider gives their app a short-lived token,
+and the app sends it with every request. The server checks the token and looks
+up the user. It never sees their password, and there are no [access
+tokens](tokens.md) to create or hand out.
 
 **Use it when** an app can only sign in with OAuth
 ([ChatGPT](../clients/chatgpt.md), or [Claude on a Team or Enterprise
 plan](../clients/claude.md)), or when your users already have accounts at a
-provider. If neither is so, [access tokens](tokens.md) are less to run.
+provider. Otherwise, [access tokens](tokens.md) are simpler.
 
-## What the provider has to do
+## Provider requirements
 
-Any OpenID Connect provider will do if it:
+Any OpenID Connect provider works if it:
 
-- **gives JWT access tokens,** signed with RSA, ECDSA or Ed25519. A JWT is a
-  token that this server can read and check by itself. An opaque one, which
-  only the provider can read, is refused (`malformed-token`);
+- **gives JWT access tokens,** signed with RSA, ECDSA or Ed25519. Opaque
+  tokens, readable only by the provider, are refused (`malformed-token`);
 - **publishes its discovery document** at
   `<issuer>/.well-known/openid-configuration`, over HTTPS, with `S256` in
   `code_challenge_methods_supported`: AI apps refuse to go on without it;
-- **can put something in the token's `aud` that is for this server only:** see
-  [the audience](#the-audience);
-- **can be reached** by this server, by the browser of whoever signs in, and by
-  the app. claude.ai and ChatGPT ask it from their own servers, so for them it
-  has to be on the public internet;
+- **can set an `aud` unique to this server:** see [the
+  audience](#the-audience);
+- **is reachable** from this server, the user's browser and the app. claude.ai
+  and ChatGPT connect from their own servers, so they need it on the public
+  internet;
 - **knows the app:** you register it as a *client* or, if the provider supports
   Client ID Metadata Documents or dynamic registration, it does so by itself.
 
-If yours can't, there is [another way](#if-your-provider-cant-do-this).
+If yours can't, there is [another way](#using-an-oauth-proxy-instead).
 
-## If your provider can't do this
+## Using an OAuth proxy instead
 
-The other way to sign in is an *OAuth proxy*: a program in front of a server
-that takes [access tokens](tokens.md), which signs users in and then adds the
-token. It is yours to choose and run; none is part of this project or of its
-tests. It has to:
+If your provider doesn't meet the requirements, put an *OAuth proxy* in front
+of a server with [access tokens](tokens.md). The proxy signs users in and adds
+their token to each request. This project doesn't include or test one. The
+proxy must:
 
 - sign each user in, and speak the OAuth that the AI app expects;
 - **send each user's own token** to this server, as the request's one
   `Authorization: Bearer abm_…` header, in place of the one the app sent;
-- refuse whoever it has no token for;
+- refuse users without a token;
 - pass on a `Host` that this server allows (`ACTUAL_HTTP_ALLOWED_HOSTS`), and
   drop the app's `Origin` ([why](../troubleshooting.md#the-origin-check));
-- pass the answer on as it comes, without holding it back.
+- forward responses without buffering them.
 
 > [!WARNING]
-> **One token for everyone would make everyone the same user,** and this
-> server couldn't tell. The proxy also holds everyone's token, so it needs the
-> same care as the server.
+> **Never use one token for everyone:** all users would see the same budget.
+> The proxy holds every user's token, so protect it as carefully as the
+> server.
 
 ## The settings
 
@@ -106,8 +102,8 @@ authorization code flow, PKCE, and the app's redirect address:
 ## The audience
 
 A token's audience, `aud`, says which service it is for. **It must be for this
-server and nothing else.** If other services get tokens with the same audience,
-whoever runs one of them can use the tokens it receives to read budgets here.
+server and nothing else.** If other services share the audience, their
+operators can use the tokens they receive to read budgets here.
 
 - **Best is this server's address,** the default here. An app sends it to the
   provider as `resource`, and some providers use that. In others you set it,
@@ -135,10 +131,10 @@ This server refuses an ID token only when it has a `c_hash`. A provider may
 leave that out of all of them, or put it in a sign-in's and not in a refresh's.
 One without it looks just like an access token.
 
-## What says who a user is
+## Identifying users
 
 A token is a list of *claims*, such as `sub` or `email`. By default the server
-knows a user by `sub`, which a provider never gives to two users.
+identifies users by `sub`, unique to each user of a provider.
 `ACTUAL_OIDC_CLAIM` names another claim, if you must:
 
 | `ACTUAL_OIDC_CLAIM` | when | mind that |
@@ -154,10 +150,10 @@ claim, dots and all.
 
 > [!WARNING]
 > Don't choose a claim that users can change themselves, such as a username
-> or a nickname in many providers. Whoever takes user A's name reads user A's
-> budget.
+> or a nickname in many providers. Anyone who takes user A's name can read
+> user A's budget.
 
-## Whose budget is whose
+## Linking users to budgets
 
 [Let users add their own key](../enrolling.md) on a page of the server's, or
 list each in the [principals file](../principals.md) with that claim's value
@@ -173,9 +169,9 @@ as `oidcIdentity`:
 }
 ```
 
-It is compared exactly, capitals included. It isn't a secret. A user without
-one can't sign in. With the same one twice, or with nobody who has one, the
-server doesn't start.
+The comparison is exact, including capitals. The value isn't a secret. Users
+without an `oidcIdentity` can't sign in. The server doesn't start if two users
+share a value, or if nobody has one.
 
 **Where to find it:** in most providers, on the user's page in the
 administration, as their ID.
@@ -198,10 +194,10 @@ own machine. It asks for the token without showing it:
 
 This server's log never has the value, only that it matched nobody.
 
-## What the proxy has to pass
+## Reverse proxy
 
 A reverse proxy with TLS goes in front, [as for
-`tokens`](tokens.md#let-users-reach-it). It must pass two paths to this
+`tokens`](tokens.md#reverse-proxy-and-https). It must pass two paths to this
 server: `/mcp`, and `/.well-known/oauth-protected-resource/mcp`, which tells
 an app where to sign in. To see that it does, this should print the provider's
 address:
@@ -220,7 +216,7 @@ says:
 | `/budget/mcp` | `/mcp`: without the prefix |
 | `/.well-known/oauth-protected-resource/budget/mcp` | the same, unchanged |
 
-## What happens when a user connects
+## How a connection works
 
 ```mermaid
 sequenceDiagram
@@ -260,7 +256,7 @@ sequenceDiagram
   it is never sent to Actual, which gets that user's own
   [API key](../actual-key.md).
 - **What follows** is what follows in
-  [`tokens`](tokens.md#what-happens-to-one-question): their queue, their
+  [`tokens`](tokens.md#how-a-request-is-handled): their queue, their
   worker, their budget.
 - **If the provider is down,** users go on until the keys are 10 minutes
   old, or their token expires. Then everyone gets a `503` until it is
@@ -271,18 +267,18 @@ sequenceDiagram
 Why it is built this way:
 [decision 0016](../decisions/0016-oidc-a-resource-server.md).
 
-## When it refuses
+## Refused requests
 
 The server's log has a line for each request it refused: `"event":"request"`
 and a `code`. [Troubleshooting](../troubleshooting.md#with-oidc) says what
 each means.
 
-## Mistakes it invites
+## Common mistakes
 
 - **An audience shared with other services,** or no thought given to it.
   [The audience](#the-audience) is what keeps another service's tokens out.
 - **A claim users can edit,** or an id that is unique only within one of
-  several sources: see [what says who a user is](#what-says-who-a-user-is).
+  several sources: see [identifying users](#identifying-users).
 - **Another address than users type.** With `https://mcp.example.com/mcp`
   configured and `https://www.example.com/mcp` typed, the app refuses to
   sign in.
@@ -292,17 +288,17 @@ each means.
 - **Plain HTTP.** Every address must be `https://`, but for one on this
   machine, to try it.
 
-## When a user leaves
+## Removing a user
 
 With the guide's container and provider, [it has each
-command](../setup/sign-in.md#when-someone-leaves). In this order:
+command](../setup/sign-in.md#remove-someone). In this order:
 
 1. **Take them off the principals file,** delete their key's file, and
    **restart the server;** or, if they enrolled themselves, [disable or remove
-   them](../enrolling.md#what-a-page-admin-does) on the page, with no restart.
+   them](../enrolling.md#page-admins) on the page, with no restart.
    From then on they are refused, whatever token they have.
 2. **Remove them at the provider,** or from what it lets them use. Alone it
    isn't enough: a token they already have works until it expires.
 3. **They [revoke the key in
-   Actual](../actual-key.md#what-to-know-about-the-key),** since you have had
+   Actual](../actual-key.md#keeping-the-key-safe),** since you have had
    it.

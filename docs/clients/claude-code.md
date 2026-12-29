@@ -1,6 +1,6 @@
 # Claude Code
 
-Finish a guide first. How you connect Claude Code depends on which one:
+Finish a guide first, then connect Claude Code:
 
 | you set it up | go to |
 | --- | --- |
@@ -79,7 +79,7 @@ claude mcp login actual-budget-mcp
 - Don't also give an `Authorization` header: Claude Code would use that and
   not sign in.
 
-## Both here and on claude.ai
+## If you also use claude.ai
 
 If you added the server to claude.ai as a connector, Claude Code signed in
 with that account lists it too, by itself ([its
@@ -122,11 +122,11 @@ Each question downloads the budget again, so answers include every change
 synced to Actual.
 
 > [!WARNING]
-> If you [let it change a budget](../writes.md), don't let Claude Code stop
-> asking for the tools that do.
+> If you [allow the MCP to change your budget](../writes.md), keep Claude
+> Code's permission prompts on for the write tools.
 
-[What you can ask](../tools.md) has more, and [Who sees your
-budget](../privacy.md) says where the answers go.
+See also [What you can ask](../tools.md) and [Who sees your
+budget](../privacy.md).
 
 **To invite someone,** the guides end with it: [with access
 tokens](../setup/tokens.md#invite-someone), or [with
@@ -139,11 +139,11 @@ claude mcp remove actual-budget-mcp --scope user
 ```
 
 To change anything, remove it and add it again. When you remove it for good,
-also [revoke the key](../actual-key.md#what-to-know-about-the-key), or [revoke
+also [revoke the key](../actual-key.md#keeping-the-key-safe), or [revoke
 the token](../auth/tokens.md#make-list-and-revoke-tokens). If you signed in,
 the token expires by itself.
 
-## When it doesn't connect
+## Connection problems
 
 Troubleshooting has each message, and what to do: [on your
 computer](../troubleshooting.md#claude-code-on-your-computer), or [on a

@@ -1,22 +1,22 @@
 # Who sees your budget
 
-Read this before you connect anything. The server shows your budget to an AI
-company and, if you [turn changes on](#what-a-write-changes), lets its model
-make them.
+Read this before you connect anything. The server shares your budget with an
+AI company and, if you [enable `writes`](#what-write-tools-can-change), lets
+its model change it.
 
-- **What a tool returns goes to the company behind your AI app.** The answers
-  (your accounts, balances, payees, transactions) are sent there. Running the
-  server on your own machine changes where it runs, not where its answers go.
+- **Every answer goes to the company behind your AI app:** your accounts,
+  balances, payees and transactions. This is true even when the server runs on
+  your own machine.
 - **On a shared server, you can read and change the budget of everyone you
   invite.** The server holds their Actual keys, and Actual has no read-only
   keys: you could use one without this server, even with writes off. Tell them
   before they give you one.
-- **What your users ask goes to their own AI company,** as yours does. Tell
-  them that too.
-- **What is asked and answered is never in the server's log,** and nor is a
-  key, a token or a password: [what is there](#what-the-server-logs).
+- **Your users' questions and answers go to their own AI company.** Tell them
+  that too.
+- **Questions, answers, keys, tokens and passwords are never logged.** See
+  [what is logged](#server-logs).
 
-## If your users enroll on the page
+## The enrollment page
 
 [The enrollment page](enrolling.md) stores these in a database on your server,
 for each user:
@@ -42,10 +42,9 @@ has it, encrypted, so they should revoke the key in Actual as well. The log
 has the id that the server made for them, and never their name or who they are
 at the provider.
 
-## What a write changes
+## What write tools can change
 
-Nothing, unless you [turn writes on](writes.md) for that budget: they are off
-for everyone by default. With them on, through this server:
+Nothing by default. With [`writes` enabled](writes.md) for a budget:
 
 - **Your AI app can change your transactions.** One at a time, it can add a
   transaction or a transfer between your accounts (making a payee, if asked),
@@ -57,46 +56,42 @@ for everyone by default. With them on, through this server:
   to 100 categories in a month, or move part of it between two. It can create
   a schedule, change its amount or dates, skip its next day, add its payment,
   and link a transaction to it or unlink it.
-- **It can't change anything else** of your accounts, your budget or your
-  schedules, nor your categories or rules, except that a schedule is a rule in
-  Actual, which these change with it.
+- **It can't change anything else,** including your categories and rules.
+  (Actual stores each schedule as a rule, so changing a schedule updates that
+  one.)
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
-- **Adding one marks a schedule as paid** when it is the payment your
-  schedule expects.
-- **A schedule that posts by itself** goes on adding payments, in Actual,
-  after the call that created it. It does so only if the call asked for it.
-- **Adding one may take its category and notes from your rules** in Actual,
-  when the call leaves them out, and nothing else they would do is done. What
-  a rule writes in the notes comes back in the answer, and so reaches the AI
-  company: an account's balance too, if the rule puts it there.
+- **Adding an expected payment marks its schedule as paid.**
+- **Automatic schedules** keep adding payments in Actual after they are
+  created. A new schedule is automatic only if you ask for it.
+- **Your rules in Actual can fill in a new transaction's category and notes,**
+  and nothing else. The notes are part of the answer, so the AI company sees
+  anything a rule writes there, such as an account's balance.
 - **Moving a budgeted amount writes a line in the month's notes** in Actual,
   as its app does, with the two categories' names, the amount and the day.
-- **Only in the budget of whoever asks,** with their own key. With [several
-  budgets](principals.md#several-budgets-for-one-user), only in those where
-  you turned writes on, and only in the one the call names.
-- **What you ask it to save is sent to Actual,** and seen by everyone who
-  shares that budget, as if you had typed it in the app.
-- **Whether you are asked first is up to your AI app.** The server tells
-  it which tools write; it can't see whether a user said yes.
-- **Text in the budget can mislead a model,** such as a payee or a note that
-  came with a bank import. Read what the app is about to do before you allow
-  it.
+- **Changes only reach the user's own budget,** with their own key. With
+  [several budgets](principals.md#several-budgets-for-one-user), each call
+  changes one budget, and only if `writes` is enabled for it.
+- **Changes are saved to Actual** and visible to everyone sharing that budget,
+  as if you had made them yourself.
+- **Your AI app decides whether to ask you first.** The server marks which
+  tools write, but can't verify that a user approved.
+- **Text in the budget can mislead a model,** such as a payee or note from a
+  bank import. Read each change before you allow it.
 
-## A bank statement
+## Bank statements
 
-- **The statement itself goes to the AI company,** as anything you give the
-  app does. This server gets each line's day and amount, never the bank's
-  text, and then what you agree to add: those days and amounts, with the
-  payees, categories and notes the app chose.
+- **The statement itself goes to the AI company,** like anything you give the
+  app. This server only gets the day and amount of each line, and the details
+  of the transactions you agree to add.
 - **Neither is logged,** as for every tool: only the ids of what was added.
 
-## What the server logs
+## Server logs
 
 A line for each event, with:
 
 - the user: their id in the principals file, the one made for them when they
-  [enrolled](#if-your-users-enroll-on-the-page), or `default`;
+  [enrolled](#the-enrollment-page), or `default`;
 - which of their budgets: a short code made from its Sync ID, never its name;
 - the tool, the outcome and how long it took.
 
@@ -120,24 +115,24 @@ a repeat finds it deleted. When no schedule could be looked for, the line says
 why, by a fixed word. So it does when nothing was taken from your rules, and
 never what a rule says.
 
-## Who can do what
+## Who can access what
 
 | who | what they can reach |
 | --- | --- |
 | the AI company | every answer a tool gave, and the conversation; with writes on, its model proposes the changes |
-| you, on a shared server | each user's whole budget, and you can change it, with their Actual key; so can whoever steals a copy of your files |
-| whoever has a user's access token | that user's budget, through this server, [changes](#what-a-write-changes) too if writes are on for it, until you revoke the token. One got by signing in can't be revoked here: it works until it expires, or until you take the user off the server |
-| whoever runs the sign-in provider, or has a user's account there | that user's budget, through this server, changes too if writes are on for it: they can sign in as the user |
-| whoever has an Actual key | that budget, and they can change it, until the key is revoked |
-| whoever runs an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
-| the other users of the server | nothing of each other's: [how that is kept](how-it-works.md#who-holds-which-secret). But where a budget is given to a group (below), everyone in it reads that budget, and changes it if writes are on for it |
+| you, on a shared server | each user's whole budget, and you can change it, with their Actual key; so can anyone with a copy of your files |
+| anyone with a user's access token | that user's budget, through this server, [changes](#what-write-tools-can-change) too if writes are on for it, until you revoke the token. One got by signing in can't be revoked here: it works until it expires, or until you take the user off the server |
+| the sign-in provider's administrator, or anyone with a user's account there | that user's budget, through this server, changes too if writes are on for it: they can sign in as the user |
+| anyone with an Actual key | that budget, and they can change it, until the key is revoked |
+| the operator of an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
+| the other users of the server | nothing of each other's: [how that is kept](how-it-works.md#where-secrets-are-kept). But where a budget is given to a group (below), everyone in it reads that budget, and changes it if writes are on for it |
 
 **A budget given to a group.** You can have the server know users by a
-[group](auth/oidc.md#what-says-who-a-user-is) at the sign-in provider.
-Everyone in the group is then one user to the server: they read the same
-budget, with the same Actual key, and the log names the group's entry, not who
-asked, nor who made a change. Whoever can add users to the group can give them
-the budget.
+[group](auth/oidc.md#identifying-users) at the sign-in provider. Everyone in
+the group is then one user to the server: they read the same budget, with the
+same Actual key, and the log names the group's entry, not who asked, nor who
+made a change. Anyone who manages the group can give others access to the
+budget.
 
 What each company keeps is in its own terms, which change. The notes below
 link to them.
@@ -220,10 +215,10 @@ you added on claude.ai.
   organization](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
   through OpenAI's Compliance API.
 
-## Stopping
+## Stop using it
 
-1. [Revoke your key in Actual](actual-key.md#what-to-know-about-the-key).
-   It stops at once, whoever holds it. Nobody else has to do anything.
+1. [Revoke your key in Actual](actual-key.md#keeping-the-key-safe). Access
+   stops at once, for everyone using that key.
 2. Stop the server, or take your entry off it. With [the enrollment
    page](enrolling.md), remove your key there.
 3. Remove the server from your AI app:
@@ -232,6 +227,6 @@ you added on claude.ai.
 4. Delete the conversations you don't want kept.
 
 **When one of your users stops,** follow [the steps for access
-tokens](auth/tokens.md#when-a-user-leaves) or [for
-sign-in](auth/oidc.md#when-a-user-leaves). They revoke their own key in
+tokens](auth/tokens.md#removing-a-user) or [for
+sign-in](auth/oidc.md#removing-a-user). They revoke their own key in
 Actual, which works at once, even without you.

@@ -1,172 +1,172 @@
 # What you can ask
 
-You ask in your own words, and your AI app picks the tool. A *tool* is one
-thing the server can do for it, such as listing your accounts.
+Ask in your own words, and your AI app picks the right tool. A *tool* is one
+action the server offers, such as listing your accounts.
 
-- [What to ask](#what-to-ask)
-- [The tools that read](#the-tools-that-read), and
-  [those that change a budget](#the-tools-that-change-a-budget)
-- [With several budgets](#with-several-budgets)
-- [Reading the answers](#reading-the-answers),
-  [a bank statement](#a-bank-statement), [filters](#filters) and
-  [which day it is](#which-day-it-is)
-- [How a change is made](#how-a-change-is-made), and what is refused:
-  [transactions](#a-new-transaction-that-looks-like-a-mistake), [transfers and
+- [Example questions](#example-questions)
+- [Read-only tools](#read-only-tools) and [write tools](#write-tools)
+- [Several budgets](#several-budgets)
+- [Reading the answers](#reading-the-answers), [bank
+  statements](#checking-a-bank-statement), [filters](#filters) and
+  [dates](#dates-and-time-zones)
+- [How changes work](#how-changes-work), with the rules for
+  [transactions](#refused-transactions), [transfers and
   reconciling](#transfers-changes-and-reconciling),
-  [statements](#adding-what-a-statement-has), [budgeted
+  [statements](#adding-missing-statement-lines), [budgeted
   amounts](#budgeted-amounts) and [schedules](#schedules)
 
-## What to ask
+## Example questions
 
-Use your own words. These are some, and what each needs:
+Some questions to start with:
 
 | you say | what happens |
 | --- | --- |
 | "How much do I have left for groceries this month?" | the category's balance, with what came from earlier months |
 | "Where did most of my money go last month?" | spending by category, the largest first |
 | "How much do I usually spend on eating out?" | the category month by month, and its average |
-| "Which bills are due in the next two weeks?" | the payments that are due. They have to be schedules in Actual |
-| "Here's my bank statement. Is anything missing in Actual?" | [each line](#a-bank-statement) matched, missing or doubtful. Attach the file to the message |
+| "Which bills are due in the next two weeks?" | the payments due, from your schedules in Actual |
+| "Here's my bank statement. Is anything missing in Actual?" | [each line](#checking-a-bank-statement) matched, missing or doubtful. Attach the file to your message |
 | "How much did we spend on food each month this year, without the holidays?" | a total for each month, and what was left out |
 | "Who did I pay the most since October?" | spending by payee |
 | "Do I have more than at the start of the year?" | assets, debts and net worth, month by month |
 | "Did I forget to categorize anything?" | the transactions with no category |
 | "My bank says I have 657.30 in checking. Does Actual agree?" | the difference, if there is one |
 
-Where [changes are turned on](writes.md), the app should first say what will
-change, and wait for your yes:
+With [changes turned on](writes.md), the app should tell you what will change
+and wait for your yes:
 
 | you say | what happens |
 | --- | --- |
 | "I spent 24.50 at Corner Market today, on my credit card." | a transaction is added; your rules may give its category |
 | "I paid 80 at the supermarket from checking: 60 for groceries and 20 for the house." | one transaction, divided in two |
 | "Move 50 from eating out to groceries." | budgeted money is moved, this month |
-| "I paid the rent today." | the payment that the rent's schedule expects is added. The rent has to be a schedule in Actual |
-| "My gym now costs 45 a month. Update the scheduled payment." | the schedule expects 45 from now on. The gym has to be one |
+| "I paid the rent today." | the rent's scheduled payment is added. It needs a schedule in Actual |
+| "My gym now costs 45 a month. Update the scheduled payment." | the gym's schedule expects 45 from now on. It needs a schedule in Actual |
 | "I moved 300 from checking to savings." | a transfer is added, both sides; nothing moves at the bank |
 | "The cinema on the 20th was fun, not groceries." | its category is changed |
 | "Set 450 for groceries in January." | the budgeted amount is set |
 | "Skip the gym's next payment." | the schedule's next day is skipped |
 | "From January I'll pay 12 a month for music, on the 3rd." | a schedule is created |
 
-With [several budgets](#with-several-budgets), say which: "in Household, how
+With [several budgets](#several-budgets), name the budget: "in Household, how
 much is left for groceries?"
 
-## The tools that read
+## Read-only tools
 
-These change nothing. Amounts are written in the budget's currency,
-with Actual's sign: money out is negative. Each answer says what it left
-out, and why.
+Read-only tools never change your budget. Amounts are in the budget's
+currency, and money out is negative, as in Actual. Each answer lists what it
+left out, and why.
 
-| tool | what it answers |
+| tool | returns |
 | --- | --- |
 | `list_accounts` | Your accounts, their balances and the totals Actual shows. |
 | `get_budget_month` | A month as Actual's budget page shows it: what is left to budget, and each category's budgeted amount, activity and balance. |
-| `get_spending_summary` | What was spent in a period, by category, category group, payee or account, and by month too; of everything, or [only some](#filters). |
-| `search_transactions` | Transactions by date, account, category, category group, payee, text, size or direction, or those with no category. |
-| `list_schedules` | Scheduled payments: when, how much, what is due or missed, and what the next days add up to. |
-| `get_category_trend` | One category month by month, with its monthly average, or up to fifteen side by side and all together. |
+| `get_spending_summary` | Spending in a period, by category, category group, payee or account, and by month. [Filters](#filters) narrow it down. |
+| `search_transactions` | Transactions by date, account, category, category group, payee, text, size or direction, or only the uncategorized ones. |
+| `list_schedules` | Scheduled payments: dates, amounts, what is due or missed, and the total for the coming days. |
+| `get_category_trend` | One category month by month, with its monthly average, or up to fifteen side by side with their total. |
 | `get_net_worth` | Assets, debts and net worth at the end of each month, and each account's balance if asked. |
 | `list_categories` | Category groups and their categories. |
-| `list_budget_months` | The months the budget has, with each one's totals. |
-| `list_payees` | Payees, or those whose name contains some text. |
-| `get_account_reconciliation` | Where an account stands against its bank: its cleared and uncleared balances, how many transactions reconciling would lock, and when it was last reconciled. Given the bank's balance, the difference too. |
-| `get_statement_comparison` | Up to 100 lines of a bank statement against one account: each line matched, missing or [doubtful](#a-bank-statement), and the account's transactions that no line has. |
+| `list_budget_months` | The budget's months, with their totals. |
+| `list_payees` | Payees, all or filtered by name. |
+| `get_account_reconciliation` | An account's cleared and uncleared balances, how many transactions reconciling would lock, and the date it was last reconciled. Give it the bank's balance to see the difference. |
+| `get_statement_comparison` | Up to 100 lines of a bank statement against one account: each line matched, missing or [doubtful](#checking-a-bank-statement), and the transactions missing from the statement. |
 
-## The tools that change a budget
+## Write tools
 
-They are there only with [writes on](writes.md):
+[`writes` must be enabled](writes.md) to allow the MCP server to make changes
+to your budget:
 
-| tool | what it changes |
+| tool | does |
 | --- | --- |
-| `create_transaction` | Adds one transaction to one account, with an existing payee or a new one. One payment can be divided among categories (a split). Your rules in Actual [fill in](#what-your-rules-fill-in) a category or notes left out. |
-| `create_statement_transactions` | Adds to one account up to 100 transactions that a statement has and it hasn't, all of them or none, each cleared. |
+| `create_transaction` | Adds one transaction to an account, with an existing or new payee. A payment can be split among categories. If you leave out the category or notes, [your rules in Actual](#your-rules-in-actual) may fill them in. |
+| `create_statement_transactions` | Adds up to 100 missing statement lines to an account, marked cleared: all of them or none. |
 | `create_transfer` | Adds a transfer between two of your accounts: both sides, linked. Nothing moves at the bank. |
 | `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
 | `update_transactions_cleared` | Marks up to 100 transactions cleared, or uncleared, in one call: all of them or none. |
-| `reconcile_account` | Locks an account's cleared transactions and sets when it was last reconciled, only if they add up to the bank's balance. |
+| `reconcile_account` | Locks an account's cleared transactions and records the reconciliation date, if they add up to the bank's balance. |
 | `update_transaction` | Changes the account, day, amount, payee or notes of one transaction. |
 | `delete_transaction` | Deletes one transaction. It can't be brought back. |
-| `update_budget_month_amounts` | Sets what is budgeted for up to 100 categories in one month: all of them or none. |
-| `move_budgeted_amount` | Moves part of what is budgeted for one category to another in one month, and adds Actual's line about it to the month's notes. |
-| `update_transaction_schedule` | Links a transaction that is there to the [schedule](#schedules) it paid, or unlinks it. |
-| `create_schedule_payment` | Adds the transaction that pays a schedule's next day, linked to it: both sides, for a transfer. |
-| `update_schedule` | Changes how much a schedule expects, when it falls, or both. |
-| `update_schedule_next_date` | Skips the next day of a schedule that repeats. |
+| `update_budget_month_amounts` | Sets the budgeted amounts of up to 100 categories in one month: all of them or none. |
+| `move_budgeted_amount` | Moves budgeted money from one category to another within a month, and records the move in the month's notes, as Actual does. |
+| `update_transaction_schedule` | Links an existing transaction to the [schedule](#schedules) it paid, or unlinks it. |
+| `create_schedule_payment` | Pays a schedule's next day by adding a linked transaction (both sides, for a transfer). |
+| `update_schedule` | Changes a schedule's amount, dates, or both. |
+| `update_schedule_next_date` | Skips the next day of a repeating schedule. |
 | `create_schedule` | Creates a scheduled payment, income or transfer. |
 
-## With several budgets
+## Several budgets
 
-A user who has [more than one](principals.md#several-budgets-for-one-user)
-gets the same tools, and one more:
+With [more than one budget](principals.md#several-budgets-for-one-user), you
+get the same tools plus one more:
 
-| tool | what it answers |
+| tool | returns |
 | --- | --- |
-| `list_budgets` | Your budgets: each one's name, and whether it can be changed. |
+| `list_budgets` | Your budgets by name, and whether each can be changed. |
 
-Every other tool then takes `budget`, the name of the one you mean, and says
-it in its answer. Say which when you ask: without one the call is refused with
-your budgets' names, and your app should ask you. There is no default.
+Every other tool then takes a `budget` name, and repeats it in the answer.
+Name the budget in your question. There is no default: a call without a name
+is refused with the list of your budgets, and your app should ask you which
+one.
 
-- **A question is about one budget.** For both, the app asks twice.
-- **The tools that change a budget** are there if one of yours may be changed.
-  For the others they are refused (`writes-off`).
-- **Your questions take turns,** whichever budget they are about.
+- **Each call covers one budget.** To compare two, the app makes two calls.
+- **Write tools** appear if you can change at least one of your budgets. On a
+  read-only budget they are refused (`writes-off`).
+- **Your questions run one at a time,** even across budgets.
 
 With one budget there is no `list_budgets`, and no tool takes a `budget`.
 
 ## Reading the answers
 
-A split is listed as its parts, each with the whole's own amount
-(`split.amount`), which is what a bank statement shows.
+**Splits** are listed part by part. Each part also carries the total
+(`split.amount`), the amount on your bank statement.
 
-A transaction linked to a schedule says which one (`schedule`), and a part of a
-split says its whole's. One without it is linked to none.
+**Scheduled payments** name their schedule (`schedule`), and so do the parts
+of a split. Without that field, the transaction isn't linked to a schedule.
 
-The bank's balance is one you give, from your bank: the app is told never to
-take Actual's own. It is the one it has now, not a past statement's: every
-cleared transaction counts, whatever its date, as in Actual's app. Money owed
-is negative, so a credit card with 87.50 to pay is -87.50. A split counts as
-one transaction to lock, however many parts it has.
+**The bank's balance** comes from you, and the app is told never to use
+Actual's instead. Give today's balance, not one from an old statement: every
+cleared transaction counts, whatever its date, as in Actual. Money owed is
+negative, so a credit card with 87.50 to pay is -87.50. A split counts as one
+transaction to lock.
 
-What is budgeted for a category isn't what it has left: with 0 budgeted, it can
-still have money from last month. Both tools that change it take what is
-*budgeted* now, and answer with both, before and after, and in an envelope
-budget with To Budget too.
+**Budgeted and left are different amounts.** A category with 0 budgeted can
+still have money left from last month. The two tools for budgeted amounts work
+with the *budgeted* figure. Their answers show both figures, before and after
+the change, and To Budget in an envelope budget.
 
-A transfer between your accounts is not spending, except one with a
-category into an off-budget account. Money in with no category is not
-taken off spending either: the answer says how much there is.
+**Transfers** between your accounts don't count as spending, except a
+categorized transfer to an off-budget account. Uncategorized income isn't
+subtracted from spending: the answer shows it separately.
 
-## A bank statement
+## Checking a bank statement
 
-Give the app the statement, as a file or pasted, and ask it to check one
-account. It sends the server each line's day and amount, and nothing else:
-the bank's text stays with the app, which finds each line again by its
-place in the list.
+Attach the statement or paste it, and ask the app to check one account. The
+app sends the server only the day and amount of each line. The bank's text
+stays in the app.
 
-- **A line matches** a transaction with exactly its amount, at most 7 days
-  before or after it, as Actual's own import does. A split is matched by its
-  whole, as the bank shows it; a transfer by this account's side.
-- **A line is doubtful** when it could be more than one transaction, or two
-  lines the same one: three equal bus fares, say. The server never picks one;
-  the app shows you the group, and you say which is which. It also says
-  how many of the group's lines are missing, and how many of its transactions
-  are no line's, whichever pairing is true.
-- **Money out is negative,** also on a card's statement that prints purchases
-  without a sign. When more lines would match the other way round, the answer
-  says so (`signsLookReversed`).
-- **The account's starting balance** is no line's: it is left out, and the
+- **Matched:** a transaction has exactly the same amount, within 7 days of the
+  line, as in Actual's own import. Splits match by their total, and transfers
+  by this account's side.
+- **Doubtful:** several lines and transactions could pair up in more than one
+  way, such as three equal bus fares. The server never guesses: the app shows
+  you the group, and you decide. The answer also counts the missing lines and
+  the unmatched transactions in the group, which are the same however you pair
+  them.
+- **Money out is negative,** even if your card's statement prints purchases
+  without a sign. If more lines would match with the signs reversed, the
+  answer says so (`signsLookReversed`).
+- **The account's starting balance** is left out of the comparison, and the
   answer says so.
-- **A longer statement** is compared in parts, each with its own days. A
-  transaction dated outside a part's days is marked: the next part may match it
-  too.
-- **An uncleared transaction near the end** with no line may just not have
-  reached the bank yet.
+- **Long statements** are compared in parts, each with its own dates.
+  Transactions outside a part's dates are marked, as the next part may match
+  them.
+- **Recent uncleared transactions** without a line may not have reached the
+  bank yet.
 
-With writes on, the app then adds the missing lines you agree to, in one
-call, each cleared ([how](#adding-what-a-statement-has)), marks cleared what
-matched, and reconciles the account with the bank's balance.
+With changes turned on, the app can then [add the missing
+lines](#adding-missing-statement-lines) you approve, mark the matched
+transactions cleared, and reconcile the account.
 
 ## Filters
 
@@ -183,316 +183,295 @@ credit card":
 }
 ```
 
-- `account`, `category`, `categoryGroup` and `payee` each take one id or exact
-  name, or a list. Any in a list matches, and every filter given must.
-- `category` and `categoryGroup` add up: the categories named, and all those of
-  the groups.
-- `exclude` takes the same four, for all but these, and wins over the others.
-  What has no category or payee isn't excluded by one.
-- A name that matches nothing, or several, is an error, never ignored. So is
-  the same thing asked for and excluded, or a group left with no category.
+- `account`, `category`, `categoryGroup` and `payee` each take an id, an exact
+  name, or a list. A transaction must match every filter, and any one value
+  within a list.
+- `category` and `categoryGroup` combine: you get the named categories plus
+  every category in the groups.
+- `exclude` takes the same four fields and wins over the other filters.
+  Transactions without a category or payee are never excluded by one.
+- Unknown and ambiguous names are errors, never ignored. So is including and
+  excluding the same thing, or excluding every category of a group.
 
-The answer says which filters were applied, in `filters`. A filtered spending
-total comes with the spending the filters left out, first in `leftOut`: the two
-add up to all the spending in the period. Income, transfers and the rest of
-`leftOut` are then counted only within the filters.
+The answer lists the applied filters in `filters`. With a filtered spending
+total, `leftOut` starts with the spending outside the filters, so the two add
+up to the period's full spending. The rest of `leftOut`, such as income and
+transfers, is counted within the filters.
 
-An answer by month can get too long for an app. Spending lines are then cut,
-which `leftOut` says; the balances of many accounts, or many categories side by
-side, are refused, and asking for fewer months helps.
+Long answers by month may not fit in an app. Spending lines are then cut, and
+`leftOut` says so. Too many accounts or categories side by side are refused:
+ask for fewer months.
 
-## Which day it is
+## Dates and time zones
 
-**"Today" and "this month" are the server's, not yours.** Run from
-Claude Code, the server uses your machine's time zone. In a container it
-is UTC unless you set `TZ` (see
-[Running it as a container](container.md)). If it isn't yours, then for
-some hours a day the server is a day ahead or behind: a payment due today
-can read as missed or still to come, and on a month's last evening or
-first morning a question without dates is answered for the wrong month.
-Over HTTP one time zone serves everyone.
+**"Today" and "this month" follow the server's time zone.** On your computer,
+that is your own. In a container it is UTC unless you [set
+`TZ`](container.md#settings). With the wrong time zone, the server is a day
+ahead or behind for a few hours each day: a payment due today can show as
+missed or upcoming, and around midnight at the end of a month you can get the
+wrong month. All users of a server share one time zone.
 
-## How a change is made
+## How changes work
 
-- **Each call makes one change,** and answers only once Actual has it. When it
-  can't tell, it says `write-unconfirmed`: asking for the same again never
-  adds a second one.
-- **A payment that a schedule expects is linked to it,** as in Actual's app,
-  so that a schedule that posts by itself doesn't add it again. The answer
-  names the schedule.
-- **Your rules in Actual fill in a category or notes you left out** of a
-  transaction it adds, [and nothing else](#what-your-rules-fill-in). It makes
-  no new rule from it.
+- **Each call makes one change,** and answers once Actual has saved it. If the
+  server can't confirm the save, it answers `write-unconfirmed`. Repeating the
+  same request is safe: it never adds a duplicate.
+- **Expected payments are linked to their schedule,** as in Actual, so that an
+  automatic schedule doesn't add them again. The answer names the schedule.
+- **Your rules in Actual can fill in a missing category or notes,** [and
+  nothing else](#your-rules-in-actual). No new rules are created.
 
-## A new transaction that looks like a mistake
+## Refused transactions
 
 `create_transaction` refuses:
 
-- **A day more than ten years ago or one year ahead,** often a mistyped
-  year. Actual would add every month in between to your budget. A wrong
-  year within those limits isn't noticed.
-- **A likely duplicate:** the account already has a transaction with that
-  day, amount and payee. A split counts as one, by its whole amount. If it
-  really is another, say so, and the app can add it.
-- **A request key used for something else.** Your app gives each new
-  transaction a key, so that a call repeated after a lost answer finds the
-  first one. The same key with anything different is refused, also when
-  you changed the first one in Actual since. A category or notes that the
-  call left out may be any: your rules may have filled them in.
-- **A request key used in another of your budgets,** if you have several
-  (`request-key-used`): a call repeated with the wrong budget would add it
-  twice. The server remembers a user's last 10,000 keys, and only while it
-  runs. After that, a repeat in the same budget still finds the first, and one
-  in another budget is added.
-- **A split whose parts don't add up** to the amount, exactly.
+- **Dates over ten years ago or a year ahead,** usually a mistyped year.
+  Actual would add every month in between to your budget. A wrong year within
+  those limits goes unnoticed.
+- **Likely duplicates:** the account already has a transaction with the same
+  day, amount and payee. Splits are compared by their total. If it really is a
+  second payment, say so and the app can add it.
+- **A request key reused for a different transaction.** Your app gives each
+  new transaction a key, so a repeated call finds the original instead of
+  adding a copy. The same key with different details is refused, even if the
+  difference is your own edit in Actual. A missing category or notes doesn't
+  count as a difference, as your rules may have filled them in.
+- **A request key already used in another of your budgets**
+  (`request-key-used`), as repeating a call with the wrong budget would add
+  the payment twice. The server remembers each user's last 10,000 keys until
+  it restarts. After that, a repeat in the same budget still finds the
+  original, but a repeat in another budget is added.
+- **Splits with the wrong total:** the parts must add up exactly to the
+  amount.
 
-## What your rules fill in
+## Your rules in Actual
 
-When `create_transaction` is asked for one without a category, or without
-notes, your rules in Actual may give them, as when you type it in the app.
+When `create_transaction` gets no category or no notes, your rules in Actual
+may fill them in, as they do when you type a transaction in Actual.
 
-- **What was asked is never changed.** A rule that sets the account, day,
-  amount, payee or cleared state, or a category or notes that were given,
-  doesn't.
-- **The answer says it:** what was filled in (`filledByRules`), and the names
-  of the fields that your rules would have changed too (`leftOutOfRules`). It
-  never says what a rule is.
-- **What is filled in can follow from a change that wasn't made.** Your rules
-  run one after another, as in the app, and what counts is where they end. If
-  one sets another payee, or amount, and a later one gives a category for that
-  one, the transaction has the category, and still the payee and the amount you
-  asked for. `leftOutOfRules` then names the payee or the amount.
-- **Nothing is taken from rules that split the transaction, delete it or make
-  it a transfer,** nor when they fail or one of them may make a payee. It is
-  added as asked, and the answer says why (`rulesNotUsed`).
-- **`may-make-payee` means that one rule turns this off for every
-  transaction,** and the link to a schedule too. It is a rule that sets the
-  payee by its name (not one picked from the list), to a name that no payee
-  has, or by a template or a formula. To bring both back, change that rule in
-  Actual to an existing payee. If it sets a fixed name, making a payee with
-  that very name does it too.
-- **A category that it can't have is left out,** as in an account off budget.
-  A split's parts have the categories asked for: only its notes can be filled
-  in.
-- **To add one without them,** say so: the app sends `applyRules: false`.
-  A schedule that it pays is linked all the same.
-- **Transfers, updates and deletes** fill in nothing.
+- **Your request always wins.** Rules never change the account, day, amount,
+  payee or cleared state, nor a category or notes you gave.
+- **The answer reports it:** the fields your rules filled in
+  (`filledByRules`), and the other fields they would have changed
+  (`leftOutOfRules`). It never includes the rules themselves.
+- **Rules run in sequence, as in Actual, and only the final result counts.**
+  Suppose one rule renames the payee, and a later rule picks a category for
+  the new name. The transaction gets the category but keeps the payee you
+  asked for, and `leftOutOfRules` lists the payee.
+- **Some rules are skipped entirely:** those that split the transaction,
+  delete it or make it a transfer, those that fail, and those that may create
+  a payee. The transaction is added as you asked, and the answer says why
+  (`rulesNotUsed`).
+- **`may-make-payee` affects every transaction.** One of your rules sets the
+  payee by typed name, template or formula, and could create a new payee.
+  While it exists, no transaction gets its category, notes or schedule link
+  from your rules. To fix it, edit the rule in Actual and pick an existing
+  payee. If the rule uses a fixed name, you can create a payee with exactly
+  that name instead.
+- **Categories are left out where they don't apply,** as in an off-budget
+  account. For a split, rules can only fill in the notes.
+- **To skip your rules,** say so: the app sends `applyRules: false`. The
+  payment is still linked to its schedule.
+- **Transfers, updates and deletes** don't use your rules.
 
 ## Transfers, changes and reconciling
 
-`create_transfer` refuses the same mistakes as `create_transaction`, and
-looks for a likely duplicate on both accounts, by day and amount: one side
-may have come with a bank import. To link two transactions that are there
-already, use Actual.
+`create_transfer` refuses the same mistakes as `create_transaction`. It checks
+both accounts for duplicates by day and amount, as one side may have come from
+a bank import. To link two existing transactions, use Actual.
 
-`update_transaction` and `delete_transaction` change one row, and only if
-it is what the call says it is now: if anything of it changed since, they
-refuse (`changed-since`). They also refuse:
+`update_transaction` and `delete_transaction` change one transaction. The call
+includes its current values, and is refused if they are out of date
+(`changed-since`). They also refuse:
 
-- **a transfer,** whose two sides go together, and **a split,** whose parts
-  must add up. A part's payee and notes can be changed;
-- **a reconciled transaction or a starting balance,** except its notes (its
-  category has a tool of its own);
+- **transfers and splits,** except the payee and notes of a split's part;
+- **reconciled transactions and starting balances,** except their notes (use
+  `update_transaction_category` for the category);
 - **anything in a closed account.**
 
-Do those in Actual. A payment whose day, amount or account you change keeps
-the schedule it is linked to, or none.
+Make those changes in Actual. Editing a payment's day, amount or account
+doesn't change its schedule link.
 
-`update_transactions_cleared` marks up to 100 transactions cleared, or
-uncleared, in one call, as when you check a bank statement. It is all of
-them or none: if one can't be marked, nothing changes, and the answer says
-which ones and why. The call says each one's day and amount, and is refused
-(`changed-since`) if any has another by now.
+`update_transactions_cleared` marks up to 100 transactions cleared or
+uncleared in one call, as when you check a bank statement. If any can't be
+marked, nothing changes, and the answer lists the problems. The call includes
+each transaction's day and amount, and is refused if any is out of date
+(`changed-since`).
 
-- **One that is so already** is left as it is, and the answer says so.
-- **A split** is marked as a whole, with its parts, as in Actual's app. A
-  part alone is refused. Its amount is the whole's, which a search gives on
-  each part.
-- **Each side of a transfer** has its own state: marking one leaves the
-  other.
-- **A reconciled transaction** can't be marked uncleared: unlock it in Actual
-  first. One in a **closed account**, or **deleted**, is refused too.
+- **Already marked transactions** stay as they are, and the answer says so.
+- **Splits** are marked as a whole, as in Actual. The call uses the split's
+  total, shown on each part in a search. A single part is refused.
+- **Transfers** have a separate cleared state on each side.
+- **Reconciled transactions** can't be marked uncleared until you unlock them
+  in Actual. Deleted transactions and closed accounts are refused too.
 
-To undo it, ask for the opposite for those that it changed.
+To undo it, ask for the opposite on the same transactions.
 
-`reconcile_account` does what "Lock transactions" does in Actual's app: it
-locks every cleared transaction of one account and sets when it was last
-reconciled. The call says the bank's current balance and how many
-transactions it will lock, which `get_account_reconciliation` gives.
+`reconcile_account` works like "Lock transactions" in Actual: it locks all of
+an account's cleared transactions and records the date. The call includes the
+bank's current balance, and the number of transactions to lock from
+`get_account_reconciliation`.
 
-- **Say the balance yourself,** from your bank. The app is told to ask you
-  for it, never to take the one Actual has: that always matches, and proves
-  nothing.
-- **If the cleared balance isn't the bank's, nothing is saved,** the date
-  included, and the answer says the difference (`balances-differ`). The same
-  if the number to lock is another by now (`changed-since`).
-- **It never makes up a difference.** Look first for a payment missing, wrong
-  or not marked cleared. If you agree to an adjustment, it is a cleared
-  transaction added with `create_transaction`; then reconcile.
+- **Give the balance yourself,** from your bank. The app is told to ask you
+  for it. Actual's own balance would always match, and prove nothing.
+- **If the balances differ, nothing is saved,** and the answer shows the
+  difference (`balances-differ`). It is also refused if the number of
+  transactions to lock has changed (`changed-since`).
+- **It never adds an adjustment by itself.** First look for a payment that is
+  missing, wrong or not cleared. If you do want an adjustment, have the app
+  add it as a cleared transaction, then reconcile.
 - **Money owed is a negative balance,** as on a credit card.
-- **A split** counts as one and is locked with all its parts. **One side of a
-  transfer** is locked in its own account alone.
-- **With nothing to lock,** only the date is set, and repeating the call sets
-  it again, also after a lost answer.
-- **If someone changes the account in Actual at that moment,** the answer says
+- **Splits** count as one and are locked with all their parts. **Transfers**
+  are locked only in this account.
+- **With nothing to lock,** only the date is updated, each time you ask.
+- **If the account changes in Actual at the same moment,** the answer says
   whether it still matches the bank (`matchesBank`).
-- **A closed account** is refused. One off budget isn't.
-- **Asked again after a lost answer,** it finds nothing left to lock. If the
-  balance is still the bank's, it changes nothing and answers `changed: false`,
-  with when the account was last reconciled. A call whose number to lock is
-  out of date gets the same answer once nothing is left to lock.
+- **Closed accounts** are refused. Off-budget accounts are fine.
+- **Repeating it after a lost answer is safe.** If everything is already
+  locked and the balance still matches, nothing changes: the answer has
+  `changed: false` and the last reconciliation date.
 
 To undo it, unlock the transactions in Actual, one at a time.
 
-## Adding what a statement has
+## Adding missing statement lines
 
-`create_statement_transactions` adds to one account the lines of a statement
-that `get_statement_comparison` found missing, and you said yes to: up to 100
-in one call, all of them or none, each marked cleared. Each takes the same
-payee, category and notes as `create_transaction`, and the same signed amount
-as the comparison. A payee new to the budget is made once, however many lines
-have it; your rules fill in each one's category and notes, and each is linked
-to the schedule it pays, if any.
+After `get_statement_comparison`, `create_statement_transactions` adds the
+missing lines you approve to the account: up to 100 in one call, all of them
+or none, marked cleared. Each line can have a payee, category and notes, as in
+`create_transaction`. New payees are created once, your rules fill in missing
+categories and notes, and payments are linked to their schedules.
 
-- **Probably there already** (`possible-duplicate`): the account has a
-  transaction with that amount within 7 days, reconciled ones and transfers
-  too, or an earlier line of the list has its day and amount. That is wider
-  than `create_transaction`'s check, as a statement's day is a few days loose.
-  It also catches the same statement given again in another conversation. Say
-  which ones are others, and the app repeats with `allowDuplicate` on those
-  alone.
-- **All of them are checked first,** and the refusal names those at fault by
-  their place in the list, `transactions[2]`, grouped by why: ten places for
-  each reason, and how many more. Nothing is added then, not even a new
-  payee.
-- **One request key for the whole call.** Asked again after a lost answer, it
-  finds all of them and adds nothing. A key that added some of these and not
-  others, or one of whose transactions was changed or deleted since, is
-  refused.
-- **No splits and no transfers:** those are `create_transaction` and
-  `create_transfer`, each with `cleared: true`.
-- **They are listed in the statement's order,** on a day with several.
+- **Likely duplicates are refused** (`possible-duplicate`): the account
+  already has a transaction with the same amount within 7 days, or two lines
+  in the list have the same day and amount. This check is wider than in
+  `create_transaction`, because bank dates can be a few days off. It also
+  catches a statement you already added in another conversation. Tell the app
+  which lines are really new, and it sends those again with `allowDuplicate`.
+- **Every line is checked first.** If any fails, nothing is added, not even a
+  new payee. The answer groups the problems by reason and gives their
+  positions, such as `transactions[2]`: the first ten for each reason, and a
+  count of the rest.
+- **One request key covers the whole call.** Repeating it after a lost answer
+  finds the transactions and adds nothing. It is refused if the list is
+  different, or if any of those transactions was changed or deleted since.
+- **Splits and transfers aren't included.** Use `create_transaction` and
+  `create_transfer` with `cleared: true`.
+- **The statement's order is kept** for transactions on the same day.
 
-A bank file you import into Actual later finds these, and merges into them
+If you later import a bank file into Actual, it merges with these transactions
 instead of adding them again.
 
 ## Budgeted amounts
 
-`update_budget_month_amounts` sets what is budgeted for one or more
-categories, up to 100, in one month. It is all of them or none.
-`move_budgeted_amount` moves an amount from one category to another in one
-month, both sides or neither.
+`update_budget_month_amounts` sets the budgeted amount of up to 100 categories
+in one month: all of them or none. `move_budgeted_amount` moves money from one
+category to another within a month.
 
-- **The call says what each category has budgeted now.** If one has another
-  amount by then, nothing changes (`changed-since`), and the answer says which,
-  by its place in the call, and what there is.
-- **A move is never made twice** by repeating the call: the amounts show that
-  it was made. Only if someone put both back exactly as they were would the
-  same call move it again.
-- **A move adds a line to the month's notes,** the one Actual's app adds:
-  `- Reassigned 20.00 from Fun → Food on December 28`. The amount is always
-  written `1,000.50`, whatever number format the budget has. Setting an amount
-  doesn't add one.
+- **The call includes the current budgeted amounts.** If any is out of date,
+  nothing changes (`changed-since`), and the answer shows the position in the
+  call and the actual amount.
+- **Repeating a move is safe,** because the current amounts show it was
+  already made. It would only run again if someone had put both amounts back
+  exactly.
+- **A move adds a line to the month's notes,** as Actual does: `- Reassigned
+  20.00 from Fun → Food on December 28`. Amounts there always look like
+  `1,000.50`, whatever your number format. Setting an amount adds no line.
 - **You can go below zero,** as in Actual: moving more than a category has, or
   budgeting more than there is. The answer says so (`negative`, and To Budget).
-- **Income** has a budgeted amount only in a tracking budget, where it can be
-  set. Nothing is moved from it or to it.
-- **Hidden categories** can be changed, and the answer says that they are
-  hidden.
-- **Any month that the budget has,** past ones too: every later month follows
-  from it. One past the budget's last month is refused.
-- **Not changed here:** money held for next month, and whether a category rolls
-  its overspending over.
+- **Income categories** can only be budgeted in a tracking budget. Money can't
+  be moved from or to them.
+- **Hidden categories** can be changed, and the answer marks them as hidden.
+- **Past months** can be changed too, and later months follow from them.
+  Months after the budget's last one are refused.
+- **Not supported:** holding money for next month, and rolling over
+  overspending.
 
-To undo one, ask for the amounts that the answer says were there before. The
-line in the notes stays: remove it in Actual.
+To undo a change, ask for the previous amounts, shown in the answer. The line
+in the notes stays until you remove it in Actual.
 
 ## Schedules
 
-Five tools change your scheduled payments, or what is linked to them. None
-deletes a schedule: do that in Actual.
+Five tools change your scheduled payments or their links. To delete a
+schedule, use Actual.
 
-`update_transaction_schedule` links a transaction that is there to the schedule
-it paid, or unlinks it, and changes nothing else of either.
+`update_transaction_schedule` links an existing transaction to the schedule it
+paid, or unlinks it. Nothing else changes.
 
-- **It doesn't move the schedule's next date.** The answer says whether the
-  transaction pays that day (`paysNextDate`). If it doesn't and you did pay
-  early, ask to skip that day too.
-- **The payee, account and amount may be others** than the schedule's, as in
-  Actual. The answer has both, so look at them.
-- **Both sides of a transfer** are linked together, and **a split** as a whole.
-  A starting balance, and anything in a closed account, is refused.
+- **The schedule's next date doesn't move.** The answer says whether the
+  transaction covers that date (`paysNextDate`). If it doesn't, because you
+  paid early, ask to skip that date too.
+- **The payee, account and amount can differ** from the schedule's, as in
+  Actual. The answer shows both, so compare them.
+- **Transfers** are linked on both sides, and **splits** as a whole. Starting
+  balances and closed accounts are refused.
 
-`create_schedule_payment` adds the payment of a schedule's next day when it
+`create_schedule_payment` adds the payment for a schedule's next day, if it
 isn't in the account yet.
 
-- **Only the next day can be paid.** If a link alone wouldn't tell Actual that
-  it is paid, the next date is moved on with it, and a schedule with no later
-  day is completed.
-- **Say what you paid** if the schedule has only an approximate amount or a
+- **Only the next day can be paid.** If needed, the schedule's next date moves
+  forward too, so that Actual sees it as paid. A schedule with no later dates
+  is completed.
+- **Give the amount you paid** if the schedule has an approximate amount or a
   range.
-- **It may be there already** (`possible-duplicate`): the account has a
-  transaction with that amount within 7 days, linked to no schedule: link that
-  one. Or it has a payment linked to this schedule in the week before the day,
-  which may be that day's, paid early: skip the day instead. If neither is this
-  payment, say that this is another. When the schedule falls on another day of
-  that week too, an early payment is only noticed if that day has its own; and
-  when Actual can't work out the schedule's days, it isn't noticed.
-- **A schedule that divides its payment** among categories is paid with
-  `create_transaction` and `splits`.
-- **Paid after several missed days,** it counts for all of them, as in Actual.
-- **Each payment has a request key of its own.** With the key of an earlier
-  one, nothing is added, and the answer is that earlier payment
-  (`created: false`), even if the call says another day: Actual doesn't keep
-  which day a payment was for.
-- **If you changed the schedule's rule by hand** so that its later days can't
-  be told, a payment that has to move the date is refused, and so is a skip:
-  do it in Actual. A schedule is completed only when it surely has no later
-  day.
+- **Likely duplicates are refused** (`possible-duplicate`) in two cases. If
+  the account has an unlinked transaction with the same amount within 7 days,
+  link it instead. If a payment linked to this schedule was made in the week
+  before, you may have paid early: skip the day instead. If it really is a new
+  payment, say so. An early payment can go unnoticed when the schedule repeats
+  within the same week, or when Actual can't calculate its dates.
+- **Schedules split among categories** need `create_transaction` with `splits`
+  instead.
+- **After several missed days,** one payment covers all of them, as in Actual.
+- **Each payment has its own request key.** Reusing the key of an earlier
+  payment adds nothing and returns that payment (`created: false`), even if
+  the call has a different day. Actual doesn't record which day a payment was
+  for.
+- **If you edited the schedule's rule by hand,** its later dates may be
+  impossible to calculate. Skips, and payments that need to move the date, are
+  then refused: use Actual for them.
 
 `update_schedule` changes the amount, the dates, or both. Payments already made
 stay as they are.
 
-- **The call says what both are now,** and is refused (`changed-since`) if
-  either is another by then.
-- **New dates work out the next one again from today,** so a day that you
-  skipped, or paid early, is due again unless the new dates start after it. A
-  new amount alone doesn't do that.
-- **Refused:** a completed schedule; money out turned into money in; dates with
-  no day from today on; and an amount or a date that you set by hand, in the
-  schedule's rule, to something a schedule can't have. Conditions and actions
-  that you added to the rule are kept.
-- **Its name, payee, account and whether it posts by itself** are changed in
-  Actual.
+- **The call includes the current amount and dates,** and is refused if either
+  is out of date (`changed-since`).
+- **With new dates, the next one is recalculated from today.** A day you
+  skipped or paid early becomes due again, unless the new dates start after
+  it. A new amount alone doesn't affect the dates.
+- **Refused:** completed schedules, turning money out into money in, dates
+  entirely in the past, and rules you edited by hand to an amount or date
+  schedules don't support. Your own conditions and actions in the rule are
+  kept.
+- **Change the name, payee, account and automatic posting** in Actual.
 
-`update_schedule_next_date` skips the next day of a schedule that repeats:
-nothing is paid. These tools can't undo it. A payment made once, or the last
-day of one, can't be skipped.
+`update_schedule_next_date` skips the next day of a repeating schedule,
+without paying it. These tools can't undo a skip. One-time schedules, and the
+last day of a schedule, can't be skipped.
 
-`create_schedule` plans a payment, an income or a transfer between two of your
-accounts. Nothing is added to an account by the call.
+`create_schedule` plans a payment, an income or a transfer between your
+accounts. It adds no transaction.
 
-- **It posts by itself only if you ask for that.** Actual then adds each
-  payment on its day, when it is opened. One due the very day that the
-  schedule is created or changed here can come a day late: an Actual that is
-  open runs its schedules once a day, and may have done so already.
-- **A name that another schedule has** is refused, and so is one with the
-  payee, account and amount of another that isn't completed
-  (`possible-duplicate`), unless you say that it is another.
+- **Automatic posting is off unless you ask for it.** With it on, Actual adds
+  each payment on its day, when you open Actual. A payment due on the day you
+  create or change the schedule can appear a day late, as Actual runs
+  schedules once a day.
+- **Duplicate names are refused.** A schedule with the same payee, account and
+  amount as an active one is refused too (`possible-duplicate`), unless you
+  confirm it is a new one.
 
-## A payment added twice
+## Duplicate scheduled payments
 
-A schedule that posts by itself can still add a payment twice:
+An automatic schedule can still add a payment twice:
 
-- **when it is paid before its day** and added with `create_transaction`, or
-  only linked: Actual looks for a payment only from that day on.
-  `create_schedule_payment` moves the date itself; else, skip that day;
-- **when one of your rules
-  [may make a payee](#what-your-rules-fill-in), splits the payment, or
-  fails:** the schedule may not be found. The answer says so
-  (`scheduleNotChecked`), and `update_transaction_schedule` links it.
+- **If you pay early** and add the payment with `create_transaction`, or only
+  link it. Actual looks for payments from the due date on. Use
+  `create_schedule_payment`, which moves the date, or skip that day.
+- **If one of your rules [may create a payee](#your-rules-in-actual), splits
+  the payment, or fails.** The schedule may not be found, and the answer says
+  so (`scheduleNotChecked`). Link the payment with
+  `update_transaction_schedule`.
 
-## Why it is built this way
+## Design decisions
 
 Decisions
 [0019](decisions/0019-writes-are-off-and-one-at-a-time.md) (writes),

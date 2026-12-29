@@ -1,14 +1,14 @@
 # Have an AI agent do it
 
-An AI agent that can run commands on your computer, such as Claude Code, can
-do most of the setup. You make the API key in Actual, type the secrets
-yourself, and say yes or no. The first part of this page is for you, and the
-rest is for the agent.
+An AI agent with access to your terminal, such as Claude Code, can do most of
+the setup. You create the API key in Actual, type the secrets yourself, and
+approve each step. The first part of this page is for you, and the rest is for
+the agent.
 
-## What to paste
+## Paste this prompt
 
-Start the agent on the machine where it will run: your own computer or, for a
-server, that machine. Then paste this:
+Start the agent on the machine where you want actual-budget-mcp to run, your
+computer or your server. Then paste this:
 
 ```text
 Set up actual-budget-mcp, an MCP server for Actual Budget, on this machine.
@@ -21,9 +21,9 @@ Do one step at a time, and check each before the next.
 ```
 
 > [!WARNING]
-> **Type secrets in another terminal window,** never in the chat. Whatever is
-> in the chat goes to the company behind the agent. In Claude Code that
-> includes a command run with `!`, and what it prints.
+> **Type secrets in another terminal window,** never in the chat. Everything
+> in the chat goes to the company behind the agent, including commands run
+> with `!` in Claude Code and their output.
 
 Read each command before you allow it, as with anything an agent runs.
 
@@ -34,7 +34,7 @@ Read each command before you allow it, as with anything an agent runs.
 1. **Never ask for a secret in the chat.** The user types each one in their
    own terminal, with the block that the guide has for it.
 2. **Never read or print a secret.** Leave these files alone:
-   - every file in `config/secrets/`;
+   - every file in the `secrets` folder;
    - `data/tokens.json` and `data/people.sqlite`;
    - `keycloak/keycloak-passwords` and `keycloak/postgres-password`;
    - `/tmp/kcadm.config` in Keycloak's container, the administrator's session;
@@ -68,7 +68,7 @@ Set it up for the user alone, through to the first answer. If they want to
 invite others, do that after it works, with the guide's own section, **Invite
 someone**.
 
-## First, check what it needs
+## Check the requirements
 
 Before you change anything, check these, and tell the user what fails. Some
 may stop the whole setup.
@@ -84,7 +84,7 @@ may stop the whole setup.
 | a domain name they own, and ports 80 and 443 open to this machine from the internet | ask: you can't see that from here | a server |
 | their ChatGPT account has **Add custom MCP server** | the user looks, in [ChatGPT Plugins](https://chatgpt.com/plugins), at the plus button | ChatGPT |
 
-## Ask for these
+## Information to ask for
 
 None of them is a secret. Ask for all of them at once.
 
@@ -117,8 +117,8 @@ Every step is in [on-your-computer.md](on-your-computer.md).
 | --- | --- | --- |
 | 1. Check Node | you | `node --version` starts with `v26` |
 | 2. Make an API key | the user, in Actual | they say so. They don't show it to you |
-| 3. Save the key | **the user,** in their terminal: it waits for the key | they see `50`. You can check with `wc -c < ~/actual-budget-mcp-files/config/secrets/user-a-actual-key` |
-| 4. Write `principals.json` | you: write the file itself, as the block would wait for answers | `node -p 'JSON.parse(require("fs").readFileSync(process.env.HOME+"/actual-budget-mcp-files/config/principals.json"))'` prints it |
+| 3. Save the key | **the user,** in their terminal: it waits for the key | they see `50`. You can check with `wc -c < ~/.config/actual-budget-mcp/secrets/user-a-actual-key` |
+| 4. Write `principals.json` | you: write the file itself, as the block would wait for answers | `node -p 'JSON.parse(require("fs").readFileSync(process.env.HOME+"/.config/actual-budget-mcp/principals.json"))'` prints it |
 | the encryption password, if there is one | **the user,** in their terminal | the file isn't empty |
 | 5. Open the budget once | you | a line has `"event":"start","outcome":"ok"` |
 | 6. Add it to their AI app | you, by that app's section: no secret is in it. Keep what the app's file has already | the app's own check, in the same section |
@@ -144,7 +144,7 @@ Every step is in [tokens.md](tokens.md).
 ### On a server, with sign-in
 
 Every step is in [sign-in.md](sign-in.md). If they have a provider already,
-follow [its section for that](sign-in.md#if-you-have-a-provider-already),
+follow [its section for that](sign-in.md#using-your-own-provider),
 which says what changes in each step.
 
 | step | who | how to know it worked |
@@ -171,7 +171,7 @@ in a new shell, put its definition in front of every command that uses it.
 
 Tell the user:
 
-- where the files are, and that `config/secrets` holds secrets;
+- where the files are, and that the `secrets` folder holds secrets;
 - what you checked, and what is left for them to do;
 - that the server only reads;
 - that what it answers [goes to the company behind their AI

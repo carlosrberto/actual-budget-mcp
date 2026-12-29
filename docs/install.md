@@ -1,8 +1,7 @@
 # Run it from npm or from source
 
-If you followed [On your computer](setup/on-your-computer.md), you have done
-this. Come here to update it, to pick a version, or to run it another way:
-[from npm](#from-npm), which needs no installing, or [from its
+The guide [On your computer](setup/on-your-computer.md) already sets this up.
+Use this page to update it, pick a version, or run it [from
 source](#from-the-source).
 
 You need **Node 26** (`node --version`). On any other line the server refuses
@@ -25,26 +24,27 @@ an app may give up waiting for it: Claude Code waits 30 seconds. This
 downloads the server now, and does nothing else:
 
 ```sh
-npx -y -p @carlosrberto/actual-budget-mcp@0.8 true
+npx -y -p @carlosrberto/actual-budget-mcp@latest true
 ```
 
-### Which version to name
+### Choosing a version
 
-**Name the minor version,** as in `@carlosrberto/actual-budget-mcp@0.8`.
-Before 1.0, a new minor version may need a change of yours.
+The guides use `@latest`, so you always get the newest release. Before 1.0, a
+new release can need a change to your configuration: the
+[releases](https://github.com/carlosrberto/actual-budget-mcp/releases) say so.
+To avoid surprises, name a version instead:
 
-| you write | you get |
+| version | what you get |
 | --- | --- |
-| `…/actual-budget-mcp@0.8` | the newest release of that minor version: `npx` asks npm at each start, and downloads a new one |
-| `…/actual-budget-mcp@0.8.0` | that release, always, with nothing to ask npm once it is downloaded |
-| `…/actual-budget-mcp` | the newest one, whatever it changes |
+| `@latest` | the newest release, checked at each start |
+| `@0.8` | the newest 0.8 release: fixes, but no new minor version |
+| `@0.8.0` | exactly that release |
 
 ### Update it
 
-With a minor version named, a fix comes by itself at the next start. For a new
-minor version, put it in your app's configuration, then restart the app. In
-Claude Code or Codex, [remove it](setup/on-your-computer.md#to-remove-it) and
-add it again.
+With `@latest`, restart your AI app. If you named a version, change it in your
+app's configuration first. In Claude Code or Codex, [remove
+it](setup/on-your-computer.md#uninstall) and add it again.
 
 With [the enrollment page](enrolling.md), back its database up first: see
 [before upgrading](enrolling.md#before-upgrading).
@@ -52,7 +52,7 @@ With [the enrollment page](enrolling.md), back its database up first: see
 ### Good to know
 
 - **The other commands are there too.** Where these docs say `node
-  dist/index.js token list`, run `npx -y @carlosrberto/actual-budget-mcp@0.8
+  dist/index.js token list`, run `npx -y @carlosrberto/actual-budget-mcp@latest
   token list`.
 - **For several users over HTTP,** [the container](container.md) is the
   better way.
@@ -66,7 +66,7 @@ With [the enrollment page](enrolling.md), back its database up first: see
   what you installed, in an empty folder:
 
   ```sh
-  npm init -y && npm install @carlosrberto/actual-budget-mcp@0.8
+  npm init -y && npm install @carlosrberto/actual-budget-mcp@latest
   npm audit signatures
   ```
 
@@ -104,7 +104,7 @@ Node and that of `dist/index.js`. For Claude Code, in the server's folder:
 
 ```sh
 claude mcp add --scope user actual-budget-mcp \
-  -e ACTUAL_PRINCIPALS_FILE="$HOME/actual-budget-mcp-files/config/principals.json" \
+  -e ACTUAL_PRINCIPALS_FILE="$HOME/.config/actual-budget-mcp/principals.json" \
   -e ACTUAL_PRINCIPAL=user-a \
   -- "$(node -p process.execPath)" "$PWD/dist/index.js"
 ```

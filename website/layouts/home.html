@@ -30,7 +30,7 @@ and docs/: when one of those changes, look here too. */}}
         </ul>
       </div>
       <div>
-        <h3>To change it, where that is turned on</h3>
+        <h3>With changes turned on</h3>
         <ul>
           <li>I spent 24.50 at Corner Market today, on my credit card.</li>
           <li>I paid 80 at the supermarket from checking: 60 for groceries and 20 for the house.</li>
@@ -40,7 +40,7 @@ and docs/: when one of those changes, look here too. */}}
         </ul>
       </div>
     </div>
-    <p><a href="{{ "/docs/tools/" | relURL }}">Everything it can answer and change</a></p>
+    <p><a href="{{ "/docs/tools/" | relURL }}">See all the tools</a></p>
   </section>
 
   <section class="band" id="start">
@@ -54,29 +54,29 @@ and docs/: when one of those changes, look here too. */}}
       </div>
       <div>
         <h3>On the web, your phone, or several computers</h3>
-        <p>ChatGPT on the web, claude.ai and the Claude apps, or Claude Code from several computers. You run actual-budget-mcp on a server of yours.</p>
-        <p>You need a machine that is always on, with Linux and Docker, a domain name you own, and ports 80 and 443 open to it from the internet.</p>
+        <p>ChatGPT on the web, claude.ai and the Claude apps, or Claude Code from several computers. You run actual-budget-mcp on your own server.</p>
+        <p>You need an always-on Linux machine with Docker, a domain name you own, and ports 80 and 443 open to the internet.</p>
         <ul>
           <li><a href="{{ "/docs/setup/tokens/" | relURL }}">On a server, with access tokens</a>, for Claude Code</li>
           <li><a href="{{ "/docs/setup/sign-in/" | relURL }}">On a server, with sign-in</a>, for ChatGPT, claude.ai and the Claude apps</li>
         </ul>
-        <p>You can invite others later. Each reaches only their own budgets.</p>
+        <p>You can invite others later. Users reach only their own budgets.</p>
       </div>
     </div>
-    <p>For both, you need an Actual server of version 26.12 or later. Any other app that supports the MCP standard should work too: <a href="{{ "/docs/setup/" | relURL }}">Choose your setup</a> says how. Or <a href="{{ "/docs/setup/agent/" | relURL }}">have an AI agent do it</a>.</p>
+    <p>For both, you need an Actual server of version 26.12 or later. Other apps with MCP support should work too: see <a href="{{ "/docs/setup/" | relURL }}">Choose your setup</a>. Or <a href="{{ "/docs/setup/agent/" | relURL }}">have an AI agent do it</a>.</p>
   </section>
 
   <section class="band plain">
     <div>
-      <h2>It only reads, until you let it change</h2>
-      <p>The tools that change a budget are off. You turn them on, for one budget at a time.</p>
-      <p>Then the server tells the app to say what will change and wait for your yes. It can’t make sure of that, so don’t choose “always allow” in your app for the tools that change it. There is no undo.</p>
-      <p><a href="{{ "/docs/writes/" | relURL }}">Let it change a budget</a></p>
+      <h2>Read-only until you say otherwise</h2>
+      <p>Write tools are off by default. You enable them for each budget.</p>
+      <p>The server tells the app to explain each change and wait for your yes, but it can’t enforce that. Keep your app’s permission prompts on for write tools: there is no undo.</p>
+      <p><a href="{{ "/docs/writes/" | relURL }}">Allow the MCP to change your budget</a></p>
     </div>
     <div>
       <h2>Who sees your budget</h2>
-      <p>What a tool answers goes to the company whose AI you are talking to: accounts, balances, payees, transactions. Running the server on your own machine doesn’t change that.</p>
-      <p>If you invite others to your server, you can read and change their budgets, because it holds their keys: tell them. What anyone asks, and what it answers, is never in its log.</p>
+      <p>Every answer goes to the company behind your AI app: accounts, balances, payees, transactions. This is true even when the server runs on your own machine.</p>
+      <p>If you invite others to your server, you can read and change their budgets, because it holds their keys, so tell them first. Questions and answers are never logged.</p>
       <p><a href="{{ "/docs/privacy/" | relURL }}">Read this before you connect anything</a></p>
     </div>
   </section>
