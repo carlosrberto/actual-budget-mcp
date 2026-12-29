@@ -42,7 +42,8 @@ A page for whoever works on the server goes in `on_github` instead.
   copy, the language is `text`.
 - **Boxes** are GitHub's five (`> [!NOTE]`), with no title of their own.
 - **Mermaid diagrams** are drawn in the browser. The check doesn't draw them:
-  look at a new one, in both themes.
+  look at a new one, in both themes. A flowchart goes top to bottom (`TD`): left
+  to right, it is soon wider than the page, and scrolls.
 - **Images** fail the build: there is no place for them yet.
 
 **For AI agents,** each doc is on the site as Markdown too, at its page's address

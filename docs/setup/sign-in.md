@@ -20,11 +20,11 @@ user has Claude Code, [access tokens](tokens.md) are less to run.
 > [Privacy](../privacy.md) says what else to tell them.
 
 ```mermaid
-flowchart LR
+flowchart TD
     C["a user's AI app<br/>and browser"]
     subgraph machine [your machine]
         P["Caddy<br/>the reverse proxy: HTTPS"]
-        K["Keycloak<br/>the provider: accounts and sign-in"]
+        K["Keycloak<br/>the provider:<br/>accounts and sign-in"]
         S["actual-budget-mcp"]
     end
     A[(Actual server)]
@@ -447,11 +447,11 @@ purpose.
 
 ```sh
 {
-  person=user-a
-  printf "%s's Actual API key: " "$person"; IFS= read -rs key; echo
-  (umask 077; printf '%s' "$key" > "config/secrets/$person-actual-key")
+  user=user-a
+  printf "%s's Actual API key: " "$user"; IFS= read -rs key; echo
+  (umask 077; printf '%s' "$key" > "config/secrets/$user-actual-key")
   unset key
-  wc -c < "config/secrets/$person-actual-key"
+  wc -c < "config/secrets/$user-actual-key"
 }
 ```
 

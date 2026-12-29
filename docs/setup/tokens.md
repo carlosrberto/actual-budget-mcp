@@ -22,7 +22,7 @@ sign in](sign-in.md) instead.
 > [Privacy](../privacy.md) says what else to tell them.
 
 ```mermaid
-flowchart LR
+flowchart TD
     C["Claude Code<br/>on each user's computer"]
     subgraph machine [your machine]
         P["Caddy<br/>the reverse proxy: HTTPS"]
@@ -98,11 +98,11 @@ the key and press Enter. Nothing appears as you paste it: that is on purpose.
 
 ```sh
 {
-  person=user-a
-  printf "%s's Actual API key: " "$person"; IFS= read -rs key; echo
-  (umask 077; printf '%s' "$key" > "config/secrets/$person-actual-key")
+  user=user-a
+  printf "%s's Actual API key: " "$user"; IFS= read -rs key; echo
+  (umask 077; printf '%s' "$key" > "config/secrets/$user-actual-key")
   unset key
-  wc -c < "config/secrets/$person-actual-key"
+  wc -c < "config/secrets/$user-actual-key"
 }
 ```
 

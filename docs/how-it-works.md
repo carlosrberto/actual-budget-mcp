@@ -235,7 +235,7 @@ Why a process per user, and per read:
 Several users over HTTP, each with a token:
 
 ```mermaid
-flowchart LR
+flowchart TD
     subgraph ca [user A's client]
         TA[user A's token]
     end
@@ -271,7 +271,7 @@ With [the page](enrolling.md), the keys of those who enrolled are in a database,
 encrypted:
 
 ```mermaid
-flowchart LR
+flowchart TD
     BA["user A's browser<br/>the key, as it is pasted"]
     subgraph host [the server's machine]
         SK[("sealing key's file")]
@@ -301,7 +301,7 @@ sealing key ([decision 0021](decisions/0021-keys-at-rest-are-sealed.md)).
 One user over stdio, with the settings in the environment:
 
 ```mermaid
-flowchart LR
+flowchart TD
     CC["the client's configuration<br/>your key, in plain text"]
     M["main process<br/>your key, in memory"]
     W["your worker<br/>key, and a copy of the budget"]

@@ -18,7 +18,20 @@ function color(name) {
   return value;
 }
 
-function configuration() {
+const GAP = 20;
+const MARGIN = 8;
+
+/**
+ * How wide a sequence diagram's columns are to fit in `room` pixels: from 100,
+ * where its labels still read well, to Mermaid's own 150.
+ */
+function columnWidth(source, room) {
+  const columns = source.match(/^\s*(?:participant|actor)\s/gm)?.length ?? 1;
+  const fits = (room - 2 * MARGIN - GAP * (columns - 1)) / columns;
+  return Math.min(150, Math.max(100, Math.floor(fits)));
+}
+
+function configuration(source, room) {
   const [bg, paper, raised, line, text, muted] = [
     "bg",
     "paper",
@@ -32,6 +45,15 @@ function configuration() {
     securityLevel: "strict",
     suppressErrorRendering: true,
     theme: "base",
+    // Closer together than by default, to fit in the page.
+    flowchart: { nodeSpacing: 20, rankSpacing: 36, wrappingWidth: 160 },
+    sequence: {
+      wrap: true, // a long label takes more lines, not more width
+      width: columnWidth(source, room),
+      wrapPadding: 4,
+      actorMargin: GAP,
+      diagramMarginX: MARGIN,
+    },
     themeVariables: {
       darkMode: theme() === "dark",
       fontFamily: getComputedStyle(document.body).fontFamily,
@@ -75,8 +97,8 @@ export function startDiagrams() {
   const sources = boxes.map((box) => box.textContent);
   let count = 0;
   const draw = async () => {
-    mermaid.initialize(configuration());
     for (const [index, box] of boxes.entries()) {
+      mermaid.initialize(configuration(sources[index], box.clientWidth));
       count += 1;
       const { svg } = await mermaid.render(`diagram-${count}`, sources[index]);
       box.innerHTML = svg;
