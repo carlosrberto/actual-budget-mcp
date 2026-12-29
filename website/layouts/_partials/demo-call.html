@@ -1,0 +1,9 @@
+{{/* One tool call of the demonstration; the context is its files' name in
+website/demo/: its place in the story, and the tool's name. */}}
+<details class="call" data-step="call">
+  <summary><span class="sr-only">Tool: </span><code>{{ substr . 3 }}</code><span class="state"><span class="done">done</span><span class="running" aria-hidden="true">running</span></span></summary>
+  <p>Sent</p>
+  {{ transform.Highlight (os.ReadFile (printf "demo/%s.sent.json" .)) "json" }}
+  <p>Came back (shortened)</p>
+  {{ transform.Highlight (os.ReadFile (printf "demo/%s.answer.json" .)) "json" }}
+</details>

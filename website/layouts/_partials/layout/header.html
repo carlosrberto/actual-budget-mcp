@@ -1,7 +1,7 @@
 <header class="site-header">
   <a href="{{ "/" | relURL }}" class="brand"{{ if .IsHome }} aria-current="page"{{ end }}>
     <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><use href="{{ "favicon.svg" | relURL }}#mark"/></svg>
-    actual-budget-mcp
+    Actual Budget MCP
   </a>
   <nav aria-label="Site">
     <a href="{{ "/docs/" | relURL }}"{{ if eq .Section "docs" }} aria-current="{{ cond (eq .Kind "section") "page" "true" }}"{{ end }}>Docs</a>
@@ -15,6 +15,6 @@
     <button type="button" class="theme-switch" hidden>
       <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path class="half" d="M8 1.75a6.25 6.25 0 0 1 0 12.5z"/></svg>
     </button>
-    <a href="{{ site.Params.repo }}" aria-label="GitHub">{{ os.ReadFile "static/vendor/octicons/mark-github-16.svg" | safeHTML }}<span>GitHub</span></a>
+    <a href="{{ site.Params.repo }}" aria-label="GitHub" title="GitHub">{{ os.ReadFile "static/vendor/octicons/mark-github-16.svg" | safeHTML }}</a>
   </div>
 </header>

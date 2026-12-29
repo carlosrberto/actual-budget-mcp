@@ -117,15 +117,25 @@ They aren't in the repo:
 
 ## The look
 
-An account book: paper with blue rules, a red double rule at the margin, and the
-double line that accountants draw under a total. The home page's conversation
-has all three. Elsewhere only the double line returns, for where you are and
-under a table's head.
+An account book: paper with blue rules, red for money that went out, and the
+double line that accountants draw under a total. That line is also for where
+you are, and under a table's head. The social card adds the red double rule at
+the margin.
 
 - **Colors** are variables at the top of `assets/css/main.css`, each a pair for
   light and dark. Text has a contrast of at least 4.5 to 1 in both.
 - **The theme** follows the system until someone uses the switch
   (`assets/js/theme.js`), which stores the choice in their browser.
+- **The demonstration** on the home page is a chat (`_partials/demo.html`),
+  played once by `assets/js/demo.js`, in a box that scrolls by itself. It waits
+  while someone reads what came before, or has a tool call open. The whole
+  conversation is always in the page, and it doesn't play for someone who asked
+  for less motion.
+- **Its tool calls** are in `demo/`, numbered in their order: a file for what
+  each tool is sent, and one for part of what it answers. A unit test
+  (`scripts/website-demo.test.ts`) makes them with the real tools over an
+  invented budget. It fails when one isn't what its tool takes or answers, and
+  when the chat says an amount or a day that isn't in them.
 - **Besley** is for headings, and for what a person says. **Atkinson
   Hyperlegible** is for everything else: it was drawn so that `0` and `O`, or
   `1`, `l` and `I`, can't be taken for each other.

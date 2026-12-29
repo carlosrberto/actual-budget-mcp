@@ -1,0 +1,92 @@
+{{/* The home page's demonstration: one story, on 22 December 2026. What its
+tool calls show is in website/demo/, in the order they are made. That they are
+what the real tools take and answer, and that every amount said here comes from
+them, is what scripts/website-demo.test.ts holds.
+Each data-step is a moment of it, in order (assets/js/demo.js); without that
+script the whole conversation is there. */}}
+{{ $you := `<span class="sr-only">You: </span>` | safeHTML }}
+{{ $app := `<span class="sr-only">AI app: </span>` | safeHTML }}
+<figure class="chat" aria-labelledby="chat-caption">
+  <div class="chat-box">
+    <div class="chat-bar">
+      <p id="chat-title">AI Chat (demo)</p>
+      <button type="button" class="chat-play" hidden>Pause</button>
+    </div>
+    {{/* It scrolls, so the keyboard has to reach it. */}}
+    <div class="chat-log" tabindex="0" role="group" aria-labelledby="chat-title"><ol>
+      <li class="person"><p data-step="message">{{ $you }}What’s left for groceries this month?</p></li>
+      <li class="app">
+        <p class="thinking" data-step="thinking"><b>Thinking</b> I need this month’s budget.</p>
+        {{ partial "demo-call.html" "01-get_budget_month" }}
+        <div class="reply" data-step="reply">
+          <p>{{ $app }}You have 126.40 left:</p>
+          <table>
+            <tbody>
+              <tr><th scope="row">Left from November</th><td>32.50</td></tr>
+              <tr><th scope="row">Budgeted</th><td>450.00</td></tr>
+              <tr><th scope="row">Spent</th><td class="out">-356.10</td></tr>
+              <tr class="total"><th scope="row">Left</th><td><span>126.40</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </li>
+      <li class="person"><p data-step="message">{{ $you }}Move 50 from holidays to groceries.</p></li>
+      <li class="app">
+        <p class="thinking" data-step="thinking"><b>Thinking</b> I have both amounts. I have to ask before I change them.</p>
+        <div class="reply" data-step="reply"><p>{{ $app }}In December, Holidays would go from 200.00 budgeted to 150.00, and Groceries from 450.00 to 500.00. Shall I?</p></div>
+      </li>
+      <li class="person"><p data-step="message">{{ $you }}Yes.</p></li>
+      <li class="app">
+        {{ partial "demo-call.html" "02-move_budgeted_amount" }}
+        <div class="reply" data-step="reply"><p>{{ $app }}Done. You now have 176.40 left for groceries.</p></div>
+      </li>
+      <li class="person"><p data-step="message">{{ $you }}What bills are coming up?</p></li>
+      <li class="app">
+        <p class="thinking" data-step="thinking"><b>Thinking</b> I’ll look at the next 30 days.</p>
+        {{ partial "demo-call.html" "03-list_schedules" }}
+        <div class="reply" data-step="reply">
+          <p>{{ $app }}Three in the next 30 days:</p>
+          <table>
+            <tbody>
+              <tr><th scope="row">Internet, 28 December</th><td>45.00</td></tr>
+              <tr><th scope="row">Rent, 1 January</th><td>950.00</td></tr>
+              <tr><th scope="row">Gym, 5 January</th><td>35.00</td></tr>
+              <tr class="total"><th scope="row">To pay</th><td><span>1,030.00</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </li>
+      <li class="person"><p data-step="message">{{ $you }}I paid 80 at Corner Market yesterday, 60 of it groceries and 20 fun.</p></li>
+      <li class="app">
+        <p class="thinking" data-step="thinking"><b>Thinking</b> I’ll find the account and the shop, and check that it isn’t there already.</p>
+        {{ partial "demo-call.html" "04-list_accounts" }}
+        {{ partial "demo-call.html" "05-list_payees" }}
+        {{ partial "demo-call.html" "06-search_transactions" }}
+        <div class="reply" data-step="reply"><p>{{ $app }}It isn’t there yet. I would add 80.00 at Corner Market on 21 December, paid from Checking: 60.00 of Groceries and 20.00 of Fun. Shall I?</p></div>
+      </li>
+      <li class="person"><p data-step="message">{{ $you }}Yes.</p></li>
+      <li class="app">
+        {{ partial "demo-call.html" "07-create_transaction" }}
+        {{ partial "demo-call.html" "08-get_budget_month" }}
+        <div class="reply" data-step="reply"><p>{{ $app }}Added. You now have 116.40 left for groceries.</p></div>
+      </li>
+      <li class="person"><p data-step="message">{{ $you }}How much have I spent on eating out each month since September?</p></li>
+      <li class="app">
+        <p class="thinking" data-step="thinking"><b>Thinking</b> That is one category, month by month.</p>
+        {{ partial "demo-call.html" "09-get_category_trend" }}
+        <div class="reply" data-step="reply">
+          <p>{{ $app }}113.20 a month on average, up to November:</p>
+          <table class="bars">
+            <tbody>
+              <tr><th scope="row">September</th><td><span style="width:86%"></span>112.40</td></tr>
+              <tr><th scope="row">October</th><td><span style="width:73%"></span>96.20</td></tr>
+              <tr><th scope="row">November</th><td><span style="width:100%"></span>131.00</td></tr>
+              <tr><th scope="row">December, so far</th><td><span style="width:65%"></span>84.50</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </li>
+    </ol></div>
+  </div>
+  <figcaption id="chat-caption">A demonstration, with invented amounts. Changing a budget has to be turned on first.</figcaption>
+</figure>

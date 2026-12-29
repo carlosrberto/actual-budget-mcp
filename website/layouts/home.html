@@ -14,27 +14,7 @@ and docs/: when one of those changes, look here too. */}}
       </p>
       <p class="aside">An independent project, not an official Actual Budget one. It is free, under the MIT license, and before 1.0: tools and settings may still change.</p>
     </div>
-    <figure class="ledger">
-      <dl>
-        <div><dt>You</dt><dd class="asked">What’s left for groceries this month?</dd></div>
-        <div><dt>Answer</dt><dd>
-          <p>126.40, with what came from November:</p>
-          <table>
-            <tbody>
-              <tr><th scope="row">Left from November</th><td>32.50</td></tr>
-              <tr><th scope="row">Budgeted</th><td>450.00</td></tr>
-              <tr><th scope="row">Spent</th><td class="out">-356.10</td></tr>
-              <tr class="total"><th scope="row">Left</th><td><span>126.40</span></td></tr>
-            </tbody>
-          </table>
-        </dd></div>
-        <div><dt>You</dt><dd class="asked">Move 50 from holidays to groceries.</dd></div>
-        <div><dt>Answer</dt><dd><p>In December, Holidays would go from 200.00 budgeted to 150.00, and Groceries from 450.00 to 500.00. Shall I?</p></dd></div>
-        <div><dt>You</dt><dd class="asked">Yes.</dd></div>
-        <div><dt>Answer</dt><dd><p>Done. You now have 176.40 left for groceries.</p></dd></div>
-      </dl>
-      <figcaption>An example with invented amounts. Moving money needs changes to be turned on.</figcaption>
-    </figure>
+    {{ partial "demo.html" . }}
   </section>
 
   <section class="band">
@@ -67,6 +47,7 @@ and docs/: when one of those changes, look here too. */}}
 
   <section class="band">
     <h2>Which apps</h2>
+    <p>The server follows the MCP standard, so it should work with any AI app that supports it. These are the ones with a guide:</p>
     <div class="prose">
       <div class="table-box"><table>
         <thead><tr><th scope="col">app</th><th scope="col">how it connects</th><th scope="col">where the server runs</th></tr></thead>
@@ -77,7 +58,8 @@ and docs/: when one of those changes, look here too. */}}
         </tbody>
       </table></div>
     </div>
-    <p>Each app’s page says what was tried with it, and what comes from its docs alone. Other apps that speak MCP may work too; none was tested.</p>
+    <p>Each guide says what was tried with the app, and what comes from its docs alone.</p>
+    <p>Another app needs to do one of two things: run the server on your own machine, or connect to one over HTTPS, with a token or by signing in. <a href="{{ "/docs/auth/" | relURL }}">How to choose between them</a>. We haven’t tried any app without a guide here.</p>
   </section>
 
   <section class="band" id="start">

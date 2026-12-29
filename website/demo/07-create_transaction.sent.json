@@ -1,0 +1,12 @@
+{
+  "account": "Checking",
+  "date": "2026-12-21",
+  "amount": "80.00",
+  "direction": "out",
+  "payee": "Corner Market",
+  "splits": [
+    { "amount": "60.00", "category": "Groceries" },
+    { "amount": "20.00", "category": "Fun" }
+  ],
+  "requestKey": "5b1f0c9e-3a67-4d52-8e14-9c2d7f60ab31"
+}

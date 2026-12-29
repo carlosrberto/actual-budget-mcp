@@ -1,0 +1,22 @@
+{
+  "today": "2026-12-22",
+  "through": "2027-01-20",
+  "schedules": [
+    {
+      "name": "Internet",
+      "nextDate": "2026-12-28",
+      "amount": { "expected": { "cents": -4500, "formatted": "-45.00" } }
+    },
+    {
+      "name": "Rent",
+      "nextDate": "2027-01-01",
+      "amount": { "expected": { "cents": -95000, "formatted": "-950.00" } }
+    },
+    {
+      "name": "Gym",
+      "nextDate": "2027-01-05",
+      "amount": { "expected": { "cents": -3500, "formatted": "-35.00" } }
+    }
+  ],
+  "totals": { "toPay": { "cents": -103000, "formatted": "-1,030.00" } }
+}

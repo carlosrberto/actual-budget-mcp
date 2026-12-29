@@ -1,0 +1,16 @@
+{
+  "month": "2026-12",
+  "groups": [
+    {
+      "name": "Spending",
+      "categories": [
+        {
+          "name": "Groceries",
+          "budgeted": { "cents": 50000, "formatted": "500.00" },
+          "activity": { "cents": -41610, "formatted": "-416.10" },
+          "balance": { "cents": 11640, "formatted": "116.40" }
+        }
+      ]
+    }
+  ]
+}

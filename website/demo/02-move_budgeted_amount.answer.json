@@ -1,0 +1,24 @@
+{
+  "changed": true,
+  "month": "2026-12",
+  "categories": [
+    {
+      "category": { "name": "Holidays" },
+      "budgeted": {
+        "before": { "cents": 20000, "formatted": "200.00" },
+        "now": { "cents": 15000, "formatted": "150.00" }
+      }
+    },
+    {
+      "category": { "name": "Groceries" },
+      "budgeted": {
+        "before": { "cents": 45000, "formatted": "450.00" },
+        "now": { "cents": 50000, "formatted": "500.00" }
+      },
+      "balance": {
+        "before": { "cents": 12640, "formatted": "126.40" },
+        "now": { "cents": 17640, "formatted": "176.40" }
+      }
+    }
+  ]
+}

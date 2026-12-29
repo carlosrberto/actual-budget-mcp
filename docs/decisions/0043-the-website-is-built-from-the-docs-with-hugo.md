@@ -82,6 +82,7 @@ another host; and any warning of Hugo's.
 - A fix to the docs isn't on the site until the next release, or until
   someone publishes it by hand ([website/README.md](../../website/README.md#a-fix-between-releases)).
 - The home page repeats facts of the docs in its own words. Nothing checks
-  that they still agree.
+  that they still agree. Only its demonstration is checked, against the tools
+  themselves (`scripts/website-demo.test.ts`).
 - The fonts, Mermaid and GitHub's mark are files in the repo, updated by hand.
 - Revisit if the docs grow to need versions side by side, or images.

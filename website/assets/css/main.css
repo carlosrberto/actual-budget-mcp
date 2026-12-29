@@ -1,10 +1,9 @@
 /* Built by Tailwind's standalone CLI into tailwind.css (scripts/website.ts),
 which Hugo then takes as it is.
 
-The look is an account book: paper with blue rules, a red double rule at the
-margin, and the double line that accountants draw under a total. The home
-page's conversation has all three; elsewhere only the double line returns, for
-"you are here" and under a table's head. */
+The look is an account book: paper with blue rules, red for money that went
+out, and the double line that accountants draw under a total. That line is
+also for "you are here", and under a table's head. */
 @import "tailwindcss" source(none);
 @import "./code.css";
 @source "../../layouts";
@@ -26,7 +25,6 @@ to know the theme. */
   --accent-strong: light-dark(#153a8a, #c2d8ff);
   --on-accent: light-dark(#ffffff, #111c33);
   --red: light-dark(#b3261e, #f5a59d);
-  --margin-rule: light-dark(#e08a86, #a85a58);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -60,6 +58,12 @@ to know the theme. */
   --font-display: "Besley", "Rockwell", "Georgia", serif;
   --font-sans: "Atkinson Hyperlegible Next", "Verdana", sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono", "Menlo", "Consolas", monospace;
+}
+
+@keyframes demo-late {
+  from {
+    opacity: 0;
+  }
 }
 
 @layer base {
@@ -180,6 +184,10 @@ to know the theme. */
     border-color: var(--accent);
     color: var(--accent);
   }
+  .header-tools :is(a, .theme-switch):not([hidden]) {
+    width: 2.5rem;
+    padding: 0;
+  }
   /* GitHub allows its mark in black or white only. */
   .header-tools a svg {
     width: 1.25rem;
@@ -203,8 +211,7 @@ to know the theme. */
   }
   @media (max-width: 47.99rem) {
     .search-open span,
-    .search-open kbd,
-    .header-tools a span {
+    .search-open kbd {
       display: none;
     }
   }
@@ -323,85 +330,270 @@ to know the theme. */
     }
   }
 
-  /* The conversation, as a page of an account book: who speaks is in the
-  margin, left of the red double rule. */
-  .ledger {
-    --margin: 5.25rem;
+  /* The demonstration (layouts/_partials/demo.html): a chat, the person's
+  messages on the right, that scrolls in a box of its own. */
+  .chat {
     min-width: 0;
   }
-  .ledger dl {
+  .chat-box {
+    display: flex;
+    flex-direction: column;
+    height: min(33rem, 70svh);
     border: 1px solid var(--line);
-    background:
-      linear-gradient(var(--margin-rule), var(--margin-rule)) var(--margin) 0 /
-      1px 100% no-repeat,
-      linear-gradient(var(--margin-rule), var(--margin-rule))
-      calc(var(--margin) + 3px) 0 / 1px 100% no-repeat,
-      var(--paper);
+    border-radius: 8px;
+    background: var(--paper);
+    overflow: hidden;
   }
-  .ledger dl > div {
-    display: grid;
-    grid-template-columns: var(--margin) minmax(0, 1fr);
-    padding: 0.8rem 0;
+  .chat-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.75rem;
+    padding: 0 0.4rem 0 1rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
+    font-weight: 700;
   }
-  .ledger dl > div + div {
-    border-top: 1px solid var(--line);
-  }
-  .ledger dt {
-    padding: 0 0.75rem;
-    color: var(--muted);
+  .chat-play {
+    min-width: 4.75rem;
+    height: 2rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--soft);
     font-size: 0.95rem;
-    line-height: 1.7rem;
-    text-align: right;
+    font-weight: 400;
   }
-  .ledger dd {
-    padding: 0 1.25rem;
+  .chat-play:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
-  .ledger .asked {
+  .chat-log {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    padding: 0.2rem 0.9rem 0.9rem;
+    font-size: 1rem;
+    line-height: 1.45;
+    overflow-y: auto;
+  }
+  .chat-log:focus-visible {
+    outline-offset: -3px;
+  }
+  .chat li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .chat .person {
+    justify-items: end;
+  }
+  .chat [data-step] {
+    margin-top: 0.4rem;
+  }
+  .chat li > [data-step]:first-child {
+    margin-top: 0.7rem;
+  }
+  .chat .person p {
+    max-width: 85%;
+    padding: 0.4rem 0.9rem;
+    border-radius: 14px 14px 3px 14px;
+    background: var(--accent);
+    color: var(--on-accent);
     font-family: var(--font-display);
     font-weight: 500;
   }
-  .ledger table {
-    width: 100%;
-    margin-top: 0.35rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .ledger th {
-    font-weight: 400;
-    text-align: left;
-  }
-  .ledger td {
-    text-align: right;
-  }
-  .ledger :is(th, td) {
-    padding: 0.3rem 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .ledger .out {
-    color: var(--red);
-  }
-  .ledger .total :is(th, td) {
-    border-bottom: 0;
-    font-weight: 700;
-  }
-  .ledger .total span {
-    display: inline-block;
-    padding: 0 0 0.1rem 1.5rem;
-    border-bottom: 4px double currentColor;
-  }
-  .ledger figcaption {
-    margin-top: 0.75rem;
+  .chat .thinking {
     color: var(--muted);
     font-size: 0.95rem;
   }
-  @media (max-width: 29.99rem) {
-    .ledger {
-      --margin: 4.5rem;
+  .chat .thinking b {
+    margin-right: 0.25rem;
+    font-weight: 600;
+  }
+  .chat .reply {
+    max-width: 92%;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 14px 14px 14px 3px;
+    background: var(--raised);
+  }
+  .chat table {
+    width: 22rem;
+    max-width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  .chat th {
+    font-weight: 400;
+    text-align: left;
+  }
+  .chat td {
+    text-align: right;
+  }
+  .chat :is(th, td) {
+    padding: 0.15rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .chat .bars tr:last-child :is(th, td) {
+    border-bottom: 0;
+  }
+  .chat .out {
+    color: var(--red);
+  }
+  .chat .total :is(th, td) {
+    border-bottom: 0;
+    font-weight: 700;
+  }
+  .chat .total span {
+    display: inline-block;
+    padding-left: 1.5rem;
+    border-bottom: 4px double currentColor;
+  }
+  .chat .bars td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4rem;
+    align-items: center;
+  }
+  .chat .bars span {
+    height: 0.6rem;
+    background: var(--accent);
+  }
+  .chat figcaption {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.95rem;
+    text-wrap: pretty;
+  }
+
+  /* A tool call, closed until someone opens it. */
+  .call {
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--bg);
+    font-size: 0.9rem;
+  }
+  .call[open] {
+    width: 100%;
+  }
+  .call summary {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.3rem 0.7rem;
+    color: var(--soft);
+    list-style: none;
+    cursor: pointer;
+  }
+  .call summary::-webkit-details-marker {
+    display: none;
+  }
+  .call summary::before {
+    content: "";
+    flex: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    rotate: -45deg;
+  }
+  .call[open] summary::before {
+    rotate: 45deg;
+  }
+  .call summary:hover {
+    color: var(--accent);
+  }
+  .call code {
+    min-width: 0;
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+  .call .state {
+    position: relative;
+    color: var(--muted);
+  }
+  .call .running {
+    display: none;
+  }
+  .call[data-running] .running {
+    display: inline;
+  }
+  /* Still there for a screen reader, which isn't told of the running. */
+  .call[data-running] .done {
+    position: absolute;
+    opacity: 0;
+  }
+  @media (max-width: 23.99rem) {
+    .call {
+      font-size: 0.85rem;
     }
-    .ledger dt {
-      padding: 0 0.5rem;
+    .call summary {
+      gap: 0.4rem;
+      padding-inline: 0.5rem;
     }
-    .ledger dd {
-      padding: 0 0.75rem 0 1rem;
+  }
+  .call > :not(summary) {
+    margin: 0 0.7rem 0.6rem;
+  }
+  .call pre {
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* The rest of a long line goes under its start, not under the brace. */
+  .call .line {
+    display: block;
+    padding-left: 12ch;
+    text-indent: -12ch;
+  }
+
+  /* What demo.js hasn't shown yet takes no space, and is there for a screen
+  reader. Until it runs, all but the first message is unseen, so that nothing
+  shows and goes; if it never does, it all appears. */
+  .chat [data-later] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    clip-path: inset(50%);
+    opacity: 0;
+    overflow: hidden;
+  }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .chat [data-step] {
+      transition: opacity 0.25s;
+    }
+    @media (scripting: enabled) {
+      .chat:not([data-state]) li:not(:first-child) {
+        animation: demo-late 0s 4s backwards;
+      }
+    }
+  }
+  @media print {
+    .chat-box {
+      height: auto;
+    }
+    .chat [data-later] {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      opacity: 1;
+    }
+    .call[data-step] .done {
+      position: static;
+      opacity: 1;
+    }
+    .chat-play,
+    .call[data-running] .running {
+      display: none;
     }
   }
 

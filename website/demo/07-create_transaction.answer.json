@@ -1,0 +1,16 @@
+{
+  "created": true,
+  "transaction": {
+    "date": "2026-12-21",
+    "amount": { "cents": -8000, "formatted": "-80.00" },
+    "account": "Checking",
+    "payee": "Corner Market"
+  },
+  "parts": [
+    {
+      "amount": { "cents": -6000, "formatted": "-60.00" },
+      "category": "Groceries"
+    },
+    { "amount": { "cents": -2000, "formatted": "-20.00" }, "category": "Fun" }
+  ]
+}

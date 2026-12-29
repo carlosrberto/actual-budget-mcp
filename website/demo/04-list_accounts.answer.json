@@ -1,0 +1,10 @@
+{
+  "accounts": [
+    {
+      "name": "Checking",
+      "offBudget": false,
+      "closed": false,
+      "balance": { "cents": 184210, "formatted": "1,842.10" }
+    }
+  ]
+}

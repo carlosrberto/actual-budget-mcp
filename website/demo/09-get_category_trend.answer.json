@@ -1,0 +1,27 @@
+{
+  "category": { "name": "Eating out" },
+  "months": [
+    {
+      "month": "2026-09",
+      "activity": { "cents": -11240, "formatted": "-112.40" }
+    },
+    {
+      "month": "2026-10",
+      "activity": { "cents": -9620, "formatted": "-96.20" }
+    },
+    {
+      "month": "2026-11",
+      "activity": { "cents": -13100, "formatted": "-131.00" }
+    },
+    {
+      "month": "2026-12",
+      "activity": { "cents": -8450, "formatted": "-84.50" }
+    }
+  ],
+  "monthlyAverage": {
+    "amount": { "cents": -11320, "formatted": "-113.20" },
+    "months": 3,
+    "from": "2026-09",
+    "to": "2026-11"
+  }
+}
