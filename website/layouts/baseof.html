@@ -4,7 +4,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  {{ with resources.Get "js/theme-first.js" | js.Build (dict "minify" true) }}<script>{{ .Content | safeJS }}</script>{{ end }}
+  {{/* The browser itself refuses what isn't this site's. Mermaid needs its
+  styles inline. Before anything that loads. */}}
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  {{/* Not deferred: it sets the theme before anything shows. */}}
+  {{ with resources.Get "js/theme-first.js" | js.Build (dict "minify" true) | fingerprint }}<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>{{ end }}
   {{ partial "head/meta.html" . }}
   {{ partial "head/assets.html" . }}
 </head>

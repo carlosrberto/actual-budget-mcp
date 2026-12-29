@@ -57,7 +57,11 @@ words of its own: when a fact it repeats changes in the docs, change it too.
   to other sites aren't followed;
 - a link to a development address, such as `localhost`. In a code block it
   is fine;
-- anything loaded from another host;
+- anything loaded from another host: by a tag, a style, or an address in a
+  script. What is in `vendor/` isn't read;
+- a page without the policy that tells the browser to load from this site only
+  (`Content-Security-Policy`, in `layouts/baseof.html`). It is what holds the
+  files in `vendor/`, and anything the check can't see;
 - a page without a description, its own address, or its social card; an id
   used twice; a sitemap that isn't the list of the pages.
 

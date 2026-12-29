@@ -5,6 +5,7 @@ const BASE = "https://docs.example.com/";
 const REPO = "https://github.com/example/server";
 
 const page = (path: string, body: string) => `<!doctype html><html><head>
+  <meta http-equiv=Content-Security-Policy content="default-src 'self'; img-src 'self'">
   <title>A page</title><meta name=description content="A page.">
   <link rel=canonical href=${BASE}${path}>
   <meta property="og:url" content="${BASE}${path}">
@@ -85,6 +86,51 @@ describe("problemsOf", () => {
     const css = "@font-face{src:url(https://fonts.example.org/a.woff2)}";
     expect(problemsOf(site("", { "css/a.css": css }))).toEqual([
       "css/a.css loads something from another host",
+    ]);
+  });
+
+  it.each([
+    "<img srcset='/social-card.png 1x, https://cdn.example.org/a.png 2x'>",
+    "<img srcset='https://cdn.example.org/a.png'>",
+    "<video poster=//cdn.example.org/a.png></video>",
+    "<object data=https://cdn.example.org/a.svg></object>",
+    "<svg><use href=https://cdn.example.org/a.svg#b /></svg>",
+    "<svg><image xlink:href=https://cdn.example.org/a.png /></svg>",
+    "<iframe src=https://cdn.example.org/></iframe>",
+  ])("finds what is loaded by %s", (body) => {
+    const quoted = body.replaceAll("'", '"');
+    expect(problemsOf(site(quoted))).toEqual([
+      expect.stringContaining("is loaded from another host"),
+    ]);
+  });
+
+  it.each([
+    '<p style="background:url(https://cdn.example.org/a.png)">x</p>',
+    "<p style=background:url(//cdn.example.org/a.png)>x</p>",
+    '<p style="background:url(&#34;https://cdn.example.org/a.png&#34;)">x</p>',
+    "<style>@import url(https://cdn.example.org/a.css)</style>",
+    "<style>@import 'https://cdn.example.org/a.css'</style>",
+  ])("finds what is loaded by the style in %s", (body) => {
+    expect(problemsOf(site(body))).toEqual([
+      "docs/tools/index.html loads something from another host",
+    ]);
+  });
+
+  it("finds another host's address in a script, but not in vendor/", () => {
+    const js = 'fetch("https://api.example.org/a")';
+    expect(problemsOf(site("", { "js/main.js": js }))).toEqual([
+      "js/main.js has a script with another host's address",
+    ]);
+    expect(problemsOf(site(`<script>${js}</script>`))).toEqual([
+      "docs/tools/index.html has a script with another host's address",
+    ]);
+    expect(problemsOf(site("", { "vendor/x/x.js": js }))).toEqual([]);
+  });
+
+  it("finds a page without the policy that the browser holds it to", () => {
+    const open = page("", "").replace("default-src 'self'", "default-src *");
+    expect(problemsOf(site("", { "index.html": open }))).toEqual([
+      "index.html: doesn't tell the browser to load from this site only",
     ]);
   });
 

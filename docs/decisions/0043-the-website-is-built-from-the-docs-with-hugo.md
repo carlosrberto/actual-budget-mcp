@@ -50,12 +50,15 @@ can be. The calling run is one of `main`, so the environment
 
 **Everything comes from the site itself:** its fonts, its scripts, its search
 (an index that Hugo makes, read by a small script) and Mermaid, which draws
-the diagrams in the browser. There are no analytics and no cookies.
+the diagrams in the browser. There are no analytics and no cookies. Each page
+has a `Content-Security-Policy` that makes the browser refuse anything else.
+It is in the page, as GitHub Pages sets no headers of ours. Styles in the page
+are allowed, since Mermaid writes them; scripts in the page aren't.
 
 **A check runs on the built pages,** on every pull request and before
 publishing (`scripts/website-check.ts`): links and anchors, on the site and
 in the repo; a doc in no menu; a development address; anything loaded from
-another host; and any warning of Hugo's.
+another host, or a page without that policy; and any warning of Hugo's.
 
 ## Alternatives
 

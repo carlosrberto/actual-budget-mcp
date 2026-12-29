@@ -136,14 +136,44 @@ function linkProblem(
   return undefined;
 }
 
-// What the browser loads by itself, by tag. A canonical link isn't loaded.
-function loaded({ name, attributes }: Tag): string | undefined {
-  if (name === "link") {
-    return attributes.get("rel") === "canonical"
-      ? undefined
-      : attributes.get("href");
-  }
-  return name === "a" ? undefined : attributes.get("src");
+// What the browser loads by itself, by tag: every address but a link's and
+// the canonical one.
+function loaded({ name, attributes }: Tag): string[] {
+  if (name === "a" || attributes.get("rel") === "canonical") return [];
+  const several = (attributes.get("srcset") ?? "").split(",");
+  return [
+    ...["src", "href", "xlink:href", "poster", "data"].map((key) =>
+      attributes.get(key),
+    ),
+    ...several.map((one) => one.trim().split(/\s+/)[0]),
+  ].filter((address): address is string => Boolean(address));
+}
+
+const STYLE_ELSEWHERE = /(?:url\(|@import\s*)\s*["']?(?:https?:)?\/\//i;
+// An address in a script's own text: the site's scripts need none.
+const SCRIPT_ELSEWHERE = /["'`](?:https?:|wss?:)?\/\/[^\s"'`]/i;
+
+/** What a page's own text, a style's or a script's, takes from elsewhere. */
+function elsewhereProblems(file: string, text: string): string[] {
+  const styles = file.endsWith(".css")
+    ? [text]
+    : [
+        ...text.matchAll(/<style\b[^>]*>(.*?)<\/style>/gs),
+        ...text.matchAll(/\sstyle=("[^"]*"|[^\s>]*)/g),
+      ].map(([, style = ""]) => decode(style));
+  const scripts = file.endsWith(".js")
+    ? [text]
+    : [...text.matchAll(/<script\b[^>]*>(.*?)<\/script>/gs)].map(
+        ([, script = ""]) => script,
+      );
+  return [
+    ...(styles.some((style) => STYLE_ELSEWHERE.test(style))
+      ? [`${file} loads something from another host`]
+      : []),
+    ...(scripts.some((script) => SCRIPT_ELSEWHERE.test(script))
+      ? [`${file} has a script with another host's address`]
+      : []),
+  ];
 }
 
 function resourceProblem(site: Site, page: string, address: string) {
@@ -163,6 +193,14 @@ function headProblems(site: Site, page: string, tags: readonly Tag[]) {
       ?.attributes.get("content");
   const problems: string[] = [];
   if (!meta("name", "description")) problems.push("has no description");
+  const policy = tags.find(
+    ({ name, attributes }) =>
+      name === "meta" &&
+      attributes.get("http-equiv") === "Content-Security-Policy",
+  );
+  if (!policy?.attributes.get("content")?.startsWith("default-src 'self';")) {
+    problems.push("doesn't tell the browser to load from this site only");
+  }
   if (page === NOT_FOUND) return problems;
   const canonical = tags
     .find(
@@ -200,9 +238,10 @@ function pageProblems(
     const href = tag.name === "a" ? tag.attributes.get("href") : undefined;
     const link = href && linkProblem(site, ids, page, href);
     if (link) problems.push(`${href} ${link}`);
-    const address = loaded(tag);
-    const resource = address && resourceProblem(site, page, address);
-    if (resource) problems.push(`${address} ${resource}`);
+    for (const address of loaded(tag)) {
+      const resource = resourceProblem(site, page, address);
+      if (resource) problems.push(`${address} ${resource}`);
+    }
   }
   return problems;
 }
@@ -229,7 +268,11 @@ export function problemsOf(site: Site): string[] {
   const ids = new Map(
     [...tags].map(([page, list]) => [page, new Set(idsOf(list))]),
   );
-  const styles = [...site.files].filter(([file]) => file.endsWith(".css"));
+  // Not in vendor/: Mermaid's text is full of addresses it doesn't load. The
+  // browser holds it to the site's own, by the policy that headProblems wants.
+  const texts = [...site.files].filter(
+    ([file]) => /\.(?:html|css|js)$/.test(file) && !file.startsWith("vendor/"),
+  );
   return [
     ...NEEDED.filter((file) => !site.files.has(file)).map(
       (file) => `${file} isn't there`,
@@ -237,11 +280,7 @@ export function problemsOf(site: Site): string[] {
     ...[...tags].flatMap(([page, list]) =>
       pageProblems(site, ids, page, list).map((one) => `${page}: ${one}`),
     ),
-    ...styles
-      .filter(([, css]) =>
-        /(?:url\(|@import\s*)["']?(?:https?:)?\/\//.test(css),
-      )
-      .map(([file]) => `${file} loads something from another host`),
+    ...texts.flatMap(([file, text]) => elsewhereProblems(file, text)),
     ...sitemapProblems(site, pages),
     ...(site.files
       .get("robots.txt")
