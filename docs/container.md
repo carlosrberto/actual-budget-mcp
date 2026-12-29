@@ -1,12 +1,12 @@
 # Running it as a container
 
-The image runs the server over HTTP, on port 8080, for several people. **To
-set it up,** follow a guide, which has the whole `compose.yaml` and every
-step: [a token each](setup/tokens.md), or [people who sign
-in](setup/sign-in.md). This page is the reference: what the image has, and how
-to update, check and build it.
+The image runs the server over HTTP, on port 8080, for several users. **To set
+it up,** follow a guide, which has the whole `compose.yaml` and every step:
+[with access tokens](setup/tokens.md), or [with sign-in](setup/sign-in.md).
+This page is the reference: what the image has, and how to update, check and
+build it.
 
-For one person over stdio, [run it from npm](install.md#from-npm).
+For one user over stdio, [run it from npm](install.md#from-npm).
 
 ## The image
 
@@ -31,7 +31,7 @@ yours.
 
 Everything else can be read-only.
 
-- **Run it as the user who owns those folders:** `user:` in compose, or
+- **Run it as the account that owns those folders:** `user:` in compose, or
   `--user`. The server and the `token` command then read each other's files.
   Not as root.
 - **Paths in `principals.json`** are relative to it, such as
@@ -53,7 +53,7 @@ Every variable in [Settings](settings.md) works here too, under `environment`
 or with `-e`. The image already sets the port, the address and the paths of
 `principals.json` and `tokens.json`.
 
-**Set `TZ` to where the people are** (`Europe/Lisbon`, `America/New_York`).
+**Set `TZ` to where the users are** (`Europe/Lisbon`, `America/New_York`).
 The server's day is what "today" and "this month" mean in the answers, and
 without `TZ` it is UTC's. A name it doesn't know is read as UTC.
 
@@ -70,7 +70,7 @@ In the folder of `compose.yaml`:
 | make, list or revoke tokens | `docker compose run --rm -T actual-budget-mcp token list`, whether or not the server is up ([the others](auth/tokens.md#make-list-and-revoke-tokens)) |
 
 **Healthy means that the server answers,** not that anyone's budget opens. A
-wrong key, or an Actual that is down, is that person's alone, and is in the
+wrong key, or an Actual that is down, is that user's alone, and is in the
 log.
 
 ## Update it

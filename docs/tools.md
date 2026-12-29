@@ -89,7 +89,7 @@ They are there only with [writes on](writes.md):
 
 ## With several budgets
 
-Someone who has [more than one](principals.md#several-budgets-for-one-person)
+A user who has [more than one](principals.md#several-budgets-for-one-user)
 gets the same tools, and one more:
 
 | tool | what it answers |

@@ -10,7 +10,7 @@ need this page to use the server or to set it up. In short:
 4. That process answers, deletes its copy and ends.
 
 The words used here: a *tool* is one thing the server can do, such as
-`list_accounts`; a *principal* is a person the server answers to; a *worker*
+`list_accounts`; a *principal* is a user the server answers to; a *worker*
 is that separate process. What each part is, in the code, is in
 [AGENTS.md](../AGENTS.md#layout) and in the `README.md` of each folder of
 `src/`.
@@ -24,48 +24,48 @@ flowchart TD
         T1["transport: stdio"]
         T2["transport: HTTP<br/>is it for this server, and for /mcp?"]
         A["auth<br/>whose token is it?"]
-        P["principals<br/>is this person served?"]
+        P["principals<br/>is this user served?"]
         E["enrollment, if turned on<br/>the page where people enroll"]
-        M["tools, over this person's budget only"]
-        Q["this person's queue<br/>one read or change at a time"]
+        M["tools, over this user's budget only"]
+        Q["this user's queue<br/>one read or change at a time"]
     end
-    subgraph worker [a worker process, for one person, and one read or change]
+    subgraph worker [a worker process, for one user, and one read or change]
         L["Actual adapter<br/>the only code that uses Actual's library"]
     end
     B[(Actual server)]
     C -- "over HTTP" --> T2
     C -- "over stdio" --> T1
     T2 --> A
-    BR([a person's browser]) -- "/enroll" --> T2
+    BR([a user's browser]) -- "/enroll" --> T2
     T2 -- "/enroll" --> E
     E -- "who enrolled, asked at each request" --> P
-    A -- "a person's name" --> P
+    A -- "a user's name" --> P
     P --> M
-    T1 -- "the person was chosen at start" --> M
+    T1 -- "the user was chosen at start" --> M
     M --> Q --> L
-    L -- "with this person's key" --> B
+    L -- "with this user's key" --> B
 ```
 
-- **Transport** speaks MCP, and knows nothing about people.
-- **Auth** turns a request into a person's name or a refusal, and knows
+- **Transport** speaks MCP, and knows nothing about users.
+- **Auth** turns a request into a user's name or a refusal, and knows
   nothing about Actual. Over stdio there is no request to recognise: the
-  settings name the person, and the server checks at start that they are in
+  settings name the user, and the server checks at start that they are in
   the principals file. How it recognises one is the [auth
   mode](auth/README.md): a token's hash in a file ([drawn
   here](auth/tokens.md#what-happens-to-one-question)), or a provider's
-  signature ([drawn here](auth/oidc.md#what-happens-when-someone-connects)).
-- **Principals** turns the name into that person's own source of budget
-  reads, or refuses it. Someone with
-  [several budgets](#someone-with-several-budgets) has a source for each.
+  signature ([drawn here](auth/oidc.md#what-happens-when-a-user-connects)).
+- **Principals** turns the name into that user's own source of budget reads,
+  or refuses it. A user with [several budgets](#a-user-with-several-budgets)
+  has a source for each.
 - **Enrollment** is there only when [the page](enrolling.md) is turned on. It
-  keeps the people who enroll in a database, beside those of the principals
-  file, and knows nothing about MCP. Someone found in both is refused. When a
-  person changes something, or an admin stops them, what they have running is
+  keeps the users who enroll in a database, beside those of the principals
+  file, and knows nothing about MCP. A user found in both is refused. When a
+  user changes something, or a page admin stops them, what they have running is
   stopped, and their next request finds them as they are now. To check a key
   or a budget it starts a worker too, as below
-  ([drawn here](enrolling.md#what-happens-when-someone-enrolls)).
+  ([drawn here](enrolling.md#what-happens-when-a-user-enrolls)).
 - **Tools** get that one source. Those that change a budget exist only
-  for a person whose writes are on. They can't name another person, or ask
+  for a user whose writes are on. They can't name another user, or ask
   who is calling.
 - **The adapter** runs only in a worker process. The main process never
   loads Actual's library (a test walks its imports).
@@ -75,14 +75,14 @@ good token never has its body parsed or kept, starts no worker and asks Actual
 nothing. The HTTP checks, one by one, are in
 [src/transport/](../src/transport/README.md).
 
-## Someone with several budgets
+## A user with several budgets
 
 ```mermaid
 flowchart TD
     Q["a call: get_net_worth, budget: Shop"]
-    W{"is Shop one of<br/>this person's names?"}
+    W{"is Shop one of<br/>this user's names?"}
     N["refused, with their names"]
-    subgraph person [made for this person alone]
+    subgraph person [made for this user alone]
         H["Household: its tools"]
         S["Shop: its tools"]
         L["one line of reads and changes"]
@@ -101,20 +101,20 @@ flowchart TD
 ```
 
 - **Each budget has its own tools, source, key and workers,** as if it were
-  the person's only one. The call's `budget` only chooses which of them run,
+  the user's only one. The call's `budget` only chooses which of them run,
   so nothing there could mix two.
-- **The names are the person's own.** They are in that person's list of tools
-  and in their answers. Another person may use the same ones for theirs.
-- **They share one line:** one copy at a time per person, not per budget.
-- **A budget taken away** has its reads and changes stopped, and the person's
+- **The names are the user's own.** They are in that user's list of tools
+  and in their answers. Another user may use the same ones for theirs.
+- **They share one line:** one copy at a time per user, not per budget.
+- **A budget taken away** has its reads and changes stopped, and the user's
   others go on.
 - **A change with a request key used in another of their budgets is
   refused.** The main process remembers, while it runs, a hash of each key and
-  the budget it was for, also while the person has one budget, so that one
+  the budget it was for, also while the user has one budget, so that one
   added later refuses it too.
 
 With one budget there is nothing to choose, and its tools are used as they
-are. Someone who enrolled on the page adds, renames and removes their budgets
+are. A user who enrolled on the page adds, renames and removes their budgets
 there; a change to one stops what ran in it at once, and nothing in the others
 ([0042](decisions/0042-several-budgets-on-the-page.md)). Why it is built this
 way: [0036](decisions/0036-several-budgets-through-one-connection.md).
@@ -127,14 +127,14 @@ sequenceDiagram
     participant S as the main process
     participant W as the worker
     participant A as Actual server
-    T->>S: open this person's budget
-    Note over S: Waits for this person's turn
+    T->>S: open this user's budget
+    Note over S: Waits for this user's turn
     S->>W: starts it, with no ACTUAL_ variable in its environment
-    S->>W: this person's server, Sync ID, and where their key is
+    S->>W: this user's server, Sync ID, and where their key is
     Note over W: Reads the key, and the encryption<br/>password if there is one
     W-->>S: ready
     S->>W: open
-    Note over W: Makes a private temporary folder<br/>(only its user can open it)
+    Note over W: Makes a private temporary folder<br/>(only the server's account can open it)
     W->>A: downloads the budget and its latest changes, with the key
     A-->>W: the budget
     Note over W: Clears the key from Actual's library,<br/>so nothing can be sent back
@@ -153,8 +153,8 @@ sequenceDiagram
     S-->>T: closed: the answer can go out
 ```
 
-- **One person's reads take turns,** whichever budget they are of; another
-  person's don't wait for them. Up to 20 of one person's reads wait, and one
+- **One user's reads take turns,** whichever budget they are of; another
+  user's don't wait for them. Up to 20 of one user's reads wait, and one
   more is refused (`busy`).
 - **No step may take longer than `ACTUAL_READ_TIMEOUT_SECONDS`:** the
   start, the download, each read, or the wait for the read ahead. Past it
@@ -177,7 +177,7 @@ sequenceDiagram
   adapter prevents it
   ([decision 0004](decisions/0004-opening-a-budget-never-writes.md)).
 
-## A change, for someone whose writes are on
+## A change, for a user whose writes are on
 
 A change has a worker of its own, which starts, waits its turn and ends
 as a read's does. Only that worker is told that it may write; one started
@@ -189,7 +189,7 @@ sequenceDiagram
     participant S as the main process
     participant W as the worker
     participant A as Actual server
-    T->>S: open this person's budget for a change
+    T->>S: open this user's budget for a change
     Note over S: Are writes on for them?<br/>If not: refused, no worker
     S->>W: starts it as for a read, told that it may write
     W->>A: downloads the budget and its latest changes, with the key
@@ -226,13 +226,13 @@ and what the rules fill in,
 schedule is posted,
 [0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md).
 
-Why a process per person, and per read:
+Why a process per user, and per read:
 [0007](decisions/0007-a-worker-per-person.md) and
 [0010](decisions/0010-a-worker-per-read.md).
 
 ## Who holds which secret
 
-Several people over HTTP, each with a token:
+Several users over HTTP, each with a token:
 
 ```mermaid
 flowchart LR
@@ -277,7 +277,7 @@ flowchart LR
         SK[("sealing key's file")]
         PS[("page's client secret")]
         M["main process<br/>the sealing key; user A's key only<br/>while enrolling, and as a worker starts"]
-        DB[("database<br/>each key, encrypted<br/>for its person and budget")]
+        DB[("database<br/>each key, encrypted<br/>for its user and budget")]
         WA["user A's worker<br/>key, and a copy of the budget"]
     end
     A[(Actual server)]
@@ -292,13 +292,13 @@ flowchart LR
 ```
 
 A key is encrypted together with whose it is, the Actual server, the budget,
-whether writes are on in it, and the name its person gave it. A person has a
+whether writes are on in it, and the name its user gave it. A user has a
 key for each of their budgets. Someone who can change the database, without
-the sealing key, can't move it to another person or budget, give it another
+the sealing key, can't move it to another user or budget, give it another
 budget's name, or point it elsewhere: it no longer opens. No worker gets the
 sealing key ([decision 0021](decisions/0021-keys-at-rest-are-sealed.md)).
 
-One person over stdio, with the settings in the environment:
+One user over stdio, with the settings in the environment:
 
 ```mermaid
 flowchart LR
@@ -313,17 +313,17 @@ flowchart LR
 
 | secret | kept in | who has it while running |
 | --- | --- | --- |
-| a person's Actual API key, and encryption password | a file of its own (principals file), or the client's configuration (one person) | that person's worker; the main process only in the one-person form, where it arrives with the environment |
-| the same, of someone who [enrolled](enrolling.md) | the database, encrypted | that person's worker; the main process while they enroll, 10 minutes at most, and for a moment as each worker starts |
+| a user's Actual API key, and encryption password | a file of its own (principals file), or the client's configuration (one user) | that user's worker; the main process only in the one-user form, where it arrives with the environment |
+| the same, of a user who [enrolled](enrolling.md) | the database, encrypted | that user's worker; the main process while they enroll, 10 minutes at most, and for a moment as each worker starts |
 | the sealing key | a file of its own, not in the database's folder | the main process |
 | the page's client secret | a file of its own | the main process |
-| a session of the page | the person's browser, in a cookie; the server keeps a hash, in memory | the main process, while it checks a request |
-| a person's token | their client; the server keeps a hash (`tokens`), or nothing (`oidc`) | the main process, while it checks a request; no tool or worker sees it |
-| the decrypted budget | nowhere for good: a temporary folder for the length of a read, which also holds the key, as Actual's library saves it there | that person's worker |
+| a session of the page | the user's browser, in a cookie; the server keeps a hash, in memory | the main process, while it checks a request |
+| a user's token | their client; the server keeps a hash (`tokens`), or nothing (`oidc`) | the main process, while it checks a request; no tool or worker sees it |
+| the decrypted budget | nowhere for good: a temporary folder for the length of a read, which also holds the key, as Actual's library saves it there | that user's worker |
 
-- **None of them is in the log,** which names the person, the tool and
+- **None of them is in the log,** which names the user, the tool and
   the outcome.
-- **The limit of this:** the main process and the workers run as one user
-  of the machine. Keeping people apart protects them from this server's
-  mistakes, not from whoever controls that user, who can read every key
+- **The limit of this:** the main process and the workers run as one account
+  of the machine. Keeping users apart protects them from this server's
+  mistakes, not from whoever controls that account, who can read every key
   file, the sealing key's included ([Privacy](privacy.md)).

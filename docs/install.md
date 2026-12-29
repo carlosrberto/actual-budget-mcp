@@ -8,7 +8,7 @@ start, see [the guides](setup/README.md).
 You need **Node 26** (`node --version`). On any other line the server refuses
 to start, and says why. If your system has another Node, a version manager
 installs 26 beside it. Then start the server with that Node's full path, as
-[the guide](setup/just-me.md#6-add-it-to-claude-code) does.
+[the guide](setup/single-user.md#6-add-it-to-your-ai-app) does.
 
 Each release is tested on Linux, on amd64 with glibc. macOS and Linux on arm64
 should work the same, but no release is tested there. Windows is untested.
@@ -54,7 +54,7 @@ With [the enrollment page](enrolling.md), back its database up first: see
 - **The other commands are there too.** Where these docs say `node
   dist/index.js token list`, run `npx -y @carlosrberto/actual-budget-mcp@0.8
   token list`.
-- **For several people over HTTP,** [the container](container.md) is the
+- **For several users over HTTP,** [the container](container.md) is the
   better way.
 - **Not in a clone of this repository.** There `npx` takes the name for the
   folder's own project, and fails with `command not found`.

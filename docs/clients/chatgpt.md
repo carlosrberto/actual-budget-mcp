@@ -2,10 +2,10 @@
 
 ChatGPT signs in with OAuth or not at all, and [can't present a key of
 yours](https://developers.openai.com/plugins/build/auth.md#client-identification).
-So the server has to be one where people sign in: the
-[`oidc`](../auth/oidc.md) mode, which [the guide](../setup/sign-in.md) sets
-up. (Or [an OAuth proxy](../auth/README.md#an-oauth-proxy-in-front) signs you
-in, in front of the `tokens` mode.)
+So the server has to be one where users sign in: the [`oidc`](../auth/oidc.md)
+mode, which [the guide](../setup/sign-in.md) sets up. (Or [an OAuth
+proxy](../auth/README.md#an-oauth-proxy-in-front) signs you in, in front of
+the `tokens` mode.)
 
 > **Tried on 2026-12-23:** signed in through `oidc`, and the read tools
 > answered. Tried by 2026-12-28, in voice mode: marking transactions
@@ -23,7 +23,7 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
 2. Give it a name, and under **Connection** enter the server's address,
    the `/mcp` path included, such as `https://mcp.example.com/mcp`.
 3. Choose **OAuth**. If the provider expects a client made beforehand,
-   whoever runs the server gives you its client ID, and perhaps a secret:
+   the server's admin gives you its client ID, and perhaps a secret:
    they name ChatGPT to the provider, not you. Enter them here.
 4. Read the risk warning, select **I understand and want to continue**,
    then **Create as a plugin**, and sign in **as yourself**: whoever signs
@@ -31,7 +31,7 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
 
 ### In the provider
 
-For whoever runs the server. In Keycloak, as the guide sets it up, that is
+For the server's admin. In Keycloak, as the guide sets it up, that is
 [one command](../setup/sign-in.md#add-chatgpt).
 
 - **The redirect address** is the one ChatGPT shows as you add the server,
@@ -40,7 +40,7 @@ For whoever runs the server. In Keycloak, as the guide sets it up, that is
   it is `https://chatgpt.com/connector_platform_oauth_redirect`.
 - **It has to be on the public internet,** and say in its discovery
   document that it supports `S256`.
-- **If people have to sign in again after a while,** it may not be giving
+- **If users have to sign in again after a while,** it may not be giving
   refresh tokens: OpenAI says that [ChatGPT may lose
   access](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
   without the `offline_access` scope. Add it to `ACTUAL_OIDC_SCOPES` if the
@@ -57,8 +57,8 @@ For whoever runs the server. In Keycloak, as the guide sets it up, that is
 
 > [!WARNING]
 > **Don't choose "No authentication".** This server refuses a request with no
-> token (`401`). And if a proxy adds one person's token to requests nobody
-> signed in for, anyone who finds the address reads that person's budget.
+> token (`401`). And if a proxy adds one user's token to requests nobody
+> signed in for, anyone who finds the address reads that user's budget.
 
 ## What you see
 

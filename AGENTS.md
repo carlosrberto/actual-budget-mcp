@@ -244,7 +244,7 @@ commitlint.config.ts
                   what a commit message must be, for the hook and for CI
 Dockerfile        the image: HTTP, not root (decision 0013)
 docs/README.md    the index of the pages below, for whoever uses the server
-docs/setup/       step by step, a page per situation, each complete by itself;
+docs/setup/       step by step, a page per setup, each complete by itself;
                   and what to give an AI agent to do it
 docs/troubleshooting.md
                   every error, and what to do; other pages link here

@@ -4,8 +4,8 @@ A *connector* is how Claude reaches a server like this one. The web, the desktop
 app and the phone apps share one list of them, kept in your Claude account: add
 this server once, on the web, and it is in all of them.
 
-How you connect depends on your plan, and on how the server knows people.
-Whoever runs it can say which it is.
+How you connect depends on your plan, and on how the server knows users.
+Its admin can say which it is.
 
 | your plan | with the server in `oidc` | with the server in `tokens` |
 | --- | --- | --- |
@@ -26,12 +26,12 @@ connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all.
 > **Never use a token on a Team or Enterprise plan.** There an Owner adds the
 > connector, with one key, and [every member's requests carry that same
 > key](https://claude.com/docs/connectors/building/authentication.md#static-credentials-in-request-headers).
-> This server would take them all for the person whose token it is, and show
-> everyone that person's budget. It can't tell.
+> This server would take them all for the user whose token it is, and show
+> everyone that user's budget. It can't tell.
 
 ## Signing in with OAuth
 
-You need the server's address and, from whoever runs it, usually a client ID. It
+You need the server's address and, from its admin, usually a client ID. It
 names Claude to the provider you sign in at, not you.
 
 On a Team or Enterprise plan an Owner does this in the organization's settings,
@@ -51,15 +51,15 @@ personal plan, you do both.
 
 ### In the provider
 
-For whoever runs the server, once. Register a client for Claude, with this
-redirect address ([Anthropic's
+For the server's admin, once. Register a client for Claude, with this redirect
+address ([Anthropic's
 docs](https://claude.com/docs/connectors/building/authentication.md#callback-urls)):
 
 ```
 https://claude.ai/api/mcp/auth_callback
 ```
 
-Give people its client ID, and its secret if it has one. A provider that takes
+Give users its client ID, and its secret if it has one. A provider that takes
 clients it doesn't know (Client ID Metadata Documents, or dynamic
 registration) needs none of this. If it offers the scope `offline_access`,
 Claude asks for it, to stay signed in.
@@ -107,8 +107,8 @@ this server's are well under both unless many questions wait in line.
 
 ## What the server needs
 
-For whoever runs it. Claude reaches the server [from Anthropic's servers, not
-from your
+For its admin. Claude reaches the server [from Anthropic's servers, not from
+your
 device](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp),
 the desktop app included. So:
 

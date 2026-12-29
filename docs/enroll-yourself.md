@@ -1,14 +1,14 @@
 # Enroll on a page you were sent
 
-Someone runs this server for you, and sent you an address that ends in
-`/enroll`. On that page you say which budget your AI app may read. It takes
-your Actual API key, which you paste there yourself.
+The admin of a server sent you an address that ends in `/enroll`. On that page
+you say which budget your AI app may read. It takes your Actual API key, which
+you paste there yourself.
 
 You need an account at the place the page signs you in at. Whoever sent you
 the address gives you one, or tells you which to use.
 
 > [!IMPORTANT]
-> Whoever runs the server can read and change the budgets on it. Enroll only
+> The server's admin can read and change the budgets on it. Enroll only
 > if you trust them with yours. [Privacy](privacy.md) says who sees what.
 
 ## Enroll
@@ -36,7 +36,7 @@ page.
 Then ask, for example, "What are my account balances?", and compare them with
 Actual's.
 
-**Your app can only read,** until an admin of the server lets it change the
+**Your app can only read,** until an admin of the page lets it change the
 budget. The page says which it is.
 
 ## Come back to change something

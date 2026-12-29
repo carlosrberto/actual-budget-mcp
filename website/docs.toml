@@ -12,9 +12,9 @@ on_github = ["docs/committing.md", "docs/releasing.md", "docs/tool-names.md"]
 title = "Set it up"
 page = [
   { file = "docs/setup/README.md", name = "Which setup is for me?" },
-  { file = "docs/setup/just-me.md", name = "Just me, Claude Code" },
-  { file = "docs/setup/tokens.md", name = "A token each" },
-  { file = "docs/setup/sign-in.md", name = "People who sign in" },
+  { file = "docs/setup/single-user.md", name = "Single user" },
+  { file = "docs/setup/tokens.md", name = "Multiple users with access tokens" },
+  { file = "docs/setup/sign-in.md", name = "Multiple users with sign-in" },
   { file = "docs/setup/agent.md", name = "With an AI agent" },
 ]
 
@@ -29,9 +29,9 @@ page = [
 [[group]]
 title = "Who can use it"
 page = [
-  { file = "docs/auth/README.md", name = "Choose how people get in" },
-  { file = "docs/auth/stdio.md", name = "Just you (stdio)" },
-  { file = "docs/auth/tokens.md", name = "A token each (tokens)" },
+  { file = "docs/auth/README.md", name = "Choose how users get in" },
+  { file = "docs/auth/stdio.md", name = "Single user (stdio)" },
+  { file = "docs/auth/tokens.md", name = "Access tokens (tokens)" },
   { file = "docs/auth/oidc.md", name = "Signing in (oidc)" },
   { file = "docs/principals.md", name = "The principals file" },
   { file = "docs/enrolling.md", name = "The enrollment page" },

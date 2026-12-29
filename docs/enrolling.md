@@ -1,37 +1,37 @@
-# A page where people enroll themselves
+# A page where users enroll themselves
 
-An optional part of the server in the [`oidc`](auth/oidc.md) mode. Someone
+An optional part of the server in the [`oidc`](auth/oidc.md) mode. A user
 opens a page of yours in a browser, signs in, pastes their Actual API key and
 picks a budget. From then on their AI app reads it, with no restart. You say
 who may, and never see their key on its way.
 
-Without it, whoever runs the server collects each person's key and writes
+Without it, the server's admin collects each user's key and writes
 their entry in the [principals file](principals.md). The two work side by
 side.
 
 **Were you sent an address that ends in `/enroll`?** [Enroll
-yourself](enroll-yourself.md) is the page for you. This one is for whoever
-runs the server.
+yourself](enroll-yourself.md) is the page for you. This one is for the
+server's admin.
 
 **To set it up from the start,** with Keycloak and the container, follow [the
 guide](setup/sign-in.md#b-they-enroll-on-a-page). The steps below are for a
 server and a provider of your own.
 
 - [Set it up](#set-it-up)
-- [Stop someone, and allow changes](#what-an-admin-does)
+- [Stop a user, and allow changes](#what-a-page-admin-does)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
 - [When it refuses](#when-it-refuses)
 
 ## Enrolling
 
-How a person enrolls, and changes their budgets later, is in
+How a user enrolls, and changes their budgets later, is in
 [Enroll on a page you were sent](enroll-yourself.md).
 
 ## Set it up
 
 First set up [`oidc`](auth/oidc.md), with the server's address and the clients
-for people's AI apps. Then:
+for users' AI apps. Then:
 
 ### 1. Make a client for the page
 
@@ -43,7 +43,7 @@ server's, with `/enroll/callback` in place of `/mcp`:
 https://mcp.example.com/enroll/callback
 ```
 
-Don't use the AI apps' own client. What the page gets when someone signs in
+Don't use the AI apps' own client. What the page gets when a user signs in
 would then open their budget, so the server refuses to start if the page's
 client is one of its audiences.
 
@@ -56,22 +56,24 @@ client is one of its audiences.
 > **What was tried,** in this project's tests: Keycloak 26.8.4 with a secret
 > and `groups`, and Dex 2.46.1 with a public client and `email`.
 
-**The page and people's AI apps must see the same person.** The server knows
-someone by the claim of `ACTUAL_OIDC_CLAIM` (`sub` by default), here from the
-ID token.
+**The page and users' AI apps must see the same user.** The server knows a
+user by the claim of `ACTUAL_OIDC_CLAIM` (`sub` by default), here from the ID
+token.
 
-- Some providers give each client another `sub` for the same person
-  (*pairwise* subject identifiers). Then someone enrolls, and their AI app is
+- Some providers give each client another `sub` for the same user
+  (*pairwise* subject identifiers). Then a user enrolls, and their AI app is
   refused with `unknown-identity`. Have the provider give both clients the
   same, or choose a claim that is.
 - If the claim needs a scope, as Dex's `/federated_claims/user_id` does, add
   it to `ACTUAL_ENROLL_SCOPES` too.
-- A claim that is a list, such as `groups`, can't say who a person is here.
+- A claim that is a list, such as `groups`, can't say who a user is here.
 
 ### 2. Choose who may enroll
 
-Say who may enroll, and who is an admin, by the values of one claim of the ID
-token:
+Say who may enroll, and who is a *page admin*, by the values of one claim of
+the ID token. A page admin can stop users and turn their writes on, on the
+page. It may be you alone, or users you trust with that: they needn't have
+access to the server.
 
 - `ACTUAL_ENROLL_CLAIM` is the claim, `groups` by default.
 - `ACTUAL_ENROLL_ALLOWED` and `ACTUAL_ENROLL_ADMINS` are lists of its values,
@@ -80,15 +82,15 @@ token:
 - With `email`, list addresses. One counts only when the provider says it is
   verified.
 
-An admin may enroll only if the first list has them too.
+A page admin may enroll only if the first list has them too.
 
 > [!WARNING]
-> Whoever manages that claim at the provider can add people, and make
-> themselves an admin.
+> Whoever manages that claim at the provider can add users, and make
+> themselves a page admin.
 
 ### 3. Make the sealing key
 
-People's Actual keys are encrypted in the database with it. Keep it out of the
+Users' Actual keys are encrypted in the database with it. Keep it out of the
 database's folder: the server refuses to start otherwise.
 
 ```sh
@@ -124,7 +126,7 @@ write there. [Settings](settings.md) has every variable.
 - **You may leave out the principals file,** or keep it.
 - **One server per database.** A second one refuses to start.
 
-### 5. Say what people type in their AI app
+### 5. Say what users type in their AI app
 
 Only if they must type something: a client ID, and perhaps a secret, when the
 provider doesn't register apps by itself. Put it in a file, and name the file
@@ -179,7 +181,7 @@ and the others as in step 4. This makes the sealing key:
 (umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 enrollment new-key > config/secrets/sealing-key)
 ```
 
-`/data` must be kept between containers: the people are there.
+`/data` must be kept between containers: the users are there.
 
 ## The details file
 
@@ -203,11 +205,11 @@ two lines would be copied wrong.
   as secret as what is in it.
 - **All of it is read at start,** so a change needs a restart.
 
-## What happens when someone enrolls
+## What happens when a user enrolls
 
 ```mermaid
 sequenceDiagram
-    actor P as a person's browser
+    actor P as a user's browser
     participant S as the main process
     participant O as the OAuth provider
     participant W as a worker
@@ -219,7 +221,7 @@ sequenceDiagram
     P->>S: the code
     S->>O: the code, and the PKCE proof
     O-->>S: an ID token
-    Note over S: Is it signed, for the page, and for this sign-in?<br/>Is it one person? May they enroll?
+    Note over S: Is it signed, for the page, and for this sign-in?<br/>Is it one user? May they enroll?
     S-->>P: a session
     P->>S: their Actual key
     S->>W: the key
@@ -231,14 +233,14 @@ sequenceDiagram
     S->>W: open it, as a read does
     W->>A: downloads it
     W-->>S: it opens
-    Note over S: Encrypts the key for this person's row,<br/>and only now writes it
+    Note over S: Encrypts the key for this user's row,<br/>and only now writes it
     S-->>P: connected, and what to type in the AI client
 ```
 
 - **Nothing is stored until the budget has opened.** Until then the pasted key
   is in memory, for 10 minutes at most, and it is never sent back to the
   browser.
-- **A person can have 5 keys checked in 10 minutes,** one at a time.
+- **A user can have 5 keys checked in 10 minutes,** one at a time.
 - **The page runs no script,** and every change is a form that only the page
   itself can send.
 
@@ -247,17 +249,17 @@ Why it is built this way: decisions
 [0027](decisions/0027-connection-details-are-a-list.md), and
 [0031](decisions/0031-connection-details-by-client-and-from-files.md).
 
-## What an admin does
+## What a page admin does
 
-Admins have a **People** link on the page. It lists who enrolled: the name the
-provider gives, their id (the one in the server's log), whether they are
-disabled, each of their budgets by its id in the log, whether write tools are
-on in each, and since when. It never shows a key, a budget's name or a Sync
-ID. People of the principals file are listed by id, and changed there.
+Page admins have a **People** link on the page. It lists who enrolled: the
+name the provider gives, their id (the one in the server's log), whether they
+are disabled, each of their budgets by its id in the log, whether write tools
+are on in each, and since when. It never shows a key, a budget's name or a
+Sync ID. Users of the principals file are listed by id, and changed there.
 
 | button | what it does |
 | --- | --- |
-| Disable | stops the person at once, their AI client included. They can't enroll again until enabled, though they can remove their key |
+| Disable | stops the user at once, their AI client included. They can't enroll again until enabled, though they can remove their key |
 | Enable | lets them back in, with the key they had. If they removed it, they enroll again |
 | Enable write tools, Disable write tools | turns [writes](writes.md) on or off in one of their budgets, and stops only what runs in that one. Every budget added starts with them off |
 | Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
@@ -265,27 +267,27 @@ ID. People of the principals file are listed by id, and changed there.
 A question being answered is cut short. A change being made may be saved or
 not (`write-unconfirmed`).
 
-**Taking someone out of the group at the provider doesn't stop them.** Who may
+**Taking a user out of the group at the provider doesn't stop them.** Who may
 enroll is asked when they sign in to the page, not at each question from their
-AI client. **To stop someone, disable them.** If they are leaving:
+AI client. **To stop a user, disable them.** If they are leaving:
 
 1. Disable or remove them on the page.
 2. Take them out of the group, or remove them at the provider.
 3. They [revoke the key in Actual](actual-key.md#what-to-know-about-the-key).
 
-An admin who signed in stays one until that session ends, an hour at most,
+A page admin who signed in stays one until that session ends, an hour at most,
 whatever changes at the provider.
 
-## Moving someone from the principals file
+## Moving a user from the principals file
 
-Someone found in both is refused (`ambiguous-identity`), and so is only them;
+A user found in both is refused (`ambiguous-identity`), and so is only them;
 the log warns at start. So, one after the other:
 
 1. Take their entry off the file, and restart the server. They are refused
    from here until step 2.
 2. They enroll, with a new key.
 3. They delete the old key in Actual, and you delete its file. If their writes
-   were on, an admin allows changes again.
+   were on, a page admin allows changes again.
 
 ## Before upgrading
 
@@ -330,7 +332,8 @@ is everyone's budgets, so **keep the two apart.**
 2. If there is a `people.sqlite-journal` beside the database, delete it. It
    belongs to the database you are replacing, and would be written into this
    one.
-3. Put the backup in the database's place, as the same user, with mode `600`.
+3. Put the backup in the database's place, owned by the same account, with
+   mode `600`.
 4. See that the sealing key it was made under is among the lines of the key
    file.
 5. Start the server.
@@ -360,11 +363,11 @@ it isn't enough: everyone has to revoke their key in Actual.
 ## In the log
 
 Each change made on the page is a line `"event":"enroll"`, `"outcome":"ok"`,
-with the person's id and a `code`: `enrolled`, `budget-added`, `key-changed`,
+with the user's id and a `code`: `enrolled`, `budget-added`, `key-changed`,
 `budget-replaced` (their only budget, whose key was for the Actual server
 before), `budget-renamed`, `budget-removed` and `left` (also for the last
-budget removed) by the person; `disabled`, `enabled`, `removed`, `writes-on`
-and `writes-off` by an admin, whose id is in `by`. A line about one budget
+budget removed) by the user; `disabled`, `enabled`, `removed`, `writes-on`
+and `writes-off` by a page admin, whose id is in `by`. A line about one budget
 has its id in `budget`, never its name.
 
 At the start, `"event":"start"` with `database-updated` says the database was
@@ -373,7 +376,7 @@ updated to this version's format ([before upgrading](#before-upgrading)).
 ## When it refuses
 
 The page says what to do. The log has a line per refusal, `"event":"enroll"`
-with a `code`, and the person's id once they are known:
+with a `code`, and the user's id once they are known:
 
 | `code` | what it means |
 | --- | --- |
@@ -385,19 +388,19 @@ with a `code`, and the person's id once they are known:
 | `bad-id-token` | the ID token isn't for the page's client, or a clock is wrong |
 | `sign-in-not-started` | the sign-in took over 10 minutes, was finished in another browser or twice, or began before a restart |
 | `claim-missing`, `email-not-verified` | the ID token doesn't say who they are: check `ACTUAL_OIDC_CLAIM`, and `ACTUAL_ENROLL_SCOPES` |
-| `identity-is-a-list` | `ACTUAL_OIDC_CLAIM` is a list, such as `groups`: with the page it must be one person's |
+| `identity-is-a-list` | `ACTUAL_OIDC_CLAIM` is a list, such as `groups`: with the page it must be one user's |
 | `identity-not-plain-text` | the claim that says who they are has over 512 characters, or some that can't be printed: use another in `ACTUAL_OIDC_CLAIM` |
 | `not-allowed` | they aren't in `ACTUAL_ENROLL_ALLOWED`: check the claim, and that the provider puts it **in the ID token** |
 | `in-the-file` | they are in the principals file |
-| `person-disabled` | an admin stopped them |
+| `person-disabled` | a page admin stopped them |
 | `needs-budget-name`, `same-budget-name`, `bad-budget-name` | adding a second budget needs a name for each, unique among theirs, of one line and up to 50 characters |
 | `no-such-budget` | the budget they changed was removed meanwhile, in another window |
 | `key-refused`, `budget-not-there`, `wrong-encryption-password` | what they gave doesn't open the budget |
 | `actual-unreachable`, `actual-too-slow` | check `ACTUAL_ENROLL_SERVER_URL`, from this server |
-| `row-broken`, `seal-broken`, `person-damaged` | the person's row, or one of their budgets', was changed outside the server, or damaged: remove them, and they enroll again |
+| `row-broken`, `seal-broken`, `person-damaged` | the user's row, or one of their budgets', was changed outside the server, or damaged: remove them, and they enroll again |
 | `enrollment-unreadable` | the database can't be read or written: check its folder, and the disk |
 
 For their AI client's requests, the codes are those
-[of `oidc`](troubleshooting.md#with-oidc), and for people of the page also
+[of `oidc`](troubleshooting.md#with-oidc), and for users of the page also
 `person-disabled`, `server-changed` (they must paste a key again), `seal-broken`
 and, as a `503`, `enrollment-unreadable`.

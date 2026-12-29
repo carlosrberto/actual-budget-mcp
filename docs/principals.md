@@ -1,12 +1,12 @@
-# Several people: a principals file
+# The users: a principals file
 
-A *principal* is a person the server answers to. The **principals file** lists
+A *principal* is a user the server answers to. The **principals file** lists
 them, each with their own Actual server, budget and key. Anyone who isn't in it
 is refused.
 
-The file holds no secret. Each person's [API key](actual-key.md) and
+The file holds no secret. Each user's [API key](actual-key.md) and
 encryption password are in files of their own, which it names by path. Only
-the process that reads that person's budget reads them.
+the process that reads that user's budget reads them.
 
 The [guides](setup/README.md) write one, step by step. This page has every
 field.
@@ -33,14 +33,14 @@ field.
 
 | field | required | what |
 | --- | --- | --- |
-| `id` | yes | a short name in lowercase letters, digits, `.`, `_` and `-`, unique in the file. The log names the person by it |
+| `id` | yes | a short name in lowercase letters, digits, `.`, `_` and `-`, unique in the file. The log names the user by it |
 | `serverUrl` | yes | the Actual server's address, as this server reaches it |
 | `syncId` | yes | the budget's [Sync ID](actual-key.md#find-the-budgets-sync-id) |
 | `apiKeyFile` | yes | the path of the file with the key, and nothing else in it. Spaces and line breaks around the key are ignored |
 | `encryptionPasswordFile` | an encrypted budget | the path of the file with the encryption password. Only a final line break is dropped |
-| `oidcIdentity` | the [`oidc`](auth/oidc.md) mode | who the person is at the provider they sign in at. The other modes don't read it |
-| `writes` | no | `true` lets this person [change their budget](writes.md) through the server; `false` if left out. Without quotes |
-| `budgets` | no | for a person with [more than one](#several-budgets-for-one-person) |
+| `oidcIdentity` | the [`oidc`](auth/oidc.md) mode | who the user is at the provider they sign in at. The other modes don't read it |
+| `writes` | no | `true` lets this user [change their budget](writes.md) through the server; `false` if left out. Without quotes |
+| `budgets` | no | for a user with [more than one](#several-budgets-for-one-user) |
 
 - **A relative path** is from the principals file's folder.
 - **Any other field is refused,** a key written into the file included. So is
@@ -50,7 +50,8 @@ field.
   key file doesn't: that file is read again for each question.
 
 > [!WARNING]
-> Make the key's and the password's files readable by the server's user only
+> Make the key's and the password's files readable only by the account of the
+> machine that the server runs as
 > (`chmod 600`). The server doesn't check that they are.
 
 ## Which settings go with it
@@ -59,14 +60,14 @@ Over HTTP, set `ACTUAL_PRINCIPALS_FILE` to the file's path. The server serves
 everyone in it, and [`tokens`](auth/tokens.md) or [`oidc`](auth/oidc.md) says
 who is asking.
 
-Over [stdio](auth/stdio.md), it serves one person: set `ACTUAL_PRINCIPAL` to
+Over [stdio](auth/stdio.md), it serves one user: set `ACTUAL_PRINCIPAL` to
 their id too. Don't set `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`,
 `ACTUAL_SYNC_ID`, `ACTUAL_ENCRYPTION_PASSWORD` or `ACTUAL_WRITES` as well: the
 server refuses to start with both forms.
 
-## Several budgets for one person
+## Several budgets for one user
 
-Someone with a budget for the household and another for a business can use
+A user with a budget for the household and another for a business can use
 both through one connection. Their entry has a `budgets` list instead of
 `syncId`, `encryptionPasswordFile` and `writes`, which go in each budget:
 
@@ -91,10 +92,10 @@ both through one connection. Their entry has a `budgets` list instead of
 }
 ```
 
-- `name`: what the person will call it when they ask, in one line of up to
+- `name`: what the user will call it when they ask, in one line of up to
   50 characters, none of them hidden (some emoji have one). It doesn't have to
-  be its name in Actual. One person's names must differ by more than upper and
-  lower case; another person may use the same ones. The person's AI provider
+  be its name in Actual. One user's names must differ by more than upper and
+  lower case; another user may use the same ones. The user's AI provider
   sees it, and the log never has it.
 - `apiKeyFile`: a key made in Actual's app opens [one budget
   only](actual-key.md#make-an-api-key-as-yourself), so each budget usually has
@@ -109,19 +110,19 @@ same name or `syncId` twice, or `writes`, `syncId` or
 `encryptionPasswordFile` beside the list. It says which budget by its place:
 `budgets[0]` is the first.
 
-What changes for the person is in [the tools](tools.md#with-several-budgets).
+What changes for the user is in [the tools](tools.md#with-several-budgets).
 To rename a budget, change its `name` and restart: the old name is then
-refused, and the client told the current ones. Someone with one budget
+refused, and the client told the current ones. A user with one budget
 needs no list, and sees no difference if they have one.
 
 ## How it runs
 
 The server never loads Actual's library itself. For each read or change it
-starts a separate process for the person. That process reads the key,
+starts a separate process for the user. That process reads the key,
 downloads the budget, answers and ends, and removes its copy of the budget as
 it goes.
 
-- **A person's questions are read one at a time,** whichever of their budgets
+- **A user's questions are read one at a time,** whichever of their budgets
   they are about. Up to 20 wait, and one more gets `busy`.
 - **A question fails with `timeout`** if the one before it holds its turn
   longer than `ACTUAL_READ_TIMEOUT_SECONDS`, or if its own read takes longer.
@@ -133,6 +134,6 @@ it goes.
 [decision 0007](decisions/0007-a-worker-per-person.md) and
 [decision 0009](decisions/0009-no-free-text-from-the-library.md).
 
-**Instead of a list,** or beside it, people can [enroll
+**Instead of a list,** or beside it, users can [enroll
 themselves](enrolling.md) on a page, with the `oidc` mode. Each pastes their
 own key, which the server keeps encrypted.

@@ -5,10 +5,10 @@ Claude Code can use this server in three ways:
 | the server | how you connect |
 | --- | --- |
 | is a program on your own machine | [over stdio](#over-stdio-for-yourself) |
-| runs somewhere else, and you were given a token | [over HTTP, with a token](#over-http-with-a-token) |
+| runs somewhere else, and you were given an access token | [over HTTP, with a token](#over-http-with-a-token) |
 | runs somewhere else, and you sign in | [over HTTP, signing in](#over-http-signing-in) |
 
-Whoever runs the server says which of the last two it is. Then
+The server's admin says which of the last two it is. Then
 [check that it works](#check-that-it-works).
 
 > **What was tried,** with Claude Code 2.1.355 and 2.1.358: all three, on
@@ -24,9 +24,9 @@ with `!`): there Claude Code refuses to read a configuration from stdin.
 
 ## Over stdio, for yourself
 
-**[The guide](../setup/just-me.md) goes step by step,** and keeps your key in
-a file. This is the short way: one command that asks for everything. Your key
-then goes in Claude Code's configuration, in plain text.
+**[The guide](../setup/single-user.md) goes step by step,** and keeps your key
+in a file. This is the short way: one command that asks for everything. Your
+key then goes in Claude Code's configuration, in plain text.
 
 You need [Node 26](../install.md), and [your API key and the Sync
 ID](../actual-key.md).
@@ -102,13 +102,13 @@ command: ($bin + "/node"), args: [$entry],
 ### With a principals file
 
 This keeps the key out of Claude Code's configuration. It is [step 6 of the
-guide](../setup/just-me.md#6-add-it-to-claude-code), which makes the files
+guide](../setup/single-user.md#claude-code), which makes the files
 too. If the server is there already, [remove it](#changing-or-removing-it)
 first.
 
 ## Over HTTP, with a token
 
-Whoever runs the server gives you two things: its address, such as
+The server's admin gives you two things: its address, such as
 `https://mcp.example.com/mcp`, and a token of your own (`abm_` and 43
 more characters). How they make one is in [`tokens`](../auth/tokens.md).
 
@@ -133,7 +133,7 @@ You should see `Added http MCP server actual-budget-mcp`. Now
 
 ## Over HTTP, signing in
 
-For a server in the [`oidc`](../auth/oidc.md) mode. Whoever runs it gives
+For a server in the [`oidc`](../auth/oidc.md) mode. Its admin gives
 you its address, and usually a client ID, which names Claude Code to the
 provider you sign in at. They register that client there with this redirect
 address, on a port of their choice, here 3118:
@@ -220,7 +220,7 @@ claude mcp remove actual-budget-mcp --scope user
 
 To change anything, remove it and add it again. When you remove it for
 good, also [revoke the key](../actual-key.md#what-to-know-about-the-key),
-or ask whoever runs the server to revoke the token. If you signed in, the
+or ask the server's admin to revoke the token. If you signed in, the
 token expires by itself.
 
 ## When it doesn't connect over HTTP

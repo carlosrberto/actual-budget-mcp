@@ -1,20 +1,24 @@
-# Set it up for a few people, with a token each
+# Multiple users with access tokens
 
-For a family, or a few people who trust you, on one server that is always on.
-You give each person a *token*, a long password made for them, and their AI app
-sends it with every question. It also fits one person with several computers.
+For a family, or a few users who trust you, on one server that is always on.
+It also fits a single user with several computers.
 
-**At the end** each person asks Claude Code about their own budget, from any
+The *admin* is who runs the server: you, if you follow this page. You create
+an *access token* for each user, or for each of their devices. It is a long
+random password. Their AI app sends it with every question, so the server
+knows whose budget to open.
+
+**At the end** each user asks Claude Code about their own budget, from any
 computer. They can read it, and change nothing.
 
-It works with Claude Code. By Anthropic's docs a token also works in claude.ai
-on a personal plan, but nobody has tried it with this server. ChatGPT, and
-Claude on a Team or Enterprise plan, can't use one: there [people sign
-in](../auth/oidc.md) instead.
+It works with Claude Code. By Anthropic's docs an access token also works in
+claude.ai on a personal plan, but nobody has tried it with this server.
+ChatGPT, and Claude on a Team or Enterprise plan, can't use one: there [users
+sign in](sign-in.md) instead.
 
 > [!IMPORTANT]
-> Whoever runs this server can read and change every budget on it, as it holds
-> everyone's Actual key. The people you invite have to be fine with that.
+> The server's admin can read and change every budget on it, as it holds every
+> user's Actual key. The users you invite have to be fine with that.
 > [Privacy](../privacy.md) says what else to tell them.
 
 ```mermaid
@@ -36,14 +40,14 @@ flowchart LR
   [Docker](https://docs.docker.com/engine/install/), its `docker compose`
   command included. `docker compose version` prints a version.
 - **An Actual server,** version 26.12 or later, that this machine can reach.
-- **Each person's budget** on that server, or on another one.
+- **Each user's budget** on that server, or on another one.
 - **A name for this server,** such as `mcp.example.com`, in a domain of yours.
 - **HTTPS for that name.** This guide uses [Caddy](https://caddyserver.com),
   which gets the certificate by itself. For that, the name must lead to this
   machine from the internet, on ports 80 and 443. **If you have a reverse
   proxy already,** use it: the steps say what to skip.
 
-Use a user of the machine that can run `docker`, and not root.
+Use an account of the machine that can run `docker`, and not root.
 
 ### What to replace
 
@@ -53,8 +57,8 @@ These are the invented values in this guide. Put yours wherever they appear:
 | --- | --- |
 | `mcp.example.com` | the name of this server |
 | `https://actual.example.com` | your Actual server's address |
-| `user-a`, `user-b` | a short name for each person, in lowercase: letters, digits, `.`, `_` and `-` |
-| `00000000-…` | each person's Sync ID |
+| `user-a`, `user-b` | a short name for each user, in lowercase: letters, digits, `.`, `_` and `-` |
+| `00000000-…` | each user's Sync ID |
 | `1000:1000` | what `echo "$(id -u):$(id -g)"` prints |
 | `Etc/UTC` | your time zone, such as `Europe/Lisbon` |
 
@@ -81,15 +85,15 @@ actual-budget-mcp-files/
     └── tokens.json         made by step 5
 ```
 
-## 2. Save each person's Actual key
+## 2. Save each user's Actual key
 
-Each person opens **their own budget** in Actual and makes an API key there:
+Each user opens **their own budget** in Actual and makes an API key there:
 **Settings**, **General**, **Security**, **API keys**, **Add key** ([in
 detail](../actual-key.md#make-an-api-key-as-yourself)). They also copy the
 budget's **Sync ID**, in **Settings**, **Advanced**. It is not the Budget ID
 above it.
 
-For each person, run this with their name in the first line. When it asks, paste
+For each user, run this with their name in the first line. When it asks, paste
 the key and press Enter. Nothing appears as you paste it: that is on purpose.
 
 ```sh
@@ -106,12 +110,12 @@ You should see `50`, the number of characters in a key.
 
 > [!WARNING]
 > A key opens its budget and can change it. The best way to pass one on is for
-> the person to paste it here themselves. Don't send it by email or chat, and
+> the user to paste it here themselves. Don't send it by email or chat, and
 > never paste it in an AI chat.
 
-## 3. List the people
+## 3. List the users
 
-Save this as `config/principals.json`. A *principal* is a person the server
+Save this as `config/principals.json`. A *principal* is a user the server
 answers to: anyone who isn't in this file is refused.
 
 ```json
@@ -133,7 +137,7 @@ answers to: anyone who isn't in this file is refused.
 }
 ```
 
-- **Only one person?** Leave one entry, with no comma after its `}`.
+- **Only one user?** Leave one entry, with no comma after its `}`.
 - **Does Actual run on this same machine, without a name of its own?**
   `localhost` won't do, as in a container it means the container itself.
   [Use this instead](#if-actual-runs-on-the-same-machine).
@@ -184,7 +188,7 @@ volumes:
   caddy-data:
 ```
 
-## 5. Make a token for each person
+## 5. Create an access token for each user
 
 ```sh
 docker compose run --rm -T actual-budget-mcp token create user-a --name "User A's laptop"
@@ -194,14 +198,14 @@ You should see a line that starts with `abm_`, which is the token, and then
 `Made token … for user-a`. The first time, Docker downloads the image before
 that.
 
-Do the same for each person. Someone with two computers can have two tokens, so
+Do the same for each user. A user with two computers can have two tokens, so
 that one can be revoked alone.
 
 > [!WARNING]
-> The token is shown only this once, and whoever has it reads that person's
+> The token is shown only this once, and whoever has it reads that user's
 > budget. Give it to them as you would a password, such as through a password
-> manager, and to nobody else. **Never one token for two people:** the server
-> would take both for the same person.
+> manager, and to nobody else. **Never one token for two users:** the server
+> would take both for the same user.
 
 A lost token can't be recovered. Revoke it, and make another.
 
@@ -241,7 +245,7 @@ You should see `200`, and then a line of the log with `"outcome":"ok"`:
 ```
 
 It doesn't show the balances, and the log never has them. Do it for each
-person. If the second line says `"outcome":"failed"`, look its `code` up
+user. If the second line says `"outcome":"failed"`, look its `code` up
 [below](#if-something-goes-wrong); the first is `200` even then.
 
 ## 7. Put HTTPS in front
@@ -272,7 +276,7 @@ server that speaks HTTPS, stands between the internet and this one.
 certificate. It has to pass on the original `Host` and the `Authorization`
 header, and pass each answer on as it comes, without holding it back. If it
 runs in a container, or on another machine, `127.0.0.1` isn't this one: see
-[where the server listens](../auth/tokens.md#let-people-reach-it).
+[where the server listens](../auth/tokens.md#let-users-reach-it).
 
 Then, from **another** computer:
 
@@ -285,7 +289,7 @@ minute the first time; `docker compose logs caddy` says how it goes.
 
 ## 8. Connect Claude Code
 
-Each person does this on their own computer. They need three things: `jq`, the
+Each user does this on their own computer. They need three things: `jq`, the
 address `https://mcp.example.com/mcp`, and their token. It asks for the last
 two.
 
@@ -318,7 +322,7 @@ In a new Claude Code session:
 > Using actual-budget-mcp, what are my account balances?
 
 Claude Code asks for permission to use `list_accounts`. The balances should be
-the ones Actual shows for **that person's** budget. Have each person check
+the ones Actual shows for **that user's** budget. Have each user check
 that it is theirs.
 
 ## If something goes wrong
@@ -331,7 +335,7 @@ that it is theirs.
 | `budget-not-found` | The Budget ID was copied instead of the Sync ID, or the key was made with another budget open. |
 | `HTTP 401` | The token was mistyped, or revoked. |
 | `HTTP 403`, "This Host is not allowed" | `ACTUAL_HTTP_ALLOWED_HOSTS` isn't the name in the address, or your proxy doesn't pass `Host` on. |
-| `HTTP 403`, "This server doesn't serve you" | You added someone to `principals.json` after the server started: `docker compose restart actual-budget-mcp`. |
+| `HTTP 403`, "This server doesn't serve you" | You added a user to `principals.json` after the server started: `docker compose restart actual-budget-mcp`. |
 
 [Troubleshooting](../troubleshooting.md) has every code.
 
@@ -352,13 +356,14 @@ Linux.
 
 ## What next
 
-- **Add someone:** steps 2, 3 and 5 for them, then
+- **Add a user:** steps 2, 3 and 5 for them, then
   `docker compose restart actual-budget-mcp`.
-- **Someone leaves, or loses a laptop:**
-  [what to do, in order](../auth/tokens.md#when-someone-leaves).
+- **A user leaves, or loses a laptop:**
+  [what to do, in order](../auth/tokens.md#when-a-user-leaves).
 - **Update it:** [with Docker](../container.md#update-it).
-- **Let someone change their budget:** [writes](../writes.md), off until you
+- **Let a user change their budget:** [writes](../writes.md), off until you
   turn them on.
-- **More than one budget for a person:**
-  [a list in their entry](../principals.md#several-budgets-for-one-person).
-- **Have people sign in instead of holding a token:** [`oidc`](../auth/oidc.md).
+- **More than one budget for a user:**
+  [a list in their entry](../principals.md#several-budgets-for-one-user).
+- **Have users sign in instead of holding a token:** [the guide for
+  sign-in](sign-in.md).

@@ -1,25 +1,28 @@
-# Set it up for people who sign in
+# Multiple users with sign-in
 
-For several people on one server that is always on, each signing in with an
-account and a password, in their browser. ChatGPT needs this, and so does
+For users on one server that is always on, each logging in with an account and a
+password, in their browser. ChatGPT needs this, and so does
 Claude on a Team or Enterprise plan. It works with claude.ai and Claude Code
 too.
 
-**At the end** each person adds the server's address to their AI app, signs
+The *admin* is who runs the server: you, if you follow this page. You make the
+users' accounts, and nobody hands out tokens.
+
+**At the end** each user adds the server's address to their AI app, signs
 in, and asks about their own budget. They can read it, and change nothing.
 
 It is the longest of the setups, as it adds a *provider*: the service where
-people have their accounts, and which tells this server who signed in. If
-everyone uses Claude Code, [a token each](tokens.md) is less to run.
+users have their accounts, and which tells this server who signed in. If every
+user has Claude Code, [access tokens](tokens.md) are less to run.
 
 > [!IMPORTANT]
-> Whoever runs this server can read and change every budget on it, as it holds
-> everyone's Actual key. The people you invite have to be fine with that.
+> The server's admin can read and change every budget on it, as it holds every
+> user's Actual key. The users you invite have to be fine with that.
 > [Privacy](../privacy.md) says what else to tell them.
 
 ```mermaid
 flowchart LR
-    C["a person's AI app<br/>and browser"]
+    C["a user's AI app<br/>and browser"]
     subgraph machine [your machine]
         P["Caddy<br/>the reverse proxy: HTTPS"]
         K["Keycloak<br/>the provider: accounts and sign-in"]
@@ -47,10 +50,10 @@ sign in at it.
 
 - **A machine that is always on,** with Linux and
   [Docker](https://docs.docker.com/engine/install/), its `docker compose`
-  command included, and about 1 GB of memory free for Keycloak. Use a user
-  that can run `docker`, and not root.
+  command included, and about 1 GB of memory free for Keycloak. Use an account
+  of the machine that can run `docker`, and not root.
 - **An Actual server,** version 26.12 or later, that this machine can reach,
-  with each person's budget.
+  with each user's budget.
 - **Two names,** in a domain of yours: one for this server, such as
   `mcp.example.com`, and one for the provider, such as `id.example.com`.
 - **Both names lead to this machine from the internet,** on ports 80 and 443.
@@ -74,8 +77,8 @@ These are the invented values in this guide. Put yours wherever they appear:
 | `mcp.example.com` | the name of this server |
 | `id.example.com` | the name of the provider |
 | `https://actual.example.com` | your Actual server's address |
-| `user-a`, `user-b` | a short name for each person, in lowercase |
-| `00000000-…` | each person's Sync ID |
+| `user-a`, `user-b` | a short name for each user, in lowercase |
+| `00000000-…` | each user's Sync ID |
 | `1000:1000` | what `echo "$(id -u):$(id -g)"` prints |
 | `Etc/UTC` | your time zone, such as `Europe/Lisbon` |
 
@@ -132,7 +135,7 @@ You should see the two files, `keycloak-passwords` and `postgres-password`.
 ## 3. Write Keycloak's first settings
 
 Save this as `keycloak/people-realm.json`. A *realm* is Keycloak's word for a
-set of people and the apps they sign in to. There is no password or secret in
+set of users and the apps they sign in to. There is no password or secret in
 it.
 
 ```json
@@ -227,14 +230,15 @@ it.
 }
 ```
 
-It has three *clients*, the apps that may send people to sign in:
+It has three *clients*, the apps that may send users to sign in:
 
-- `claude-code` and `claude`, for people's AI apps. Their tokens are made for
-  this server's address and no other: that is the *audience*.
+- `claude-code` and `claude`, for users' AI apps. As a user signs in, Keycloak
+  gives the app a short-lived token by itself, which nobody sees or copies. It
+  is made for this server's address and no other: that is the *audience*.
 - `enrollment-page`, for a page you may turn on in step 7. It does nothing
   until then.
 
-Keycloak runs as another user, so let it read this file:
+Keycloak runs as another account of the machine, so let it read this file:
 
 ```sh
 chmod 644 keycloak/people-realm.json
@@ -324,7 +328,7 @@ volumes:
 
 Two of those settings are new words. The *issuer* is the provider's address,
 as it writes it in the tokens it signs: here, Keycloak's name and the realm.
-The *public URL* is this server's address, as people give it to their AI app.
+The *public URL* is this server's address, as users give it to their AI app.
 
 ## 5. Put HTTPS in front
 
@@ -380,7 +384,7 @@ and try again. `docker compose logs caddy keycloak` says how it goes.
   home routers don't let a machine reach itself by its public name. If yours
   doesn't, the log says `provider-unreachable`.
 
-## 6. Make each person's account
+## 6. Make each user's account
 
 These define `kc`, a short name for Keycloak's own command, and sign it in as
 the administrator:
@@ -397,9 +401,9 @@ the administrator:
 You should see `Logging into http://localhost:8080 as user admin of realm
 master`. If a later `kc` says that the session expired, run it again.
 
-Make an account for yourself, in both groups, and one for each other person,
-in `budgets` alone. `budgets` are the people who may use the page of step 7,
-and `admins` those who may stop them.
+Make an account for yourself, in both groups, and one for each other user,
+in `budgets` alone. `budgets` are the users who may use the page of step 7,
+and `admins` those who may stop them there, the *page admins*.
 
 ```sh
 {
@@ -417,28 +421,28 @@ docker compose exec keycloak /opt/keycloak/bin/kcadm.sh set-password \
   --config /tmp/kcadm.config -r people --username user-a --temporary
 ```
 
-Tell each person theirs, privately. It is good for one sign-in: Keycloak then
+Tell each user theirs, privately. It is good for one sign-in: Keycloak then
 asks for a new one, and for their name and email address.
 
 ## 7. Say which budget is whose
 
 There are two ways. Choose one:
 
-- **[You list the people](#a-you-list-the-people):** simplest for two or
+- **[You list the users](#a-you-list-the-users):** simplest for two or
   three. They give you their Actual keys.
-- **[They enroll on a page](#b-they-enroll-on-a-page):** each person pastes
+- **[They enroll on a page](#b-they-enroll-on-a-page):** each user pastes
   their own key on a page of this server, and picks the budget. You never
-  handle a key, and adding a person needs no restart.
+  handle a key, and adding a user needs no restart.
 
-### A. You list the people
+### A. You list the users
 
-Each person opens **their own budget** in Actual and makes an API key there:
+Each user opens **their own budget** in Actual and makes an API key there:
 **Settings**, **General**, **Security**, **API keys**, **Add key** ([in
 detail](../actual-key.md#make-an-api-key-as-yourself)). They also copy the
 budget's **Sync ID**, in **Settings**, **Advanced**. It is not the Budget ID
 above it.
 
-For each person, run this with their name in the first line. When it asks,
+For each user, run this with their name in the first line. When it asks,
 paste the key and press Enter. Nothing appears as you paste it: that is on
 purpose.
 
@@ -456,21 +460,21 @@ You should see `50`, the number of characters in a key.
 
 > [!WARNING]
 > A key opens its budget and can change it. The best way to pass one on is for
-> the person to paste it here themselves. Don't send it by email or chat, and
+> the user to paste it here themselves. Don't send it by email or chat, and
 > never paste it in an AI chat.
 
-This server knows people by the id that Keycloak gives them. This lists each
+This server knows users by the id that Keycloak gives them. This lists each
 one's:
 
 ```sh
 kc get users -r people --fields id,username --format csv --noquotes
 ```
 
-You should see a line per person, such as
+You should see a line per user, such as
 `8f14e45f-ceea-467f-a8d2-1b2c3d4e5f60,user-a`.
 
 Save this as `config/principals.json`, with that id as each one's
-`oidcIdentity`. A *principal* is a person the server answers to: anyone who
+`oidcIdentity`. A *principal* is a user the server answers to: anyone who
 isn't in this file is refused.
 
 ```json
@@ -504,7 +508,7 @@ Go on to [step 8](#8-start-the-server-and-check-it).
 
 ### B. They enroll on a page
 
-The page keeps people's Actual keys in a database, encrypted with a *sealing
+The page keeps users' Actual keys in a database, encrypted with a *sealing
 key*. Make that key, and save the secret that Keycloak made for the page:
 
 ```sh
@@ -525,7 +529,7 @@ You should see `44` for the first file, and more than `30` for the second.
 > `data`. If it is lost, nobody's key can be opened, and everyone has to
 > enroll again. Whoever has both has everyone's budgets.
 
-Save this as `config/connection-details.json`. The page shows it to people who
+Save this as `config/connection-details.json`. The page shows it to users who
 enrolled, as what to type in their AI app:
 
 ```json
@@ -578,17 +582,17 @@ curl https://mcp.example.com/.well-known/oauth-protected-resource/mcp
 ```
 
 You should see this server's address, and Keycloak's in
-`authorization_servers`. This is how an AI app learns where to send people to
+`authorization_servers`. This is how an AI app learns where to send users to
 sign in.
 
-**If you chose the page,** each person now opens
+**If you chose the page,** each user now opens
 `https://mcp.example.com/enroll`, signs in, pastes their key and picks their
 budget. [Enrolling](../enroll-yourself.md) is the page to send them. Do it
 yourself first. It should end with **You are connected**.
 
 ## 9. Connect an AI app
 
-**Claude Code.** In a terminal, on the person's own computer:
+**Claude Code.** In a terminal, on the user's own computer:
 
 ```sh
 claude mcp add --transport http --scope user \
@@ -619,7 +623,7 @@ In a new chat or session:
 > Using actual-budget-mcp, what are my account balances?
 
 The app asks for permission to use `list_accounts`. The balances should be the
-ones Actual shows for **that person's** budget. Have each person check that it
+ones Actual shows for **that user's** budget. Have each user check that it
 is theirs.
 
 ## If something goes wrong
@@ -632,10 +636,10 @@ each request it refused.
 | `provider-unreachable` | Keycloak hasn't started yet, or the server can't reach `https://id.example.com`. Wait two minutes after the first start, then try the first `curl` of step 5. |
 | `no-token` and nothing after it | Normal as each sign-in starts. If the sign-in fails there, the app can't reach `id.example.com`, or its client ID isn't one of the realm's. |
 | `wrong-audience` | The address in `people-realm.json` wasn't exactly `https://mcp.example.com/mcp`, with your name. Correct it as below. |
-| `unknown-identity` | The person isn't listed, or hasn't enrolled. If you list them, compare `oidcIdentity` with step 7, and restart the server. |
+| `unknown-identity` | The user isn't listed, or hasn't enrolled. If you list them, compare `oidcIdentity` with step 7, and restart the server. |
 | `not-allowed`, on the page | They aren't in the group `budgets`. |
 | "Invalid parameter: redirect_uri", at Keycloak | The app's own address isn't the one in the realm: for Claude Code, use the port 3118. |
-| `network-failure`, `budget-not-found` | The server knows the person, and can't open their budget: [what each means](../troubleshooting.md#when-a-budget-doesnt-open). |
+| `network-failure`, `budget-not-found` | The server knows the user, and can't open their budget: [what each means](../troubleshooting.md#when-a-budget-doesnt-open). |
 
 **To correct `people-realm.json`** after the first start, delete the realm and
 let Keycloak read the file again. **This deletes everyone's account,** so do
@@ -686,16 +690,16 @@ is `chatgpt`, with no secret.
 
 ## What next
 
-- **Add someone:** steps 6 and 7 for them. If you list people, then
+- **Add a user:** steps 6 and 7 for them. If you list the users, then
   `docker compose restart actual-budget-mcp`.
-- **Someone leaves:** [what to do, in
-  order](../auth/oidc.md#when-someone-leaves). On the page, an admin [disables
-  them](../enrolling.md#what-an-admin-does).
+- **A user leaves:** [what to do, in
+  order](../auth/oidc.md#when-a-user-leaves). On the page, a page admin
+  [disables them](../enrolling.md#what-a-page-admin-does).
 - **Backups:** `config`, `keycloak`, Docker's volume `keycloak-db` with
-  people's accounts and, with the page, [its
+  users' accounts and, with the page, [its
   database](../enrolling.md#backing-up).
 - **Update it:** [with Docker](../container.md#update-it). With the page, make
   a backup first.
-- **Let someone change their budget:** [writes](../writes.md), off until you
+- **Let a user change their budget:** [writes](../writes.md), off until you
   turn them on.
-- **How it recognises people,** and every setting: [`oidc`](../auth/oidc.md).
+- **How it recognises users,** and every setting: [`oidc`](../auth/oidc.md).

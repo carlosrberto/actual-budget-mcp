@@ -58,7 +58,7 @@ showing it or leaving it in your shell's history (zsh or bash):
 ```
 
 You should see `50`, the number of characters in a key. Repeat it for each
-person, with their name in the first line. An encryption password is saved the
+user, with their name in the first line. An encryption password is saved the
 same way, in another file.
 
 The principals file goes in `config`, as `principals.json`, and names the
@@ -72,12 +72,12 @@ key's file as `"apiKeyFile": "secrets/user-a-actual-key"`.
 > unless [writes are on](writes.md) for you, but anyone else holding it could
 > do more.
 
-- **Don't share one.** Two people with one key are one person to Actual.
+- **Don't share one.** Two users with one key are one user to Actual.
 - **To revoke it:** **Settings**, **General**, **Security**, **API keys**,
   **Revoke**, then **Revoke key** to confirm. It stops working at once.
 - **Changing the Actual server's password deletes keys.** On a server with a
   password (one user), it deletes that user's API keys, yours included. Make a
   new one, and put it where the old one was.
 - **This server never asks for the Actual server's password.** In Actual, that
-  opens every budget on the server, not one person's ([decision
+  opens every budget on the server, not one user's ([decision
   0005](decisions/0005-per-person-api-keys-only.md)).

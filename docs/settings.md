@@ -7,14 +7,14 @@ the ones each setup needs, so this list is for looking one up.
 
 | the server is started by | set them |
 | --- | --- |
-| your AI app, over stdio | in the app's configuration: for Claude Code, `-e NAME=value` in [the command that adds it](setup/just-me.md#6-add-it-to-claude-code) |
+| your AI app, over stdio | in the app's configuration, under `env` ([an example](setup/single-user.md#6-add-it-to-your-ai-app)); for Claude Code, `-e NAME=value` in [the command that adds it](setup/single-user.md#claude-code) |
 | Docker | in `compose.yaml`, under `environment`: `NAME: value` ([an example](setup/tokens.md#4-write-what-runs)) |
 | you, in a terminal | with `export NAME=value` before you start it |
 
 A change needs a restart. The `ACTUAL_` ones are read once at start and then
 removed from the server's environment; `TZ` is Node's own.
 
-**What "required" says:** *one person* is for the form with no files,
+**What "required" says:** *one person* is for a single user with no files,
 *principals file* for the other, and *the page* for [the enrollment
 page](enrolling.md). HTTP ones are required only with `ACTUAL_HTTP_PORT` set.
 

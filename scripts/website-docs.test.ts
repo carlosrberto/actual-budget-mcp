@@ -5,7 +5,7 @@ const MENU = `
 # "docs/commented.md" is only talked about
 on_github = ["docs/releasing.md"]
 [[group]]
-page = [{ file = "docs/setup/just-me.md", name = "Just me" }]
+page = [{ file = "docs/setup/single-user.md", name = "Single user" }]
 `;
 
 describe("docsInNoMenu", () => {
@@ -13,7 +13,7 @@ describe("docsInNoMenu", () => {
     const docs = [
       "docs/README.md",
       "docs/releasing.md",
-      "docs/setup/just-me.md",
+      "docs/setup/single-user.md",
       "docs/decisions/0001-a.md",
       "docs/plans/README.md",
       "docs/a.png",

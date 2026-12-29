@@ -1,6 +1,6 @@
 # Letting it change a budget
 
-By default the server only reads. Whoever runs it can let a person's AI app
+By default the server only reads. Its admin can let a user's AI app
 change their budget too: add a transaction, move budgeted money, reconcile an
 account and [more](tools.md#the-tools-that-change-a-budget).
 
@@ -25,9 +25,9 @@ It is on or off for each budget. How depends on how the server knows you:
 
 | the budget is | to turn writes on |
 | --- | --- |
-| in a [principals file](principals.md), as the guides make | add `"writes": true` to the person's entry, as below, and restart the server |
-| one of [several of a person's](principals.md#several-budgets-for-one-person) | the same, in each budget that may be changed |
-| of someone who [enrolled on the page](enrolling.md) | an admin does it on the page, with no restart |
+| in a [principals file](principals.md), as the guides make | add `"writes": true` to the user's entry, as below, and restart the server |
+| one of [several of a user's](principals.md#several-budgets-for-one-user) | the same, in each budget that may be changed |
+| of a user who [enrolled on the page](enrolling.md) | a page admin does it on the page, with no restart |
 | in your app's configuration, with no file | set `ACTUAL_WRITES=true`, and restart the app |
 
 In a principals file:
@@ -51,10 +51,10 @@ checking." The app should say what it will add, and ask you first. If it says
 that it has no such tool, have it read the tools again: in most apps, start a
 new conversation or connect again.
 
-**To turn it off,** take the setting out and restart, or have an admin turn it
-off on the page. Without it the tools aren't there, and a call to one is
-refused. If only some of your budgets may be changed, the tools are there, and
-refuse the others.
+**To turn it off,** take the setting out and restart, or have a page admin
+turn it off. Without it the tools aren't there, and a call to one is refused.
+If only some of your budgets may be changed, the tools are there, and refuse
+the others.
 
 [What to ask](tools.md#what-to-ask) has examples.
 

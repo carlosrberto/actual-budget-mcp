@@ -1,4 +1,4 @@
-# `stdio`: one person, on their own machine
+# `stdio`: a single user, on their own machine
 
 Your client starts the server as a program on your machine and talks to
 it directly (over its standard input and output). There is no network
@@ -6,18 +6,22 @@ address, no login and no token: whoever starts the program is the one it
 serves.
 
 **Use it when** you are the only one, and your client runs on the machine
-the server runs on, as Claude Code does. For several people, for
+the server runs on. Many can: Claude Code, Claude Desktop, Codex, Cursor and VS
+Code are some. For several users, for
 claude.ai or for a phone, use [`tokens`](tokens.md) or [`oidc`](oidc.md).
 
-**To set it up with Claude Code,** follow [the guide](../setup/just-me.md), or
-use [one command](../clients/claude-code.md#over-stdio-for-yourself) that asks
-for everything and keeps the key in Claude Code's configuration.
+**To set it up,** follow [the guide](../setup/single-user.md), which has the
+steps for Claude Code, Claude Desktop, Codex, Cursor, VS Code and other apps.
+It keeps your key in a file of its own.
 
-## With another app
+## With the key in the app's configuration
 
-Any app that runs MCP servers over stdio should work (none but Claude Code was
-tested). You need [Node 26](../install.md) on the machine it runs on, and
-[an Actual API key and the Sync ID](../actual-key.md). Tell the app this:
+This is shorter, and leaves your key in plain text in that configuration. For
+Claude Code there is [one
+command](../clients/claude-code.md#over-stdio-for-yourself) that asks for
+everything. For another app, you need [Node 26](../install.md) on the machine it
+runs on, and [an Actual API key and the Sync ID](../actual-key.md). Tell the app
+this:
 
 | what | value |
 | --- | --- |
@@ -34,10 +38,9 @@ argument the full path of `dist/index.js`, and `PATH` isn't needed.
 
 ## Keeping the key out of the client's configuration
 
-With those variables, your key is in your client's configuration, in
-plain text. To keep it in a file only you can read, use a
-[principals file](../principals.md) with one person in it, as
-[the guide](../setup/just-me.md) does. The environment is then `PATH` and:
+To keep the key in a file only you can read, use a
+[principals file](../principals.md) with one user in it, as
+[the guide](../setup/single-user.md) does. The environment is then `PATH` and:
 
 | variable | value |
 | --- | --- |
@@ -84,7 +87,7 @@ sequenceDiagram
   "connected" means that your key, Sync ID and encryption password work.
   The limit is `ACTUAL_START_TIMEOUT_SECONDS`, 12 by default.
 - **Several budgets** need [a principals
-  file](../principals.md#several-budgets-for-one-person). The check opens each
+  file](../principals.md#several-budgets-for-one-user). The check opens each
   of them in turn, within the same limit, and one that doesn't open stops the
   start: the log says which by its place in the list.
 - **Each question reads the budget again,** in a process of its own that ends
