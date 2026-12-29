@@ -57,10 +57,9 @@ docs](https://claude.com/docs/connectors/building/authentication.md#callback-url
 https://claude.ai/api/mcp/auth_callback
 ```
 
-A provider
-that takes clients it doesn't know (Client ID Metadata Documents, or dynamic
-registration) needs none of this. If it offers the scope `offline_access`,
-Claude asks for it, to stay signed in.
+A provider that takes clients it doesn't know (Client ID Metadata Documents, or
+dynamic registration) needs none of this. If it offers the scope
+`offline_access`, Claude asks for it, to stay signed in.
 
 ## With a token, on a personal plan
 

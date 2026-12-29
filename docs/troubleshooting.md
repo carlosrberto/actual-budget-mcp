@@ -29,8 +29,8 @@ check, and `code` is a short name to look up here.
 ## When a budget doesn't open
 
 The server knows who is asking, and can't open their budget with what it has.
-Over stdio it stops as it starts. Over HTTP it starts, and only that user's
-questions fail.
+On your computer it stops as it starts. On a server it starts, and only that
+user's questions fail.
 
 | `code` | what it means | what to do |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ questions fail.
 | `invalid-connection` | what is in the key's file isn't an Actual API key: a character is missing, or it is a password | save the key again: `actual_` and 43 more characters |
 | `encryption-failed` | the budget is encrypted, and its encryption password is missing or wrong | give the right one: `encryptionPasswordFile` in the principals file, or `ACTUAL_ENCRYPTION_PASSWORD` |
 | `network-failure` | nothing answered at that address | open it from the machine the server runs on. In a container, `localhost` is the container itself. Look for a typo, a VPN, or a certificate that Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its certificate file) |
-| `timeout` | the budget took too long | as `network-failure`. For a large budget on a slow link, raise `ACTUAL_READ_TIMEOUT_SECONDS` or, at a start over stdio, [`ACTUAL_START_TIMEOUT_SECONDS`](#claude-code-gives-up-waiting) |
+| `timeout` | the budget took too long | as `network-failure`. For a large budget on a slow link, raise `ACTUAL_READ_TIMEOUT_SECONDS` or, at a start on your computer, [`ACTUAL_START_TIMEOUT_SECONDS`](#claude-code-gives-up-waiting) |
 | `rate-limited` | Actual refuses requests from this address for now. It allows 500 a minute, and each start or question takes a few | wait, then try again. The message says how long when the Actual server does. The address and the key are fine |
 | `credential-unreadable` | a key's or password's file can't be read, or is empty | the message names the field; check the file, and that the account the server runs as can read it |
 | `busy` | too many questions of this user were waiting. One is read at a time | ask again once the earlier answers have come |
@@ -109,7 +109,7 @@ starts it once more, and keeps the first run under `debug` ("stderr of the
 stdio server before restarting it") and the second under `error` ("Server
 stderr"). Its docs don't describe this. They say that its [retries of a first
 connection](https://code.claude.com/docs/en/mcp#failed-first-connections)
-don't apply to stdio.
+don't apply to a server that it starts itself.
 
 Other lines you may see:
 
@@ -188,7 +188,7 @@ connector](https://claude.com/docs/connectors/building/troubleshooting.md).
 
 ## Requests the server refused
 
-Over HTTP the log has a line for each: `"event":"request"` and a `code`.
+On a server, the log has a line for each: `"event":"request"` and a `code`.
 
 ### In any mode
 

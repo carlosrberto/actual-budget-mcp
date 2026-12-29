@@ -283,16 +283,17 @@ small program that speaks HTTPS, stands between the internet and this server.
    docker compose up -d
    ```
 
-Check it here, and then from a computer or phone **outside your network**, as
-some home routers don't let a machine reach itself by its public name:
+Check it **from outside your network**: on a phone on mobile data, or a
+computer elsewhere, open this address, with your name in it.
 
-```sh
-curl https://mcp.example.com/health
+```text
+https://mcp.example.com/health
 ```
 
-You should see `{"status":"ok"}`, also in a browser at that address. The
-certificate can take a minute the first time; `docker compose logs caddy` says
-how it goes.
+You should see `{"status":"ok"}`. From the server itself it can fail even when
+all is well, as some home routers don't let a machine reach itself by its
+public name. The certificate can take a minute the first time;
+`docker compose logs caddy` says how it goes.
 
 ## 8. Connect Claude Code
 
@@ -344,11 +345,13 @@ Each person gets a key, an entry and a token of their own. Here it is `user-b`.
 > **Their key opens their budget and can change it.** The best way to pass it
 > on is for them to paste it at the server's terminal themselves. If they
 > can't be there, have them send it through a password manager, never by email
-> or chat.
+> or chat. **Never paste it in an AI chat,** and tell them the same.
 >
 > **Their token** is as good as a password. Give it to them through a password
-> manager, and to nobody else. **Never one token for two users:** the server
-> would take both for the same one, and show them the same budget.
+> manager, and to nobody else. **Never put it in the message of step 5.**
+>
+> **Never one token for two users:** the server would take both for the same
+> one, and show them the same budget.
 
 1. **Tell them that you could read and change their budget,** as the server
    holds their key, and that what they ask goes to the company behind their AI
@@ -356,7 +359,6 @@ Each person gets a key, an entry and a token of their own. Here it is `user-b`.
 2. **They make an API key** in Actual, with their own budget open, as in step
    2, and give you the budget's Sync ID. Then, at the server's terminal, run
    the block of step 2 with `user=user-b` in it, and they paste the key.
-
 3. **Add their entry** to `config/principals.json`, after yours, with a comma
    between the two:
 
@@ -383,7 +385,8 @@ Each person gets a key, an entry and a token of their own. Here it is `user-b`.
    docker compose restart actual-budget-mcp
    ```
 
-5. **Send them this,** with your address, and the token apart from it:
+5. **Send them this,** with your address. **Never put the token in it:** that
+   goes through the password manager.
 
    ```text
    You can now ask Claude Code about your budget.

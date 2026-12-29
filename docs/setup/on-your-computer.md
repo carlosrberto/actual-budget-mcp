@@ -314,8 +314,6 @@ Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-lo
 
 ### Cursor
 
-Cursor's docs now call it Grok Build.
-
 1. Put the JSON you printed in `~/.cursor/mcp.json`, in your home folder. Make
    the file if it isn't there.
 2. Restart Cursor.
@@ -323,7 +321,8 @@ Cursor's docs now call it Grok Build.
 **To check it,** open **Customize** in the sidebar, which lists the servers.
 The log is in the **Output** panel, under **MCP Logs**.
 
-Its docs: [Model context protocol](https://cursor.com/docs/mcp).
+Its docs: [Model context protocol](https://cursor.com/docs/mcp). Cursor's docs
+are now under the name Grok Build.
 
 ### VS Code
 

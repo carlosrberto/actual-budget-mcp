@@ -22,8 +22,8 @@ Do one step at a time, and check each before the next.
 
 > [!WARNING]
 > **Type secrets in another terminal window,** never in the chat. Whatever is
-> in the chat goes to the agent's provider. In Claude Code that includes a
-> command run with `!`, and what it prints.
+> in the chat goes to the company behind the agent. In Claude Code that
+> includes a command run with `!`, and what it prints.
 
 Read each command before you allow it, as with anything an agent runs.
 
@@ -45,9 +45,8 @@ Read each command before you allow it, as with anything an agent runs.
    the passwords.
 3. **Follow one guide, in its order.** Its files are complete. Change only
    what its table of what to replace names, and add no setting of your own.
-4. **Check each step** against what the guide says you should see, not by its
-   exit code: setting a password with no terminal fails, and still exits with
-   0. If it differs, stop and look it up in
+4. **Check each step** against what the guide says you should see, and not by
+   its exit code alone. If it differs, stop and look it up in
    [Troubleshooting](../troubleshooting.md).
 5. **Ask before you replace** a file or a server that is there already, or run
    anything that deletes.
@@ -97,7 +96,7 @@ None of them is a secret. Ask for all of them at once.
 | whether the budget is end-to-end encrypted | no | all |
 | which app they use | Claude Code | all |
 | this server's name, in a domain of theirs | `mcp.example.com` | a server |
-| the name they want to log in with | `user-a` | with sign-in |
+| the name they want to sign in with | `user-a` | with sign-in |
 | whether they have a sign-in provider already, and its issuer | no | with sign-in |
 | the provider's name, without one | `id.example.com` | with sign-in |
 | whether they have a reverse proxy already | no | a server |
@@ -138,7 +137,7 @@ Every step is in [tokens.md](tokens.md).
 | 6. Start it | you | `docker compose ps` says `(healthy)` |
 | 6. Ask a question on this machine | **the user,** in their terminal: it waits for the token | `200`, and a log line with `"outcome":"ok"` |
 | 7. The DNS record and the ports | the user | the name leads to this machine |
-| 7. Write `Caddyfile`, and start it | you | `curl https://mcp.example.com/health` here says `{"status":"ok"}`. Then ask the user to open that address on a phone that isn't on their network |
+| 7. Write `Caddyfile`, and start it | you | the user opens `https://mcp.example.com/health` on a phone on mobile data, and sees `{"status":"ok"}`. A `curl` from this machine may fail even when all is well |
 | 8. Connect Claude Code | **the user,** in a terminal on their computer: it waits for the token | `Status: ✔ Connected` |
 | 9. Ask | the user, in a new session | the balances are the ones in Actual |
 
@@ -154,12 +153,12 @@ which says what changes in each step.
 | 2. Make Keycloak's passwords | you: the block shows neither | `ls keycloak` shows the two files |
 | 3 and 4. Write `people-realm.json` and `compose.yaml` | you | `docker compose config --quiet` prints nothing |
 | 5. The DNS records and the ports | the user | both names lead to this machine |
-| 5. Write `Caddyfile`, and start both | you | the `curl` here answers with Keycloak's `issuer`. Then ask the user to open that address on a phone that isn't on their network |
+| 5. Write `Caddyfile`, and start both | you | the user opens the address in that step on a phone on mobile data, and sees Keycloak's `issuer`. A `curl` from this machine may fail even when all is well |
 | 6. Make the account | you | `Created new user with id` |
-| 6. Give it a first password | **the user,** in their terminal: it waits for the password | they say so. The command's exit code proves nothing |
+| 6. Give it a first password | **the user,** in their terminal: it waits for the password | they say so. Don't go by the command's exit code |
 | 7. Make an API key, and save it | **the user,** in Actual, and in their terminal | `wc -c` on the file says `50` |
 | 7. Show the id, write `principals.json` | you | `oidcIdentity` is the id of that account |
-| 8. Start it | you | `(healthy)`, and `"event":"start","outcome":"ok"` |
+| 8. Start it | you | `(healthy)`, and `"event":"start","outcome":"ok"`. Then the user opens the address in that step, as in step 5 |
 | 9. Connect Claude Code, or claude.ai | the user: they sign in, in a browser | the app says it is connected |
 | 9. Connect ChatGPT | in turns. **The user** starts adding the server in ChatGPT and gives you the redirect address it shows, which isn't a secret; **you** add the client in Keycloak with it; **the user** enters the client ID `chatgpt` and signs in | `Created new client with id`, and then ChatGPT says it is connected |
 | 10. Ask | the user, in a new chat | the balances are the ones in Actual |

@@ -1,13 +1,13 @@
 # On a server, with sign-in
 
 For ChatGPT on the web, claude.ai and the Claude apps, phones included. Claude
-Code works too. The server is always on, at an address of yours, and you log
+Code works too. The server is always on, at an address of yours, and you sign
 in to it in the browser.
 
 It is the longest of the setups, as it adds a *sign-in provider*: the service
-that has the accounts, and tells this server who logged in. If you only use
+that has the accounts, and tells this server who signed in. If you only use
 Claude Code, [access tokens](tokens.md) are less to run. You set it up for
-yourself first, and can invite others at the end: each logs in with their own
+yourself first, and can invite others at the end: each signs in with their own
 account, and reaches only their own budget.
 
 **At the end** you add the server's address to your AI app, sign in, and ask
@@ -355,17 +355,18 @@ Then start Keycloak and Caddy, without this server for now:
 docker compose up -d keycloak caddy
 ```
 
-The first start can take a minute or two. Check it here, and then from a
-computer or phone **outside your network**, as some home routers don't let a
-machine reach itself by its public name:
+The first start can take a minute or two. Check it **from outside your
+network**: on a phone on mobile data, or a computer elsewhere, open this
+address, with your name in it.
 
-```sh
-curl https://id.example.com/realms/people/.well-known/openid-configuration
+```text
+https://id.example.com/realms/people/.well-known/openid-configuration
 ```
 
-You should see a long line that starts with
-`{"issuer":"https://id.example.com/realms/people"`, also in a browser at that
-address. If you don't yet, wait, and try again.
+You should see a long text that has
+`"issuer":"https://id.example.com/realms/people"`. If you don't yet, wait, and
+try again. From the server itself it can fail even when all is well, as some
+home routers don't let a machine reach itself by its public name.
 `docker compose logs caddy keycloak` says how it goes.
 
 ## 6. Make your account
@@ -394,7 +395,9 @@ kc create users -r people -s username=user-a -s enabled=true -s 'groups=["/budge
 
 You should see `Created new user with id '…'`.
 
-Then give it a first password. It asks for it without showing it:
+Then give it a first password. Make one up: you use it once, at your first
+sign-in in step 9, and Keycloak then has you choose a new one. The command asks
+for it, and shows nothing as you type:
 
 ```sh
 {
@@ -404,8 +407,7 @@ Then give it a first password. It asks for it without showing it:
 }
 ```
 
-It is good for one sign-in: Keycloak then asks for a new one, and for your
-name and email address.
+At that first sign-in, Keycloak also asks for your name and email address.
 
 ## 7. Say which budget is yours
 
@@ -413,6 +415,10 @@ In Actual, open **your budget** and make an API key: **Settings**,
 **General**, **Security**, **API keys**, **Add key** ([in
 detail](../actual-key.md#make-an-api-key-as-yourself)). The key opens that
 budget only. Leave it on the screen, as Actual shows it once.
+
+Then, in another tab, copy the budget's **Sync ID** somewhere you can find it:
+**Settings**, **Advanced**, under **Budget file**. It is not the Budget ID
+above it, and it isn't a secret.
 
 Run this at the server's terminal. When it asks, paste the key and press
 Enter. Nothing appears as you paste it: that is on purpose.
@@ -441,12 +447,9 @@ kc get users -r people --fields id,username --format csv --noquotes
 
 You should see a line such as `8f14e45f-ceea-467f-a8d2-1b2c3d4e5f60,user-a`.
 
-In Actual, copy the budget's **Sync ID** too: **Settings**, **Advanced**,
-under **Budget file**. It is not the Budget ID above it.
-
-Save this as `config/principals.json`, with that id as `oidcIdentity`. A
-*principal* is a user the server answers to: anyone who isn't in this file is
-refused.
+Save this as `config/principals.json`, with that id as `oidcIdentity` and your
+Sync ID as `syncId`. A *principal* is a user the server answers to: anyone who
+isn't in this file is refused.
 
 ```json
 {
@@ -491,10 +494,10 @@ You should see `(healthy)` in the `STATUS` column, and a line of the log with
 that the server can't read Keycloak's address: see
 [below](#if-something-goes-wrong).
 
-Then check its address, here and from outside your network:
+Then check its address as in step 5, from outside your network:
 
-```sh
-curl https://mcp.example.com/.well-known/oauth-protected-resource/mcp
+```text
+https://mcp.example.com/.well-known/oauth-protected-resource/mcp
 ```
 
 You should see this server's address, and Keycloak's in
@@ -599,7 +602,7 @@ instead.
 > **Their key opens their budget and can change it.** The best way to pass it
 > on is for them to paste it at the server's terminal themselves. If they
 > can't be there, have them send it through a password manager, never by email
-> or chat.
+> or chat. **Never paste it in an AI chat,** and tell them the same.
 
 1. **Tell them that you could read and change their budget,** as the server
    holds their key, and that what they ask goes to the company behind their AI
@@ -615,7 +618,6 @@ instead.
 3. **They make an API key** in Actual, with their own budget open, as in step
    7, and give you the budget's Sync ID. Then, at the server's terminal, run
    that step's block with `user=user-b` in it, and they paste the key.
-
 4. **Add their entry** to `config/principals.json`, after yours, with a comma
    between the two. `kc get users`, from step 7, shows their id:
 
@@ -650,6 +652,8 @@ instead.
    For ChatGPT, they first tell you the redirect address it shows them. If it
    isn't the one you have, Keycloak has to know theirs too: [how to add
    it](#another-redirect-address-for-chatgpt).
+6. **Remove the administrator's session** with [the last command of step
+   10](#10-ask), whenever you have finished with `kc`.
 
 ## Let users add their own key
 
@@ -753,7 +757,8 @@ Open `https://mcp.example.com/enroll` and sign in. As you are in the group
 
 **To invite someone now,** make their account as in step 2 of [Invite
 someone](#invite-someone), and send them [the message for the
-page](../enrolling.md#invite-your-users).
+page](../enrolling.md#invite-your-users). When you have finished with `kc`, run
+[the last command of step 10](#10-ask) again.
 
 ## If something goes wrong
 
@@ -762,7 +767,7 @@ each request it refused.
 
 | you see | what to do |
 | --- | --- |
-| `provider-unreachable` | Keycloak hasn't started yet, or the server can't reach `https://id.example.com`. Wait two minutes after the first start, then try the first `curl` of step 5. |
+| `provider-unreachable` | Keycloak hasn't started yet, or the server can't reach `https://id.example.com`. Wait two minutes after the first start, then open the address of step 5 again. |
 | `no-token` and nothing after it | Normal as each sign-in starts. If the sign-in fails there, the app can't reach `id.example.com`, or its client ID isn't one of the realm's. |
 | `wrong-audience` | The address in `people-realm.json` wasn't exactly `https://mcp.example.com/mcp`, with your name. Correct it as below. |
 | `unknown-identity` | The user isn't listed, or hasn't added their key on the page. If you list them, compare `oidcIdentity` with step 7, and restart the server. |
@@ -799,6 +804,8 @@ has, so name them all:
     -s 'redirectUris=["https://chatgpt.com/connector/oauth/the-first","https://chatgpt.com/connector/oauth/the-second"]'
 }
 ```
+
+Then run [the last command of step 10](#10-ask) again.
 
 ### If Actual runs on the same machine
 
@@ -921,7 +928,8 @@ Here it is `user-b`. In this order:
    }
    ```
 
-   You should see the accounts that are left, without theirs.
+   You should see the accounts that are left, without theirs. Then run [the
+   last command of step 10](#10-ask) again.
 3. They [revoke the key in
    Actual](../actual-key.md#what-to-know-about-the-key), since you have had
    it.
