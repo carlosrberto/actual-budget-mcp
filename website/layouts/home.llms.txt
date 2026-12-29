@@ -5,7 +5,7 @@ from, in the menu's order. */ -}}
 > {{ site.Params.description | safeHTML }}
 
 Each link is a page of the docs as Markdown. To set the server up for someone,
-start with [Set it up with an AI agent]({{ "docs/setup/agent.md" | absURL }}).
+start with [Have an AI agent do it]({{ "docs/setup/agent.md" | absURL }}).
 {{ $pages := partial "func/order.html" . }}
 {{- range $group := hugo.Data.docs.group }}
 ## {{ $group.title | safeHTML }}

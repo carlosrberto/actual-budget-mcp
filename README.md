@@ -94,7 +94,7 @@ Where is your AI app?
 | your AI app is | set it up | what you need |
 | --- | --- | --- |
 | **on your computer:** Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [On your computer](docs/setup/on-your-computer.md) | Node 26 |
-| **Claude Code, on several computers** | [On a server, with access tokens](docs/setup/tokens.md) | a machine that is always on, with Docker; a domain name you own; ports 80 and 443 open to it from the internet |
+| **Claude Code, on several computers** | [On a server, with access tokens](docs/setup/tokens.md) | a machine that is always on, with Linux and Docker; a domain name you own; ports 80 and 443 open to it from the internet |
 | **on the web or your phone:** ChatGPT on the web, claude.ai, the Claude apps | [On a server, with sign-in](docs/setup/sign-in.md) | the same, and about 1 GB of memory for the sign-in provider that the guide sets up |
 
 For all of them you need an Actual server of version 26.12 or later. Any other

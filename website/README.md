@@ -46,8 +46,8 @@ A page for whoever works on the server goes in `on_github` instead.
   to right, it is soon wider than the page, and scrolls.
   Each opens large, from its button or by a click on it (`assets/js/enlarge.js`),
   called by the heading it is under. There it is half as large again as on the page,
-  or as wide as the box: a tall one starts at its top and scrolls, and a button
-  shows it whole.
+  or as wide as the box, and never smaller than on the page: a tall one starts at
+  its top and scrolls, and a button shows it whole.
 - **Images** fail the build: there is no place for them yet.
 
 **For AI agents,** each doc is on the site as Markdown too, at its page's address

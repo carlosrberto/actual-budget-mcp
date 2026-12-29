@@ -1,4 +1,4 @@
-# Set it up with an AI agent
+# Have an AI agent do it
 
 An AI agent that can run commands on your computer, such as Claude Code, can
 do most of the setup. You make the API key in Actual, type the secrets
@@ -184,6 +184,6 @@ Tell the user:
 
 - [`llms.txt`](https://actual-budget-mcp.carlosroberto.dev/llms.txt) lists
   every page with a line about each.
-- **Every page is there as Markdown too:** put `.md` in place of the final `/`
-  of its address, as in
+- **Every page it lists is there as Markdown too:** put `.md` in place of the
+  final `/` of its address, as in
   <https://actual-budget-mcp.carlosroberto.dev/docs/setup/on-your-computer.md>.
