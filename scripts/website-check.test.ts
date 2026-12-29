@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   anchorsOf,
+  linksOf,
   POLICY,
   problemsOf,
   type Site,
@@ -30,6 +31,8 @@ function site(body = "", change: Record<string, string | null> = {}): Site {
       .join(""),
     "robots.txt": `Sitemap: ${BASE}sitemap.xml`,
     "search.json": "[]",
+    "docs/tools.md": "# Tools\n\n## Here\n",
+    "llms.txt": `- [Tools](${BASE}docs/tools.md): what they answer`,
     "social-card.png": "",
     ...change,
   };
@@ -156,7 +159,7 @@ describe("problemsOf", () => {
     ]);
     expect(
       problemsOf(site("", { "docs/new/index.html": page("docs/new/", "") })),
-    ).toEqual([`sitemap.xml lacks ${BASE}docs/new/`]);
+    ).toContain(`sitemap.xml lacks ${BASE}docs/new/`);
   });
 
   it("finds a site built for another address", () => {
@@ -189,5 +192,45 @@ describe("anchorsOf", () => {
   it("makes GitHub's anchors, and none from code", () => {
     const text = "# `oidc`: a [link](x.md), it's\n\n```sh\n# not one\n```\n";
     expect([...anchorsOf(text)]).toEqual(["oidc-a-link-its"]);
+  });
+});
+
+describe("the Markdown for AI agents", () => {
+  const withDoc = (text: string) =>
+    problemsOf(site("", { "docs/tools.md": text }));
+
+  it.each([
+    `# Tools\n\n## Here\n\n[Here](#here), [again](${BASE}docs/tools.md#here)`,
+    `# Tools\n\n[A page](${BASE}docs/), [a file](${REPO}/blob/v1.2.3/AGENTS.md)`,
+    "# Tools\n\n  ```sh\n  echo [a](missing.md)\n  ```\n",
+  ])("lets %j be", (text) => {
+    expect(withDoc(text)).toEqual([]);
+  });
+
+  it.each([
+    ["#gone", "has an anchor its page hasn't"],
+    [`${BASE}docs/gone.md`, "is a page or file that isn't there"],
+    ["http://localhost:1313/docs/", "is a development address"],
+    [`${REPO}/blob/main/AGENTS.md`, "goes to main on GitHub, not to v1.2.3"],
+  ])("finds the link %s", (href, problem) => {
+    expect(withDoc(`# Tools\n\n[A link](${href})`)).toEqual([
+      `docs/tools.md: ${href} ${problem}`,
+    ]);
+  });
+
+  it("finds a doc without its Markdown, and one llms.txt doesn't list", () => {
+    expect(problemsOf(site("", { "docs/tools.md": null }))).toContain(
+      "docs/tools.md isn't there",
+    );
+    expect(problemsOf(site("", { "llms.txt": "# Docs" }))).toEqual([
+      "llms.txt lacks docs/tools.md",
+    ]);
+  });
+
+  it("reads links outside code blocks only", () => {
+    expect(linksOf("[a](b.md)\n```\n[c](d.md)\n```\n[e](#f)")).toEqual([
+      "b.md",
+      "#f",
+    ]);
   });
 });

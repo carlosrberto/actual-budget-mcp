@@ -1,6 +1,6 @@
 // What is wrong with the built website (website/README.md, "The check"):
 // broken links and anchors, a development address, anything loaded from
-// another host. Plain functions over the site's files; scripts/website.ts
+// another host, a doc without its Markdown for AI agents. Plain functions over the site's files; scripts/website.ts
 // reads them and runs this.
 //
 // The pages are Hugo's output from this repo's own templates, so tags are
@@ -87,6 +87,7 @@ const NEEDED = [
   "sitemap.xml",
   "robots.txt",
   "search.json",
+  "llms.txt",
   "social-card.png",
 ];
 
@@ -265,15 +266,57 @@ function sitemapProblems(site: Site, pages: readonly string[]): string[] {
   ].map((problem) => `sitemap.xml ${problem}`);
 }
 
+const LLMS = "llms.txt";
+const MARKDOWN_LINK = /\]\(([^)\s]+)\)/g;
+
+/** The links of a Markdown text, without what is in its code blocks. */
+export function linksOf(markdown: string): string[] {
+  const prose = markdown.replace(/^( *)```.*?^\1```/gms, "");
+  return [...prose.matchAll(MARKDOWN_LINK)].map(([, href = ""]) => href);
+}
+
+// What AI agents read: each doc as Markdown, at its page's address with .md,
+// and llms.txt, which lists them.
+function markdownProblems(
+  site: Site,
+  ids: Ids,
+  pages: readonly string[],
+): string[] {
+  const texts = [...site.files].filter(
+    ([file]) => file === LLMS || file.endsWith(".md"),
+  );
+  const listed = new Set(linksOf(site.files.get(LLMS) ?? ""));
+  const docs = pages
+    .filter((page) => /^docs\/.+\/index\.html$/.test(page))
+    .map((page) => page.replace(/\/index\.html$/, ".md"));
+  return [
+    ...docs
+      .filter((file) => !site.files.has(file))
+      .map((file) => `${file} isn't there`),
+    ...docs
+      .filter((file) => !listed.has(site.base + file))
+      .map((file) => `${LLMS} lacks ${file}`),
+    ...texts.flatMap(([file, text]) =>
+      linksOf(text).flatMap((href) => {
+        const problem = linkProblem(site, ids, file, href);
+        return problem ? [`${file}: ${href} ${problem}`] : [];
+      }),
+    ),
+  ];
+}
+
 /** All that is wrong with the site, a line each; empty when it is good. */
 export function problemsOf(site: Site): string[] {
   const pages = [...site.files.keys()].filter((file) => file.endsWith(".html"));
   const tags = new Map(
     pages.map((page) => [page, tagsOf(site.files.get(page) ?? "")]),
   );
-  const ids = new Map(
-    [...tags].map(([page, list]) => [page, new Set(idsOf(list))]),
-  );
+  const ids = new Map([
+    ...[...tags].map(([page, list]) => [page, new Set(idsOf(list))] as const),
+    ...[...site.files]
+      .filter(([file]) => file.endsWith(".md"))
+      .map(([file, text]) => [file, anchorsOf(text)] as const),
+  ]);
   // Not in vendor/: Mermaid's text is full of addresses it doesn't load. The
   // browser holds it to the site's own, by the policy that headProblems wants.
   const texts = [...site.files].filter(
@@ -288,6 +331,7 @@ export function problemsOf(site: Site): string[] {
     ),
     ...texts.flatMap(([file, text]) => elsewhereProblems(file, text)),
     ...sitemapProblems(site, pages),
+    ...markdownProblems(site, ids, pages),
     ...(site.files
       .get("robots.txt")
       ?.includes(`Sitemap: ${site.base}sitemap.xml`)

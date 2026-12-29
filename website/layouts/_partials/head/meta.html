@@ -8,6 +8,7 @@
 <meta name="robots" content="noindex">
 {{ else }}
 <link rel="canonical" href="{{ .Permalink }}">
+{{ with .OutputFormats.Get "md" }}<link rel="alternate" type="text/markdown" href="{{ .Permalink }}">{{ end }}
 <meta property="og:type" content="{{ cond .IsHome "website" "article" }}">
 <meta property="og:site_name" content="{{ site.Title }}">
 <meta property="og:title" content="{{ $title }}">

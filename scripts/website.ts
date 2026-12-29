@@ -22,7 +22,7 @@ import { docsInNoMenu } from "./website-docs.ts";
 const REPO_FOLDER = resolve(import.meta.dirname, "..");
 const WEBSITE = join(REPO_FOLDER, "website");
 const CSS = ["-i", "assets/css/main.css", "-o", "assets/css/tailwind.css"];
-const TEXT = new Set([".html", ".css", ".js", ".xml", ".txt", ".json"]);
+const TEXT = new Set([".html", ".css", ".js", ".xml", ".txt", ".json", ".md"]);
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 

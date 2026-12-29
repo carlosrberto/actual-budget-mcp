@@ -1,0 +1,11 @@
+{{/* Where a link goes in a doc's Markdown: as func/link.html says, with the
+whole address, and to a doc's Markdown in place of its page. Takes dict
+"page" and "to". */}}
+{{ $to := partial "func/link.html" . }}
+{{ $prefix := relURL "docs/" }}
+{{ if hasPrefix $to $prefix }}
+  {{ $to = replaceRE `^([^#]*[^#/])/(#.*)?$` "$1.md$2" $to }}
+  {{ $to = replaceRE (printf `^%s\.md` (strings.TrimSuffix "/" $prefix)) "/llms.txt" $to }}
+{{ end }}
+{{ if hasPrefix $to "/" }}{{ $to = absURL $to }}{{ end }}
+{{ return $to }}

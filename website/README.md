@@ -42,6 +42,12 @@ A page for whoever works on the server goes in `on_github` instead.
   look at a new one, in both themes.
 - **Images** fail the build: there is no place for them yet.
 
+**For AI agents,** each doc is on the site as Markdown too, at its page's address
+with `.md` in place of the final `/`: `/docs/auth/tokens.md`. `/llms.txt` lists them
+all, with their descriptions, as <https://llmstxt.org> says. Hugo makes both from the
+same files (`layouts/docs/page.md.md`, `layouts/home.llms.txt`), with each link to
+another doc pointing to its Markdown.
+
 `/docs/` shows the table under "Where to start" in the repo's `README.md`,
 then every page. The home page, `layouts/home.html`, is the only one with
 words of its own: when a fact it repeats changes in the docs, change it too.
@@ -63,6 +69,8 @@ words of its own: when a fact it repeats changes in the docs, change it too.
   only (`Content-Security-Policy`, in `layouts/baseof.html`; a change to it goes
   in the check too). It is what holds the files in `vendor/`, and anything the
   check can't see;
+- a doc without its Markdown, one that `llms.txt` doesn't list, or a broken link in
+  either;
 - a page without a description, its own address, or its social card; an id
   used twice; a sitemap that isn't the list of the pages.
 

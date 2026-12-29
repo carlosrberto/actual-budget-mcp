@@ -1,0 +1,15 @@
+{{- /* What https://llmstxt.org describes: the docs for an AI agent to choose
+from, in the menu's order. */ -}}
+# {{ site.Title }}
+
+> {{ site.Params.description | safeHTML }}
+
+Each link is a page of the docs as Markdown. To set the server up for someone,
+start with [Set it up with an AI agent]({{ "docs/setup/agent.md" | absURL }}).
+{{ $pages := partial "func/order.html" . }}
+{{- range $group := hugo.Data.docs.group }}
+## {{ $group.title | safeHTML }}
+{{ range where $pages "Params.group" $group.title }}
+- [{{ .Params.name | safeHTML }}]({{ (.OutputFormats.Get "md").Permalink }}): {{ partial "func/plain.html" .Params.description | safeHTML }}
+{{- end }}
+{{ end -}}
