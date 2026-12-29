@@ -2,90 +2,40 @@
 
 An optional part of the server in the [`oidc`](auth/oidc.md) mode. Someone
 opens a page of yours in a browser, signs in, pastes their Actual API key and
-picks a budget; from then on their AI client reads it, with no restart. They
-can add more budgets the same way, and their client then names one in each
-call. You
-say who may, and never see their key on its way.
+picks a budget. From then on their AI app reads it, with no restart. You say
+who may, and never see their key on its way.
 
 Without it, whoever runs the server collects each person's key and writes
-their entry in the
-[principals file](principals.md). The two work
-side by side.
+their entry in the [principals file](principals.md). The two work side by
+side.
 
-- [If you were told to enroll](#enrolling), and [several budgets](#several-budgets)
-- [Set it up](#set-it-up), for whoever runs the server
-- [Stopping someone, and allowing changes](#what-an-admin-does)
+**Were you sent an address that ends in `/enroll`?** [Enroll
+yourself](enroll-yourself.md) is the page for you. This one is for whoever
+runs the server.
+
+**To set it up from the start,** with Keycloak and the container, follow [the
+guide](setup/sign-in.md#b-they-enroll-on-a-page). The steps below are for a
+server and a provider of your own.
+
+- [Set it up](#set-it-up)
+- [Stop someone, and allow changes](#what-an-admin-does)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
+- [When it refuses](#when-it-refuses)
 
 ## Enrolling
 
-You need the address you were given, ending in `/enroll`, and an account at
-the provider it signs you in at.
-
-1. **Open it and sign in.** If it says you can't enroll with that account,
-   ask the server admin to let you in, or sign out and use another.
-2. **Make an API key** in Actual, signed in as yourself, for the one budget
-   you want your AI client to read
-   ([how](actual-key.md#make-an-api-key-as-yourself)). Paste it.
-3. **Pick the budget.** If it has end-to-end encryption, type its encryption
-   password too. The server opens it once, to see that it works.
-4. **Connect your AI client** with what the page then shows: the server's
-   address, and whatever else you have to type. Your client's page says where:
-   [Claude Code](clients/claude-code.md#over-http-signing-in),
-   [claude.ai and the Claude apps](clients/claude.md#signing-in-with-oauth),
-   [ChatGPT](clients/chatgpt.md).
-
-Come back to the same page to add a budget, give one a new key, rename or
-remove one, or remove them all. Each takes effect at your client's next
-question. After a new key, delete the old one
-[in Actual](actual-key.md#what-to-know-about-the-key).
-
-**Your client can only read,** until an admin of the server lets it change a
-budget; the page says which it is for each. A budget you add starts read-only.
-Giving a budget a new key keeps what it had. You are signed out of the page
-after 15 minutes without using it, and after an hour in any case; your AI
-client isn't.
-
-### Several budgets
-
-Actual makes a key for the budget that is open, so each budget needs a key of
-its own: open the other budget in Actual, make a key there, and paste it on
-the page. The budgets the key opens are listed, each with a button: one you
-have already gets the new key; another is added beside yours. A key that opens
-more than one stays on the page for ten minutes, so you can add the others
-without pasting it again; a budget that has it is no longer offered.
-
-- **Each needs a name** once you have two: what your AI client calls it, up to
-  50 characters on one line. The page asks for both when you add the second,
-  and calls the first "First budget" unless you type another. Only you and
-  your AI client see the names; the log and the admins have an id instead.
-  Naming the first stops what your client was doing in it right then: ask
-  again if something was under way.
-- **Your AI client then says which budget** each question is about. It is told
-  the names, and `list_budgets` gives them; a question that names none is
-  refused, never answered from one of them. A chat that was already open may
-  need to start again to see the names.
-- **Renaming one** takes effect at once: the old name is refused, with the
-  names there are.
-- **Removing one** stops what your client was doing in it at once, and nothing
-  in the others. With one budget left, your client names none again, and a
-  chat that was already open may need to start again.
-- **If the server moves to another Actual server,** the page asks for a key
-  from there. With one budget, pick yours there: it takes the place of the one
-  you had, keeps its name, and starts read-only, until an admin turns write
-  tools on again. With several, the page names those whose key is for the old
-  server: give each a key from the new one, or remove it. Your client is
-  refused until then.
-- **Write tools are turned on for each budget alone,** by an admin. Your page
-  shows each budget's id, `b-` and 12 characters, to tell them which.
+How a person enrolls, and changes their budgets later, is in
+[Enroll on a page you were sent](enroll-yourself.md).
 
 ## Set it up
 
-First set up [`oidc`](auth/oidc.md#set-it-up), its address and its client for
-people's AI clients included. Then:
+First set up [`oidc`](auth/oidc.md), with the server's address and the clients
+for people's AI apps. Then:
 
-**1. Make another client at the provider, for the page alone.** It uses the
+### 1. Make a client for the page
+
+At the provider, make another client, for the page alone. It uses the
 authorization code flow with PKCE (`S256`). Its redirect address is the
 server's, with `/enroll/callback` in place of `/mcp`:
 
@@ -93,11 +43,11 @@ server's, with `/enroll/callback` in place of `/mcp`:
 https://mcp.example.com/enroll/callback
 ```
 
-Don't use the clients' own: the server refuses to start if the page's is one
-of its audiences, since what the page gets when someone signs in would then
-open their budget.
+Don't use the AI apps' own client. What the page gets when someone signs in
+would then open their budget, so the server refuses to start if the page's
+client is one of its audiences.
 
-| provider | the client | who may, below |
+| provider | the client | who may enroll, in step 2 |
 | --- | --- | --- |
 | Keycloak | **Client authentication** on, which gives it a secret; only **Standard flow**; the address above as the one **Valid redirect URI**. In its dedicated scope, a mapper of type **Group Membership**: claim name `groups`, **Full group path** off, **Add to ID token** on | `groups`, the default |
 | Dex | an entry of `staticClients` with the address in `redirectURIs`, and a `secret`, or `public: true` without one | `groups` if your connector gives them, with `groups` added to the scopes; else `email` |
@@ -106,69 +56,79 @@ open their budget.
 > **What was tried,** in this project's tests: Keycloak 26.8.4 with a secret
 > and `groups`, and Dex 2.46.1 with a public client and `email`.
 
-**The page and people's AI clients must see the same person.** The server
-knows someone by the claim of `ACTUAL_OIDC_CLAIM` (`sub` by default), here from
-the ID token. Some providers give each client another `sub` for the same person
-(*pairwise* subject identifiers): then someone enrolls, and their AI client is
-refused with `unknown-identity`. Have the provider give both clients the same,
-or choose a claim that is. If the claim needs a scope, as Dex's
-`/federated_claims/user_id` does, add it to `ACTUAL_ENROLL_SCOPES` too.
-A claim that is a list, such as `groups`, can't say who a person is here.
-
-**2. Choose who may enroll,** and who is an admin: values of one claim of the
+**The page and people's AI apps must see the same person.** The server knows
+someone by the claim of `ACTUAL_OIDC_CLAIM` (`sub` by default), here from the
 ID token.
+
+- Some providers give each client another `sub` for the same person
+  (*pairwise* subject identifiers). Then someone enrolls, and their AI app is
+  refused with `unknown-identity`. Have the provider give both clients the
+  same, or choose a claim that is.
+- If the claim needs a scope, as Dex's `/federated_claims/user_id` does, add
+  it to `ACTUAL_ENROLL_SCOPES` too.
+- A claim that is a list, such as `groups`, can't say who a person is here.
+
+### 2. Choose who may enroll
+
+Say who may enroll, and who is an admin, by the values of one claim of the ID
+token:
 
 - `ACTUAL_ENROLL_CLAIM` is the claim, `groups` by default.
 - `ACTUAL_ENROLL_ALLOWED` and `ACTUAL_ENROLL_ADMINS` are lists of its values,
-  separated by commas. Both are required, and neither has a way to say
-  "everyone".
+  separated by commas, such as `budgets` and `admins`. Both are required, and
+  neither has a way to say "everyone".
 - With `email`, list addresses. One counts only when the provider says it is
   verified.
 
-An admin may enroll only if the first list has them too. **Whoever manages
-that claim at the provider** can add people, and make themselves an admin.
+An admin may enroll only if the first list has them too.
 
-**3. Make the sealing key.** People's Actual keys are encrypted in the
-database with it. Keep it out of the database's folder: the server refuses to
-start otherwise.
+> [!WARNING]
+> Whoever manages that claim at the provider can add people, and make
+> themselves an admin.
+
+### 3. Make the sealing key
+
+People's Actual keys are encrypted in the database with it. Keep it out of the
+database's folder: the server refuses to start otherwise.
 
 ```sh
 files="$HOME/actual-budget-mcp-files"
-mkdir -p -m 700 "$files/enrolled"
-(umask 077; "$(node -p process.execPath)" dist/index.js enrollment new-key > "$files/secrets/sealing-key")
+(umask 077; set -C; "$(node -p process.execPath)" dist/index.js enrollment new-key > "$files/config/secrets/sealing-key")
 ```
 
-**Keep a copy of it somewhere safe, apart from the database's backups.** If it
-is lost, nobody's key can be opened, and everyone has to enroll again.
+> [!WARNING]
+> **Keep a copy of it somewhere safe, apart from the database's backups.** If
+> it is lost, nobody's key can be opened, and everyone has to enroll again.
 
-**4. Set the variables,** besides those of `oidc`:
+### 4. Set the variables
+
+Besides those of `oidc`:
 
 ```sh
-export ACTUAL_ENROLL_DATABASE="$files/enrolled/people.sqlite"
-export ACTUAL_ENROLL_KEY_FILE="$files/secrets/sealing-key"
+export ACTUAL_ENROLL_DATABASE="$files/data/people.sqlite"
+export ACTUAL_ENROLL_KEY_FILE="$files/config/secrets/sealing-key"
 export ACTUAL_ENROLL_SERVER_URL=https://actual.example.com
 export ACTUAL_ENROLL_CLIENT_ID=enrollment-page
-export ACTUAL_ENROLL_CLIENT_SECRET_FILE="$files/secrets/page-client-secret"
+export ACTUAL_ENROLL_CLIENT_SECRET_FILE="$files/config/secrets/page-client-secret"
 export ACTUAL_ENROLL_ALLOWED=budgets
 export ACTUAL_ENROLL_ADMINS=admins
 ```
 
 The database is made at the first start. Its folder must exist, on a disk of
-this machine rather than a network share, and writable by the server alone.
-All the variables are in [Settings](settings.md).
+this machine rather than a network share, and only the server may be able to
+write there. [Settings](settings.md) has every variable.
 
 - **Everyone who enrolls uses one Actual server,** the one you name. If its
   address changes, they are refused until they paste a key again: a key is
   sent only to the server it was given for.
-- **You may leave out the principals file,** or keep it. In the container, set
-  `ACTUAL_PRINCIPALS_FILE` to nothing to leave it out.
+- **You may leave out the principals file,** or keep it.
 - **One server per database.** A second one refuses to start.
 
-**5. Say what people must type in their AI client,** if they must: a client ID
-and secret, when the provider doesn't register clients by itself. Put them in
-a file, and name it in `ACTUAL_ENROLL_DETAILS_FILE`. The page shows them, in
-this order, to whoever is enrolled or in the principals file, under the
-server's address, which every client needs.
+### 5. Say what people type in their AI app
+
+Only if they must type something: a client ID, and perhaps a secret, when the
+provider doesn't register apps by itself. Put it in a file, and name the file
+in `ACTUAL_ENROLL_DETAILS_FILE`:
 
 ```json
 [
@@ -179,53 +139,33 @@ server's address, which every client needs.
 ]
 ```
 
-Each entry has a `label`, and its text in `value` or, for a secret, in a file
-of its own named by `valueFile`. A label, a value and a client's name are each
-one line, of at most 2000 characters, with no control character: the page
-doesn't keep line breaks, so a value of two lines would be copied wrong.
+The page shows them, in this order, to whoever is enrolled or in the
+principals file. They come under the server's address, which every app needs.
+[Each field](#the-details-file) is explained below. These are the AI apps',
+never the page's own.
 
-- **`client`** puts the entry in that AI client's box on the page, under the
-  client's name. Either every entry has one, or none has: without, the page
-  shows one list. A client's entries go one after another; a client named
-  again after another refuses to start.
-- **`secret`** shows the value only when asked for.
-- **`note`** shows the value as text to read, such as what to do next in the
-  client, rather than something to copy. A note can't be a secret.
-- **`valueFile`**, instead of `value`: the path of a file that holds the value,
-  relative to the details file's folder unless it starts with `/`. It is read
-  at start, without its final line break. A file that is missing, can't be
-  read, is empty, has more than one line or is too long refuses to start, as
-  does one of the server's own secrets: the database, the sealing key, or the
-  page's client secret.
+### 6. Have the reverse proxy pass `/enroll`
 
-These are the AI clients', never the page's own. With every secret in a
-`valueFile`, the details file holds no secret itself and can be kept with the
-rest of your configuration; otherwise it is as secret as what is in it. All of
-it is read at start.
+It passes `/enroll`, and all under it, to the server, with the original `Host`
+and `Origin`. The page answers only by the public address's name, and only
+over HTTPS, unless that address is on this machine.
 
-**6. Have the reverse proxy pass `/enroll`,** and all under it, to the server,
-with the original `Host`. If your address has more before `/mcp`, the proxy
-takes the same away from both: `/budget/enroll` goes to the server as
-`/enroll`. The page answers only by the public address's name, and only over
-HTTPS, unless that address is on this machine. The proxy is also where to
-send `Strict-Transport-Security`, and to limit how often one address may ask
-for `/enroll/callback`: the server sees only the proxy's.
+- **If your address has more before `/mcp`,** the proxy takes the same away
+  from both: `/budget/enroll` goes to the server as `/enroll`.
+- **The proxy is also where** to send `Strict-Transport-Security`, and to
+  limit how often one address may ask for `/enroll/callback`: the server sees
+  only the proxy's.
 
-**7. Start the server, and enroll yourself** at
-`https://mcp.example.com/enroll`.
+### 7. Start the server, and enroll yourself
+
+Open `https://mcp.example.com/enroll`. It should end with **You are connected**.
 
 ### In the container
 
-With the [compose file](container.md), and
-`config/` and `data/` as there:
-
-```sh
-image=ghcr.io/carlosrberto/actual-budget-mcp:0.7
-(umask 077; docker run --rm "$image" enrollment new-key > config/secrets/sealing-key)
-```
+The same, with the paths as the container sees them, under `environment` in
+`compose.yaml`:
 
 ```yaml
-    environment:
       ACTUAL_ENROLL_DATABASE: /data/people.sqlite
       ACTUAL_ENROLL_KEY_FILE: /config/secrets/sealing-key
       ACTUAL_ENROLL_CLIENT_SECRET_FILE: /config/secrets/page-client-secret
@@ -233,8 +173,35 @@ image=ghcr.io/carlosrberto/actual-budget-mcp:0.7
       ACTUAL_PRINCIPALS_FILE: ""
 ```
 
-and the others as above. `/data` must be kept between containers: the people
-are there.
+and the others as in step 4. This makes the sealing key:
+
+```sh
+(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.7 enrollment new-key > config/secrets/sealing-key)
+```
+
+`/data` must be kept between containers: the people are there.
+
+## The details file
+
+Each entry has a `label`, and its text in `value` or in `valueFile`. A label,
+a value and a client's name are each one line, of at most 2000 characters,
+with no control character: the page doesn't keep line breaks, so a value of
+two lines would be copied wrong.
+
+| field | what |
+| --- | --- |
+| `client` | puts the entry in that AI app's box on the page, under its name. Either every entry has one, or none has: without, the page shows one list. A client's entries go one after another; a client named again after another refuses to start |
+| `secret` | shows the value only when asked for |
+| `note` | shows the value as text to read, such as what to do next in the app, rather than something to copy. A note can't be a secret |
+| `valueFile` | instead of `value`: the path of a file that holds the value, relative to the details file's folder unless it starts with `/`. Its final line break is left out |
+
+- **A `valueFile` refuses to start** when it is missing, can't be read, is
+  empty, has more than one line or is too long. So does one of the server's
+  own secrets: the database, the sealing key, or the page's client secret.
+- **With every secret in a `valueFile`,** the details file holds no secret
+  itself, and can be kept with the rest of your configuration. Otherwise it is
+  as secret as what is in it.
+- **All of it is read at start,** so a change needs a restart.
 
 ## What happens when someone enrolls
 
@@ -338,13 +305,14 @@ again at no later start.
 While the server runs, with `ACTUAL_ENROLL_DATABASE` set as the server has it:
 
 ```sh
-"$(node -p process.execPath)" dist/index.js enrollment backup "$files/people-backup.sqlite"
+"$(node -p process.execPath)" dist/index.js enrollment backup "$files/data/people-backup.sqlite"
 ```
 
 In the container:
 
 ```sh
-docker exec actual-budget-mcp node dist/index.js enrollment backup /data/people-backup.sqlite
+docker compose exec -T actual-budget-mcp \
+  node dist/index.js enrollment backup /data/people-backup.sqlite
 ```
 
 It writes a new file, and refuses a path that has one, or that is in the
@@ -356,14 +324,21 @@ of a change.
 IDs and the names they gave their budgets. With the sealing key beside it, it
 is everyone's budgets, so **keep the two apart.**
 
-**To restore,** stop the server, put the backup in the database's place, as
-the same user, with the sealing key it was made under among the lines of the
-key file, and start it. Give the file mode `600`, and if there is a
-`people.sqlite-journal` beside it, delete that first: it belongs to the
-database you replaced, and would be written into this one. Whoever was
-disabled or removed after the backup is back as they were, and so is every
-budget added, renamed or removed since: look at the People list. A backup made
-by an older version is updated when the server starts on it
+### Restore one
+
+1. Stop the server.
+2. If there is a `people.sqlite-journal` beside the database, delete it. It
+   belongs to the database you are replacing, and would be written into this
+   one.
+3. Put the backup in the database's place, as the same user, with mode `600`.
+4. See that the sealing key it was made under is among the lines of the key
+   file.
+5. Start the server.
+6. Look at the People list. Whoever was disabled or removed after the backup
+   is back as they were, and so is every budget added, renamed or removed
+   since.
+
+A backup made by an older version is updated when the server starts on it
 ([before upgrading](#before-upgrading)).
 
 ## Changing the sealing key
@@ -404,7 +379,7 @@ with a `code`, and the person's id once they are known:
 | --- | --- |
 | `host-not-public` | the page was opened by another name than the public address's, or the proxy doesn't pass the original `Host` |
 | `cross-site`, `origin-not-ours`, or `origin-not-allowed` in a `"request"` line | a form that another site sent, or a proxy that changes the `Origin` header |
-| `provider-unreachable`, `provider-misconfigured` | as [in `oidc`](auth/oidc.md#when-it-refuses) |
+| `provider-unreachable`, `provider-misconfigured` | as [in `oidc`](troubleshooting.md#with-oidc) |
 | `client-refused` | the provider doesn't take the page's client ID or its secret |
 | `code-refused` | the provider doesn't take the code: it was used already, or the sign-in took too long |
 | `bad-id-token` | the ID token isn't for the page's client, or a clock is wrong |
@@ -423,6 +398,6 @@ with a `code`, and the person's id once they are known:
 | `enrollment-unreadable` | the database can't be read or written: check its folder, and the disk |
 
 For their AI client's requests, the codes are those
-[of `oidc`](auth/oidc.md#when-it-refuses), and for people of the page also
+[of `oidc`](troubleshooting.md#with-oidc), and for people of the page also
 `person-disabled`, `server-changed` (they must paste a key again), `seal-broken`
 and, as a `503`, `enrollment-unreadable`.

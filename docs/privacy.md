@@ -12,26 +12,26 @@ changes.
   serves, **and change it:** it holds their keys, and Actual has no
   read-only ones. Whether this server writes or not, they could use a
   key without it. Use one run by someone you trust with that.
-- **What is asked and answered is never in the server's log.** It names
-  the event, the person (their id in the principals file, the one made for
-  them when they [enrolled](#if-you-enrolled-on-the-servers-page), or
-  `default`), which of their budgets (a short code made from its Sync ID,
-  never its name), the tool, the outcome and how long it took; never a key, a token or a
+- **What is asked and answered is never in the server's log.** It names the
+  event, the person (their id in the principals file, the one made for them
+  when they [enrolled](#if-you-enrolled-on-the-servers-page), or `default`),
+  which of their budgets (a short code made from its Sync ID, never its name),
+  the tool, the outcome and how long it took; never a key, a token or a
   password. A change has a line of its own (`write`), with the ids of the
   transaction (of a transfer it made, both sides; of several marked cleared or
   uncleared, each one that changed; of several added from a statement, each
   one), of an account it reconciled, of the categories whose budgeted amount
   it changed, of a schedule it changed, paid or made, of the payee if it made
-  one, and of the account, payee, category and schedule that a change took away:
-  random-looking codes that say nothing by themselves, but find the row for
-  whoever has the budget. What an amount, a day or a note was before is only
-  in the tool's answer. When a delete's answer was lost, the log has the
+  one, and of the account, payee, category and schedule that a change took
+  away: random-looking codes that say nothing by themselves, but find the row
+  for whoever has the budget. What an amount, a day or a note was before is
+  only in the tool's answer. When a delete's answer was lost, the log has the
   transaction's id alone, also after a repeat finds it deleted. When no
-  schedule could be looked for, the line says why, by a fixed word, and
-  so when nothing was taken from your rules, never what a rule says.
-  An id that isn't such a code, as an importer may give, is logged as its
-  hash; when the change wasn't confirmed, only as `not-a-uuid`, as it may
-  be no transaction's id.
+  schedule could be looked for, the line says why, by a fixed word, and so
+  when nothing was taken from your rules, never what a rule says. An id that
+  isn't such a code, as an importer may give, is logged as its hash; when the
+  change wasn't confirmed, only as `not-a-uuid`, as it may be no transaction's
+  id.
 
 ## If you enrolled on the server's page
 
@@ -119,12 +119,12 @@ are off for everyone by default. With them on, through this server:
 | whoever runs an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
 | the others on the same server | nothing of yours: [how that is kept](how-it-works.md#who-holds-which-secret). But where a budget is given to a group (below), everyone in it reads that budget, and changes it if writes are on for it |
 
-**A budget given to a group.** Whoever runs the server can have it know
-people by a [group](auth/oidc.md#set-it-up) at the provider they sign in
-at. Everyone in the group is then one person to the server: they read the
+**A budget given to a group.** Whoever runs the server can have it know people
+by a [group](auth/oidc.md#what-says-who-a-person-is) at the provider they sign
+in at. Everyone in the group is then one person to the server: they read the
 same budget, with the same Actual key, and the log names the group's entry,
-not who asked, nor who made a change. Whoever can add people to the group can give them the
-budget.
+not who asked, nor who made a change. Whoever can add people to the group can
+give them the budget.
 
 What each provider keeps is in its own terms, which change. The notes
 below were read on 2026-12-22, and link to where.
@@ -133,17 +133,17 @@ below were read on 2026-12-22, and link to where.
 
 - **The answers go to the model Claude Code uses:** Anthropic's, or the
   provider you configured it to use.
-- **Your key, or a token you were given, is in plain text** in its configuration
-  (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR` if you set
-  it). Anyone who can read your files can read it. Over stdio, a
-  [principals file](auth/stdio.md#keeping-the-key-out-of-the-clients-configuration)
-  keeps the key out of it.
-- **Your conversations stay on your disk,** tool answers included,
-  [in plain text](https://code.claude.com/docs/en/claude-directory.md#plaintext-storage)
-  under `~/.claude/projects/` (in `CLAUDE_CONFIG_DIR` if you set it), for
-  30 days by default (`cleanupPeriodDays`; 1 at least). Sessions of the
-  desktop app are kept longer.
-  `CLAUDE_CODE_SKIP_PROMPT_HISTORY` turns that off.
+- **Your key, or a token you were given, is in plain text** in its
+  configuration (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR` if
+  you set it). Anyone who can read your files can read it. Over stdio, a
+  [principals
+  file](auth/stdio.md#keeping-the-key-out-of-the-clients-configuration) keeps
+  the key out of it.
+- **Your conversations stay on your disk,** tool answers included, [in plain
+  text](https://code.claude.com/docs/en/claude-directory.md#plaintext-storage)
+  under `~/.claude/projects/` (in `CLAUDE_CONFIG_DIR` if you set it), for 30
+  days by default (`cleanupPeriodDays`; 1 at least). Sessions of the desktop
+  app are kept longer. `CLAUDE_CODE_SKIP_PROMPT_HISTORY` turns that off.
 - **It keeps the server's log** too, in its own cache, when it runs the
   server over stdio.
 - **At Anthropic:** on a Free, Pro, Max or Ultra plan, 30 days, or up to 5
@@ -153,12 +153,12 @@ below were read on 2026-12-22, and link to where.
 ## claude.ai and the Claude apps
 
 - **Your token,** pasted or got by signing in, **is stored by Anthropic,**
-  encrypted
-  ([its docs](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)),
+  encrypted ([its
+  docs](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)),
   and Anthropic's servers call this one.
-- **On a Free, Pro, Max or Ultra plan,** a chat you delete is removed
-  from Anthropic's storage within 30 days, but
-  ([How long do you store my data?](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data)):
+- **On a Free, Pro, Max or Ultra plan,** a chat you delete is removed from
+  Anthropic's storage within 30 days, but ([How long do you store my
+  data?](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data)):
   - if you let your chats improve its models, it may keep them,
     de-identified, for up to 5 years;
   - if its safety systems flag a chat, it keeps what was asked and
@@ -166,27 +166,28 @@ below were read on 2026-12-22, and link to where.
   - what you send as feedback (thumbs up or down) is kept for 5 years.
 - **On a Team or Enterprise plan,** other terms apply: that page is about
   the personal plans.
-- **Training:** if you let your chats improve its models, Anthropic says
-  that this
-  [leaves out raw content from connectors](https://privacy.claude.com/en/articles/10023580-is-my-data-used-for-model-training),
-  MCP servers included, but not what is copied into the conversation.
-  Claude's own replies, which repeat your numbers, are part of the
-  conversation. You can turn this off in Claude's privacy settings.
+- **Training:** if you let your chats improve its models, Anthropic says that
+  this [leaves out raw content from
+  connectors](https://privacy.claude.com/en/articles/10023580-is-my-data-used-for-model-training),
+  MCP servers included, but not what is copied into the conversation. Claude's
+  own replies, which repeat your numbers, are part of the conversation. You
+  can turn this off in Claude's privacy settings.
 
 ## ChatGPT
 
 - **OpenAI's servers call this one,** and hold the token you got by signing
   in.
-- **Your chats are kept until you delete them,** then removed within 30
-  days, with exceptions
-  ([Chat and file retention](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt)).
-- **Training:** on a Free, Plus, Go or Pro plan, OpenAI
-  [may train on what connected apps return](https://help.openai.com/en/articles/11487775-connected-apps-in-chatgpt)
-  if the setting **Improve the model for everyone** is on. On
-  Business, Enterprise and Edu it doesn't by default.
+- **Your chats are kept until you delete them,** then removed within 30 days,
+  with exceptions ([Chat and file
+  retention](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt)).
+- **Training:** on a Free, Plus, Go or Pro plan, OpenAI [may train on what
+  connected apps
+  return](https://help.openai.com/en/articles/11487775-connected-apps-in-chatgpt)
+  if the setting **Improve the model for everyone** is on. On Business,
+  Enterprise and Edu it doesn't by default.
 - **In an Enterprise or Edu workspace,** conversations, those using apps
-  included, are
-  [available to the organization](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+  included, are [available to the
+  organization](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
   through OpenAI's Compliance API.
 
 ## Stopping

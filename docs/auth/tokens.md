@@ -1,107 +1,130 @@
 # `tokens`: several people, each with a token
 
-One server for everyone, over HTTP. You make a **token** for each person;
-their client sends it with every request, and it says who is asking. A
-request without a good one is refused before any budget is touched.
+One server for everyone, over HTTP. You make a **token**, a long password, for
+each person. Their app sends it with every request, and it says who is asking.
+A request without a good one is refused before any budget is touched.
 
-**Use it when** several people share one server, or when your client
-isn't on the server's machine: Claude Code anywhere, or
-[claude.ai and the Claude apps](../clients/claude.md) on a personal plan.
-For yourself on one machine, [`stdio`](stdio.md) is simpler. ChatGPT, and
-Claude on a Team or Enterprise plan, need people to sign in:
-[`oidc`](oidc.md).
+**To set it up,** follow [the guide](../setup/tokens.md). It has every step
+and file, with the container and HTTPS. This page is the reference: every
+case, and how it works.
 
-## Set it up
+**Use it when** several people share one server, or when your app isn't on the
+server's machine: Claude Code anywhere, or [claude.ai and the Claude
+apps](../clients/claude.md) on a personal plan. For yourself on one machine,
+[`stdio`](stdio.md) is simpler. ChatGPT, and Claude on a Team or Enterprise
+plan, need people to sign in: [`oidc`](oidc.md).
 
-You need [the server built](../install.md),
-or [its container](../container.md), which has
-its own commands for steps 1 to 4.
+## Make, list and revoke tokens
 
-Run these as the user the server will run as, in the folder where you
-built it (so that `node` is 26), in zsh or bash.
+The `token` command changes the tokens file. How you run it depends on how the
+server runs:
 
-**1. List the people.** Each person
-[makes an Actual API key](../actual-key.md) as themselves.
-[Save each one in a file](../actual-key.md#save-it-in-a-file) of its own;
-the commands there make the folder for the server's files too.
+| the server runs | the command |
+| --- | --- |
+| in [the container](../container.md) | `docker compose run --rm -T actual-budget-mcp token …` |
+| from npm | `npx -y @carlosrberto/actual-budget-mcp@0.7 token …` |
+| from [a build of your own](../install.md#from-the-source) | `node dist/index.js token …`, in its folder |
 
-Then write `principals.json` in that folder: who they are, which budget,
-and where their key's file is, such as
-`"apiKeyFile": "secrets/user-a-actual-key"`. Its fields are in
-[Several people: a principals file](../principals.md).
+| in place of `token …` | what it does |
+| --- | --- |
+| `token create user-a --name "User A's laptop"` | makes a token for a person of the principals file, and prints it **once** |
+| `token list` | each token's id, person, date and name |
+| `token revoke <id>` | the token stops working at once |
 
-**2. Name the files.** The server and the `token` command read the same
-variables:
+- **None needs a restart.** A change to the principals file does.
+- **A token is `abm_` and 43 more characters.** The tokens file keeps only its
+  hash, so a lost one is replaced, not recovered.
+- **One for each person, or for each of their devices.** Then a lost laptop's
+  can be revoked alone.
+- **Run it as the server's user,** never as root. The tokens file is readable
+  only by whoever ran the command last. If that isn't the server's user, the
+  server can't read the file, and answers everyone with `503`.
+
+## Without a container
+
+You need the server [from npm or a build](../install.md), a [principals
+file](../principals.md), and each person's [key in a
+file](../actual-key.md#save-it-in-a-file). Run these as the user the server
+will run as, in zsh or bash, with a build in its folder.
+
+### 1. Name the files
+
+The server and the `token` command read the same settings. You don't
+make the tokens file: the next step does.
 
 ```sh
 files="$HOME/actual-budget-mcp-files"
-export ACTUAL_PRINCIPALS_FILE="$files/principals.json"
-export ACTUAL_TOKENS_FILE="$files/tokens.json"
+mkdir -p -m 700 "$files" "$files/data"
+export ACTUAL_PRINCIPALS_FILE="$files/config/principals.json"
+export ACTUAL_TOKENS_FILE="$files/data/tokens.json"
 ```
 
-You don't make the tokens file: the next step does. These last as long as
-the terminal. Don't start Claude Code from it if it runs this server over
-stdio too: it passes them on, and that server refuses to start with both
-forms.
+These last as long as the terminal. Don't start Claude Code from it if it runs
+this server over stdio too: it passes them on, and that server refuses to
+start with both forms.
 
-**3. Make a token for each person,** or one for each of their devices:
+### 2. Make a token for each person
 
 ```sh
 node dist/index.js token create user-a --name "User A's laptop"
 ```
 
-It prints the token (`abm_` and 43 more characters) **once**. Give it to
-that person only, as you would a password: whoever has it reads their
-budget. The tokens file keeps only its hash, so a lost one is replaced,
-not recovered.
+You should see the token, and `Made token … for user-a`. Give it to that
+person only, as you would a password: whoever has it reads their budget.
 
-```sh
-node dist/index.js token list          # id, person, time, name
-node dist/index.js token revoke <id>   # stops working at once
-```
-
-Neither needs a restart. A change to the principals file does.
-
-**4. Start it:**
+### 3. Start the server
 
 ```sh
 ACTUAL_HTTP_PORT=8080 "$(node -p process.execPath)" dist/index.js
 ```
 
-It serves MCP at `http://127.0.0.1:8080/mcp`, to this machine only. It
-refuses to start if there are no tokens, or if one is for a person who
-isn't in the principals file.
+You should see a line with `"event":"start","outcome":"ok"`. It serves MCP at
+`http://127.0.0.1:8080/mcp`, to this machine only.
 
-- **To stop it,** press Ctrl+C, or send its process `SIGTERM`. To restart
-  it, stop it and run the same again.
-- **Use the full path of Node,** as above. A version manager's `node` can
-  be a small program that starts the real one (Volta's is): killing that
-  one leaves the server running, with the people it had before.
-- **`listen-failed` in its log** means that something else has the port,
-  often the server you meant to stop.
-- It stops with the terminal. To keep it running, use a service manager,
-  or [the container](../container.md).
+- **It refuses to start** if there are no tokens, or if one is for a person
+  who isn't in the principals file.
+- **To stop it,** press Ctrl+C, or send its process `SIGTERM`. To restart it,
+  stop it and run the same again.
+- **Use the full path of Node,** as above. A version manager's `node` can be a
+  small program that starts the real one (Volta's is). Killing that one leaves
+  the server running, with the people it had before.
+- **`listen-failed` in its log** means that something else has the port, often
+  the server you meant to stop.
+- **It stops with the terminal.** To keep it running, use a service manager, or
+  [the container](../container.md).
 
-**5. Let people reach it.** Put a reverse proxy with TLS in front: the
-server speaks plain HTTP, and a token sent over it can be read on the
-way.
+Then [put HTTPS in front](#let-people-reach-it), and each person connects:
+[Claude Code](../clients/claude-code.md#over-http-with-a-token), [claude.ai
+and the Claude apps](../clients/claude.md#with-a-token-on-a-personal-plan).
 
-- Set `ACTUAL_HTTP_ALLOWED_HOSTS` to the name people use, such as
-  `mcp.example.com`, and have the proxy pass the original `Host` header.
-- **If the proxy is on another machine,** the server has to listen beyond
-  this one. Set `ACTUAL_HTTP_ADDRESS` to this machine's address on a
-  private network that the proxy is on too, and have a firewall let only
-  the proxy reach the port. That hop is plain HTTP: whoever can watch
-  that network can read the tokens and the answers.
-- **Avoid `0.0.0.0` there:** it listens on every network the machine is
-  on, and whoever reaches the port goes around the proxy and its TLS. The
-  allowed names don't stop them, as a client can send any `Host`.
-- A proxy that checks a server's health can ask `GET /health`, which
-  answers `200` to anyone, by an allowed name.
+## Let people reach it
 
-**6. Each person connects their client,** with their own token:
-[Claude Code](../clients/claude-code.md#over-http-with-a-token),
-[claude.ai and the Claude apps](../clients/claude.md).
+The server speaks plain HTTP, and a token sent over it can be read on the way.
+So a reverse proxy with TLS goes in front. [The
+guide](../setup/tokens.md#7-put-https-in-front) has one with Caddy. Any will
+do, if it passes on the original `Host` and the `Authorization` header, and
+passes each answer on as it comes.
+
+Set `ACTUAL_HTTP_ALLOWED_HOSTS` to the name people use, such as
+`mcp.example.com`.
+
+| the proxy is | the server listens on |
+| --- | --- |
+| on the same machine | `127.0.0.1`, as it does by default |
+| in a container beside the server's | the image's own port, 8080, by the service's name: `actual-budget-mcp:8080` |
+| on another machine | this machine's address on a private network that the proxy is on too: `ACTUAL_HTTP_ADDRESS` or, with compose, `ports: ["10.0.0.5:8080:8080"]` |
+
+> [!WARNING]
+> With the proxy on another machine, that hop is plain HTTP: whoever can watch
+> that network can read the tokens and the answers. Have a firewall let only
+> the proxy reach the port.
+>
+> Don't listen on every network (`0.0.0.0`, or `ports: ["8080:8080"]`).
+> Whoever reaches the port goes around the proxy and its TLS. The allowed
+> names don't stop them, as a client can send any `Host`.
+
+A proxy that checks a server's health can ask `GET /health`, which answers
+`200` to anyone, by an allowed name.
 
 ## What happens to one question
 
@@ -169,26 +192,20 @@ it, the server goes on and drops lines, then says how many
 
 ## Mistakes it invites
 
-- **One token for several people.** They all become one person, and read
-  that person's budget. The server can't tell. This is what a shared
-  connector on a Claude Team or Enterprise plan does, and a proxy that
-  adds the same token to everything.
-- **Serving it without TLS,** or leaving its port open beside the proxy.
-  The token crosses the network readable, and works for whoever read it
-  until it is revoked.
-- **Running the `token` command as another user,** root included. The
-  tokens file is readable only by whoever ran it last, so the server
-  can't read it, and answers everyone with `503`. Run it as the server's
-  user (with `sudo -u`, say).
-- **Leaving the files open to others.** Whoever can write the tokens file
-  can let themselves in as anyone in the principals file, and whoever can
-  read a key's file has that budget. The server doesn't check their
-  permissions.
+- **One token for several people.** They all become one person, and read that
+  person's budget. The server can't tell. This is what a shared connector on a
+  Claude Team or Enterprise plan does, and a proxy that adds the same token to
+  everything.
+- **Serving it without TLS,** or leaving its port open beside the proxy. The
+  token crosses the network readable, and works for whoever read it until it
+  is revoked.
+- **Leaving the files open to others.** Whoever can write the tokens file can
+  let themselves in as anyone in the principals file, and whoever can read a
+  key's file has that budget. The server doesn't check their permissions.
 - **Forgetting the name in `ACTUAL_HTTP_ALLOWED_HOSTS`,** or a proxy that
   replaces `Host`: every request is a `403`, "This Host is not allowed".
-- **Waiting for a token to expire.** None does, and nothing says when one
-  was last used. Revoke it when a device is lost or someone leaves.
-- **Stopping halfway when someone leaves.** The list below has every step.
+- **Waiting for a token to expire.** None does, and nothing says when one was
+  last used. Revoke it when a device is lost or someone leaves.
 
 ## When someone leaves
 
@@ -199,7 +216,8 @@ In this order:
 2. **Take them off the principals file,** and delete their key's file.
 3. **Restart the server.** Until then it still has them. It doesn't start
    if a token of theirs is left.
-4. **They [revoke the key in Actual](../actual-key.md#what-to-know-about-the-key),**
-   since you have had it.
+4. **They [revoke the key in
+   Actual](../actual-key.md#what-to-know-about-the-key),** since you have had
+   it.
 5. **With an OAuth proxy in front, take them off it too:** it has its own
    list of people, and a copy of their token.

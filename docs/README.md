@@ -7,6 +7,8 @@ that page, then your client's.
 | --- | --- |
 | [setup/](setup/README.md) | Which of the setups is for you. |
 | [setup/just-me.md](setup/just-me.md) | Step by step: you alone, with Claude Code on your computer. |
+| [setup/tokens.md](setup/tokens.md) | Step by step: a few people with a token each, in a container behind HTTPS. |
+| [setup/sign-in.md](setup/sign-in.md) | Step by step: people who sign in, with Keycloak, in a container behind HTTPS. |
 | [tools.md](tools.md) | What you can ask, and what each tool answers or changes. |
 | [install.md](install.md) | Running the server from npm, or building it from its source, and updating it. |
 | [container.md](container.md) | Running the published image, with or without compose. |
@@ -17,7 +19,8 @@ that page, then your client's.
 | [auth/stdio.md](auth/stdio.md) | One person, on their own machine. |
 | [auth/tokens.md](auth/tokens.md) | Several people on one server, each with a token. |
 | [auth/oidc.md](auth/oidc.md) | Several people on one server, each signing in at an OAuth provider. |
-| [enrolling.md](enrolling.md) | With `oidc`: a page where people give their own key, how to set it up, back it up and stop someone. |
+| [enrolling.md](enrolling.md) | With `oidc`: a page where people give their own key: how to set it up, back it up and stop someone. |
+| [enroll-yourself.md](enroll-yourself.md) | You were sent a page to enroll on: how to use it. |
 | [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and what to do when it doesn't connect. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |

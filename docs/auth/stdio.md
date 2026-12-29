@@ -9,15 +9,15 @@ serves.
 the server runs on, as Claude Code does. For several people, for
 claude.ai or for a phone, use [`tokens`](tokens.md) or [`oidc`](oidc.md).
 
-## Set it up
+**To set it up with Claude Code,** follow [the guide](../setup/just-me.md), or
+use [one command](../clients/claude-code.md#over-stdio-for-yourself) that asks
+for everything and keeps the key in Claude Code's configuration.
 
-1. Have [Node 26](../install.md) on the machine your client runs on.
-2. [Make an Actual API key, and find the Sync ID](../actual-key.md).
-3. Have your client start it. For Claude Code, that is one command:
-   [Connect it over stdio](../clients/claude-code.md#over-stdio-for-yourself).
+## With another app
 
-For another client that runs MCP servers over stdio (none was tested),
-the program and its settings are:
+Any app that runs MCP servers over stdio should work (none but Claude Code was
+tested). You need [Node 26](../install.md) on the machine it runs on, and
+[an Actual API key and the Sync ID](../actual-key.md). Tell the app this:
 
 | what | value |
 | --- | --- |
@@ -32,24 +32,19 @@ argument the full path of `dist/index.js`, and `PATH` isn't needed.
 
 [The settings](../settings.md) lists them all.
 
-### Keeping the key out of the client's configuration
+## Keeping the key out of the client's configuration
 
 With those variables, your key is in your client's configuration, in
 plain text. To keep it in a file only you can read, use a
-[principals file](../principals.md) with
-one person in it, and
-[save the key in a file](../actual-key.md#save-it-in-a-file) with the
-commands there, which don't show it or leave it in your shell's history.
-The environment is then only:
+[principals file](../principals.md) with one person in it, as
+[the guide](../setup/just-me.md) does. The environment is then `PATH` and:
 
 | variable | value |
 | --- | --- |
 | `ACTUAL_PRINCIPALS_FILE` | the full path of the principals file |
 | `ACTUAL_PRINCIPAL` | your `id` in it |
 
-The server refuses to start with both forms. For Claude Code, the command
-is in
-[With a principals file](../clients/claude-code.md#with-a-principals-file).
+The server refuses to start with both forms.
 
 ## What happens
 
@@ -92,8 +87,8 @@ sequenceDiagram
   file](../principals.md#several-budgets-for-one-person). The check opens each
   of them in turn, within the same limit, and one that doesn't open stops the
   start: the log says which by its place in the list.
-- **Each question reads the budget again,** in a process of its own that
-  ends with it: [a worker's life](../how-it-works.md#a-workers-life-for-one-read).
+- **Each question reads the budget again,** in a process of its own that ends
+  with it: [a worker's life](../how-it-works.md#a-workers-life-for-one-read).
 
 ## Mistakes it invites
 

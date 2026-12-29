@@ -5,8 +5,8 @@ Find yourself in the left column.
 | who will use it | the setup | what it takes |
 | --- | --- | --- |
 | **Just me,** with Claude Code on my computer | [For yourself](just-me.md) | Node on that computer |
-| **A few people, or me on several devices,** with Claude Code | [A token each](../auth/tokens.md) | a machine that is always on, Docker, and a name with HTTPS |
-| **People who sign in,** or anyone who wants ChatGPT, or Claude on a Team or Enterprise plan | [Signing in](../auth/oidc.md) | the same, and a provider where people have accounts |
+| **A few people, or me on several devices,** with Claude Code | [A token each](tokens.md) | a machine that is always on, Docker, and a name with HTTPS |
+| **People who sign in,** or anyone who wants ChatGPT, or Claude on a Team or Enterprise plan | [Signing in](sign-in.md) | the same, two names, and a provider where people have accounts, which the guide sets up too |
 
 Two more cases:
 
@@ -16,7 +16,7 @@ Two more cases:
   connect: [Claude Code](../clients/claude-code.md#over-http-with-a-token),
   [claude.ai and the Claude apps](../clients/claude.md) or
   [ChatGPT](../clients/chatgpt.md). If the address ends in `/enroll`,
-  [start there](../enrolling.md#enrolling).
+  [start there](../enroll-yourself.md).
 
 Not sure? Start with yourself. The files you make there are the ones the other
 setups use.

@@ -52,7 +52,7 @@ closed`: the server stopped as it started, and its log says why.
 
 With a principals file, as in [the guide](setup/just-me.md), the quickest way to
 see the reason is to [start the server by
-hand](setup/just-me.md#6-check-that-it-opens-your-budget).
+hand](setup/just-me.md#5-check-that-it-opens-your-budget).
 
 If the line has a `code`, look it up [above](#when-a-budget-doesnt-open). If it
 has none, a setting is wrong:
@@ -83,11 +83,12 @@ command ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-actual-budget-mcp/*.
 On Linux the same folder is likely under `~/.cache/claude-cli-nodejs/` (not
 checked).
 
-The reason is usually there twice. When the server stopped at start, Claude Code
-2.1.355 started it once more, and keeps the first run under `debug` ("stderr of
-the stdio server before restarting it") and the second under `error` ("Server
-stderr"). Its docs don't describe this. They say that its
-[retries of a first connection](https://code.claude.com/docs/en/mcp#failed-first-connections)
+The reason is usually there twice. When the server stopped at start, Claude
+Code 2.1.355 started it once more, and keeps the first run under `debug`
+("stderr of the stdio server before restarting it") and the second under
+`error` ("Server stderr"). Its docs don't describe this. They say that its
+[retries of a first
+connection](https://code.claude.com/docs/en/mcp#failed-first-connections)
 don't apply to stdio.
 
 Other lines you may see:
@@ -118,9 +119,8 @@ The server didn't start at all.
 
 `connection timed out after 30000ms` has two usual causes:
 
-- **The first download.** Run
-  `npx -y -p @carlosrberto/actual-budget-mcp@0.7 node --version` once in a
-  terminal, and try again.
+- **The first download.** Run this once in a terminal, which only downloads the
+  server, and try again: `npx -y -p @carlosrberto/actual-budget-mcp@0.7 true`.
 - **A start timeout above 12 seconds,** with a budget slow to open. Claude Code
   waits 30 seconds in all, and starts the server twice. If you raised
   `ACTUAL_START_TIMEOUT_SECONDS`, start Claude Code with an `MCP_TIMEOUT` (in
@@ -150,7 +150,8 @@ detail`.
 ## claude.ai and ChatGPT
 
 They reach the server from their own servers, never from your device. So first
-see whether the request arrived at all, in [the server's log](#where-the-log-is):
+see whether the request arrived at all, in [the server's
+log](#where-the-log-is):
 
 - **Nothing in the log:** it didn't arrive. Check the DNS name, port 443, the
   certificate and the firewall. An address that only your home network or VPN
@@ -161,8 +162,8 @@ see whether the request arrived at all, in [the server's log](#where-the-log-is)
   server's metadata or the provider's discovery document, or it isn't
   registered at the provider.
 
-Anthropic has a list of its own,
-[Troubleshoot your connector](https://claude.com/docs/connectors/building/troubleshooting.md).
+Anthropic has a list of its own, [Troubleshoot your
+connector](https://claude.com/docs/connectors/building/troubleshooting.md).
 
 ## Requests the server refused
 
@@ -190,7 +191,7 @@ Over HTTP the log has a line for each: `"event":"request"` and a `code`.
 | status | `code` | what it means |
 | --- | --- | --- |
 | 401 | `no-token` | the client hasn't signed in yet. One of these starts every sign-in. If nothing follows, the client couldn't read the metadata or the provider's discovery, or isn't registered there |
-| 401 | `wrong-audience` | the token isn't for this server. Compare its `aud` with `ACTUAL_OIDC_AUDIENCE` or, without that setting, with the server's address: see [its step 2](auth/oidc.md#set-it-up) |
+| 401 | `wrong-audience` | the token isn't for this server. Compare its `aud` with `ACTUAL_OIDC_AUDIENCE` or, without that setting, with the server's address: see [the audience](auth/oidc.md#the-audience) |
 | 401 | `wrong-issuer` | `ACTUAL_OIDC_ISSUER` isn't what the provider writes in `iss`, or the token is from another one |
 | 401 | `malformed-token` | not a JWT, or one without `exp`: an opaque token, or one of the `tokens` mode |
 | 401 | `expired-token` | normal: the client gets another. If it always says so, a clock is wrong |
@@ -215,9 +216,10 @@ Over HTTP the log has a line for each: `"event":"request"` and a `code`.
 A request can name the website it comes from, in an `Origin` header. This server
 refuses one that names a site it doesn't know, and takes one that names none.
 
-Anthropic lists, among the causes of a failed connection,
-[an overly strict `Origin` check that rejects its requests](https://claude.com/docs/connectors/building/testing.md).
-It doesn't say which `Origin` Claude sends, or when.
+Anthropic lists, among the causes of a failed connection, [an overly strict
+`Origin` check that rejects its
+requests](https://claude.com/docs/connectors/building/testing.md). It doesn't
+say which `Origin` Claude sends, or when.
 
 If the log says `origin-not-allowed`, do one of these:
 
