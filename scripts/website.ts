@@ -20,8 +20,6 @@ import { problemsOf } from "./website-check.ts";
 
 const REPO_FOLDER = resolve(import.meta.dirname, "..");
 const WEBSITE = join(REPO_FOLDER, "website");
-const BASE = "https://actual-budget-mcp.carlosroberto.dev/";
-const REPO = "https://github.com/carlosrberto/actual-budget-mcp";
 const CSS = ["-i", "assets/css/main.css", "-o", "assets/css/tailwind.css"];
 const TEXT = new Set([".html", ".css", ".xml", ".txt", ".json"]);
 
@@ -57,6 +55,14 @@ function run(command: string, args: string[]): string {
   return output;
 }
 
+/** The site's address and the repo's, as website/hugo.toml has them. */
+function addresses(): { base: string; repo: string } {
+  const { baseurl, params } = JSON.parse(
+    run("hugo", ["config", "--format", "json"]),
+  );
+  return { base: baseurl, repo: params.repo };
+}
+
 function filesIn(folder: string): Map<string, string> {
   const files = readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -78,19 +84,12 @@ function repoFile(path: string): string | undefined {
 }
 
 function build(folder: string): void {
+  const { base, repo } = addresses();
   run("tailwindcss", [...CSS, "--minify"]);
-  run("hugo", [
-    "--gc",
-    "--minify",
-    "--cleanDestinationDir",
-    "-b",
-    BASE,
-    "-d",
-    folder,
-  ]);
+  run("hugo", ["--gc", "--minify", "--cleanDestinationDir", "-d", folder]);
   const files = filesIn(folder);
   const ref = refForLinks(process.env.SITE_REF);
-  const problems = problemsOf({ base: BASE, files, repo: REPO, ref, repoFile });
+  const problems = problemsOf({ base, files, repo, ref, repoFile });
   if (problems.length > 0) throw new Failure(problems.join("\n"));
   const pages = [...files.keys()].filter((file) => file.endsWith(".html"));
   say(`The website is good: ${pages.length} pages, links to ${ref} on GitHub.`);
