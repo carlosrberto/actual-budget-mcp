@@ -6,9 +6,8 @@ address, no login and no token: whoever starts the program is the one it
 serves.
 
 **Use it when** you are the only one, and your client runs on the machine
-the server runs on. Many can: Claude Code, Claude Desktop, Codex, Cursor and VS
-Code are some. For several users, for
-claude.ai or for a phone, use [`tokens`](tokens.md) or [`oidc`](oidc.md).
+the server runs on. Many can: Claude Code, Claude Desktop, Codex, Cursor and
+VS Code are some. For several users, for claude.ai or for a phone, use [`tokens`](tokens.md) or [`oidc`](oidc.md).
 
 **To set it up,** follow [the guide](../setup/single-user.md), which has the
 steps for Claude Code, Claude Desktop, Codex, Cursor, VS Code and other apps.

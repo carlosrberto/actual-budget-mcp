@@ -25,7 +25,7 @@ flowchart TD
         T2["transport: HTTP<br/>is it for this server, and for /mcp?"]
         A["auth<br/>whose token is it?"]
         P["principals<br/>is this user served?"]
-        E["enrollment, if turned on<br/>the page where people enroll"]
+        E["enrollment, if turned on<br/>the page where users enroll"]
         M["tools, over this user's budget only"]
         Q["this user's queue<br/>one read or change at a time"]
     end

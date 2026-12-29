@@ -17,7 +17,7 @@ who runs the server. For a single user, they are the same.
 - **With sign-in,** users log in at a provider, such as Keycloak, in their
   browser. Nobody hands out tokens.
 
-Both fit a single user too, who wants their budget on a phone or on several
+Both also fit a single user who wants their budget on a phone or on several
 computers.
 
 A few more cases:

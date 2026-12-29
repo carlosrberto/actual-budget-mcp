@@ -35,15 +35,13 @@ changes.
 
 **Removing a budget on the page deletes its key, name and Sync ID** at once.
 Removing all of them deletes everything, unless a page admin disabled you: then
-only the budgets go. A backup made before still
-has it, encrypted, so revoke the key in Actual as well. The log has the id
-that the server made for you, and never your name or who you are at the
-provider.
+only the budgets go. A backup made before still has it, encrypted, so revoke
+the key in Actual as well. The log has the id that the server made for you, and
+never your name or who you are at the provider.
 
 ## What a write changes
 
-Nothing, unless the server's admin
-[turned writes on](writes.md) for you: they
+Nothing, unless the server's admin [turned writes on](writes.md) for you: they
 are off for everyone by default. With them on, through this server:
 
 - **Your AI client can change your transactions.** One at a time, it can add a

@@ -23,7 +23,7 @@ sign in](sign-in.md) instead.
 
 ```mermaid
 flowchart LR
-    C["Claude Code<br/>on each person's computer"]
+    C["Claude Code<br/>on each user's computer"]
     subgraph machine [your machine]
         P["Caddy<br/>the reverse proxy: HTTPS"]
         S["actual-budget-mcp"]
@@ -79,8 +79,8 @@ actual-budget-mcp-files/
 ├── compose.yaml            what runs
 ├── Caddyfile               the reverse proxy
 ├── config/
-│   ├── principals.json     who the people are
-│   └── secrets/            each person's Actual key, a file each
+│   ├── principals.json     who the users are
+│   └── secrets/            each user's Actual key, a file each
 └── data/
     └── tokens.json         made by step 5
 ```
@@ -158,7 +158,7 @@ services:
     environment:
       # Whose "today" the answers use.
       TZ: Etc/UTC
-      # The name people reach this server by.
+      # The name users reach this server by.
       ACTUAL_HTTP_ALLOWED_HOSTS: mcp.example.com
     volumes:
       - ./config:/config:ro

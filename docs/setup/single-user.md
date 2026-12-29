@@ -290,6 +290,8 @@ Its docs: [Model Context Protocol](https://learn.chatgpt.com/docs/extend/mcp).
 
 ### Cursor
 
+Cursor's docs now call it Grok Build.
+
 1. Put the JSON you printed in `~/.cursor/mcp.json`, in your home folder. Make
    the file if it isn't there.
 2. Restart Cursor.

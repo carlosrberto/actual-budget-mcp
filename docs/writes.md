@@ -1,8 +1,8 @@
 # Letting it change a budget
 
-By default the server only reads. Its admin can let a user's AI app
-change their budget too: add a transaction, move budgeted money, reconcile an
-account and [more](tools.md#the-tools-that-change-a-budget).
+By default the server only reads. Its admin can let a user's AI app change
+their budget too: add a transaction, move budgeted money, reconcile an account
+and [more](tools.md#the-tools-that-change-a-budget).
 
 ## Before you turn it on
 

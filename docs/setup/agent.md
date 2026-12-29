@@ -60,7 +60,7 @@ Ask who will use the server, and from which app. Take the first row that fits:
 | --- | --- | --- |
 | someone else runs the server, and gave them an address | none: [connect the app](README.md) | |
 | only them, on this computer, in an app that can run a local MCP server: Claude Code, Claude Desktop, Codex, Cursor, VS Code | [single-user.md](single-user.md) | `stdio` |
-| ChatGPT on the web or a phone, or Claude on a Team or Enterprise plan | [sign-in.md](sign-in.md) | `oidc` |
+| ChatGPT on the web, or Claude on a Team or Enterprise plan | [sign-in.md](sign-in.md) | `oidc` |
 | claude.ai or the Claude apps, on a personal plan | [sign-in.md](sign-in.md), which has been tried; a token hasn't | `oidc` |
 | several users or several computers, all in Claude Code | [tokens.md](tokens.md) | `tokens` |
 

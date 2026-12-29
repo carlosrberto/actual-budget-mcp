@@ -61,8 +61,7 @@ can add the others without pasting it again.
 **Each budget needs a name** once you have two, such as "Household" and
 "Shop". It is what you call it when you ask, in up to 50 characters. The page
 asks for both names when you add the second, and calls the first "First
-budget" unless you type another. Only you and your AI app see the names: the
-log and the admins have an id instead.
+budget" unless you type another. Only you and your AI app see the names: the log and the page's admins have an id instead.
 
 **Say which budget you mean** in each question: "in Household, what's left for
 groceries?" A question that names none is refused, never answered from one of

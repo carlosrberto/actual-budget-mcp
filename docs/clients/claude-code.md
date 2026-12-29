@@ -102,9 +102,8 @@ command: ($bin + "/node"), args: [$entry],
 ### With a principals file
 
 This keeps the key out of Claude Code's configuration. It is [step 6 of the
-guide](../setup/single-user.md#claude-code), which makes the files
-too. If the server is there already, [remove it](#changing-or-removing-it)
-first.
+guide](../setup/single-user.md#claude-code), which makes the files too. If the
+server is there already, [remove it](#changing-or-removing-it) first.
 
 ## Over HTTP, with a token
 
@@ -133,8 +132,8 @@ You should see `Added http MCP server actual-budget-mcp`. Now
 
 ## Over HTTP, signing in
 
-For a server in the [`oidc`](../auth/oidc.md) mode. Its admin gives
-you its address, and usually a client ID, which names Claude Code to the
+For a server in the [`oidc`](../auth/oidc.md) mode. Its admin gives you its
+address, and usually a client ID, which names Claude Code to the
 provider you sign in at. They register that client there with this redirect
 address, on a port of their choice, here 3118:
 

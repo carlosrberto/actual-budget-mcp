@@ -134,14 +134,14 @@ sequenceDiagram
     participant C as the user's client
     participant H as HTTP handler
     participant A as auth (tokens)
-    participant P as the people served (pool)
+    participant P as the users served (pool)
     participant Q as the user's queue
     participant W as the user's worker
     participant B as Actual server
     C->>H: POST /mcp, with a token
     Note over H: Refuses a foreign Host or Origin (403)<br/>and any path but /mcp (404)<br/>(GET /health is answered to anyone)
     H->>A: whose token is it?
-    alt no token, or malformed, unknown or for two people
+    alt no token, or malformed, unknown or for two users
         A-->>H: refused
         H-->>C: 401
     else the tokens file can't be used
@@ -150,7 +150,7 @@ sequenceDiagram
     else one user, the user
         A-->>H: the user
         H->>P: the user's budget?
-        opt they aren't among the people the server started with
+        opt they aren't among the users the server started with
             P-->>H: nobody by that name
             H-->>C: 403, and it ends here
         end

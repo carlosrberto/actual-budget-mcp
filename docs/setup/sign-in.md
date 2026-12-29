@@ -1,9 +1,8 @@
 # Multiple users with sign-in
 
-For users on one server that is always on, each logging in with an account and a
-password, in their browser. ChatGPT needs this, and so does
-Claude on a Team or Enterprise plan. It works with claude.ai and Claude Code
-too.
+For users on one server that is always on, each logging in with an account and
+a password, in their browser. ChatGPT needs this, and so does Claude on a Team
+or Enterprise plan. It works with claude.ai and Claude Code too.
 
 The *admin* is who runs the server: you, if you follow this page. You make the
 users' accounts, and nobody hands out tokens.
@@ -40,7 +39,7 @@ on your machine, and has accounts and groups of its own. This project's tests
 sign in at it.
 
 > **What was tried** with these very files, on 2026-12-28, with Keycloak
-> 26.8.4 and version 0.7.0 of this server: Claude Code 2.1.358 signing in, on
+> 26.8.4 and version 0.8.0 of this server: Claude Code 2.1.358 signing in, on
 > Linux; a question before and after the sign-in was renewed; and enrolling on
 > the page. The certificates were Caddy's own, for a test. **Not tried with
 > these files:** claude.ai and ChatGPT, which have signed in to this server in
@@ -99,7 +98,7 @@ actual-budget-mcp-files/
 ├── compose.yaml              what runs
 ├── Caddyfile                 the reverse proxy
 ├── config/                   what this server reads
-│   ├── principals.json       who the people are, if you list them
+│   ├── principals.json       who the users are, if you list them
 │   └── secrets/              Actual keys, a file each
 ├── data/                     what this server keeps
 └── keycloak/
@@ -260,9 +259,9 @@ services:
     environment:
       # Whose "today" the answers use.
       TZ: Etc/UTC
-      # The name people reach this server by.
+      # The name users reach this server by.
       ACTUAL_HTTP_ALLOWED_HOSTS: mcp.example.com
-      # People sign in at Keycloak, below.
+      # Users sign in at Keycloak, below.
       ACTUAL_AUTH_MODE: oidc
       ACTUAL_OIDC_ISSUER: https://id.example.com/realms/people
       ACTUAL_OIDC_PUBLIC_URL: https://mcp.example.com/mcp
@@ -343,7 +342,7 @@ mcp.example.com {
 }
 
 id.example.com {
-	# What people and their apps need. Keycloak's administration stays inside.
+	# What users and their apps need. Keycloak's administration stays inside.
 	@people path /realms/people/* /resources/* /.well-known/*
 	handle @people {
 		reverse_proxy keycloak:8080
@@ -544,7 +543,7 @@ In `compose.yaml`, add these under the `environment` of `actual-budget-mcp`,
 after `ACTUAL_OIDC_SCOPES`:
 
 ```yaml
-      # People enroll themselves, so there is no principals file.
+      # Users enroll themselves, so there is no principals file.
       ACTUAL_PRINCIPALS_FILE: ""
       ACTUAL_ENROLL_DATABASE: /data/people.sqlite
       ACTUAL_ENROLL_KEY_FILE: /config/secrets/sealing-key

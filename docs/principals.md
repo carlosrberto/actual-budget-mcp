@@ -51,8 +51,8 @@ field.
 
 > [!WARNING]
 > Make the key's and the password's files readable only by the account of the
-> machine that the server runs as
-> (`chmod 600`). The server doesn't check that they are.
+> machine that the server runs as (`chmod 600`). The server doesn't check that
+> they are.
 
 ## Which settings go with it
 

@@ -9,7 +9,7 @@ Its admin can say which it is.
 
 | your plan | with the server in `oidc` | with the server in `tokens` |
 | --- | --- | --- |
-| Free, Pro, Max, Ultra | [you sign in](#signing-in-with-oauth) | [with a token of yours](#with-a-token-on-a-personal-plan) |
+| Free, Pro, Max, Ultra | [you sign in](#signing-in-with-oauth) | [with your access token](#with-a-token-on-a-personal-plan) |
 | Team, Enterprise | an Owner adds it, and [each member signs in](#signing-in-with-oauth) | **no** |
 
 On Free, you can have [one custom
@@ -124,8 +124,8 @@ the desktop app included. So:
   one: [the `Origin` check](#the-origin-check). See to it if the first try
   is refused.
 
-The guides set it up so: [signing in](../setup/sign-in.md), or [a token
-each](../setup/tokens.md). For `oidc`, the provider has to be on the public
+The guides set it up so: [with sign-in](../setup/sign-in.md), or [with access
+tokens](../setup/tokens.md). For `oidc`, the provider has to be on the public
 internet too: Claude's servers [ask it
 directly](https://claude.com/docs/connectors/building/authentication.md), and
 give it 10 seconds to answer.
