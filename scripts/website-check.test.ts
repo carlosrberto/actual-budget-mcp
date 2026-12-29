@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { anchorsOf, problemsOf, type Site, tagsOf } from "./website-check.js";
+import {
+  anchorsOf,
+  POLICY,
+  problemsOf,
+  type Site,
+  tagsOf,
+} from "./website-check.js";
 
 const BASE = "https://docs.example.com/";
 const REPO = "https://github.com/example/server";
 
 const page = (path: string, body: string) => `<!doctype html><html><head>
-  <meta http-equiv=Content-Security-Policy content="default-src 'self'; img-src 'self'">
+  <meta http-equiv=Content-Security-Policy content="${POLICY}">
   <title>A page</title><meta name=description content="A page.">
   <link rel=canonical href=${BASE}${path}>
   <meta property="og:url" content="${BASE}${path}">
@@ -127,10 +133,14 @@ describe("problemsOf", () => {
     expect(problemsOf(site("", { "vendor/x/x.js": js }))).toEqual([]);
   });
 
-  it("finds a page without the policy that the browser holds it to", () => {
-    const open = page("", "").replace("default-src 'self'", "default-src *");
+  it.each([
+    ["none", ""],
+    ["a wider one", POLICY.replace("default-src 'self'", "default-src *")],
+    ["one with more at its end", `${POLICY}; script-src *`],
+  ])("finds a page without the policy: %s", (_, policy) => {
+    const open = page("", "").replace(POLICY, policy);
     expect(problemsOf(site("", { "index.html": open }))).toEqual([
-      "index.html: doesn't tell the browser to load from this site only",
+      "index.html: doesn't have the policy to load from this site only",
     ]);
   });
 

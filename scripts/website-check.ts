@@ -74,6 +74,12 @@ export function anchorsOf(markdown: string): Set<string> {
 
 const LOCAL = /^(?:https?:)?\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])/;
 const NOT_FOUND = "404.html";
+/**
+ * What each page tells the browser it may load (website/layouts/baseof.html),
+ * whole: a directive added to it could allow another host.
+ */
+export const POLICY =
+  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'";
 const NEEDED = [
   "index.html",
   NOT_FOUND,
@@ -198,8 +204,8 @@ function headProblems(site: Site, page: string, tags: readonly Tag[]) {
       name === "meta" &&
       attributes.get("http-equiv") === "Content-Security-Policy",
   );
-  if (!policy?.attributes.get("content")?.startsWith("default-src 'self';")) {
-    problems.push("doesn't tell the browser to load from this site only");
+  if (policy?.attributes.get("content") !== POLICY) {
+    problems.push("doesn't have the policy to load from this site only");
   }
   if (page === NOT_FOUND) return problems;
   const canonical = tags
