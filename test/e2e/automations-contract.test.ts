@@ -14,7 +14,10 @@ import {
   storedFrom,
   termsOf,
 } from "../../src/actual/automation-terms.js";
-import type { AutomationTerms } from "../../src/actual/index.js";
+import type {
+  AutomationTerms,
+  AutomationUnit,
+} from "../../src/actual/types.js";
 import { context } from "./helpers.js";
 import { inActual } from "./in-actual.js";
 import { toolRunner } from "./tools.js";
@@ -246,44 +249,56 @@ it("shows a kind, and a field, that it doesn't know, as they are stored", async 
 });
 
 describe("what is stored here is what Actual's own code reads and writes", () => {
-  const TERMS: readonly AutomationTerms[] = [
-    {
-      kind: "fixed-amount",
-      amount: 1999,
-      every: 2,
-      unit: "week",
-      starting: "2026-11-02",
-    },
-    {
-      kind: "save-by-date",
-      amount: 120000,
-      month: "2027-10",
-      everyMonths: 12,
-    },
-    {
-      kind: "save-by-date",
-      amount: 60000,
-      month: "2027-04",
-      everyMonths: null,
-    },
+  const fixed = (
+    amount: number,
+    every: number,
+    unit: AutomationUnit,
+    starting: string,
+  ) => ({ kind: "fixed-amount", amount, every, unit, starting }) as const;
+  const by = (amount: number, month: string, everyMonths: number | null) =>
+    ({ kind: "save-by-date", amount, month, everyMonths }) as const;
+  const cover = (schedule: string, whenDue: boolean) =>
+    ({ kind: "cover-schedule", scheduleId: schedule, whenDue }) as const;
+
+  /** Each shape there is, and what it budgets in November, worked by hand. */
+  const SHAPES: readonly [string, AutomationTerms, number][] = [
+    ["days: the 1st, 11th and 21st", fixed(150, 10, "day", "2026-11-01"), 450],
+    ["weeks: the 2nd, 16th, 30th", fixed(1999, 2, "week", "2026-11-02"), 5997],
+    ["months", fixed(40050, 1, "month", "2026-10-15"), 40050],
+    ["years", fixed(12000, 1, "year", "2025-11-15"), 12000],
+    ["by a month, twelve left, yearly", by(120000, "2027-10", 12), 10000],
+    ["by a month, twelve left, each 18", by(90000, "2027-10", 18), 7500],
+    ["by a month, six left, once", by(60000, "2027-04", null), 10000],
+    // 5100.00 on 2031-01-15: 51 months.
+    ["a schedule, month by month", cover("Insurance", false), 10000],
+    ["a schedule when due, not yet", cover("Insurance", true), 0],
+    ["a schedule when due, that month", cover("Boiler", true), 60000],
   ];
-  it.each(TERMS)("%j", async (terms) => {
-    const wanted = storedFrom(terms, 1, null);
-    const [read, ran] = await inActual(person, async (library) => {
-      await store(library, "unknown", [wanted]);
-      const read = await stored(library, "unknown");
-      const ran = await library.send("budget/dry-run-category-template", {
-        month: MONTH,
-        categoryId: idOf("unknown"),
-        templates: [wanted] as never,
-      });
-      await store(library, "unknown", UNKNOWN);
-      return [read, ran];
-    });
+  it.each(SHAPES)("%s", async (_, asked, budgets) => {
+    const [terms, wanted, read, ran] = await inActual(
+      person,
+      async (library) => {
+        const name = asked.kind === "cover-schedule" ? asked.scheduleId : null;
+        const found = (await api.getSchedules()).find((it) => it.name === name);
+        const terms: AutomationTerms =
+          asked.kind === "cover-schedule"
+            ? { ...asked, scheduleId: found?.id ?? "" }
+            : asked;
+        const wanted = storedFrom(terms, 1, name);
+        await store(library, "unknown", [wanted]);
+        const read = await stored(library, "unknown");
+        const ran = await library.send("budget/dry-run-category-template", {
+          month: MONTH,
+          categoryId: idOf("unknown"),
+          templates: read as never,
+        });
+        await store(library, "unknown", UNKNOWN);
+        return [terms, wanted, read, ran] as const;
+      },
+    );
     expect(read).toEqual([wanted]);
     expect(termsOf(read?.[0] ?? {})).toEqual(terms);
-    expect(ran.errors).toEqual([]);
-    expect(ran.budgeted).toBeGreaterThan(0);
+    expect(ran).toMatchObject({ budgeted: budgets, errors: [] });
   });
 });
 

@@ -23,6 +23,15 @@ const INSURANCE = {
   date: "2031-01-15",
 } as const;
 
+/** Paid once, in the month the tests budget. */
+const BOILER = {
+  ...INSURANCE,
+  name: "Boiler",
+  payee: "Plumber",
+  amount: -60000,
+  date: "2026-11-20",
+} as const;
+
 const CHECKING = {
   key: "checking",
   name: "Checking",
@@ -72,7 +81,7 @@ export const USER_R_KINDS: SeedBudget = {
       category: "salary",
     },
   ],
-  schedules: [INSURANCE],
+  schedules: [INSURANCE, BOILER],
   budgeted: [
     { month: "2026-10", category: "copy", amount: 7000 },
     { month: "2026-11", category: "goal", amount: 2500 },
@@ -116,7 +125,13 @@ export const USER_R: SeedBudget = {
 export const USER_R_TRACKING: SeedBudget = {
   name: "User R Tracking",
   prefs: { defaultCurrencyCode: "JPY", budgetType: "tracking" },
-  groups: [DAILY, INCOME],
+  groups: [
+    DAILY,
+    {
+      ...INCOME,
+      categories: [...INCOME.categories, { key: "side", name: "Side job" }],
+    },
+  ],
   accounts: [
     {
       ...CHECKING,
@@ -124,6 +139,6 @@ export const USER_R_TRACKING: SeedBudget = {
     },
   ],
   transactions: [],
-  schedules: [INSURANCE],
+  schedules: [INSURANCE, { ...BOILER, amount: -6000000 }],
   budgeted: [{ month: "2026-11", category: "food", amount: 1000000 }],
 };
