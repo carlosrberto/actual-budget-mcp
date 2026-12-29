@@ -95,6 +95,12 @@ decision record first:
   adding a note about the old way. What changed and why goes in a
   decision record and the commit message; decision records are history
   by design.
+- **Docs speak to one reader:** whoever sets up and runs the server.
+  "You" is always that person, and the people they invite are "your
+  users". Inviting them is a tip, not the focus.
+- **Docs keep no record of trials:** not what was tried by hand, where or
+  when. They are written for any OIDC provider, and a provider is named
+  only as an example or in a table of several.
 - **Never print a secret** while working: not an env file, not a
   credential, not a token. Check one with a length or a hash.
 - **Never ask for or handle the maintainer's own Actual key or
