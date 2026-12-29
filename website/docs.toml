@@ -9,39 +9,26 @@
 on_github = ["docs/committing.md", "docs/releasing.md", "docs/tool-names.md"]
 
 [[group]]
+title = "Start here"
+page = [
+  { file = "docs/setup/README.md", name = "Choose your setup" },
+  { file = "docs/privacy.md", name = "Who sees your budget" },
+]
+
+[[group]]
 title = "Set it up"
 page = [
-  { file = "docs/setup/README.md", name = "Which setup is for me?" },
-  { file = "docs/setup/single-user.md", name = "Single user" },
-  { file = "docs/setup/tokens.md", name = "Multiple users with access tokens" },
-  { file = "docs/setup/sign-in.md", name = "Multiple users with sign-in" },
-  { file = "docs/setup/agent.md", name = "With an AI agent" },
+  { file = "docs/setup/on-your-computer.md", name = "On your computer" },
+  { file = "docs/setup/tokens.md", name = "On a server, with access tokens" },
+  { file = "docs/setup/sign-in.md", name = "On a server, with sign-in" },
+  { file = "docs/setup/agent.md", name = "Have an AI agent do it" },
 ]
 
 [[group]]
-title = "Install"
-page = [
-  { file = "docs/actual-key.md", name = "Your Actual API key" },
-  { file = "docs/install.md", name = "Install from npm or source" },
-  { file = "docs/container.md", name = "Run the container" },
-]
-
-[[group]]
-title = "Who can use it"
-page = [
-  { file = "docs/auth/README.md", name = "Choose how users get in" },
-  { file = "docs/auth/stdio.md", name = "Single user (stdio)" },
-  { file = "docs/auth/tokens.md", name = "Access tokens (tokens)" },
-  { file = "docs/auth/oidc.md", name = "Signing in (oidc)" },
-  { file = "docs/principals.md", name = "The principals file" },
-  { file = "docs/enrolling.md", name = "The enrollment page" },
-]
-
-[[group]]
-title = "Connect an app"
+title = "Connect an app to your server"
 page = [
   { file = "docs/clients/claude-code.md", name = "Claude Code" },
-  { file = "docs/clients/claude.md", name = "claude.ai and Claude apps" },
+  { file = "docs/clients/claude.md", name = "claude.ai and the Claude apps" },
   { file = "docs/clients/chatgpt.md", name = "ChatGPT" },
 ]
 
@@ -49,14 +36,25 @@ page = [
 title = "Use it"
 page = [
   { file = "docs/tools.md", name = "What you can ask" },
-  { file = "docs/writes.md", name = "Changing a budget" },
+  { file = "docs/writes.md", name = "Let it change a budget" },
+  { file = "docs/troubleshooting.md", name = "When something goes wrong" },
+]
+
+[[group]]
+title = "Invite others"
+page = [
+  { file = "docs/enrolling.md", name = "Let users add their own key" },
 ]
 
 [[group]]
 title = "Reference"
 page = [
-  { file = "docs/troubleshooting.md", name = "Troubleshooting" },
+  { file = "docs/actual-key.md", name = "Your Actual API key and Sync ID" },
+  { file = "docs/principals.md", name = "The users file" },
   { file = "docs/settings.md", name = "Settings" },
-  { file = "docs/privacy.md", name = "Privacy" },
+  { file = "docs/auth/tokens.md", name = "Access tokens: every case" },
+  { file = "docs/auth/oidc.md", name = "Sign-in: every case, and any provider" },
+  { file = "docs/install.md", name = "Run it from npm or from source" },
+  { file = "docs/container.md", name = "The container image" },
   { file = "docs/how-it-works.md", name = "How it works" },
 ]

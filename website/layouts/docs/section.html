@@ -1,5 +1,5 @@
-{{/* /docs/: README.md's "Where to start", then every page with its
-description from docs/README.md. */}}
+{{/* /docs/: where to begin, then every page with its description from
+docs/README.md. */}}
 {{ define "main" }}
 <div class="docs">
   <div class="docs-menu"><nav aria-label="Docs">{{ partial "layout/menu.html" . }}</nav></div>
@@ -7,13 +7,7 @@ description from docs/README.md. */}}
     <article>
       <h1>{{ .Title }}</h1>
       <div class="prose">
-        {{ $readme := (resources.Get "repo/README.md").Content }}
-        {{ with findRESubmatch `(?s)\n## Where to start\n\n((?:\|[^\n]*\n)+)` $readme 1 }}
-          <h2 id="where-to-start">Where to start</h2>
-          {{ $.RenderString (dict "display" "block") (index . 0 1) }}
-        {{ else }}
-          {{ errorf "README.md has no table under \"## Where to start\", which /docs/ shows" }}
-        {{ end }}
+        <p>New here? <a href="{{ "/docs/setup/" | relURL }}">Choose your setup</a>, and follow its guide.</p>
         <h2 id="every-page">Every page</h2>
       </div>
       {{ range hugo.Data.docs.group }}

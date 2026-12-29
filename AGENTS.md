@@ -255,12 +255,12 @@ docs/setup/       step by step, a page per setup, each complete by itself;
 docs/troubleshooting.md
                   every error, and what to do; other pages link here
 docs/tools.md, docs/writes.md
-                  what the tools answer; turning on those that change a budget
+                  what the tools answer, change and refuse; turning changes on
 docs/install.md, docs/container.md
                   running it from npm or the source, or from the image
 docs/settings.md, docs/principals.md
                   every variable; the file that lists several people
-docs/auth/        a page per auth mode, and how to choose one
+docs/auth/        the reference of the two auth modes over HTTP
 docs/enrolling.md the page where people enroll: setting it up, inviting them,
                   stopping someone, backups, changing the sealing key
 docs/clients/     a page per AI client, from its official docs, linked

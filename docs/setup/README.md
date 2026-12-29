@@ -1,36 +1,40 @@
-# Which setup is for me?
+# Choose your setup
 
-You set the server up and run it. A *user* is anyone who asks an AI app about
-their budget through it: you alone, or your family and friends too.
+Where is the AI app you want to use?
 
-| the setup | for | what it takes |
+| your AI app is | set it up | what you need |
 | --- | --- | --- |
-| [**Single user:** an AI app on your computer](single-user.md) | you alone, with an app that can run a local MCP server: Claude Code, Claude Desktop, Codex, Cursor, VS Code and others | Node on that computer |
-| [**Multiple users with access tokens**](tokens.md) | a few users, or you on several computers, with Claude Code | a machine that is always on, Docker, and a name with HTTPS |
-| [**Multiple users with sign-in**](sign-in.md) | ChatGPT, claude.ai and the Claude apps on a phone, or users who should log in | the same, a second name, and a provider where users have accounts, which the guide sets up too |
+| **on your computer:** Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [On your computer](on-your-computer.md) | Node 26 |
+| **Claude Code, on several computers** | [On a server, with access tokens](tokens.md) | a machine that is always on, with Docker; a domain name you own; ports 80 and 443 open to it from the internet |
+| **on the web or your phone:** ChatGPT on the web, claude.ai, the Claude apps | [On a server, with sign-in](sign-in.md) | the same, and about 1 GB of memory for the sign-in provider that the guide sets up |
 
-**How the two for multiple users differ:**
+For all of them you need an Actual server of version 26.12 or later.
 
-- **An access token** is a long random password that you create for each user,
-  or for each of their devices. The AI app sends it with every question, so
-  the server knows whose budget to open.
-- **With sign-in,** your users log in at a provider, a service that has their
-  accounts, in their browser. Nobody hands out tokens.
+**Not sure?** Start on your computer. It is the shortest, and you can move to
+a server later.
 
-Both also fit a single user who wants their budget on a phone or on several
-computers.
+**Two people with a laptop each don't need a server:** each follows [On your
+computer](on-your-computer.md).
 
-A few more cases:
+**Would you rather have an AI agent do it?** [Give it this](agent.md).
 
-- **claude.ai and the Claude apps on a personal plan** can send [an access
-  token too](../clients/claude.md#with-a-token-on-a-personal-plan), by
-  Anthropic's docs.
-- **Have an AI agent do it?** [Give it this page](agent.md): it says what to
-  paste, and what you do yourself.
+## The two on a server
 
-Not sure? Start with the single-user setup. The files you make there are the
-ones the other setups use.
+- **An access token** is a long random password that you create. The AI app
+  sends it with every question, so the server knows whose budget to open.
+- **With sign-in,** you log in at a *sign-in provider*, a service that has the
+  accounts, in your browser. There is no token to copy.
 
-Whichever you choose, you need an Actual server of version 26.12 or later.
-Each user's budget is opened with their own key, and the server only reads
-until you [let it change a budget](../writes.md).
+claude.ai and the Claude apps can use [an access token
+too](../clients/claude.md#with-a-token-on-a-personal-plan), on a personal plan.
+
+**You can invite others later.** You set the server up for yourself first, and
+each guide ends with how to invite someone. Each reaches only their own
+budgets. As the server holds their Actual keys, you could read and change
+those budgets: [tell them](../privacy.md).
+
+## Whichever you choose
+
+- **It only reads,** until you [let it change a budget](../writes.md).
+- **Any other app** that supports the MCP standard should work too. Look in
+  its docs for how to add an MCP server: a local one, or one at an address.
