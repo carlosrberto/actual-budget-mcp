@@ -45,20 +45,28 @@ and docs/: when one of those changes, look here too. */}}
 
   <section class="band">
     <h2>Which apps</h2>
-    <p>The server follows the MCP standard, so it should work with any AI app that supports it. These are the ones with a guide:</p>
-    <div class="prose">
-      {{/* The roles and labels of a doc's table (_markup/render-table.html). */}}
-      <div class="table-box"><table role="table">
-        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">app</th><th role="columnheader" scope="col">how it connects</th><th role="columnheader" scope="col">where the server runs</th></tr></thead>
-        <tbody role="rowgroup">
-          <tr role="row"><td role="cell"><a href="{{ "/docs/clients/claude-code/" | relURL }}">Claude Code</a></td><td role="cell" data-label="how it connects">as a single user, with an access token, or by signing in</td><td role="cell" data-label="where the server runs">your own machine, or a server</td></tr>
-          <tr role="row"><td role="cell"><a href="{{ "/docs/clients/claude/" | relURL }}">claude.ai and the Claude apps</a></td><td role="cell" data-label="how it connects">by signing in, or with an access token on a personal plan</td><td role="cell" data-label="where the server runs">a server on the public internet</td></tr>
-          <tr role="row"><td role="cell"><a href="{{ "/docs/clients/chatgpt/" | relURL }}">ChatGPT</a>, on the web</td><td role="cell" data-label="how it connects">by signing in</td><td role="cell" data-label="where the server runs">a server on the public internet</td></tr>
-        </tbody>
-      </table></div>
+    <p>The server follows the MCP standard, so it should work with any AI app that supports it. These have a guide. Where one is “from its docs”, we haven’t tried it yet.</p>
+    <div class="apps">
+      <h3>With the server on your computer</h3>
+      <p>For a single user. The app starts the server by itself.</p>
+      {{ partial "apps.html" (dict "columns" (slice "app" "its guide") "rows" (slice
+        (dict "app" "Claude Code" "link" "/docs/setup/single-user/#claude-code" "cells" (slice "tried"))
+        (dict "app" "Codex" "link" "/docs/setup/single-user/#codex" "cells" (slice "tried; the ChatGPT desktop app, which shares its configuration, from its docs"))
+        (dict "app" "Claude Desktop" "link" "/docs/setup/single-user/#claude-desktop" "cells" (slice "from its docs"))
+        (dict "app" "Cursor" "link" "/docs/setup/single-user/#cursor" "cells" (slice "from its docs"))
+        (dict "app" "VS Code, with Copilot" "link" "/docs/setup/single-user/#vs-code" "cells" (slice "from its docs"))
+      )) }}
     </div>
-    <p>Each guide says what was tried with the app, and what comes from its docs alone.</p>
-    <p>Another app needs to do one of two things: run the server on your own machine, or connect to one over HTTPS, with an access token or by signing in. <a href="{{ "/docs/auth/" | relURL }}">How to choose between them</a>. We haven’t tried any app without a guide here.</p>
+    <div class="apps">
+      <h3>With the server on the internet</h3>
+      <p>For multiple users, or for your phone. The server is always on, at an HTTPS address.</p>
+      {{ partial "apps.html" (dict "columns" (slice "app" "how users get in" "tried") "rows" (slice
+        (dict "app" "Claude Code" "link" "/docs/clients/claude-code/" "cells" (slice "with an access token, or by signing in" "both"))
+        (dict "app" "claude.ai and the Claude apps" "link" "/docs/clients/claude/" "cells" (slice "by signing in, or with an access token on a personal plan" "signing in; the access token is from its docs"))
+        (dict "app" "ChatGPT, on the web" "link" "/docs/clients/chatgpt/" "cells" (slice "by signing in" "signing in"))
+      )) }}
+    </div>
+    <p>With another app, look in its docs for how to add an MCP server: a local one, or one at an address. <a href="{{ "/docs/setup/" | relURL }}">Which setup is for me?</a></p>
   </section>
 
   <section class="band" id="start">
@@ -66,20 +74,22 @@ and docs/: when one of those changes, look here too. */}}
     <div class="start">
       <div>
         <h3>Single user, on your computer</h3>
+        <p>You need Node 26, and an Actual server of version 26.12 or later. It takes about ten minutes.</p>
         <ol>
-          <li>Have <a href="{{ "/docs/install/" | relURL }}">Node 26</a>, and an Actual server of version 26.12 or later.</li>
-          <li>In Actual, <a href="{{ "/docs/actual-key/" | relURL }}">make an API key and find your budget’s Sync ID</a>.</li>
-          <li>Add it to your AI app, which has to be one that can run a server on your computer. For example, <a href="{{ "/docs/clients/claude-code/#over-stdio-for-yourself" | relURL }}">the guide for Claude Code</a> has commands to paste in a terminal. They need <code>jq</code>, and ask for your Actual server’s address, the Sync ID, the key and, if the budget has one, its encryption password.</li>
+          <li>Make an API key in Actual.</li>
+          <li>Save it, and say which budget it opens.</li>
+          <li>Add the server to your AI app, such as Claude Code.</li>
         </ol>
+        <p><a href="{{ "/docs/setup/single-user/" | relURL }}">Set it up for a single user</a></p>
       </div>
       <div>
         <h3>Multiple users, on a server</h3>
-        <ol>
-          <li><a href="{{ "/docs/auth/" | relURL }}">Choose how users get in</a>: with an access token (a long password you make for each user), or by signing in at a provider of yours.</li>
-          <li><a href="{{ "/docs/container/" | relURL }}">Run the container</a>, over HTTPS.</li>
-          <li>List each user with their own Actual API key, or let users <a href="{{ "/docs/enrolling/" | relURL }}">add themselves on a page</a>.</li>
-          <li>Each user connects their app, and reaches only their own budgets.</li>
-        </ol>
+        <p>You need a machine that is always on, with Docker, and a name with HTTPS. Choose how users get in:</p>
+        <ul>
+          <li><a href="{{ "/docs/setup/tokens/" | relURL }}">With access tokens</a>: a long password you make for each user. For Claude Code.</li>
+          <li><a href="{{ "/docs/setup/sign-in/" | relURL }}">With sign-in</a>: users log in at a provider, which the guide sets up too. For ChatGPT, claude.ai and the Claude apps.</li>
+        </ul>
+        <p>Each user reaches only their own budgets.</p>
       </div>
     </div>
   </section>

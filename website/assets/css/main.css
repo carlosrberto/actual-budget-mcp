@@ -612,6 +612,7 @@ to know the theme. */
     font-weight: 700;
   }
   .band > p,
+  .band :is(.apps, .start) p,
   .band.plain p {
     max-width: 44rem;
     margin-top: 1rem;
@@ -642,11 +643,20 @@ to know the theme. */
     border-bottom: 1px solid var(--line);
     font-family: var(--font-display);
   }
-  .start ol {
+  .apps {
+    max-width: 52rem;
+    margin-top: 2.5rem;
+  }
+  .start :is(ol, ul) {
     margin-top: 1rem;
     padding-left: 1.5rem;
-    list-style: decimal;
     color: var(--soft);
+  }
+  .start ol {
+    list-style: decimal;
+  }
+  .start ul {
+    list-style: disc;
   }
   .start li + li {
     margin-top: 0.75rem;
