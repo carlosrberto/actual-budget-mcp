@@ -12,7 +12,7 @@
   {{ partial "head/meta.html" . }}
   {{ partial "head/assets.html" . }}
 </head>
-<body>
+<body{{ if eq .Section "docs" }} class="docs-page"{{ end }}>
   <a href="#content" class="skip">Skip to the content</a>
   {{ partial "layout/header.html" . }}
   {{ block "main" . }}{{ end }}
