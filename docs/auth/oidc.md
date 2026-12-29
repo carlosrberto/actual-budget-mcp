@@ -132,9 +132,11 @@ that shows them the token, and this prints its claims on their own
 machine, asking for it without showing it:
 
 ```sh
-printf 'Access token: '; IFS= read -rs token; echo
-token="$token" node -p 'JSON.parse(Buffer.from(process.env.token.split(".")[1], "base64url"))'
-unset token
+{
+  printf 'Access token: '; IFS= read -rs token; echo
+  token="$token" node -p 'JSON.parse(Buffer.from(process.env.token.split(".")[1], "base64url"))'
+  unset token
+}
 ```
 
 Don't paste a token in a web page that decodes them: until it expires, it

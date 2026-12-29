@@ -38,22 +38,24 @@ key and, for an end-to-end encrypted budget, its encryption password;
 press Enter at that last one if the budget isn't encrypted.
 
 ```sh
-printf 'Actual server URL: '; IFS= read -r url
-printf 'Sync ID: '; IFS= read -r sync
-printf 'Actual API key: '; IFS= read -rs key; echo
-printf 'Encryption password (Enter if none): '; IFS= read -rs encryption; echo
-key="$key" encryption="$encryption" jq -n \
-  --arg bin "$(dirname "$(node -p process.execPath)")" \
-  --arg url "$url" --arg sync "$sync" \
-  '{type: "stdio", command: ($bin + "/npx"),
-    args: ["-y", "@carlosrberto/actual-budget-mcp@0.7"],
-    env: ({PATH: ($bin + ":/usr/bin:/bin"),
-           ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
-           ACTUAL_API_KEY: $ENV.key}
-          + if $ENV.encryption == "" then {}
-            else {ACTUAL_ENCRYPTION_PASSWORD: $ENV.encryption} end)}' \
-  | claude mcp add-json --scope user actual-budget-mcp -
-unset key encryption
+{
+  printf 'Actual server URL: '; IFS= read -r url
+  printf 'Sync ID: '; IFS= read -r sync
+  printf 'Actual API key: '; IFS= read -rs key; echo
+  printf 'Encryption password (Enter if none): '; IFS= read -rs encryption; echo
+  key="$key" encryption="$encryption" jq -n \
+    --arg bin "$(dirname "$(node -p process.execPath)")" \
+    --arg url "$url" --arg sync "$sync" \
+    '{type: "stdio", command: ($bin + "/npx"),
+      args: ["-y", "@carlosrberto/actual-budget-mcp@0.7"],
+      env: ({PATH: ($bin + ":/usr/bin:/bin"),
+             ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
+             ACTUAL_API_KEY: $ENV.key}
+            + if $ENV.encryption == "" then {}
+              else {ACTUAL_ENCRYPTION_PASSWORD: $ENV.encryption} end)}' \
+    | claude mcp add-json --scope user actual-budget-mcp -
+  unset key encryption
+}
 ```
 
 - The name `actual-budget-mcp` is how Claude Code tells its servers
@@ -113,13 +115,15 @@ Whoever runs the server gives you two things: its address, such as
 more characters). How they make one is in [`tokens`](../auth/tokens.md).
 
 ```sh
-printf 'MCP address (https://…/mcp): '; IFS= read -r url
-printf 'Token: '; IFS= read -rs token; echo
-token="$token" jq -n --arg url "$url" \
-  '{type: "http", url: $url,
-    headers: {Authorization: ("Bearer " + $ENV.token)}}' \
-  | claude mcp add-json --scope user actual-budget-mcp -
-unset token
+{
+  printf 'MCP address (https://…/mcp): '; IFS= read -r url
+  printf 'Token: '; IFS= read -rs token; echo
+  token="$token" jq -n --arg url "$url" \
+    '{type: "http", url: $url,
+      headers: {Authorization: ("Bearer " + $ENV.token)}}' \
+    | claude mcp add-json --scope user actual-budget-mcp -
+  unset token
+}
 ```
 
 The same scopes apply: not `--scope project`, which would put your token

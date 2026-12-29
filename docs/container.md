@@ -26,9 +26,11 @@ own. This asks for it without showing it:
 
 ```sh
 mkdir -p -m 700 config config/secrets data
-printf "User A's Actual API key: "; IFS= read -rs key; echo
-(umask 077; printf '%s' "$key" > config/secrets/user-a-actual-key)
-unset key
+{
+  printf "User A's Actual API key: "; IFS= read -rs key; echo
+  (umask 077; printf '%s' "$key" > config/secrets/user-a-actual-key)
+  unset key
+}
 ```
 
 Then write `config/principals.json` (see

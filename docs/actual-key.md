@@ -36,12 +36,14 @@ without showing it or leaving it in your shell's history (zsh or bash):
 ```sh
 files="$HOME/actual-budget-mcp-files"
 mkdir -p -m 700 "$files" "$files/secrets"
-printf "User A's Actual API key: "; IFS= read -rs key; echo
-(umask 077; printf '%s' "$key" > "$files/secrets/user-a-actual-key")
-unset key
+{
+  printf "User A's Actual API key: "; IFS= read -rs key; echo
+  (umask 077; printf '%s' "$key" > "$files/secrets/user-a-actual-key")
+  unset key
+}
 ```
 
-Repeat the last three lines for each person, with a file name of their
+Repeat the part in braces for each person, with a file name of their
 own. An encryption password is saved the same way, in another file. The
 principals file goes in the same folder, as `principals.json`, and names
 the key's file as `"apiKeyFile": "secrets/user-a-actual-key"`.
