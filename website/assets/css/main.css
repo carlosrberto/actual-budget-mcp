@@ -1,7 +1,7 @@
 /* Built by Tailwind's standalone CLI into tailwind.css (scripts/website.ts),
 which Hugo then takes as it is.
 
-The look is an account book: ledger-green paper, a red double rule at the
+The look is an account book: paper with blue rules, a red double rule at the
 margin, and the double line that accountants draw under a total. The home
 page's conversation has all three; elsewhere only the double line returns, for
 "you are here" and under a table's head. */
@@ -15,18 +15,18 @@ to know the theme. */
 :root {
   color-scheme: light dark;
 
-  --bg: light-dark(#fafcf9, #13211b);
-  --paper: light-dark(#eaf3e9, #1a2c24);
-  --raised: light-dark(#ffffff, #21362c);
-  --line: light-dark(#c3d6c6, #35503f);
-  --text: light-dark(#15241c, #e8f1ea);
-  --soft: light-dark(#33453b, #c6d5ca);
-  --muted: light-dark(#51655a, #9db3a5);
-  --accent: light-dark(#0b6246, #86d6ae);
-  --accent-strong: light-dark(#084733, #aae6c8);
-  --on-accent: light-dark(#ffffff, #10211a);
-  --red: light-dark(#a8281e, #f3a599);
-  --margin-rule: light-dark(#d9857b, #a4584f);
+  --bg: light-dark(#fbfcff, #111827);
+  --paper: light-dark(#e8f0fc, #18233a);
+  --raised: light-dark(#ffffff, #1f2d49);
+  --line: light-dark(#bccfea, #354a70);
+  --text: light-dark(#14203a, #e8eefa);
+  --soft: light-dark(#34435f, #c5d0e6);
+  --muted: light-dark(#52617d, #9cabc8);
+  --accent: light-dark(#1d4fb8, #9dbffa);
+  --accent-strong: light-dark(#153a8a, #c2d8ff);
+  --on-accent: light-dark(#ffffff, #111c33);
+  --red: light-dark(#b3261e, #f5a59d);
+  --margin-rule: light-dark(#e08a86, #a85a58);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -164,7 +164,7 @@ to know the theme. */
     gap: 0.5rem;
     margin-left: auto;
   }
-  .header-tools button:not([hidden]) {
+  .header-tools :is(a, button:not([hidden])) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -176,11 +176,17 @@ to know the theme. */
     border-radius: 4px;
     color: var(--soft);
   }
-  .header-tools button:hover {
+  .header-tools :is(a, button):hover {
     border-color: var(--accent);
     color: var(--accent);
   }
-  .header-tools svg {
+  /* GitHub allows its mark in black or white only. */
+  .header-tools a svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: light-dark(#000000, #ffffff);
+  }
+  .header-tools button svg {
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
@@ -197,7 +203,8 @@ to know the theme. */
   }
   @media (max-width: 47.99rem) {
     .search-open span,
-    .search-open kbd {
+    .search-open kbd,
+    .header-tools a span {
       display: none;
     }
   }
@@ -215,6 +222,16 @@ to know the theme. */
     }
     html {
       scroll-padding-top: 1rem;
+    }
+  }
+  /* The name has a row of its own, and the rest shares the next. */
+  @media (max-width: 23.99rem) {
+    .site-header .brand {
+      width: 100%;
+    }
+    .site-header nav {
+      order: 0;
+      width: auto;
     }
   }
 
@@ -807,7 +824,7 @@ to know the theme. */
     flex-direction: column;
   }
   .search::backdrop {
-    background: rgb(8 20 14 / 0.6);
+    background: rgb(10 17 34 / 0.6);
   }
   html:has(.search[open]) {
     overflow: hidden;

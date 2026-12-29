@@ -83,5 +83,5 @@ another host; and any warning of Hugo's.
   someone publishes it by hand ([website/README.md](../../website/README.md#a-fix-between-releases)).
 - The home page repeats facts of the docs in its own words. Nothing checks
   that they still agree.
-- The fonts and Mermaid are files in the repo, updated by hand.
+- The fonts, Mermaid and GitHub's mark are files in the repo, updated by hand.
 - Revisit if the docs grow to need versions side by side, or images.

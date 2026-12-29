@@ -1,9 +1,9 @@
 /* The colors of code: Chroma's classes (markup.highlight.noClasses in
 hugo.toml). Few on purpose: what is typed, what is a value, what is a remark. */
 :root {
-  --code-word: light-dark(#0b6246, #86d6ae);
+  --code-word: light-dark(#1d4fb8, #9dbffa);
   --code-value: light-dark(#8a3b12, #f0b58f);
-  --code-name: light-dark(#1f4e8c, #a5c8f5);
+  --code-name: light-dark(#7a2f9e, #dcb3f5);
 }
 .chroma :is(.k, .kc, .kd, .kn, .kr, .nb, .nt) {
   color: var(--code-word);

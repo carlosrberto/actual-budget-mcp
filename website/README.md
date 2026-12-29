@@ -117,7 +117,7 @@ They aren't in the repo:
 
 ## The look
 
-An account book: ledger-green paper, a red double rule at the margin, and the
+An account book: paper with blue rules, a red double rule at the margin, and the
 double line that accountants draw under a total. The home page's conversation
 has all three. Elsewhere only the double line returns, for where you are and
 under a table's head.
@@ -150,8 +150,15 @@ Everything else here was written for this repo or by its maintainer.
 | Atkinson Hyperlegible Next | 6.0.0 | SIL Open Font License 1.1 | `@fontsource-variable/atkinson-hyperlegible-next` |
 | Atkinson Hyperlegible Mono | 6.0.0 | SIL Open Font License 1.1 | `@fontsource-variable/atkinson-hyperlegible-mono` |
 | Mermaid | 13.0.0 | MIT | `mermaid` |
+| GitHub's mark, from Octicons | 19.44.0 | MIT, and GitHub's trademark | `@primer/octicons` |
 
-The fonts are the package's `files/<name>-latin-wght-normal.woff2`, and
-Mermaid is its `dist/mermaid.min.js`, neither changed. To update one, download
+The fonts are the package's `files/<name>-latin-wght-normal.woff2`,
+Mermaid is its `dist/mermaid.min.js`, and the mark is Octicons'
+`build/svg/mark-github-16.svg`, none of them changed. To update one, download
 the package with `npm pack`, which checks what it gets against the registry,
 copy the file and the license, and change the table.
+
+The mark is a trademark of GitHub, which the MIT license doesn't cover.
+[GitHub's terms](https://brand.github.com/foundations/logo) allow it on a link
+to a project there, unaltered, and in black or white. So it is in the header's
+link alone, and doesn't take the page's colors.

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <title>actual-budget-mcp</title>
   <symbol id="mark" viewBox="0 0 32 32">
-    <path fill="#0b6246" d="M6 2h20a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H14l-7 5v-5H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z"/>
+    <path fill="#1d4fb8" d="M6 2h20a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H14l-7 5v-5H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z"/>
     <path fill="none" stroke="#fff" stroke-width="2.5" d="M9 10h14"/>
     <path fill="none" stroke="#fff" stroke-width="1.75" d="M9 16h14M9 19.5h14"/>
   </symbol>
