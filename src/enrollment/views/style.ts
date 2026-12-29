@@ -63,8 +63,10 @@ body:not(.with-menu) main { max-width: 46rem; margin: 0 auto; }
 main:has(table) { max-width: 76rem; }
 main > :last-child { margin-bottom: 0; }
 @media (width >= 52rem) {
-  .with-menu { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: 100vh; }
-  .with-menu header { display: flex; flex-direction: column; }
+  /* As tall as the window whatever else is in the page: a password manager
+     adds elements of its own, which would share a height given to the grid. */
+  .with-menu { display: grid; grid-template-columns: 16rem minmax(0, 1fr); align-items: start; }
+  .with-menu header { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; overflow-y: auto; }
   .who { margin-top: auto; padding-top: 2rem; }
 }
 @media (width < 52rem) {
