@@ -197,7 +197,7 @@ total comes with the spending the filters left out, first in `leftOut`: the two
 add up to all the spending in the period. Income, transfers and the rest of
 `leftOut` are then counted only within the filters.
 
-An answer by month can get too long for a app. Spending lines are then cut,
+An answer by month can get too long for an app. Spending lines are then cut,
 which `leftOut` says; the balances of many accounts, or many categories side by
 side, are refused, and asking for fewer months helps.
 
@@ -241,9 +241,9 @@ Over HTTP one time zone serves everyone.
   call left out may be any: your rules may have filled them in.
 - **A request key used in another of your budgets,** if you have several
   (`request-key-used`): a call repeated with the wrong budget would add it
-  twice. The server remembers the keys only while it runs. After a restart, a
-  repeat in the same budget still finds the first, and one in another budget
-  is added.
+  twice. The server remembers a user's last 10,000 keys, and only while it
+  runs. After that, a repeat in the same budget still finds the first, and one
+  in another budget is added.
 - **A split whose parts don't add up** to the amount, exactly.
 
 ## What your rules fill in

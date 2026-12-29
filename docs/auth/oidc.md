@@ -125,9 +125,15 @@ whoever runs one of them can use the tokens it receives to read budgets here.
 > `aud`: then no ID token is for this server. If yours can't, use that client
 > for nothing else, and make its tokens short-lived.
 
-This server refuses an ID token when it can tell, which isn't always. An ID
-token says who signed in, and apps handle it with less care than an access
-token: it can end up in browser histories and logs.
+An ID token says who signed in, and apps handle it with less care than an
+access token. An app may send an old one back to the provider in the address
+of its sign-in page (`id_token_hint`, which [ChatGPT may
+do](https://developers.openai.com/plugins/build/auth.md)), and addresses end
+up in browser histories and logs.
+
+This server refuses an ID token only when it has a `c_hash`. A provider may
+leave that out of all of them, or put it in a sign-in's and not in a refresh's.
+One without it looks just like an access token.
 
 ## What says who a user is
 

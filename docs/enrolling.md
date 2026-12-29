@@ -1,5 +1,10 @@
 # Let users add their own key
 
+**To invite someone,** follow the end of your guide: [with access
+tokens](setup/tokens.md#invite-someone), or [with
+sign-in](setup/sign-in.md#invite-someone). This page is another way, for
+sign-in only.
+
 With sign-in, the people you invite can add their own Actual API key on a page
 of your server, instead of giving it to you. They sign in there, paste the key
 and pick a budget. From then on their AI app reads it, with no restart. You
@@ -155,8 +160,8 @@ over HTTPS, unless that address is on this machine.
   from both: `/budget/enroll` goes to the server as `/enroll`.
 - **The proxy is also where** to send `Strict-Transport-Security`, and to
   limit how often one address may ask for `/enroll/callback`: the server sees
-  only the proxy's. With Caddy, [the
-  guide](setup/sign-in.md#let-users-add-their-own-key) has both.
+  only the proxy's. [The guide](setup/sign-in.md#let-users-add-their-own-key)
+  has the header for Caddy. It has no limit: Caddy needs a plugin for that.
 
 ### 7. Start the server, and try the page
 

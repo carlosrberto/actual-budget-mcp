@@ -126,7 +126,7 @@ never what a rule says.
 | --- | --- |
 | the AI company | every answer a tool gave, and the conversation; with writes on, its model proposes the changes |
 | you, on a shared server | each user's whole budget, and you can change it, with their Actual key; so can whoever steals a copy of your files |
-| whoever has a user's access token | that user's budget, through this server, [changes](#what-a-write-changes) too if writes are on for it, until you revoke the token |
+| whoever has a user's access token | that user's budget, through this server, [changes](#what-a-write-changes) too if writes are on for it, until you revoke the token. One got by signing in can't be revoked here: it works until it expires, or until you take the user off the server |
 | whoever runs the sign-in provider, or has a user's account there | that user's budget, through this server, changes too if writes are on for it: they can sign in as the user |
 | whoever has an Actual key | that budget, and they can change it, until the key is revoked |
 | whoever runs an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
@@ -157,7 +157,7 @@ link to them.
   days by default (`cleanupPeriodDays`; 1 at least). Sessions of the desktop
   app are kept longer. `CLAUDE_CODE_SKIP_PROMPT_HISTORY` turns that off.
 - **It keeps the server's log** too, in its own cache, when it runs the
-  server over stdio.
+  server on your computer.
 - **At Anthropic:** on a Free, Pro, Max or Ultra plan, 30 days, or up to 5
   years if you let your data improve its models; 30 days on commercial
   terms ([Data usage](https://code.claude.com/docs/en/data-usage)).

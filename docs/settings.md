@@ -7,9 +7,15 @@ the ones each setup needs, so this list is for looking one up.
 
 | the server is started by | set them |
 | --- | --- |
-| your AI app, on your computer | in the app's configuration, under `env` ([an example](setup/on-your-computer.md#6-add-it-to-your-ai-app)); for Claude Code, `-e NAME=value` in [the command that adds it](setup/on-your-computer.md#claude-code) |
+| your AI app, on your computer | in the app's configuration, under `env` ([an example](setup/on-your-computer.md#6-add-it-to-your-ai-app)); for Claude Code, `-e NAME=value` in [the command that adds it](setup/on-your-computer.md#claude-code), but never a key or a password |
 | Docker | in `compose.yaml`, under `environment`: `NAME: value` ([an example](setup/tokens.md#4-write-what-runs)) |
 | you, in a terminal | with `export NAME=value` before you start it |
+
+> [!WARNING]
+> **Never type a key or a password in a command,** with `-e` or `export`: it
+> stays in your shell's history. Save it in a file, [without showing
+> it](actual-key.md#save-it-in-a-file), and name the file in the
+> [principals file](principals.md).
 
 A change needs a restart. The `ACTUAL_` ones are read once at start and then
 removed from the server's environment; `TZ` is Node's own.
@@ -86,6 +92,10 @@ key and the Sync ID](actual-key.md). Tell the app this:
 | command | `npx`, by the full path of the one beside Node 26 |
 | arguments | `-y` and `@carlosrberto/actual-budget-mcp@0.8` ([which version to name](install.md#which-version-to-name)) |
 | environment | `PATH`, starting with Node 26's folder; `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD` |
+
+Write them in the app's configuration file, in an editor. Don't add the key
+with a command such as `claude mcp add -e`, which leaves it in your shell's
+history too.
 
 This prints that folder: `dirname "$(node -p process.execPath)"`.
 
