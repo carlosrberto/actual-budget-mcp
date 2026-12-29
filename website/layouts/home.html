@@ -73,7 +73,7 @@ and docs/: when one of those changes, look here too. */}}
           <li>Download the server:
             <div class="prose">{{ transform.Highlight (printf "npx -y -p @carlosrberto/actual-budget-mcp@%s node --version" $minor) "sh" }}</div>
           </li>
-          <li><a href="{{ "/docs/clients/claude-code/#over-stdio-for-yourself" | relURL }}">Add it to Claude Code</a> with one command, which asks for the key and the Sync ID.</li>
+          <li><a href="{{ "/docs/clients/claude-code/#over-stdio-for-yourself" | relURL }}">Add it to Claude Code</a>: paste the commands of that page in a terminal. They need <code>jq</code>, and ask for your Actual server’s address, the Sync ID, the key and, if the budget has one, its encryption password.</li>
         </ol>
       </div>
       <div>
