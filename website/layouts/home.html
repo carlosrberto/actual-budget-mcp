@@ -40,7 +40,35 @@ and docs/: when one of those changes, look here too. */}}
         </ul>
       </div>
     </div>
-    <p><a href="{{ "/docs/tools/" | relURL }}">See all the tools</a></p>
+    <p><a href="{{ "/docs/examples/" | relURL }}">More examples</a></p>
+  </section>
+
+  <section class="band">
+    <h2>The tools</h2>
+    <p>The server has 13 read-only tools and 15 write tools. These are some of them.</p>
+    <div class="tools">
+      <div>
+        <h3>Read-only, always on</h3>
+        <dl>
+          <dt><code>get_budget_month</code></dt><dd>What is left in each category</dd>
+          <dt><code>get_spending_summary</code></dt><dd>Where your money went</dd>
+          <dt><code>search_transactions</code></dt><dd>Find any transaction</dd>
+          <dt><code>list_schedules</code></dt><dd>Bills due, missed or coming up</dd>
+          <dt><code>get_statement_comparison</code></dt><dd>Check a bank statement</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>Write, off by default</h3>
+        <dl>
+          <dt><code>create_transaction</code></dt><dd>Record a payment, split if needed</dd>
+          <dt><code>create_transfer</code></dt><dd>Record a transfer between accounts</dd>
+          <dt><code>move_budgeted_amount</code></dt><dd>Move money between categories</dd>
+          <dt><code>create_schedule</code></dt><dd>Plan a recurring payment</dd>
+          <dt><code>reconcile_account</code></dt><dd>Reconcile with your bank</dd>
+        </dl>
+      </div>
+    </div>
+    <p><a href="{{ "/docs/tools/" | relURL }}">See all 28 tools</a></p>
   </section>
 
   <section class="band" id="start">

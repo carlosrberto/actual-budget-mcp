@@ -1,0 +1,46 @@
+# What you can ask
+
+Ask in your own words, and your AI app picks the right [tools](tools.md).
+
+## About your budget
+
+| you say | what happens |
+| --- | --- |
+| "How much do I have left for groceries this month?" | the category's balance, with what came from earlier months |
+| "Where did most of my money go last month?" | spending by category, the largest first |
+| "How much do I usually spend on eating out?" | the category month by month, and its average |
+| "Which bills are due in the next two weeks?" | the payments due, from your schedules in Actual |
+| "Here's my bank statement. Is anything missing in Actual?" | [each line](tools.md#checking-a-bank-statement) matched, missing or doubtful. Attach the file to your message |
+| "How much did we spend on food each month this year, without the holidays?" | a total for each month, and what was left out |
+| "Who did I pay the most since October?" | spending by payee |
+| "Do I have more than at the start of the year?" | assets, debts and net worth, month by month |
+| "Did I forget to categorize anything?" | the transactions with no category |
+| "My bank says I have 657.30 in checking. Does Actual agree?" | the difference, if there is one |
+
+## Changing your budget
+
+[`writes` must be enabled](writes.md) for these. The app should tell you what
+will change and wait for your yes.
+
+| you say | what happens |
+| --- | --- |
+| "I spent 24.50 at Corner Market today, on my credit card." | a transaction is added; your rules may give its category |
+| "I paid 80 at the supermarket from checking: 60 for groceries and 20 for the house." | one transaction, divided in two |
+| "Move 50 from eating out to groceries." | budgeted money is moved, this month |
+| "I paid the rent today." | the rent's scheduled payment is added. It needs a schedule in Actual |
+| "My gym now costs 45 a month. Update the scheduled payment." | the gym's schedule expects 45 from now on. It needs a schedule in Actual |
+| "I moved 300 from checking to savings." | a transfer is added, both sides; nothing moves at the bank |
+| "The cinema on the 20th was fun, not groceries." | its category is changed |
+| "Set 450 for groceries in January." | the budgeted amount is set |
+| "Skip the gym's next payment." | the schedule's next day is skipped |
+| "From January I'll pay 12 a month for music, on the 3rd." | a schedule is created |
+
+## With several budgets
+
+Name the [budget](tools.md#several-budgets) in your question: "in Household,
+how much is left for groceries?"
+
+## Next steps
+
+- [Tools](tools.md): the full list, and how each one behaves
+- [Allow the MCP to change your budget](writes.md)

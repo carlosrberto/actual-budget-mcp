@@ -6,7 +6,8 @@ An address in a cell may break after a slash, and is copied as it was. */ -}}
 {{- $names := slice -}}
 {{- range index .THead 0 }}{{ $names = $names | append (.Text | strings.FirstUpper | plainify | htmlUnescape) }}{{ end -}}
 {{- $label := gt (len $names) 2 -}}
-<div class="table-box">
+{{- /* Tables of tools follow one another: one width for their names. */ -}}
+<div class="table-box{{ if eq (index $names 0) "Tool" }} of-tools{{ end }}">
 <table role="table">
   <thead role="rowgroup">
   {{- range .THead }}

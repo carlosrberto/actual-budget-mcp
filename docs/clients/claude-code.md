@@ -125,7 +125,7 @@ synced to Actual.
 > If you [allow the MCP to change your budget](../writes.md), keep Claude
 > Code's permission prompts on for the write tools.
 
-See also [What you can ask](../tools.md) and [Who sees your
+See also [What you can ask](../examples.md) and [Who sees your
 budget](../privacy.md).
 
 **To invite someone,** the guides end with it: [with access

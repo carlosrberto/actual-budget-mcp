@@ -254,8 +254,8 @@ docs/setup/       step by step, a page per setup, each complete by itself;
                   and what to give an AI agent to do it
 docs/troubleshooting.md
                   every error, and what to do; other pages link here
-docs/tools.md, docs/writes.md
-                  what the tools answer, change and refuse; turning changes on
+docs/examples.md, docs/tools.md, docs/writes.md
+                  what to ask; what the tools answer, change and refuse; turning changes on
 docs/install.md, docs/container.md
                   running it from npm or the source, or from the image
 docs/settings.md, docs/principals.md

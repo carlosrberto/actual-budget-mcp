@@ -529,7 +529,7 @@ docker compose run --rm -T actual-budget-mcp token revoke the-id
 
 ## Next steps
 
-- [Example questions](../tools.md#example-questions)
+- [What you can ask](../examples.md), and [the tools](../tools.md)
 - [Allow the MCP to change your budget](../writes.md), or another user's
 - [Use more than one budget](../principals.md#several-budgets-for-one-user)
 - [Update it](../container.md#update-it)

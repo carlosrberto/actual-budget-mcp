@@ -35,7 +35,8 @@ page = [
 [[group]]
 title = "Use it"
 page = [
-  { file = "docs/tools.md", name = "What you can ask" },
+  { file = "docs/examples.md", name = "What you can ask" },
+  { file = "docs/tools.md", name = "Tools" },
   { file = "docs/writes.md", name = "Allow the MCP to change your budget" },
   { file = "docs/troubleshooting.md", name = "When something goes wrong" },
 ]

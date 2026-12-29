@@ -13,7 +13,8 @@ New here? [Choose your setup](setup/README.md), and follow its guide.
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and checking that it works. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
 | [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT on the web, which has to sign in. |
-| [tools.md](tools.md) | Examples of what to ask, and what each tool answers, changes and refuses. |
+| [examples.md](examples.md) | Example questions, and what happens for each. |
+| [tools.md](tools.md) | Every tool: what it returns, changes and refuses. |
 | [writes.md](writes.md) | Enabling `writes` for a budget, and the risks. |
 | [troubleshooting.md](troubleshooting.md) | What each error means, and what to do. |
 | [enrolling.md](enrolling.md) | With sign-in: a page where users add their own key, how to back it up, and how to remove a user. |

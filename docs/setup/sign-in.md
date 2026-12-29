@@ -987,7 +987,7 @@ Here it is `user-b`. In this order:
 
 ## Next steps
 
-- [Example questions](../tools.md#example-questions)
+- [What you can ask](../examples.md), and [the tools](../tools.md)
 - [Allow the MCP to change your budget](../writes.md), or another user's
 - **Back up** `config`, `keycloak`, and Docker's volume `keycloak-db`, which
   has the accounts. With the page, [its database](../enrolling.md#backing-up)

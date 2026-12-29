@@ -35,7 +35,7 @@ With changes turned on:
 - "I paid the rent today."
 - "My gym now costs 45 a month. Update the scheduled payment."
 
-The docs have [more examples](docs/tools.md#example-questions).
+The docs have [more examples](docs/examples.md).
 
 **Read-only tools**, always on:
 

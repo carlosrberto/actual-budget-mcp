@@ -90,7 +90,7 @@ They refuse to change the others.
 
 ## Next steps
 
-- [Example questions](tools.md#example-questions)
+- [What you can ask](examples.md)
 - [How changes work](tools.md#how-changes-work), and what each tool refuses
 - [What write tools can change](privacy.md#what-write-tools-can-change), and
   what is logged

@@ -430,7 +430,7 @@ Save it with Ctrl+O, Enter and Ctrl+X, and go on with step 5.
 
 ## Next steps
 
-- [Example questions](../tools.md#example-questions)
+- [What you can ask](../examples.md), and [the tools](../tools.md)
 - [Allow the MCP to change your budget](../writes.md), such as adding
   transactions
 - [Use more than one budget](../principals.md#several-budgets-for-one-user)

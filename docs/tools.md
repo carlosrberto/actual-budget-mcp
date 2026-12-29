@@ -1,9 +1,9 @@
-# What you can ask
+# Tools
 
-Ask in your own words, and your AI app picks the right tool. A *tool* is one
-action the server offers, such as listing your accounts.
+A *tool* is one action the MCP server offers. You ask in your own words, and
+your AI app picks the right tools. For ideas, see [What you can
+ask](examples.md).
 
-- [Example questions](#example-questions)
 - [Read-only tools](#read-only-tools) and [write tools](#write-tools)
 - [Several budgets](#several-budgets)
 - [Reading the answers](#reading-the-answers), [bank
@@ -15,99 +15,97 @@ action the server offers, such as listing your accounts.
   [statements](#adding-missing-statement-lines), [budgeted
   amounts](#budgeted-amounts) and [schedules](#schedules)
 
-## Example questions
-
-Some questions to start with:
-
-| you say | what happens |
-| --- | --- |
-| "How much do I have left for groceries this month?" | the category's balance, with what came from earlier months |
-| "Where did most of my money go last month?" | spending by category, the largest first |
-| "How much do I usually spend on eating out?" | the category month by month, and its average |
-| "Which bills are due in the next two weeks?" | the payments due, from your schedules in Actual |
-| "Here's my bank statement. Is anything missing in Actual?" | [each line](#checking-a-bank-statement) matched, missing or doubtful. Attach the file to your message |
-| "How much did we spend on food each month this year, without the holidays?" | a total for each month, and what was left out |
-| "Who did I pay the most since October?" | spending by payee |
-| "Do I have more than at the start of the year?" | assets, debts and net worth, month by month |
-| "Did I forget to categorize anything?" | the transactions with no category |
-| "My bank says I have 657.30 in checking. Does Actual agree?" | the difference, if there is one |
-
-With [changes turned on](writes.md), the app should tell you what will change
-and wait for your yes:
-
-| you say | what happens |
-| --- | --- |
-| "I spent 24.50 at Corner Market today, on my credit card." | a transaction is added; your rules may give its category |
-| "I paid 80 at the supermarket from checking: 60 for groceries and 20 for the house." | one transaction, divided in two |
-| "Move 50 from eating out to groceries." | budgeted money is moved, this month |
-| "I paid the rent today." | the rent's scheduled payment is added. It needs a schedule in Actual |
-| "My gym now costs 45 a month. Update the scheduled payment." | the gym's schedule expects 45 from now on. It needs a schedule in Actual |
-| "I moved 300 from checking to savings." | a transfer is added, both sides; nothing moves at the bank |
-| "The cinema on the 20th was fun, not groceries." | its category is changed |
-| "Set 450 for groceries in January." | the budgeted amount is set |
-| "Skip the gym's next payment." | the schedule's next day is skipped |
-| "From January I'll pay 12 a month for music, on the 3rd." | a schedule is created |
-
-With [several budgets](#several-budgets), name the budget: "in Household, how
-much is left for groceries?"
-
 ## Read-only tools
 
-Read-only tools never change your budget. Amounts are in the budget's
-currency, and money out is negative, as in Actual. Each answer lists what it
-left out, and why.
+Read-only tools are always on, and never change your budget. Amounts are in
+the budget's currency, and money out is negative, as in Actual. Each answer
+lists what it left out, and why.
+
+**Accounts**
 
 | tool | returns |
 | --- | --- |
 | `list_accounts` | Your accounts, their balances and the totals Actual shows. |
-| `get_budget_month` | A month as Actual's budget page shows it: what is left to budget, and each category's budgeted amount, activity and balance. |
-| `get_spending_summary` | Spending in a period, by category, category group, payee or account, and by month. [Filters](#filters) narrow it down. |
-| `search_transactions` | Transactions by date, account, category, category group, payee, text, size or direction, or only the uncategorized ones. |
-| `list_schedules` | Scheduled payments: dates, amounts, what is due or missed, and the total for the coming days. |
-| `get_category_trend` | One category month by month, with its monthly average, or up to fifteen side by side with their total. |
 | `get_net_worth` | Assets, debts and net worth at the end of each month, and each account's balance if asked. |
-| `list_categories` | Category groups and their categories. |
-| `list_budget_months` | The budget's months, with their totals. |
+| `list_budgets` | Your budgets by name, and whether each can be changed. Only with [several budgets](#several-budgets). |
+
+**Transactions and spending**
+
+| tool | returns |
+| --- | --- |
+| `search_transactions` | Transactions by date, account, category, category group, payee, text, size or direction, or only the uncategorized ones. |
+| `get_spending_summary` | Spending in a period, by category, category group, payee or account, and by month. [Filters](#filters) narrow it down. |
+| `get_category_trend` | One category month by month, with its monthly average, or up to fifteen side by side with their total. |
 | `list_payees` | Payees, all or filtered by name. |
-| `get_account_reconciliation` | An account's cleared and uncleared balances, how many transactions reconciling would lock, and the date it was last reconciled. Give it the bank's balance to see the difference. |
+
+**Budget**
+
+| tool | returns |
+| --- | --- |
+| `get_budget_month` | A month as Actual's budget page shows it: what is left to budget, and each category's budgeted amount, activity and balance. |
+| `list_budget_months` | The budget's months, with their totals. |
+| `list_categories` | Category groups and their categories. |
+
+**Schedules**
+
+| tool | returns |
+| --- | --- |
+| `list_schedules` | Scheduled payments: dates, amounts, what is due or missed, and the total for the coming days. |
+
+**Bank statements**
+
+| tool | returns |
+| --- | --- |
 | `get_statement_comparison` | Up to 100 lines of a bank statement against one account: each line matched, missing or [doubtful](#checking-a-bank-statement), and the transactions missing from the statement. |
+| `get_account_reconciliation` | An account's cleared and uncleared balances, how many transactions reconciling would lock, and the date it was last reconciled. Give it the bank's balance to see the difference. |
 
 ## Write tools
 
 [`writes` must be enabled](writes.md) to allow the MCP server to make changes
-to your budget:
+to your budget.
+
+**Transactions**
 
 | tool | does |
 | --- | --- |
 | `create_transaction` | Adds one transaction to an account, with an existing or new payee. A payment can be split among categories. If you leave out the category or notes, [your rules in Actual](#your-rules-in-actual) may fill them in. |
-| `create_statement_transactions` | Adds up to 100 missing statement lines to an account, marked cleared: all of them or none. |
-| `create_transfer` | Adds a transfer between two of your accounts: both sides, linked. Nothing moves at the bank. |
-| `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
-| `update_transactions_cleared` | Marks up to 100 transactions cleared, or uncleared, in one call: all of them or none. |
-| `reconcile_account` | Locks an account's cleared transactions and records the reconciliation date, if they add up to the bank's balance. |
 | `update_transaction` | Changes the account, day, amount, payee or notes of one transaction. |
+| `update_transaction_category` | Sets, replaces or clears the category of one transaction, or of one part of a split. |
 | `delete_transaction` | Deletes one transaction. It can't be brought back. |
+| `create_transfer` | Adds a transfer between two of your accounts: both sides, linked. Nothing moves at the bank. |
+
+**Budget**
+
+| tool | does |
+| --- | --- |
 | `update_budget_month_amounts` | Sets the budgeted amounts of up to 100 categories in one month: all of them or none. |
 | `move_budgeted_amount` | Moves budgeted money from one category to another within a month, and records the move in the month's notes, as Actual does. |
-| `update_transaction_schedule` | Links an existing transaction to the [schedule](#schedules) it paid, or unlinks it. |
-| `create_schedule_payment` | Pays a schedule's next day by adding a linked transaction (both sides, for a transfer). |
+
+**Schedules**
+
+| tool | does |
+| --- | --- |
+| `create_schedule` | Creates a scheduled payment, income or transfer. |
 | `update_schedule` | Changes a schedule's amount, dates, or both. |
 | `update_schedule_next_date` | Skips the next day of a repeating schedule. |
-| `create_schedule` | Creates a scheduled payment, income or transfer. |
+| `create_schedule_payment` | Pays a schedule's next day by adding a linked transaction (both sides, for a transfer). |
+| `update_transaction_schedule` | Links an existing transaction to the [schedule](#schedules) it paid, or unlinks it. |
+
+**Bank statements**
+
+| tool | does |
+| --- | --- |
+| `create_statement_transactions` | Adds up to 100 missing statement lines to an account, marked cleared: all of them or none. |
+| `update_transactions_cleared` | Marks up to 100 transactions cleared, or uncleared, in one call: all of them or none. |
+| `reconcile_account` | Locks an account's cleared transactions and records the reconciliation date, if they add up to the bank's balance. |
 
 ## Several budgets
 
 With [more than one budget](principals.md#several-budgets-for-one-user), you
-get the same tools plus one more:
-
-| tool | returns |
-| --- | --- |
-| `list_budgets` | Your budgets by name, and whether each can be changed. |
-
-Every other tool then takes a `budget` name, and repeats it in the answer.
-Name the budget in your question. There is no default: a call without a name
-is refused with the list of your budgets, and your app should ask you which
-one.
+also get `list_budgets`. Every other tool then takes a `budget` name, and
+repeats it in the answer. Name the budget in your question. There is no
+default: a call without a name is refused with the list of your budgets, and
+your app should ask you which one.
 
 - **Each call covers one budget.** To compare two, the app makes two calls.
 - **Write tools** appear if you can change at least one of your budgets. On a

@@ -24,6 +24,22 @@ function listedIn(page: string): string[] {
   );
 }
 
+it("the website's home page counts the tools as docs/tools.md lists them", () => {
+  const page = (path: string) =>
+    readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+  const [, reads = "", writes = ""] = page("docs/tools.md").split(
+    /^## (?:Read-only|Write) tools$/m,
+  );
+  const rows = (text: string) => text.match(/^\| `[a-z_]+` \|/gm)?.length ?? 0;
+  const home = page("website/layouts/home.html");
+  expect(home).toContain(
+    `${rows(reads)} read-only tools and ${rows(writes)} write tools`,
+  );
+  expect(home).toContain(`See all ${REGISTERED.length} tools`);
+  for (const [, name] of home.matchAll(/<dt><code>(\w+)<\/code>/g))
+    expect(REGISTERED).toContain(name);
+});
+
 describe.each(["README.md", "docs/tools.md"])("%s", (page) => {
   it.each(REGISTERED)("has a row for %s", (name) => {
     expect(listedIn(page)).toContain(name);
