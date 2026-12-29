@@ -1,110 +1,64 @@
-# Multiple users with sign-in
+# On a server, with sign-in
 
-For users on one server that is always on, each logging in with an account and
-a password, in their browser. ChatGPT needs this, and so does Claude on a Team
-or Enterprise plan. It works with claude.ai and Claude Code too.
+For ChatGPT on the web, claude.ai and the Claude apps, phones included. Claude
+Code works too. The server is always on, at an address of yours, and you log
+in to it in the browser.
 
-You make the users' accounts, and nobody hands out tokens.
+It is the longest of the setups, as it adds a *sign-in provider*: the service
+that has the accounts, and tells this server who logged in. If you only use
+Claude Code, [access tokens](tokens.md) are less to run. You set it up for
+yourself first, and can invite others at the end: each logs in with their own
+account, and reaches only their own budget.
 
 **At the end** you add the server's address to your AI app, sign in, and ask
-about your budget, and so do your users about theirs. Each can read their own,
-and change nothing.
-
-It is the longest of the setups, as it adds a *provider*: the service where
-users have their accounts, and which tells this server who signed in. If every
-user has Claude Code, [access tokens](tokens.md) are less to run.
+about your budget. It can read the budget, and change nothing.
 
 > [!IMPORTANT]
-> **You can read and change every budget on the server,** as it holds every
-> user's Actual key. Your users have to be fine with that.
-> [Privacy](../privacy.md) says what else to tell them.
+> **If you invite others, you can read and change their budgets,** because the
+> server holds their Actual keys. Tell them before they give you one. [Who
+> sees your budget](../privacy.md) says what else to tell them.
 
 ```mermaid
 flowchart TD
-    C["a user's AI app<br/>and browser"]
+    C["your AI app<br/>and browser"]
     subgraph machine [your machine]
         P["Caddy<br/>the reverse proxy: HTTPS"]
-        K["Keycloak<br/>the provider:<br/>accounts and sign-in"]
+        K["Keycloak<br/>the sign-in provider"]
         S["actual-budget-mcp"]
     end
     A[(Actual server)]
     C -- "HTTPS" --> P
     P -- "id.example.com" --> K
     P -- "mcp.example.com" --> S
-    S -- "with their Actual key" --> A
+    S -- "with your Actual key" --> A
 ```
 
 **Any OpenID Connect provider will do.** This guide sets one up as an example,
-[Keycloak](https://www.keycloak.org), which is free, runs on your machine, and
-has accounts and groups of its own.
-
-**Do you have a provider already?** Read [what
+[Keycloak](https://www.keycloak.org), which is free and runs on your machine.
+If you have a provider already, read [what
 changes](#if-you-have-a-provider-already) first: you skip the steps that set
 Keycloak up.
 
 ## What you need
 
-- **A machine that is always on,** with Linux and
-  [Docker](https://docs.docker.com/engine/install/), its `docker compose`
-  command included, and about 1 GB of memory free for Keycloak. Use an account
+- **A machine that is always on,** with Linux,
+  [Docker](https://docs.docker.com/engine/install/), and about 1 GB of memory
+  free for Keycloak. `docker compose version` prints a version. Use an account
   of the machine that can run `docker`, and not root.
-- **An Actual server,** version 26.12 or later, that this machine can reach,
-  with each user's budget.
-- **Two names,** in a domain of yours: one for this server, such as
-  `mcp.example.com`, and one for the provider, such as `id.example.com`.
-- **Both names lead to this machine from the internet,** on ports 80 and 443.
-  claude.ai and ChatGPT ask both from their own servers.
+- **A domain name you own.** You need two names in it: one for this server,
+  such as `mcp.example.com`, and one for the sign-in provider, such as
+  `id.example.com`.
+- **Ports 80 and 443 of that machine, open to the internet,** so that both
+  names lead to it. claude.ai and ChatGPT ask both from their own servers.
+- **An Actual server,** version 26.12 or later, that this machine can reach.
+- **For ChatGPT, an account that can add a server.** Before you start, open
+  [ChatGPT Plugins](https://chatgpt.com/plugins), choose the plus button, and
+  see that **Add custom MCP server** is there. [Not every plan has
+  it](../clients/chatgpt.md#what-chatgpt-supports).
 
-**Do you have some of it already?**
-
-- **A reverse proxy:** leave Caddy out. Step 5 says what yours has to do.
-- **A provider:** see the next section.
-
-### If you have a provider already
-
-It has to be one that this server can use: [what a provider has to
-do](../auth/oidc.md#what-the-provider-has-to-do). Most OpenID Connect ones can.
-
-**First, read its discovery document.** It is at its issuer's address,
-followed by `/.well-known/openid-configuration`:
-
-```sh
-curl https://id.example.com/.well-known/openid-configuration
-```
-
-| in the document | what it is for |
-| --- | --- |
-| `issuer` | the value of `ACTUAL_OIDC_ISSUER`, copied exactly, to the last slash |
-| `code_challenge_methods_supported` | has to have `S256` |
-| `scopes_supported` | if it has `offline_access`, keep it in `ACTUAL_OIDC_SCOPES`, so that users stay signed in. If not, leave `openid` alone there |
-
-**Then register these clients** at the provider. All use the authorization
-code flow with PKCE:
-
-| client | redirect address | needed |
-| --- | --- | --- |
-| Claude Code | `http://localhost:3118/callback` | if users have it. A public client, with no secret |
-| claude.ai and the Claude apps | `https://claude.ai/api/mcp/auth_callback` | if users have them |
-| ChatGPT | the one it shows as you [add the server](../clients/chatgpt.md#connect-it) | if users have it |
-| the enrollment page | `https://mcp.example.com/enroll/callback` | only for step 7B. A client of its own, whose ID token has the user's groups |
-
-**Make the access tokens of the AI apps' clients for this server:** their
-`aud` has to be `https://mcp.example.com/mcp`, and nothing else's. If your
-provider can only put the client's ID there, read [the
-audience](../auth/oidc.md#the-audience) first, and set `ACTUAL_OIDC_AUDIENCE`.
-
-**In the steps:**
-
-| step | what changes |
-| --- | --- |
-| 1 | leave the folder `keycloak` out |
-| 2 and 3 | skip them |
-| 4 | leave out the services `keycloak` and `postgres`, the volume `keycloak-db`, and the `networks` of `caddy`. Put your issuer in `ACTUAL_OIDC_ISSUER`, and the scopes from above in `ACTUAL_OIDC_SCOPES` |
-| 5 | only `mcp.example.com` needs a DNS record and a block in the `Caddyfile`. Start `caddy` alone |
-| 6 | skip it: your users have accounts. For step 7B, have two groups there: those who may enroll, and those who may stop them |
-| 7A | each `oidcIdentity` is the user's `sub`. In most providers it is the ID on the user's page; [how to find it](../auth/oidc.md#whose-budget-is-whose) |
-| 7B | use the second block there. Your two groups go in `ACTUAL_ENROLL_ALLOWED` and `ACTUAL_ENROLL_ADMINS`, and your clients' IDs in `connection-details.json` and `ACTUAL_ENROLL_CLIENT_ID` |
-| 9 | use your clients' IDs |
+**Do you have a reverse proxy already,** a program that receives HTTPS and
+passes it on? [Use it](#if-you-already-have-a-reverse-proxy), and leave Caddy
+out.
 
 ### What to replace
 
@@ -113,12 +67,14 @@ These are the invented values in this guide. Put yours wherever they appear:
 | in this guide | put |
 | --- | --- |
 | `mcp.example.com` | the name of this server |
-| `id.example.com` | the name of the provider |
+| `id.example.com` | the name of the sign-in provider |
 | `https://actual.example.com` | your Actual server's address |
-| `user-a`, `user-b` | a short name for each user, in lowercase |
-| `00000000-…` | each user's Sync ID |
+| `00000000-…` | your budget's Sync ID |
 | `1000:1000` | what `echo "$(id -u):$(id -g)"` prints |
 | `Etc/UTC` | your time zone, such as `Europe/Lisbon` |
+
+`user-a` is the name you log in with. You can leave it, or put another in
+lowercase, with letters, digits, `.`, `_` and `-`.
 
 ## 1. Make the folder
 
@@ -126,7 +82,8 @@ Everything is in one folder, `actual-budget-mcp-files`, in your home folder.
 
 ```sh
 files="$HOME/actual-budget-mcp-files"
-mkdir -p -m 700 "$files" "$files/config" "$files/config/secrets" "$files/data" "$files/keycloak"
+mkdir -p "$files/config/secrets" "$files/data" "$files/keycloak"
+chmod 700 "$files" "$files/config" "$files/config/secrets" "$files/data" "$files/keycloak"
 cd "$files"
 ```
 
@@ -137,8 +94,8 @@ has:
 actual-budget-mcp-files/
 ├── compose.yaml              what runs
 ├── Caddyfile                 the reverse proxy
-├── config/                   what this server reads
-│   ├── principals.json       who the users are, if you list them
+├── config/
+│   ├── principals.json       who the server answers to
 │   └── secrets/              Actual keys, a file each
 ├── data/                     what this server keeps
 └── keycloak/
@@ -146,6 +103,9 @@ actual-budget-mcp-files/
     ├── keycloak-passwords    made by step 2
     └── postgres-password     made by step 2
 ```
+
+To write a file here, run `nano` with its name, such as `nano compose.yaml`,
+paste the text, and save with Ctrl+O, Enter and Ctrl+X.
 
 ## 2. Make Keycloak's passwords
 
@@ -165,17 +125,19 @@ ls keycloak
 
 You should see the two files, `keycloak-passwords` and `postgres-password`.
 
+If it says `cannot overwrite existing file`, the passwords are there already.
+Keep them: the database was made with them.
+
 > [!WARNING]
 > Whoever has the administrator's password can sign in as anyone, and so read
 > everyone's budget. You won't have to type it: the commands below take it
-> from the file. If this says `cannot overwrite existing file`, the passwords
-> are there already. Keep them: the database was made with them.
+> from the file.
 
 ## 3. Write Keycloak's first settings
 
-Save this as `keycloak/people-realm.json`. A *realm* is Keycloak's word for a
-set of users and the apps they sign in to. There is no password or secret in
-it.
+Save this as `keycloak/people-realm.json`. It names the apps that may send you
+to sign in. There is no password or secret in it. **Replace `mcp.example.com`
+in it, three times.**
 
 ```json
 {
@@ -269,14 +231,6 @@ it.
 }
 ```
 
-It has three *clients*, the apps that may send users to sign in:
-
-- `claude-code` and `claude`, for users' AI apps. As a user signs in, Keycloak
-  gives the app a short-lived token by itself, which nobody sees or copies. It
-  is made for this server's address and no other: that is the *audience*.
-- `enrollment-page`, for a page you may turn on in step 7. It does nothing
-  until then.
-
 Keycloak runs as another account of the machine, so let it read this file:
 
 ```sh
@@ -306,6 +260,9 @@ services:
       ACTUAL_OIDC_ISSUER: https://id.example.com/realms/people
       ACTUAL_OIDC_PUBLIC_URL: https://mcp.example.com/mcp
       ACTUAL_OIDC_SCOPES: openid offline_access
+    # Lets it reach an Actual on this same machine. It does no harm otherwise.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./config:/config:ro
       - ./data:/data
@@ -365,11 +322,10 @@ volumes:
   caddy-data:
 ```
 
-Two of those settings are new words. The *issuer* is the provider's address,
-as it writes it in the tokens it signs: here, Keycloak's name and the realm.
-The *public URL* is this server's address, as users give it to their AI app.
-
 ## 5. Put HTTPS in front
+
+A *reverse proxy*, a small program that speaks HTTPS, stands between the
+internet and what runs here.
 
 1. At whoever has your domain's DNS, make a record for each of the two names,
    pointing to this machine's public address.
@@ -399,31 +355,20 @@ Then start Keycloak and Caddy, without this server for now:
 docker compose up -d keycloak caddy
 ```
 
-The first start can take a minute or two. Then, from **another** computer:
+The first start can take a minute or two. Check it here, and then from a
+computer or phone **outside your network**, as some home routers don't let a
+machine reach itself by its public name:
 
 ```sh
 curl https://id.example.com/realms/people/.well-known/openid-configuration
 ```
 
 You should see a long line that starts with
-`{"issuer":"https://id.example.com/realms/people"`. If you don't yet, wait,
-and try again. `docker compose logs caddy keycloak` says how it goes.
+`{"issuer":"https://id.example.com/realms/people"`, also in a browser at that
+address. If you don't yet, wait, and try again.
+`docker compose logs caddy keycloak` says how it goes.
 
-**With a reverse proxy of your own,** send `mcp.example.com` to
-`http://127.0.0.1:8080`, and give the `keycloak` service `ports:
-["127.0.0.1:8081:8080"]` and send `id.example.com` there. It has to:
-
-- pass on the original `Host`, and `X-Forwarded-For`, `X-Forwarded-Proto` and
-  `X-Forwarded-Host`;
-- pass each answer on as it comes, without holding it back;
-- for `id.example.com`, pass only `/realms/people/`, `/resources/` and
-  `/.well-known/`, so that nobody reaches Keycloak's administration from the
-  internet;
-- be reachable by the server's own container at `https://id.example.com`. Many
-  home routers don't let a machine reach itself by its public name. If yours
-  doesn't, the log says `provider-unreachable`.
-
-## 6. Make each user's account
+## 6. Make your account
 
 These define `kc`, a short name for Keycloak's own command, and sign it in as
 the administrator:
@@ -440,53 +385,41 @@ the administrator:
 You should see `Logging into http://localhost:8080 as user admin of realm
 master`. If a later `kc` says that the session expired, run it again.
 
-Make an account for yourself, in both groups, and one for each other user,
-in `budgets` alone. `budgets` are the users who may use the page of step 7,
-and `admins` those who may stop them there, the *page admins*.
+Make an account for yourself. (The two groups are for [the page where others
+add their own key](#let-users-add-their-own-key), if you turn it on one day.)
+
+```sh
+kc create users -r people -s username=user-a -s enabled=true -s 'groups=["/budgets","/admins"]'
+```
+
+You should see `Created new user with id '…'`.
+
+Then give it a first password. It asks for it without showing it:
 
 ```sh
 {
-  kc create users -r people -s username=user-a -s enabled=true -s 'groups=["/budgets","/admins"]'
-  kc create users -r people -s username=user-b -s enabled=true -s 'groups=["/budgets"]'
+  cd "$HOME/actual-budget-mcp-files"
+  docker compose exec keycloak /opt/keycloak/bin/kcadm.sh set-password \
+    --config /tmp/kcadm.config -r people --username user-a --temporary
 }
 ```
 
-You should see `Created new user with id '…'` for each.
+It is good for one sign-in: Keycloak then asks for a new one, and for your
+name and email address.
 
-Then give each a first password. It asks for it without showing it:
+## 7. Say which budget is yours
 
-```sh
-docker compose exec keycloak /opt/keycloak/bin/kcadm.sh set-password \
-  --config /tmp/kcadm.config -r people --username user-a --temporary
-```
+In Actual, open **your budget** and make an API key: **Settings**,
+**General**, **Security**, **API keys**, **Add key** ([in
+detail](../actual-key.md#make-an-api-key-as-yourself)). The key opens that
+budget only. Leave it on the screen, as Actual shows it once.
 
-Tell each user theirs, privately. It is good for one sign-in: Keycloak then
-asks for a new one, and for their name and email address.
-
-## 7. Say which budget is whose
-
-There are two ways. Choose one:
-
-- **[You list the users](#a-you-list-the-users):** simplest for two or
-  three. They give you their Actual keys.
-- **[They enroll on a page](#b-they-enroll-on-a-page):** each user pastes
-  their own key on a page of this server, and picks the budget. You never
-  handle a key, and adding a user needs no restart.
-
-### A. You list the users
-
-Each user opens **their own budget** in Actual and makes an API key there:
-**Settings**, **General**, **Security**, **API keys**, **Add key** ([in
-detail](../actual-key.md#make-an-api-key-as-yourself)). They also copy the
-budget's **Sync ID**, in **Settings**, **Advanced**. It is not the Budget ID
-above it.
-
-For each user, run this with their name in the first line. When it asks,
-paste the key and press Enter. Nothing appears as you paste it: that is on
-purpose.
+Run this at the server's terminal. When it asks, paste the key and press
+Enter. Nothing appears as you paste it: that is on purpose.
 
 ```sh
 {
+  cd "$HOME/actual-budget-mcp-files"
   user=user-a
   printf "%s's Actual API key: " "$user"; IFS= read -rs key; echo
   (umask 077; printf '%s' "$key" > "config/secrets/$user-actual-key")
@@ -498,23 +431,22 @@ purpose.
 You should see `50`, the number of characters in a key.
 
 > [!WARNING]
-> A key opens its budget and can change it. The best way to pass one on is for
-> the user to paste it here themselves. Don't send it by email or chat, and
-> never paste it in an AI chat.
+> The key opens your budget and can change it. Never paste it in an AI chat.
 
-This server knows users by the id that Keycloak gives them. This lists each
-one's:
+This server knows you by the id that Keycloak gave your account. This shows it:
 
 ```sh
 kc get users -r people --fields id,username --format csv --noquotes
 ```
 
-You should see a line per user, such as
-`8f14e45f-ceea-467f-a8d2-1b2c3d4e5f60,user-a`.
+You should see a line such as `8f14e45f-ceea-467f-a8d2-1b2c3d4e5f60,user-a`.
 
-Save this as `config/principals.json`, with that id as each one's
-`oidcIdentity`. A *principal* is a user the server answers to: anyone who
-isn't in this file is refused.
+In Actual, copy the budget's **Sync ID** too: **Settings**, **Advanced**,
+under **Budget file**. It is not the Budget ID above it.
+
+Save this as `config/principals.json`, with that id as `oidcIdentity`. A
+*principal* is a user the server answers to: anyone who isn't in this file is
+refused.
 
 ```json
 {
@@ -525,30 +457,210 @@ isn't in this file is refused.
       "serverUrl": "https://actual.example.com",
       "syncId": "00000000-0000-0000-0000-00000000000a",
       "apiKeyFile": "secrets/user-a-actual-key"
-    },
-    {
-      "id": "user-b",
-      "oidcIdentity": "c9f0f895-fb98-4b91-99f4-1b2c3d4e5f60",
-      "serverUrl": "https://actual.example.com",
-      "syncId": "00000000-0000-0000-0000-00000000000b",
-      "apiKeyFile": "secrets/user-b-actual-key"
     }
   ]
 }
 ```
 
-If Actual runs on this same machine without a name of its own, [`serverUrl` is
-another](tokens.md#if-actual-runs-on-the-same-machine). If a budget is
-end-to-end encrypted, save its password the same way, in
-`config/secrets/user-a-encryption-password`, and add
-`"encryptionPasswordFile": "secrets/user-a-encryption-password"` to the entry.
+**Which address goes in `serverUrl`?**
 
-Go on to [step 8](#8-start-the-server-and-check-it).
+| your Actual has | put |
+| --- | --- |
+| an `https://` address of its own | that one |
+| only a port on this same machine, such as 5006 | `http://host.docker.internal:5006`, and [see that the port is open to it](#if-actual-runs-on-the-same-machine) |
 
-### B. They enroll on a page
+`localhost` and `127.0.0.1` don't work, even on the same machine: in a
+container they mean the container itself.
 
-The page keeps users' Actual keys in a database, encrypted with a *sealing
-key*. Make that key, and save the secret that Keycloak made for the page:
+**Is the budget end-to-end encrypted?** Save its password as you saved the
+key, in `config/secrets/user-a-encryption-password`, and add
+`"encryptionPasswordFile": "secrets/user-a-encryption-password"` to the entry,
+with a comma at the end of the line above.
+
+## 8. Start the server and check it
+
+```sh
+docker compose up -d
+sleep 10
+docker compose ps actual-budget-mcp
+docker compose logs --no-log-prefix --tail 2 actual-budget-mcp
+```
+
+You should see `(healthy)` in the `STATUS` column, and a line of the log with
+`"event":"start","outcome":"ok"`. A `provider-unreachable` beside it means
+that the server can't read Keycloak's address: see
+[below](#if-something-goes-wrong).
+
+Then check its address, here and from outside your network:
+
+```sh
+curl https://mcp.example.com/.well-known/oauth-protected-resource/mcp
+```
+
+You should see this server's address, and Keycloak's in
+`authorization_servers`. This is how an AI app learns where to send you to
+sign in.
+
+## 9. Connect your AI app
+
+Go to yours: [Claude Code](#claude-code), [claude.ai and the Claude
+apps](#claudeai-and-the-claude-apps) or [ChatGPT](#chatgpt).
+
+### Claude Code
+
+In a terminal, on your own computer:
+
+```sh
+claude mcp add --transport http --scope user \
+  --client-id claude-code --callback-port 3118 \
+  actual-budget-mcp https://mcp.example.com/mcp
+claude mcp login actual-budget-mcp
+```
+
+A browser opens at Keycloak. Sign in **as yourself**, and the terminal should
+say `Authenticated with "actual-budget-mcp"`.
+
+**On a machine without a browser,** add `--no-browser` to the last command. It
+prints an address. Open it in any browser and sign in. The browser ends on a
+page that fails to load: copy that page's address from the address bar, and
+paste it in the terminal.
+
+Then, in a folder where you already use Claude Code,
+`claude mcp get actual-budget-mcp` should say `Status: ✔ Connected`.
+
+### claude.ai and the Claude apps
+
+[Add a connector](../clients/claude.md#signing-in-with-oauth) with the address
+`https://mcp.example.com/mcp`, **Your own OAuth client**, and the client ID
+`claude`. There is no secret.
+
+### ChatGPT
+
+1. **In ChatGPT,** [start adding the
+   server](../clients/chatgpt.md#connect-it), with the address
+   `https://mcp.example.com/mcp` and **OAuth**. It shows a redirect address,
+   such as `https://chatgpt.com/connector/oauth/…`. Copy it. It isn't a
+   secret.
+2. **On the server,** run this with that address in `redirectUris`, and your
+   server's name further down. If `kc` isn't found, run the first block of
+   step 6 again.
+
+   ```sh
+   printf '%s' '{
+     "clientId": "chatgpt",
+     "publicClient": true,
+     "standardFlowEnabled": true,
+     "directAccessGrantsEnabled": false,
+     "redirectUris": ["https://chatgpt.com/connector/oauth/the-rest-of-it"],
+     "attributes": { "pkce.code.challenge.method": "S256" },
+     "protocolMappers": [
+       {
+         "name": "for this server",
+         "protocol": "openid-connect",
+         "protocolMapper": "oidc-audience-mapper",
+         "config": {
+           "included.custom.audience": "https://mcp.example.com/mcp",
+           "access.token.claim": "true",
+           "id.token.claim": "false"
+         }
+       }
+     ]
+   }' | kc create clients -r people -f -
+   ```
+
+   You should see `Created new client with id '…'`.
+3. **Back in ChatGPT,** enter the client ID `chatgpt`, with no secret, finish
+   adding it, and sign in as yourself.
+
+## 10. Ask
+
+In a new chat or session:
+
+> Using actual-budget-mcp, what are my account balances?
+
+The app asks for permission to use `list_accounts`. The balances should be the
+ones Actual shows for your budget. **You are done.**
+
+Last, remove the administrator's session that `kc` left in Keycloak's
+container:
+
+```sh
+docker compose exec -T keycloak rm -f /tmp/kcadm.config
+```
+
+## Invite someone
+
+Each person gets an account, a key and an entry of their own. Here it is
+`user-b`. If you invite more than two or three, or don't want to hold their
+keys' files, [let them add their own key](#let-users-add-their-own-key)
+instead.
+
+> [!WARNING]
+> **Their key opens their budget and can change it.** The best way to pass it
+> on is for them to paste it at the server's terminal themselves. If they
+> can't be there, have them send it through a password manager, never by email
+> or chat.
+
+1. **Tell them that you could read and change their budget,** as the server
+   holds their key, and that what they ask goes to the company behind their AI
+   app too.
+2. **Make their account.** Run the first block of step 6 again, then this:
+
+   ```sh
+   kc create users -r people -s username=user-b -s enabled=true -s 'groups=["/budgets"]'
+   ```
+
+   Give it a first password as in step 6, with `--username user-b`, and tell
+   them it, privately.
+3. **They make an API key** in Actual, with their own budget open, as in step
+   7, and give you the budget's Sync ID. Then, at the server's terminal, run
+   that step's block with `user=user-b` in it, and they paste the key.
+
+4. **Add their entry** to `config/principals.json`, after yours, with a comma
+   between the two. `kc get users`, from step 7, shows their id:
+
+   ```json
+       {
+         "id": "user-b",
+         "oidcIdentity": "c9f0f895-fb98-4b91-99f4-1b2c3d4e5f60",
+         "serverUrl": "https://actual.example.com",
+         "syncId": "00000000-0000-0000-0000-00000000000b",
+         "apiKeyFile": "secrets/user-b-actual-key"
+       }
+   ```
+
+   Then `docker compose restart actual-budget-mcp`.
+5. **Send them this,** with your address:
+
+   ```text
+   You can now ask your AI app about your budget.
+
+   1. Add https://mcp.example.com/mcp to your AI app. How, and what else it asks for:
+      Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/setup/sign-in/#claude-code
+      claude.ai: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude/#signing-in-with-oauth
+      ChatGPT: https://actual-budget-mcp.carlosroberto.dev/docs/clients/chatgpt/#connect-it
+      The client ID is claude-code in Claude Code, claude in claude.ai, and chatgpt in ChatGPT.
+   2. Sign in with the account I gave you.
+   3. Ask "What are my account balances?", and check that they are yours.
+
+   I run the server, so I could read and change your budget. What the app reads also
+   goes to the company behind it.
+   ```
+
+   For ChatGPT, they first tell you the redirect address it shows them. If it
+   isn't the one you have, Keycloak has to know theirs too: [how to add
+   it](#another-redirect-address-for-chatgpt).
+
+## Let users add their own key
+
+Instead of steps 3 and 4 above, the people you invite can paste their key on a
+page of your server and pick their budget. Nobody hands you a key, and adding
+someone needs no restart. You stay in `principals.json`. [The page's own
+docs](../enrolling.md) have the rest.
+
+The page keeps the keys in a database, encrypted with a *sealing key*. Make
+that key, and save the secret that Keycloak made for the page. `kc` is from
+the first block of step 6:
 
 ```sh
 {
@@ -580,17 +692,19 @@ With a provider you had already, the second is the length of its secret.
 
 > [!WARNING]
 > Copy `config/secrets/sealing-key` somewhere safe, apart from any backup of
-> `data`. If it is lost, nobody's key can be opened, and everyone has to
-> enroll again. Whoever has both has everyone's budgets.
+> `data`. If it is lost, nobody's key can be opened, and everyone has to add
+> theirs again. Whoever has the sealing key and a copy of `data` has
+> everyone's budgets.
 
-Save this as `config/connection-details.json`. The page shows it to users who
-enrolled, as what to type in their AI app:
+Save this as `config/connection-details.json`. The page shows it to your
+users, as what to type in their AI app. With ChatGPT, add its line too:
 
 ```json
 [
   { "client": "Claude Code", "label": "Client ID", "value": "claude-code" },
   { "client": "Claude Code", "label": "Callback port", "value": "3118" },
-  { "client": "Claude", "label": "Client ID", "value": "claude" }
+  { "client": "Claude", "label": "Client ID", "value": "claude" },
+  { "client": "ChatGPT", "label": "Client ID", "value": "chatgpt" }
 ]
 ```
 
@@ -598,107 +712,48 @@ In `compose.yaml`, add these under the `environment` of `actual-budget-mcp`,
 after `ACTUAL_OIDC_SCOPES`:
 
 ```yaml
-      # Users enroll themselves, so there is no principals file.
-      ACTUAL_PRINCIPALS_FILE: ""
+      # The page where users add their own key.
       ACTUAL_ENROLL_DATABASE: /data/people.sqlite
       ACTUAL_ENROLL_KEY_FILE: /config/secrets/sealing-key
+      # As serverUrl in principals.json.
       ACTUAL_ENROLL_SERVER_URL: https://actual.example.com
       ACTUAL_ENROLL_CLIENT_ID: enrollment-page
       ACTUAL_ENROLL_CLIENT_SECRET_FILE: /config/secrets/page-client-secret
-      # Keycloak's groups: who may enroll, and who may stop them.
+      # Keycloak's groups: who may use the page, and who may stop them there.
       ACTUAL_ENROLL_ALLOWED: budgets
       ACTUAL_ENROLL_ADMINS: admins
       ACTUAL_ENROLL_DETAILS_FILE: /config/connection-details.json
 ```
 
-If Actual runs on this same machine without a name of its own,
-[`ACTUAL_ENROLL_SERVER_URL` is
-another](tokens.md#if-actual-runs-on-the-same-machine).
+In the `Caddyfile`, have browsers always use HTTPS for this name:
 
-## 8. Start the server and check it
+```caddyfile
+mcp.example.com {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy actual-budget-mcp:8080
+}
+```
+
+A reverse proxy should also limit how often one address may ask for
+`/enroll/callback`, as this server sees only the proxy's address. Caddy can't
+by itself: it takes [a
+plugin](https://caddyserver.com/docs/modules/http.handlers.rate_limit).
+Without a limit, somebody could keep the page busy, and others would be told
+to try again in a few seconds.
+
+Then start it with both changes:
 
 ```sh
 docker compose up -d
-sleep 10
-docker compose ps actual-budget-mcp
-docker compose logs --no-log-prefix --tail 2 actual-budget-mcp
+docker compose restart caddy
 ```
 
-You should see `(healthy)` in the `STATUS` column, and a line of the log with
-`"event":"start","outcome":"ok"`. A `provider-unreachable` beside it means
-that the server can't read Keycloak's address: see
-[below](#if-something-goes-wrong).
+Open `https://mcp.example.com/enroll` and sign in. As you are in the group
+`admins`, you should see the link **People**, which lists the users.
 
-Then, from **another** computer:
-
-```sh
-curl https://mcp.example.com/.well-known/oauth-protected-resource/mcp
-```
-
-You should see this server's address, and Keycloak's in
-`authorization_servers`. This is how an AI app learns where to send users to
-sign in.
-
-**If you chose the page,** open `https://mcp.example.com/enroll` and sign in.
-[Make an API key in Actual](../actual-key.md#make-an-api-key-as-yourself),
-with your budget open, paste it on the page, and pick the budget. It should
-end with **You are connected**.
-
-## 9. Connect your AI app
-
-**Claude Code.** In a terminal, on your own computer:
-
-```sh
-claude mcp add --transport http --scope user \
-  --client-id claude-code --callback-port 3118 \
-  actual-budget-mcp https://mcp.example.com/mcp
-claude mcp login actual-budget-mcp
-```
-
-A browser opens at Keycloak. Sign in **as yourself**, and the terminal should
-say `Authenticated with "actual-budget-mcp"`. On a machine without a browser,
-add `--no-browser` to the last command: it prints the address to open, and
-asks for the one you end up at, even though that page doesn't load.
-
-Then, in a folder where you already use Claude Code, `claude mcp get
-actual-budget-mcp` should say `Status: ✔ Connected`.
-
-**claude.ai and the Claude apps.** [Add a
-connector](../clients/claude.md#signing-in-with-oauth) with the address
-`https://mcp.example.com/mcp`, **Your own OAuth client**, and the client ID
-`claude`. There is no secret.
-
-**ChatGPT.** It needs a client of its own in Keycloak: [add it](#add-chatgpt).
-
-## 10. Ask
-
-In a new chat or session:
-
-> Using actual-budget-mcp, what are my account balances?
-
-The app asks for permission to use `list_accounts`. The balances should be the
-ones Actual shows for **your** budget.
-
-## 11. Invite your users
-
-Give each one their account and its first password, from step 6. With the
-page, send them [the message to copy](../enrolling.md#invite-your-users): it
-has what they do, in three steps. If you list the users, you saved their key
-in step 7, and this is enough:
-
-```text
-I run a server that lets an AI app answer questions about your budget.
-
-1. Add https://mcp.example.com/mcp to your AI app. How, and what else it asks for:
-   Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude-code/#over-http-signing-in
-   claude.ai: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude/#signing-in-with-oauth
-   The client ID is claude-code in Claude Code, and claude in claude.ai.
-2. Sign in with the account I gave you.
-3. Ask "What are my account balances?", and check that they are yours.
-
-I run the server, so I could read and change your budget. What the app reads also
-goes to the company behind it.
-```
+**To invite someone now,** make their account as in step 2 of [Invite
+someone](#invite-someone), and send them [the message for the
+page](../enrolling.md#invite-your-users).
 
 ## If something goes wrong
 
@@ -710,10 +765,14 @@ each request it refused.
 | `provider-unreachable` | Keycloak hasn't started yet, or the server can't reach `https://id.example.com`. Wait two minutes after the first start, then try the first `curl` of step 5. |
 | `no-token` and nothing after it | Normal as each sign-in starts. If the sign-in fails there, the app can't reach `id.example.com`, or its client ID isn't one of the realm's. |
 | `wrong-audience` | The address in `people-realm.json` wasn't exactly `https://mcp.example.com/mcp`, with your name. Correct it as below. |
-| `unknown-identity` | The user isn't listed, or hasn't enrolled. If you list them, compare `oidcIdentity` with step 7, and restart the server. |
+| `unknown-identity` | The user isn't listed, or hasn't added their key on the page. If you list them, compare `oidcIdentity` with step 7, and restart the server. |
 | `not-allowed`, on the page | They aren't in the group `budgets`. |
-| "Invalid parameter: redirect_uri", at Keycloak | The app's own address isn't the one in the realm: for Claude Code, use the port 3118. |
-| `network-failure`, `budget-not-found` | The server knows the user, and can't open their budget: [what each means](../troubleshooting.md#when-a-budget-doesnt-open). |
+| "Invalid parameter: redirect_uri", at Keycloak | The app's own address isn't the one in the realm. For Claude Code, use the port 3118. For ChatGPT, [add the one it shows](#another-redirect-address-for-chatgpt). |
+| `network-failure`, `budget-not-found`, `invalid-connection` | The server knows the user, and can't open their budget: [what each means](../troubleshooting.md#when-a-budget-doesnt-open). |
+| `port is already allocated`, or `address already in use` | Something on this machine has that port. For 8080, change the left side in `compose.yaml`, as in `"127.0.0.1:8081:8080"`, and use 8081 in your own proxy, if you have one. For 80 or 443, you probably have a reverse proxy already: [use it](#if-you-already-have-a-reverse-proxy), and leave Caddy out. |
+
+[Troubleshooting](../troubleshooting.md) has the other codes you are likely to
+see.
 
 **To correct `people-realm.json`** after the first start, delete the realm and
 let Keycloak read the file again. **This deletes everyone's account,** so do
@@ -728,52 +787,154 @@ it only while you are setting up:
 
 Then go on from step 6. Everyone's id is new.
 
-## Add ChatGPT
+### Another redirect address for ChatGPT
 
-ChatGPT shows its own redirect address as you [add the
-server](../clients/chatgpt.md#connect-it), and Keycloak has to know it. Put it
-in place of the one here:
+This puts the addresses that you name in place of those the client `chatgpt`
+has, so name them all:
 
 ```sh
-kc create clients -r people -f - <<'JSON'
 {
-  "clientId": "chatgpt",
-  "publicClient": true,
-  "standardFlowEnabled": true,
-  "directAccessGrantsEnabled": false,
-  "redirectUris": ["https://chatgpt.com/connector/oauth/the-rest-of-it"],
-  "attributes": { "pkce.code.challenge.method": "S256" },
-  "protocolMappers": [
-    {
-      "name": "for this server",
-      "protocol": "openid-connect",
-      "protocolMapper": "oidc-audience-mapper",
-      "config": {
-        "included.custom.audience": "https://mcp.example.com/mcp",
-        "access.token.claim": "true",
-        "id.token.claim": "false"
-      }
-    }
-  ]
+  chatgpt="$(kc get clients -r people -q clientId=chatgpt --fields id --format csv --noquotes)"
+  kc update "clients/$chatgpt" -r people \
+    -s 'redirectUris=["https://chatgpt.com/connector/oauth/the-first","https://chatgpt.com/connector/oauth/the-second"]'
 }
-JSON
 ```
 
-You should see `Created new client with id '…'`. Its client ID, for ChatGPT,
-is `chatgpt`, with no secret.
+### If Actual runs on the same machine
+
+If it has an `https://` address of its own, use that one, and skip this. If it
+only has a port, look at how Actual's own `compose.yaml` publishes it:
+
+| under `ports` | does this server reach it? |
+| --- | --- |
+| `"5006:5006"` | yes |
+| `"127.0.0.1:5006:5006"` | not on Linux: that is for programs on the machine, and not for other containers |
+
+For the second, add a port on Docker's own address, which other machines don't
+use. This shows it, after `inet`; it is usually `172.17.0.1`:
+
+```sh
+ip -4 addr show docker0
+```
+
+In Actual's `compose.yaml`, keep the line there and add one:
+
+```yaml
+    ports:
+      - "127.0.0.1:5006:5006"
+      - "172.17.0.1:5006:5006"
+```
+
+Then `docker compose up -d` in Actual's folder. Don't change it to
+`"5006:5006"`: that opens it to your whole network, with no HTTPS.
+
+### If you already have a reverse proxy
+
+Leave the `caddy` service and its volume out of `compose.yaml`, and skip the
+`Caddyfile`. Send `mcp.example.com` to `http://127.0.0.1:8080`. Give the
+`keycloak` service `ports: ["127.0.0.1:8081:8080"]`, and send `id.example.com`
+there. It has to:
+
+- pass on the original `Host`, and `X-Forwarded-For`, `X-Forwarded-Proto` and
+  `X-Forwarded-Host`;
+- pass each answer on as it comes, without holding it back;
+- for `id.example.com`, pass only `/realms/people/`, `/resources/` and
+  `/.well-known/`, so that nobody reaches Keycloak's administration from the
+  internet;
+- be reachable by the server's own container at `https://id.example.com`. Many
+  home routers don't let a machine reach itself by its public name. If yours
+  doesn't, the log says `provider-unreachable`.
+
+## If you have a provider already
+
+It has to be one that this server can use: [what a provider has to
+do](../auth/oidc.md#what-the-provider-has-to-do). Most OpenID Connect ones can.
+
+**First, read its discovery document.** It is at its issuer's address,
+followed by `/.well-known/openid-configuration`:
+
+```sh
+curl https://id.example.com/.well-known/openid-configuration
+```
+
+| in the document | what it is for |
+| --- | --- |
+| `issuer` | the value of `ACTUAL_OIDC_ISSUER`, copied exactly, to the last slash |
+| `code_challenge_methods_supported` | has to have `S256` |
+| `scopes_supported` | if it has `offline_access`, keep it in `ACTUAL_OIDC_SCOPES`, so that users stay signed in. If not, leave `openid` alone there |
+
+**Then register these clients** at the provider. All use the authorization
+code flow with PKCE:
+
+| client | redirect address | needed |
+| --- | --- | --- |
+| Claude Code | `http://localhost:3118/callback` | if you use it. A public client, with no secret |
+| claude.ai and the Claude apps | `https://claude.ai/api/mcp/auth_callback` | if you use them |
+| ChatGPT | the one it shows as you [add the server](../clients/chatgpt.md#connect-it) | if you use it |
+| the enrollment page | `https://mcp.example.com/enroll/callback` | only to [let users add their own key](#let-users-add-their-own-key). A client of its own, whose ID token has the user's groups |
+
+**Make the access tokens of the AI apps' clients for this server:** their
+`aud` has to be `https://mcp.example.com/mcp`, and nothing else's. If your
+provider can only put the client's ID there, read [the
+audience](../auth/oidc.md#the-audience) first, and set `ACTUAL_OIDC_AUDIENCE`.
+
+**In the steps:**
+
+| step | what changes |
+| --- | --- |
+| 1 | leave the folder `keycloak` out |
+| 2 and 3 | skip them |
+| 4 | leave out the services `keycloak` and `postgres`, the volume `keycloak-db`, and the `networks` of `caddy`. Put your issuer in `ACTUAL_OIDC_ISSUER`, and the scopes from above in `ACTUAL_OIDC_SCOPES` |
+| 5 | only `mcp.example.com` needs a DNS record and a block in the `Caddyfile`. Start `caddy` alone |
+| 6 | skip it: you have an account |
+| 7 | `oidcIdentity` is your `sub` at the provider. In most providers it is the ID on the user's page; [how to find it](../auth/oidc.md#whose-budget-is-whose) |
+| 9 | use your clients' IDs. For ChatGPT, register the address it shows at your provider |
+| Invite someone | make their account at your provider |
+| Let users add their own key | use the second block there. Have two groups at the provider, those who may use the page and those who may stop them there, in `ACTUAL_ENROLL_ALLOWED` and `ACTUAL_ENROLL_ADMINS`. Your clients' IDs go in `connection-details.json` and `ACTUAL_ENROLL_CLIENT_ID` |
+
+## When someone leaves
+
+Here it is `user-b`. In this order:
+
+1. Take their entry out of `config/principals.json`, and the comma before it.
+   Delete their key, and restart the server, which has them until then:
+
+   ```sh
+   rm config/secrets/user-b-actual-key
+   docker compose restart actual-budget-mcp
+   sleep 10
+   docker compose ps actual-budget-mcp
+   ```
+
+   You should see `(healthy)`. From then on they are refused. If they added
+   their key on the page, [disable or remove them
+   there](../enrolling.md#what-a-page-admin-does) instead, with no restart.
+2. Remove their account at Keycloak. Alone it isn't enough: a token that their
+   app already has works until it expires. `kc` is from the first block of
+   step 6:
+
+   ```sh
+   {
+     user="$(kc get users -r people -q username=user-b -q exact=true --fields id --format csv --noquotes)"
+     kc delete "users/$user" -r people
+     kc get users -r people --fields id,username --format csv --noquotes
+   }
+   ```
+
+   You should see the accounts that are left, without theirs.
+3. They [revoke the key in
+   Actual](../actual-key.md#what-to-know-about-the-key), since you have had
+   it.
 
 ## What next
 
-- **Add a user:** steps 6 and 7 for them. If you list the users, then
-  `docker compose restart actual-budget-mcp`.
-- **A user leaves:** [what to do, in
-  order](../auth/oidc.md#when-a-user-leaves). On the page, a page admin
-  [disables them](../enrolling.md#what-a-page-admin-does).
-- **Backups:** `config`, `keycloak`, Docker's volume `keycloak-db` with
-  users' accounts and, with the page, [its
-  database](../enrolling.md#backing-up).
-- **Update it:** [with Docker](../container.md#update-it). With the page, make
-  a backup first.
-- **Let a user change their budget:** [writes](../writes.md), off until you
-  turn them on.
-- **How it recognises users,** and every setting: [`oidc`](../auth/oidc.md).
+- [What you can ask](../tools.md#what-to-ask), with examples.
+- [Let it change a budget](../writes.md), yours or another user's. It is off
+  until you turn it on.
+- **Back up** `config`, `keycloak`, and Docker's volume `keycloak-db`, which
+  has the accounts. With the page, [its database](../enrolling.md#backing-up)
+  too, and **keep the sealing key (`config/secrets/sealing-key`) apart from
+  it:** together they are everyone's budgets.
+- [Update it](../container.md#update-it). With the page, make a backup first.
+- [Sign-in: every case, and any provider](../auth/oidc.md), and how the server
+  knows users.
