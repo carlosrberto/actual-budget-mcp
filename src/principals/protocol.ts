@@ -1,7 +1,7 @@
 // The messages between the main process and a person's worker, over
 // Node's IPC channel (JSON). Plain data both ways, and checked on
 // arrival: each side parses what it gets and drops what doesn't fit.
-// A new read is one line in `READ_ARGS`: its name, and how its argument is
+// A new read is one line in `READS`: its name, and how its argument is
 // parsed. A change says that itself (src/actual/change-kinds/).
 //
 // main → worker: `init` once, with the person's spec, then `call`s, one
@@ -66,30 +66,35 @@ const nothing = (value: unknown) =>
 const text = (value: unknown) =>
   typeof value === "string" ? value : MALFORMED;
 
+/** A read, as the wire needs it. */
+interface ReadKind<M extends ReadMethod> {
+  /** Its argument, checked on arrival. */
+  readonly parse: (value: unknown) => ReadArg<M> | typeof MALFORMED;
+  /** How long the reason of its refusal may be, as a change's (`ChangeKind`). */
+  readonly maxReason?: number;
+}
+
 /**
- * Every read a worker answers, with how its argument is checked on
- * arrival. The type makes it complete: a read added to BudgetReader
- * doesn't compile until it is here.
+ * Every read a worker answers. The type makes it complete: a read added to
+ * BudgetReader doesn't compile until it is here.
  */
-const READ_ARGS: {
-  readonly [M in ReadMethod]: (value: unknown) => ReadArg<M> | typeof MALFORMED;
-} = {
-  accounts: nothing,
-  accountTotals: nothing,
-  format: nothing,
-  transactions: rangeOf,
-  categoryGroups: nothing,
-  payees: nothing,
-  budgetMonths: nothing,
-  budgetMonth: text,
-  schedules: text,
-  automations: askedFrom,
-  rehearseAutomations: applyingFrom,
-  accountReconciliation: text,
+const READS: { readonly [M in ReadMethod]: ReadKind<M> } = {
+  accounts: { parse: nothing },
+  accountTotals: { parse: nothing },
+  format: { parse: nothing },
+  transactions: { parse: rangeOf },
+  categoryGroups: { parse: nothing },
+  payees: { parse: nothing },
+  budgetMonths: { parse: nothing },
+  budgetMonth: { parse: text },
+  schedules: { parse: text },
+  automations: { parse: askedFrom },
+  rehearseAutomations: { parse: applyingFrom, maxReason: MAX_APPLYING_REASON },
+  accountReconciliation: { parse: text },
 };
 
 const isReadMethod = (name: unknown): name is ReadMethod =>
-  typeof name === "string" && Object.hasOwn(READ_ARGS, name);
+  typeof name === "string" && Object.hasOwn(READS, name);
 
 /** What a worker answers: `open`, the reads, a change, then `close`. */
 export type Method = "open" | "close" | ReadMethod | ChangeMethod;
@@ -136,10 +141,12 @@ const MAX_REASON = 300;
 
 /** What names many rows in its refusal says that it needs more. */
 function maxReasonOf(method: Method | undefined): number {
-  if (method === "rehearseAutomations") return MAX_APPLYING_REASON;
-  return isChangeMethod(method)
-    ? (changeKind(method).maxReason ?? MAX_REASON)
-    : MAX_REASON;
+  const own = isChangeMethod(method)
+    ? changeKind(method).maxReason
+    : isReadMethod(method)
+      ? READS[method].maxReason
+      : undefined;
+  return own ?? MAX_REASON;
 }
 
 /**
@@ -307,7 +314,7 @@ export function parseToWorker(message: unknown): ToWorker | null {
   if (!isReadMethod(method) && !isChangeMethod(method)) return null;
   const arg = isChangeMethod(method)
     ? changeKind(method).parse(message.arg)
-    : READ_ARGS[method](message.arg);
+    : READS[method].parse(message.arg);
   if (arg === MALFORMED) return null;
   return {
     type: "call",
