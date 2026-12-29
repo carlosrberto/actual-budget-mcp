@@ -50,7 +50,7 @@ whether there is money for it.
   are to bring counts only from their turn on, so a category before them gets
   nothing the first time and its amount the next;
 - given no category, applies all of them;
-- in an envelope budget, still budgets for a schedule that is completed, though
+- in an envelope budget, may still budget for a completed schedule, though
   the app warns of it and doesn't offer one for a new automation. The answer
   says so (`scheduleCompleted`);
 - in a tracking budget, saves nothing up for a schedule. Whatever the automation
