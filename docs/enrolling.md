@@ -1,32 +1,24 @@
 # A page where users enroll themselves
 
-An optional part of the server in the [`oidc`](auth/oidc.md) mode. A user
-opens a page of yours in a browser, signs in, pastes their Actual API key and
-picks a budget. From then on their AI app reads it, with no restart. You say
-who may, and never see their key on its way.
+An optional part of the server in the [`oidc`](auth/oidc.md) mode. Your users
+open a page of yours in a browser, sign in, paste their Actual API key and
+pick a budget. From then on their AI app reads it, with no restart. You say
+who may, and nobody has to pass a key on.
 
-Without it, the server's admin collects each user's key and writes
-their entry in the [principals file](principals.md). The two work side by
-side.
-
-**Were you sent an address that ends in `/enroll`?** [Enroll
-yourself](enroll-yourself.md) is the page for you. This one is for the
-server's admin.
+Without it, you collect each user's key and write their entry in the
+[principals file](principals.md). The two work side by side.
 
 **To set it up from the start,** with the container and an example provider,
 follow [the guide](setup/sign-in.md#b-they-enroll-on-a-page). The steps below
 are for a server and a provider of your own.
 
 - [Set it up](#set-it-up)
+- [Invite your users](#invite-your-users), and [what they can do
+  later](#what-your-users-can-do-later)
 - [Stop a user, and allow changes](#what-a-page-admin-does)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
 - [When it refuses](#when-it-refuses)
-
-## Enrolling
-
-How a user enrolls, and changes their budgets later, is in
-[Enroll on a page you were sent](enroll-yourself.md).
 
 ## Set it up
 
@@ -160,8 +152,15 @@ over HTTPS, unless that address is on this machine.
 
 ### 7. Start the server, and enroll yourself
 
-Open `https://mcp.example.com/enroll`. It should end with **You are
-connected**.
+1. Open `https://mcp.example.com/enroll`, and sign in.
+2. [Make an API key in Actual](actual-key.md#make-an-api-key-as-yourself),
+   with your budget open, and paste it on the page.
+3. Pick the budget. If it has end-to-end encryption, type its encryption
+   password too. The server opens the budget once, to see that it works.
+
+You should see **You are connected**, and under it what to type in your AI
+app. [Connect it](clients/claude-code.md#over-http-signing-in), signing in
+there with the same account, and ask "What are my account balances?".
 
 ### In the container
 
@@ -183,6 +182,74 @@ and the others as in step 4. This makes the sealing key:
 ```
 
 `/data` must be kept between containers: the users are there.
+
+## Invite your users
+
+They do as you did in step 7. Tell the provider about each one first, so that
+they have an account and are allowed to enroll. Then send them this, with your
+address:
+
+```text
+I run a server that lets an AI app answer questions about your budget.
+
+1. In Actual, open your own budget. In Settings, General, Security, API keys,
+   choose Add key, and copy the key.
+2. Open https://mcp.example.com/enroll and sign in with your account there.
+   Paste the key on that page, and nowhere else. Then pick your budget.
+3. The page then says what to add to your AI app. Sign in there with the same
+   account.
+
+I run the server, so I could read and change your budget: do this only if you are
+fine with that. What the app reads also goes to the company behind it.
+```
+
+> [!IMPORTANT]
+> **You can read and change the budgets on your server,** as it holds their
+> keys. Users should enroll only if they trust you with that.
+> [Privacy](privacy.md) says who sees what.
+
+## What your users can do later
+
+All of it on the same page, and it takes effect at their app's next question:
+
+- **Give a budget a new key.** It keeps what the budget had, write tools
+  included. They then delete the old key [in
+  Actual](actual-key.md#what-to-know-about-the-key).
+- **Remove one budget, or all.** It stops at once what their app was doing in
+  it, and nothing in the others.
+- **Add another budget.** Actual makes a key for the budget that is open, so
+  each needs a key of its own. The page lists the budgets that a key opens,
+  each with a button. A key that opens more than one stays on the page for ten
+  minutes, to add the others without pasting it again.
+
+**With two budgets, each needs a name,** such as "Household" and "Shop", in up
+to 50 characters. The page asks for both when they add the second, and calls
+the first "First budget" unless they type another. Then:
+
+- **They say the name in each question:** "in Household, what's left for
+  groceries?" A question that names none is refused, never answered from one
+  of them. A chat that was open before may need to start again to see the
+  names.
+- **Only they and their AI app see the names.** You see an id instead, in the
+  log and in the list of users: `b-` and 12 characters, which the page shows
+  them too.
+- **Renaming one takes effect at once.** The old name is refused, and their
+  app is told the names there are.
+- **Naming the first budget** also stops what their app was doing in it right
+  then. They ask again if something was under way.
+- **With one budget left,** they don't have to name it any more.
+
+**A budget they add starts read-only,** until a page admin turns write tools
+on for it.
+
+**The page signs them out** after 15 minutes without using it, and after an
+hour in any case. Their AI app stays signed in.
+
+**If you move to another Actual server,** the page asks them for a key from
+there, and their app is refused until they give it. With one budget, the one
+they pick takes its place, keeps its name, and starts read-only again. With
+several, the page names those whose key is for the old server: they give each
+a new key, or remove it.
 
 ## The details file
 

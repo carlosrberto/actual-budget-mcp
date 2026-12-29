@@ -7,8 +7,8 @@ are three:
 | mode | who it is for | how it knows you | step by step |
 | --- | --- | --- | --- |
 | [`stdio`](stdio.md) | a single user, on their own machine | your app starts the server for you alone | [single user](../setup/single-user.md) |
-| [`tokens`](tokens.md) | multiple users, or one on several devices | your app sends an access token, a long password that the server's admin made for you | [access tokens](../setup/tokens.md) |
-| [`oidc`](oidc.md) | multiple users who sign in | you log in at a provider, which gives your app a short-lived token by itself | [sign-in](../setup/sign-in.md) |
+| [`tokens`](tokens.md) | multiple users, or one on several devices | each user's app sends an access token, a long password that you made for them | [access tokens](../setup/tokens.md) |
+| [`oidc`](oidc.md) | multiple users who sign in | each logs in at a provider, which gives their app a short-lived token by itself | [sign-in](../setup/sign-in.md) |
 
 Which ones your app can use:
 

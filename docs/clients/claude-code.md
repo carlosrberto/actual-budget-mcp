@@ -5,11 +5,11 @@ Claude Code can use this server in three ways:
 | the server | how you connect |
 | --- | --- |
 | is a program on your own machine | [over stdio](#over-stdio-for-yourself) |
-| runs somewhere else, and you were given an access token | [over HTTP, with a token](#over-http-with-a-token) |
-| runs somewhere else, and you sign in | [over HTTP, signing in](#over-http-signing-in) |
+| runs somewhere else, [with access tokens](../auth/tokens.md) | [over HTTP, with a token](#over-http-with-a-token) |
+| runs somewhere else, [with sign-in](../auth/oidc.md) | [over HTTP, signing in](#over-http-signing-in) |
 
-The server's admin says which of the last two it is. Then
-[check that it works](#check-that-it-works).
+Then [check that it works](#check-that-it-works). Your users do the same on
+their own computers, each with their own token or account.
 
 Its own docs are [Connect Claude Code to tools via
 MCP](https://code.claude.com/docs/en/mcp).
@@ -104,9 +104,9 @@ server is there already, [remove it](#changing-or-removing-it) first.
 
 ## Over HTTP, with a token
 
-The server's admin gives you two things: its address, such as
-`https://mcp.example.com/mcp`, and a token of your own (`abm_` and 43
-more characters). How they make one is in [`tokens`](../auth/tokens.md).
+You need the server's address, such as `https://mcp.example.com/mcp`, and a
+token for yourself (`abm_` and 43 more characters), which you [make on the
+server](../auth/tokens.md#make-list-and-revoke-tokens).
 
 ```sh
 {
@@ -129,10 +129,10 @@ You should see `Added http MCP server actual-budget-mcp`. Now
 
 ## Over HTTP, signing in
 
-For a server in the [`oidc`](../auth/oidc.md) mode. Its admin gives you its
-address, and usually a client ID, which names Claude Code to the
-provider you sign in at. They register that client there with this redirect
-address, on a port of their choice, here 3118:
+For a server in the [`oidc`](../auth/oidc.md) mode. You need its address and,
+usually, a client ID, which names Claude Code to your provider. [Register that
+client](../auth/oidc.md#register-each-app) there, once for all your users,
+with this redirect address, on a port you choose, here 3118:
 
 ```text
 http://localhost:3118/callback
@@ -214,10 +214,10 @@ synced to Actual.
 claude mcp remove actual-budget-mcp --scope user
 ```
 
-To change anything, remove it and add it again. When you remove it for
-good, also [revoke the key](../actual-key.md#what-to-know-about-the-key),
-or ask the server's admin to revoke the token. If you signed in, the
-token expires by itself.
+To change anything, remove it and add it again. When you remove it for good,
+also [revoke the key](../actual-key.md#what-to-know-about-the-key), or [revoke
+the token](../auth/tokens.md#make-list-and-revoke-tokens). If you signed in,
+the token expires by itself.
 
 ## When it doesn't connect over HTTP
 

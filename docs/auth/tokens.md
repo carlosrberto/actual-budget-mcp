@@ -1,9 +1,9 @@
 # `tokens`: multiple users with access tokens
 
-One server for everyone, over HTTP. The server's admin makes an **access
-token** for each user, or for each of their devices: a long random password.
-Their app sends it with every request, so the server knows whose budget to
-open. A request without a good one is refused before any budget is touched.
+One server for everyone, over HTTP. You make an **access token** for each
+user, or for each of their devices: a long random password. Their app sends it
+with every request, so the server knows whose budget to open. A request
+without a good one is refused before any budget is touched.
 
 **To set it up,** follow [the guide](../setup/tokens.md). It has every step
 and file, with the container and HTTPS. This page is the reference: every
@@ -94,9 +94,10 @@ You should see a line with `"event":"start","outcome":"ok"`. It serves MCP at
 - **It stops with the terminal.** To keep it running, use a service manager, or
   [the container](../container.md).
 
-Then [put HTTPS in front](#let-users-reach-it), and each user connects:
-[Claude Code](../clients/claude-code.md#over-http-with-a-token), [claude.ai
-and the Claude apps](../clients/claude.md#with-a-token-on-a-personal-plan).
+Then [put HTTPS in front](#let-users-reach-it), connect your app ([Claude
+Code](../clients/claude-code.md#over-http-with-a-token), or [claude.ai and the
+Claude apps](../clients/claude.md#with-a-token-on-a-personal-plan)), and
+[invite your users](../setup/tokens.md#10-invite-your-users).
 
 ## Let users reach it
 

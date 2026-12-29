@@ -2,7 +2,7 @@
 
 ChatGPT signs in with OAuth or not at all, and [can't present a key of
 yours](https://developers.openai.com/plugins/build/auth.md#client-identification).
-So the server has to be one where users sign in: the [`oidc`](../auth/oidc.md)
+So your server has to be one where users sign in: the [`oidc`](../auth/oidc.md)
 mode, which [the guide](../setup/sign-in.md) sets up. (Or [an OAuth
 proxy](../auth/README.md#an-oauth-proxy-in-front) signs you in, in front of
 the `tokens` mode.)
@@ -12,20 +12,22 @@ the `tokens` mode.)
 From OpenAI's [Add custom MCP
 server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
 
+Connect your own first; your users then do the same, each in their own account.
+
 1. Open [ChatGPT Plugins](https://chatgpt.com/plugins), choose the plus
    button, then **Add custom MCP server**.
 2. Give it a name, and under **Connection** enter the server's address,
    the `/mcp` path included, such as `https://mcp.example.com/mcp`.
-3. Choose **OAuth**. If the provider expects a client made beforehand,
-   the server's admin gives you its client ID, and perhaps a secret:
-   they name ChatGPT to the provider, not you. Enter them here.
+3. Choose **OAuth**. If your provider expects a client made beforehand, enter
+   its client ID here, and its secret if it has one. They name ChatGPT to the
+   provider, not you.
 4. Read the risk warning, select **I understand and want to continue**,
    then **Create as a plugin**, and sign in **as yourself**: whoever signs
    in is whose budget it shows.
 
 ### In the provider
 
-For the server's admin: register a client for ChatGPT, with PKCE, as for [any
+Once, for all your users: register a client for ChatGPT, with PKCE, as for [any
 app](../auth/oidc.md#register-each-app). With the guide's provider, that is
 [one command](../setup/sign-in.md#add-chatgpt).
 

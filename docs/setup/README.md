@@ -1,7 +1,7 @@
 # Which setup is for me?
 
-A *user* here is someone who asks an AI app about their budget. The *admin* is
-who runs the server. For a single user, they are the same.
+You set the server up and run it. A *user* is anyone who asks an AI app about
+their budget through it: you alone, or your family and friends too.
 
 | the setup | for | what it takes |
 | --- | --- | --- |
@@ -11,10 +11,10 @@ who runs the server. For a single user, they are the same.
 
 **How the two for multiple users differ:**
 
-- **An access token** is a long random password that the admin creates for
-  each user, or for each of their devices. The AI app sends it with every
-  question, so the server knows whose budget to open.
-- **With sign-in,** users log in at a provider, a service that has their
+- **An access token** is a long random password that you create for each user,
+  or for each of their devices. The AI app sends it with every question, so
+  the server knows whose budget to open.
+- **With sign-in,** your users log in at a provider, a service that has their
   accounts, in their browser. Nobody hands out tokens.
 
 Both also fit a single user who wants their budget on a phone or on several
@@ -25,17 +25,12 @@ A few more cases:
 - **claude.ai and the Claude apps on a personal plan** can send [an access
   token too](../clients/claude.md#with-a-token-on-a-personal-plan), by
   Anthropic's docs.
-- **Someone else runs the server, and gave you an address?** You only have to
-  connect: [Claude Code](../clients/claude-code.md#over-http-with-a-token),
-  [claude.ai and the Claude apps](../clients/claude.md) or
-  [ChatGPT](../clients/chatgpt.md). If the address ends in `/enroll`, [start
-  there](../enroll-yourself.md).
 - **Have an AI agent do it?** [Give it this page](agent.md): it says what to
   paste, and what you do yourself.
 
 Not sure? Start with the single-user setup. The files you make there are the
 ones the other setups use.
 
-Whichever you choose, you need an Actual server of version 26.12 or later. Each
-user's budget is opened with their own key, and the server only reads until its
-admin [lets it change a budget](../writes.md).
+Whichever you choose, you need an Actual server of version 26.12 or later.
+Each user's budget is opened with their own key, and the server only reads
+until you [let it change a budget](../writes.md).

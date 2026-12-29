@@ -39,8 +39,8 @@ password: the one Actual asks for when you open the budget on a new device.
 ## Save it in a file
 
 Only if the server reads it from one, with a [principals file](principals.md).
-The [guides](setup/README.md) have this step in place. If you were sent [a
-page to enroll on](enroll-yourself.md), paste the key there instead.
+The [guides](setup/README.md) have this step in place. With [the enrollment
+page](enrolling.md), each user pastes their key there instead.
 
 This makes a folder that only you can open, and asks for the key without
 showing it or leaving it in your shell's history (zsh or bash):
@@ -57,9 +57,9 @@ showing it or leaving it in your shell's history (zsh or bash):
 }
 ```
 
-You should see `50`, the number of characters in a key. Repeat it for each
-user, with their name in the first line. An encryption password is saved the
-same way, in another file.
+You should see `50`, the number of characters in a key. Repeat it for each of
+your users, with their name in the first line. An encryption password is saved
+the same way, in another file.
 
 The principals file goes in `config`, as `principals.json`, and names the
 key's file as `"apiKeyFile": "secrets/user-a-actual-key"`.

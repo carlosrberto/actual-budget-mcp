@@ -4,8 +4,9 @@ A *connector* is how Claude reaches a server like this one. The web, the
 desktop app and the phone apps share one list of them, kept in your Claude
 account: add this server once, on the web, and it is in all of them.
 
-How you connect depends on your plan, and on how the server knows users.
-Its admin can say which it is.
+Connect your own first. Your users then do the same, each in their own
+account. How depends on the plan, and on your server's
+[mode](../auth/README.md).
 
 | your plan | with the server in `oidc` | with the server in `tokens` |
 | --- | --- | --- |
@@ -24,8 +25,8 @@ connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all.
 
 ## Signing in with OAuth
 
-You need the server's address and, from its admin, usually a client ID. It
-names Claude to the provider you sign in at, not you.
+You need the server's address and, usually, a client ID, which names Claude to
+your provider: [register it](#in-the-provider) first.
 
 On a Team or Enterprise plan an Owner does this in the organization's settings,
 under **Connectors**, and each member then chooses **Connect** in theirs. On a
@@ -37,14 +38,14 @@ personal plan, you do both.
 2. Enter the server's address, `/mcp` included, such as
    `https://mcp.example.com/mcp`, and choose **Continue**.
 3. Choose **OAuth** (or **Sign in now**). Under **OAuth client**, if you
-   were given a client ID, choose **Your own OAuth client** and enter it;
-   if not, keep what Claude chose.
+   registered a client, choose **Your own OAuth client** and enter its ID; if
+   not, keep what Claude chose.
 4. Choose **Add**, then **Connect**, and sign in **as yourself**: whoever
    signs in is whose budget it shows.
 
 ### In the provider
 
-For the server's admin, once. Register a client for Claude, with this redirect
+Once, for all your users: register a client for Claude, with this redirect
 address ([Anthropic's
 docs](https://claude.com/docs/connectors/building/authentication.md#callback-urls)):
 
@@ -52,8 +53,8 @@ docs](https://claude.com/docs/connectors/building/authentication.md#callback-url
 https://claude.ai/api/mcp/auth_callback
 ```
 
-Give users its client ID, and its secret if it has one. A provider that takes
-clients it doesn't know (Client ID Metadata Documents, or dynamic
+Your users need its client ID too, and its secret if it has one. A provider
+that takes clients it doesn't know (Client ID Metadata Documents, or dynamic
 registration) needs none of this. If it offers the scope `offline_access`,
 Claude asks for it, to stay signed in.
 
@@ -100,7 +101,7 @@ this server's are well under both unless many questions wait in line.
 
 ## What the server needs
 
-For its admin. Claude reaches the server [from Anthropic's servers, not from
+Claude reaches the server [from Anthropic's servers, not from
 your
 device](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp),
 the desktop app included. So:

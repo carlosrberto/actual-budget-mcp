@@ -255,9 +255,7 @@ docs/install.md, docs/container.md
 docs/settings.md, docs/principals.md
                   every variable; the file that lists several people
 docs/auth/        a page per auth mode, and how to choose one
-docs/enroll-yourself.md
-                  the page where people enroll, for whoever was sent to it
-docs/enrolling.md the same, for whoever runs the server: setting it up,
+docs/enrolling.md the page where people enroll: setting it up, inviting them,
                   stopping someone, backups, changing the sealing key
 docs/clients/     a page per AI client, from its official docs, linked
 docs/actual-key.md, docs/how-it-works.md, docs/privacy.md

@@ -12,10 +12,10 @@ protocol that lets an AI app use other programs. You ask your AI app about
 your money, and it answers from your budget.
 
 It can also change the budget for you, such as adding a transaction, moving
-budgeted money or reconciling an account, once the server's admin (you, if you
-run it for yourself) turns that on for that budget: until then, it only reads.
-Each user reaches only their own budgets, with their own Actual credentials,
-and a separate process opens each user's budget.
+budgeted money or reconciling an account, once you turn that on for that
+budget: until then, it only reads. Each user reaches only their own budgets,
+with their own Actual credentials, and a separate process opens each user's
+budget.
 
 ## What it can do
 
@@ -38,7 +38,7 @@ And, where changes are turned on:
 
 | tool | returns |
 | --- | --- |
-| `list_budgets` | your budgets, and which can be changed; only for a user with several |
+| `list_budgets` | the user's budgets, and which can be changed; only for one with several |
 | `list_accounts` | accounts and their balances |
 | `get_net_worth` | assets, debts and net worth, month by month, and each account's balance |
 | `get_budget_month` | one budget month: what's left to budget, and each category's budgeted, spent and balance |
@@ -55,9 +55,8 @@ And, where changes are turned on:
 A user with [several budgets](docs/tools.md#with-several-budgets) uses
 them all through one connection, and says which in each question.
 
-**Write tools**, off by default. The server's admin
-[turns them on](docs/writes.md) for each budget. Each call makes one
-change:
+**Write tools**, off by default. You [turn them on](docs/writes.md) for each
+budget. Each call makes one change:
 
 | tool | does |
 | --- | --- |
@@ -93,8 +92,6 @@ what each answer leaves out.
 | use it with ChatGPT or claude.ai, or have users sign in | [Multiple users with sign-in](docs/setup/sign-in.md): the same, and a sign-in provider |
 | find out which of these is for me | [Which setup is for me?](docs/setup/README.md) |
 | have an AI agent set it up | [With an AI agent](docs/setup/agent.md): what to paste, and what stays yours to do |
-| connect to a server someone else runs | [Claude Code](docs/clients/claude-code.md), [claude.ai and the Claude apps](docs/clients/claude.md) or [ChatGPT](docs/clients/chatgpt.md) |
-| enroll on a page someone sent me | [Enroll on a page you were sent](docs/enroll-yourself.md) |
 | fix something that doesn't work | [Troubleshooting](docs/troubleshooting.md) |
 
 You need an Actual server of version 26.12 or later, with your budget synced
@@ -114,7 +111,7 @@ Every setting is in [Settings](docs/settings.md).
 ## Privacy
 
 What a tool returns goes to your AI provider, wherever the server runs.
-Over HTTP, the server's admin can read everyone's budget. Read
+If others use your server, you can read their budgets. Read
 [Privacy](docs/privacy.md) before you connect anything.
 
 ## License

@@ -46,8 +46,8 @@ field.
 - **Any other field is refused,** a key written into the file included. So is
   an empty list, or two entries with one id. A refusal names the entry and the
   field, never a value.
-- **A change to this file needs a restart** of the server. A new key in the same
-  key file doesn't: that file is read again for each question.
+- **A change to this file needs a restart** of the server. A new key in the
+  same key file doesn't: that file is read again for each question.
 
 > [!WARNING]
 > Make the key's and the password's files readable only by the account of the

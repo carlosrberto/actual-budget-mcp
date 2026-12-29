@@ -40,7 +40,6 @@ page = [
 [[group]]
 title = "Connect an app"
 page = [
-  { file = "docs/enroll-yourself.md", name = "Enroll on a page" },
   { file = "docs/clients/claude-code.md", name = "Claude Code" },
   { file = "docs/clients/claude.md", name = "claude.ai and Claude apps" },
   { file = "docs/clients/chatgpt.md", name = "ChatGPT" },

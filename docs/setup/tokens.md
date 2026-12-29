@@ -3,23 +3,22 @@
 For a family, or a few users who trust you, on one server that is always on.
 It also fits a single user with several computers.
 
-The *admin* is who runs the server: you, if you follow this page. You create
-an *access token* for each user, or for each of their devices. It is a long
-random password. Their AI app sends it with every question, so the server
-knows whose budget to open.
+You create an *access token* for each user, or for each of their devices. It
+is a long random password. Their AI app sends it with every question, so the
+server knows whose budget to open.
 
-**At the end** each user asks Claude Code about their own budget, from any
-computer. They can read it, and change nothing.
+**At the end** you ask Claude Code about your budget, from any computer, and
+so do your users about theirs. Each can read their own, and change nothing.
 
 The steps are for Claude Code. By Anthropic's docs, claude.ai on a personal
 plan [can send an access token
 too](../clients/claude.md#with-a-token-on-a-personal-plan). ChatGPT, and
-Claude on a Team or Enterprise plan, can't use one: there [users sign
+Claude on a Team or Enterprise plan, can't use one: there [your users sign
 in](sign-in.md) instead.
 
 > [!IMPORTANT]
-> The server's admin can read and change every budget on it, as it holds every
-> user's Actual key. The users you invite have to be fine with that.
+> **You can read and change every budget on the server,** as it holds every
+> user's Actual key. Your users have to be fine with that.
 > [Privacy](../privacy.md) says what else to tell them.
 
 ```mermaid
@@ -291,9 +290,9 @@ minute the first time; `docker compose logs caddy` says how it goes.
 
 ## 8. Connect Claude Code
 
-Each user does this on their own computer. They need three things: `jq`, the
-address `https://mcp.example.com/mcp`, and their token. It asks for the last
-two.
+Do this on your own computer. You need three things: `jq` ([how to install
+it](https://jqlang.org/download/)), the address `https://mcp.example.com/mcp`,
+and your token. It asks for the last two.
 
 Run it in a terminal, not from inside Claude Code:
 
@@ -309,7 +308,7 @@ Run it in a terminal, not from inside Claude Code:
 }
 ```
 
-Then, in a folder where they already use Claude Code:
+Then, in a folder where you already use Claude Code:
 
 ```sh
 claude mcp get actual-budget-mcp
@@ -324,8 +323,29 @@ In a new Claude Code session:
 > Using actual-budget-mcp, what are my account balances?
 
 Claude Code asks for permission to use `list_accounts`. The balances should be
-the ones Actual shows for **that user's** budget. Have each user check
-that it is theirs.
+the ones Actual shows for **your** budget.
+
+## 10. Invite your users
+
+Each does step 8 on their own computer, with their own token. Send them this,
+with your address:
+
+```text
+I run a server that lets Claude Code answer questions about your budget.
+
+1. Do this step, on your computer:
+   https://actual-budget-mcp.carlosroberto.dev/docs/setup/tokens/#8-connect-claude-code
+   The address it asks for is https://mcp.example.com/mcp
+   I send you the token separately. Treat it as a password.
+2. Ask Claude Code "What are my account balances?", and check that they are yours.
+
+I run the server, so I could read and change your budget. What Claude Code reads
+also goes to Anthropic, or to the company whose model you use.
+```
+
+> [!WARNING]
+> **Never put the token in that message.** Send it through a password manager,
+> or tell it to them in person.
 
 ## If something goes wrong
 

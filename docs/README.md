@@ -15,17 +15,16 @@ Something went wrong? See [Troubleshooting](troubleshooting.md).
 | [container.md](container.md) | Running the published image, with or without compose. |
 | [settings.md](settings.md) | Every environment variable the server reads. |
 | [principals.md](principals.md) | The file that lists several users, and how the server runs for each. |
-| [writes.md](writes.md) | Letting a user change their budget, and what is refused even then. |
+| [writes.md](writes.md) | Letting an AI app change a budget, and what is refused even then. |
 | [auth/](auth/README.md) | How does the server know who is asking, and which mode is for me? |
 | [auth/stdio.md](auth/stdio.md) | A single user, on their own machine. |
 | [auth/tokens.md](auth/tokens.md) | Multiple users on one server, each with an access token. |
 | [auth/oidc.md](auth/oidc.md) | Multiple users on one server, each signing in at an OAuth provider. |
-| [enrolling.md](enrolling.md) | With `oidc`: a page where users give their own key: how to set it up, back it up and stop a user. |
-| [enroll-yourself.md](enroll-yourself.md) | You were sent a page to enroll on: how to use it. |
+| [enrolling.md](enrolling.md) | With `oidc`: a page where your users give their own key: how to set it up, invite them, back it up and stop a user. |
 | [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, in each of the three ways. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
-| [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, which needs users to sign in. |
+| [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, which signs in. |
 | [troubleshooting.md](troubleshooting.md) | What each error means, and what to do. |
 | [privacy.md](privacy.md) | Where your answers go, who can read your budget, and what a write changes. |
 | [how-it-works.md](how-it-works.md) | What a question goes through, and who holds which secret. |

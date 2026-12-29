@@ -28,8 +28,8 @@ check, and `code` is a short name to look up here.
 
 ## When a budget doesn't open
 
-The server knows who you are, and can't open your budget with what it has. Over
-stdio it stops as it starts. Over HTTP it starts, and only that user's
+The server knows who is asking, and can't open their budget with what it has.
+Over stdio it stops as it starts. Over HTTP it starts, and only that user's
 questions fail.
 
 | `code` | what it means | what to do |
@@ -158,8 +158,8 @@ detail`.
 
 | it says | what to do |
 | --- | --- |
-| `HTTP 401` | With a token: it is mistyped or revoked; ask for another. If you sign in: do it again, `claude mcp login actual-budget-mcp`. If it goes on, the server's log has [the reason](#requests-the-server-refused) |
-| `HTTP 403`, "This Host is not allowed" | the server's admin adds the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`, and checks that the reverse proxy passes `Host` on |
+| `HTTP 401` | With a token: it is mistyped or revoked; [make another](auth/tokens.md#make-list-and-revoke-tokens). If you sign in: do it again, `claude mcp login actual-budget-mcp`. If it goes on, the server's log has [the reason](#requests-the-server-refused) |
+| `HTTP 403`, "This Host is not allowed" | add the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`, and check that the reverse proxy passes `Host` on |
 | `HTTP 403`, "This server doesn't serve you" | With a token: its user was added to the principals file after the server started, which needs a restart. If you sign in: you used an account that isn't listed there |
 | `HTTP 503`, "can't check tokens now" | With a token: the server can't read its tokens file, or the file is malformed; `token list` on the server says which. If you sign in: it can't reach the provider. Your token may be fine |
 | `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |

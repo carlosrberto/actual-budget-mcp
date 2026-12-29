@@ -8,41 +8,45 @@ changes.
   accounts, balances, payees, transactions) are sent to the company
   whose model you are talking to. Running the server on your own machine
   changes where it runs, not where its answers go.
-- **Over HTTP, the server's admin, who runs it, can read every budget** it
-  serves, **and change it:** it holds their keys, and Actual has no read-only
-  ones. Whether this server writes or not, they could use a key without it.
-  Use one whose admin you trust with that.
+- **On a shared server, you can read and change the budget of everyone you
+  invite.** The server holds their Actual keys, and Actual has no read-only
+  keys: you could use one without this server, even with writes off. Tell them
+  before they give you one.
+- **What your users ask goes to their own AI company,** as yours does. Tell
+  them that too.
 - **What is asked and answered is never in the server's log,** and nor is a
   key, a token or a password: [what is there](#what-the-server-logs).
 
-## If you enrolled on the server's page
+## If your users enroll on the page
 
-[Enrolling](enroll-yourself.md) stores these in a database on the server:
+[The enrollment page](enrolling.md) stores these in a database on your server,
+for each user:
 
-- **your Actual key for each budget,** and the budget's encryption password if
-  it has one, encrypted with a key kept in another file;
-- **who you are at the provider** you sign in at: its address, your id there,
-  and the name it gives (your name, username or email address);
-- each budget's Sync ID, the name you gave it, whether write tools are on in
-  it, and when you added it and last changed something.
+- **their Actual key for each budget,** and the budget's encryption password
+  if it has one, encrypted with a key kept in another file;
+- **who they are at the sign-in provider:** its address, their id there, and
+  the name it gives (their name, username or email address);
+- each budget's Sync ID, the name they gave it, whether write tools are on in
+  it, and when they added it and last changed something.
 
 | who has | gets |
 | --- | --- |
 | the database, or a backup of it | who enrolled, their Sync IDs and what they call their budgets; no Actual key |
 | the encryption key alone | nothing |
-| both, as the server's admin does | everyone's Actual key, and so their budgets |
-| a page admin | your name and id, whether you are disabled, each budget's id in the log and whether its write tools are on, and since when. Not your key, a budget's name or its Sync ID; but they can turn write tools on or off in each, and stop you |
+| both, as you do | everyone's Actual key, and so their budgets |
+| a page admin | each user's name and id, whether they are disabled, each budget's id in the log and whether its write tools are on, and since when. Not a key, a budget's name or its Sync ID; but they can turn write tools on or off in each, and stop a user |
 
-**Removing a budget on the page deletes its key, name and Sync ID** at once.
-Removing all of them deletes everything, unless a page admin disabled you: then
-only the budgets go. A backup made before still has it, encrypted, so revoke
-the key in Actual as well. The log has the id that the server made for you, and
-never your name or who you are at the provider.
+**When a user removes a budget on the page, its key, name and Sync ID are
+deleted** at once. Removing all of them deletes everything, unless a page
+admin disabled the user: then only the budgets go. A backup made before still
+has it, encrypted, so they should revoke the key in Actual as well. The log
+has the id that the server made for them, and never their name or who they are
+at the provider.
 
 ## What a write changes
 
-Nothing, unless the server's admin [turned writes on](writes.md) for you: they
-are off for everyone by default. With them on, through this server:
+Nothing, unless you [turn writes on](writes.md) for that budget: they are off
+for everyone by default. With them on, through this server:
 
 - **Your AI client can change your transactions.** One at a time, it can add a
   transaction or a transfer between your accounts (making a payee, if asked),
@@ -69,9 +73,9 @@ are off for everyone by default. With them on, through this server:
   your AI provider: an account's balance too, if the rule puts it there.
 - **Moving a budgeted amount writes a line in the month's notes** in Actual,
   as its app does, with the two categories' names, the amount and the day.
-- **Only in your own budget,** with your own key. With [several
-  budgets](principals.md#several-budgets-for-one-user), only in those that
-  the server's admin allowed, and only in the one the call names.
+- **Only in the budget of whoever asks,** with their own key. With [several
+  budgets](principals.md#several-budgets-for-one-user), only in those where
+  you turned writes on, and only in the one the call names.
 - **What you ask it to save is sent to Actual,** and seen by everyone who
   shares that budget, as if you had typed it in the app.
 - **Whether you are asked first is up to your client.** The server tells
@@ -93,7 +97,7 @@ are off for everyone by default. With them on, through this server:
 A line for each event, with:
 
 - the user: their id in the principals file, the one made for them when they
-  [enrolled](#if-you-enrolled-on-the-servers-page), or `default`;
+  [enrolled](#if-your-users-enroll-on-the-page), or `default`;
 - which of their budgets: a short code made from its Sync ID, never its name;
 - the tool, the outcome and how long it took.
 
@@ -121,29 +125,29 @@ never what a rule says.
 
 | who | what they can reach |
 | --- | --- |
-| your AI provider | every answer a tool gave, and your conversation; with writes on, its model proposes the changes |
-| the server's admin over HTTP | your whole budget, and they can change it, with your Actual key; so can whoever steals a copy of their files |
-| whoever has your token | your budget, through this server, [changes](#what-a-write-changes) too if writes are on for you, until the token is revoked, or expires if you sign in for it |
-| whoever runs the provider you sign in at, or has your account there | your budget, through this server, changes too if writes are on for you: they can sign in as you |
-| whoever has your Actual key | that budget, and they can change it, until the key is revoked |
+| the AI company | every answer a tool gave, and the conversation; with writes on, its model proposes the changes |
+| you, on a shared server | each user's whole budget, and you can change it, with their Actual key; so can whoever steals a copy of your files |
+| whoever has a user's access token | that user's budget, through this server, [changes](#what-a-write-changes) too if writes are on for it, until you revoke the token |
+| whoever runs the sign-in provider, or has a user's account there | that user's budget, through this server, changes too if writes are on for it: they can sign in as the user |
+| whoever has an Actual key | that budget, and they can change it, until the key is revoked |
 | whoever runs an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
-| the others on the same server | nothing of yours: [how that is kept](how-it-works.md#who-holds-which-secret). But where a budget is given to a group (below), everyone in it reads that budget, and changes it if writes are on for it |
+| the other users of the server | nothing of each other's: [how that is kept](how-it-works.md#who-holds-which-secret). But where a budget is given to a group (below), everyone in it reads that budget, and changes it if writes are on for it |
 
-**A budget given to a group.** The server's admin can have it know users
-by a [group](auth/oidc.md#what-says-who-a-user-is) at the provider they sign
-in at. Everyone in the group is then one user to the server: they read the
-same budget, with the same Actual key, and the log names the group's entry,
-not who asked, nor who made a change. Whoever can add users to the group can
-give them the budget.
+**A budget given to a group.** You can have the server know users by a
+[group](auth/oidc.md#what-says-who-a-user-is) at the sign-in provider.
+Everyone in the group is then one user to the server: they read the same
+budget, with the same Actual key, and the log names the group's entry, not who
+asked, nor who made a change. Whoever can add users to the group can give them
+the budget.
 
-What each provider keeps is in its own terms, which change. The notes
-below were read on 2026-12-22, and link to where.
+What each company keeps is in its own terms, which change. The notes below
+link to them.
 
 ## Claude Code
 
 - **The answers go to the model Claude Code uses:** Anthropic's, or the
   provider you configured it to use.
-- **Your key, or a token you were given, is in plain text** in its
+- **Your key, or your access token, is in plain text** in its
   configuration (`~/.claude.json`, or `.claude.json` in `CLAUDE_CONFIG_DIR` if
   you set it). Anyone who can read your files can read it. Over stdio, a
   [principals
@@ -204,10 +208,14 @@ below were read on 2026-12-22, and link to where.
 
 1. [Revoke your key in Actual](actual-key.md#what-to-know-about-the-key).
    It stops at once, whoever holds it. Nobody else has to do anything.
-2. [Remove your key](enroll-yourself.md) on the server's page, if you
-   enrolled there. Otherwise the server's admin does it: they revoke the
-   token you were given, or take you off the server's list if you sign in.
+2. Stop the server, or take your entry off it. With [the enrollment
+   page](enrolling.md), remove your key there.
 3. Remove the server from your client:
    [Claude Code](clients/claude-code.md#changing-or-removing-it), or your
    connectors in claude.ai or ChatGPT.
 4. Delete the conversations you don't want kept.
+
+**When one of your users stops,** follow [the steps for access
+tokens](auth/tokens.md#when-a-user-leaves) or [for
+sign-in](auth/oidc.md#when-a-user-leaves). They revoke their own key in
+Actual, which works at once, even without you.

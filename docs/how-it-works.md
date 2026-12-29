@@ -220,8 +220,9 @@ sequenceDiagram
 
 Why it is built this way:
 [0019](decisions/0019-writes-are-off-and-one-at-a-time.md), and for the
-schedule, [0030](decisions/0030-a-new-transaction-is-linked-to-its-schedule.md),
-and what the rules fill in,
+schedule,
+[0030](decisions/0030-a-new-transaction-is-linked-to-its-schedule.md), and
+what the rules fill in,
 [0037](decisions/0037-rules-fill-in-what-is-left-empty.md), and why no
 schedule is posted,
 [0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md).
@@ -267,8 +268,8 @@ from the provider, expire by themselves, and there is no tokens file. The
 main process has the provider's public keys instead, which are no secret.
 This server has no secret of the provider's, unless it has the page below.
 
-With [the page](enrolling.md), the keys of those who enrolled are in a database,
-encrypted:
+With [the page](enrolling.md), the keys of those who enrolled are in a
+database, encrypted:
 
 ```mermaid
 flowchart TD

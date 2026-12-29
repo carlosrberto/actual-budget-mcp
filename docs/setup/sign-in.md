@@ -4,19 +4,19 @@ For users on one server that is always on, each logging in with an account and
 a password, in their browser. ChatGPT needs this, and so does Claude on a Team
 or Enterprise plan. It works with claude.ai and Claude Code too.
 
-The *admin* is who runs the server: you, if you follow this page. You make the
-users' accounts, and nobody hands out tokens.
+You make the users' accounts, and nobody hands out tokens.
 
-**At the end** each user adds the server's address to their AI app, signs
-in, and asks about their own budget. They can read it, and change nothing.
+**At the end** you add the server's address to your AI app, sign in, and ask
+about your budget, and so do your users about theirs. Each can read their own,
+and change nothing.
 
 It is the longest of the setups, as it adds a *provider*: the service where
 users have their accounts, and which tells this server who signed in. If every
 user has Claude Code, [access tokens](tokens.md) are less to run.
 
 > [!IMPORTANT]
-> The server's admin can read and change every budget on it, as it holds every
-> user's Actual key. The users you invite have to be fine with that.
+> **You can read and change every budget on the server,** as it holds every
+> user's Actual key. Your users have to be fine with that.
 > [Privacy](../privacy.md) says what else to tell them.
 
 ```mermaid
@@ -575,8 +575,8 @@ secret of the page's client, which your provider shows you:
 }
 ```
 
-You should see `44` for the first file, and the length of the secret for the
-second: more than `30`, with Keycloak.
+You should see `44` for the first file, and more than `30` for the second.
+With a provider you had already, the second is the length of its secret.
 
 > [!WARNING]
 > Copy `config/secrets/sealing-key` somewhere safe, apart from any backup of
@@ -639,14 +639,14 @@ You should see this server's address, and Keycloak's in
 `authorization_servers`. This is how an AI app learns where to send users to
 sign in.
 
-**If you chose the page,** each user now opens
-`https://mcp.example.com/enroll`, signs in, pastes their key and picks their
-budget. [Enrolling](../enroll-yourself.md) is the page to send them. Do it
-yourself first. It should end with **You are connected**.
+**If you chose the page,** open `https://mcp.example.com/enroll` and sign in.
+[Make an API key in Actual](../actual-key.md#make-an-api-key-as-yourself),
+with your budget open, paste it on the page, and pick the budget. It should
+end with **You are connected**.
 
-## 9. Connect an AI app
+## 9. Connect your AI app
 
-**Claude Code.** In a terminal, on the user's own computer:
+**Claude Code.** In a terminal, on your own computer:
 
 ```sh
 claude mcp add --transport http --scope user \
@@ -655,15 +655,15 @@ claude mcp add --transport http --scope user \
 claude mcp login actual-budget-mcp
 ```
 
-A browser opens at Keycloak. They sign in **as themselves**, and the terminal
-should say `Authenticated with "actual-budget-mcp"`. On a machine without a
-browser, add `--no-browser` to the last command: it prints the address to
-open, and asks for the one they end up at, even though that page doesn't load.
+A browser opens at Keycloak. Sign in **as yourself**, and the terminal should
+say `Authenticated with "actual-budget-mcp"`. On a machine without a browser,
+add `--no-browser` to the last command: it prints the address to open, and
+asks for the one you end up at, even though that page doesn't load.
 
-Then, in a folder where they already use Claude Code, `claude mcp get
+Then, in a folder where you already use Claude Code, `claude mcp get
 actual-budget-mcp` should say `Status: ✔ Connected`.
 
-**claude.ai and the Claude apps.** They [add a
+**claude.ai and the Claude apps.** [Add a
 connector](../clients/claude.md#signing-in-with-oauth) with the address
 `https://mcp.example.com/mcp`, **Your own OAuth client**, and the client ID
 `claude`. There is no secret.
@@ -677,8 +677,28 @@ In a new chat or session:
 > Using actual-budget-mcp, what are my account balances?
 
 The app asks for permission to use `list_accounts`. The balances should be the
-ones Actual shows for **that user's** budget. Have each user check that it
-is theirs.
+ones Actual shows for **your** budget.
+
+## 11. Invite your users
+
+Give each one their account and its first password, from step 6. With the
+page, send them [the message to copy](../enrolling.md#invite-your-users): it
+has what they do, in three steps. If you list the users, you saved their key
+in step 7, and this is enough:
+
+```text
+I run a server that lets an AI app answer questions about your budget.
+
+1. Add https://mcp.example.com/mcp to your AI app. How, and what else it asks for:
+   Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude-code/#over-http-signing-in
+   claude.ai: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude/#signing-in-with-oauth
+   The client ID is claude-code in Claude Code, and claude in claude.ai.
+2. Sign in with the account I gave you.
+3. Ask "What are my account balances?", and check that they are yours.
+
+I run the server, so I could read and change your budget. What the app reads also
+goes to the company behind it.
+```
 
 ## If something goes wrong
 

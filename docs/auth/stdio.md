@@ -5,9 +5,10 @@ it directly (over its standard input and output). There is no network
 address, no login and no token: whoever starts the program is the one it
 serves.
 
-**Use it when** you are the only one, and your client runs on the machine
-the server runs on. Many can: Claude Code, Claude Desktop, Codex, Cursor and
-VS Code are some. For several users, for claude.ai or for a phone, use [`tokens`](tokens.md) or [`oidc`](oidc.md).
+**Use it when** you are the only one, and your client runs on the machine the
+server runs on. Many can: Claude Code, Claude Desktop, Codex, Cursor and VS
+Code are some. For several users, for claude.ai or for a phone, use
+[`tokens`](tokens.md) or [`oidc`](oidc.md).
 
 **To set it up,** follow [the guide](../setup/single-user.md), which has the
 steps for Claude Code, Claude Desktop, Codex, Cursor, VS Code and other apps.
@@ -18,9 +19,9 @@ It keeps your key in a file of its own.
 This is shorter, and leaves your key in plain text in that configuration. For
 Claude Code there is [one
 command](../clients/claude-code.md#over-stdio-for-yourself) that asks for
-everything. For another app, you need [Node 26](../install.md) on the machine it
-runs on, and [an Actual API key and the Sync ID](../actual-key.md). Tell the app
-this:
+everything. For another app, you need [Node 26](../install.md) on the machine
+it runs on, and [an Actual API key and the Sync ID](../actual-key.md). Tell
+the app this:
 
 | what | value |
 | --- | --- |

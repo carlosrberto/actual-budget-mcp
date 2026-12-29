@@ -53,16 +53,19 @@ Read each command before you allow it, as with anything an agent runs.
 
 ## Choose the guide
 
-The *user* below is the one you are talking to, who is the server's admin too.
-Ask who will use the server, and from which app. Take the first row that fits:
+The *user* below is the one you are talking to, who will run the server. Ask
+who will use the server, and from which app. Take the first row that fits:
 
 | the answer | the guide | the mode |
 | --- | --- | --- |
-| someone else runs the server, and gave them an address | none: [connect the app](README.md) | |
 | only them, on this computer, in an app that can run a local MCP server: Claude Code, Claude Desktop, Codex, Cursor, VS Code | [single-user.md](single-user.md) | `stdio` |
 | ChatGPT on the web, or Claude on a Team or Enterprise plan | [sign-in.md](sign-in.md) | `oidc` |
 | claude.ai or the Claude apps, on a personal plan | [sign-in.md](sign-in.md): it fits every plan, and nobody has to copy a token | `oidc` |
 | several users or several computers, all in Claude Code | [tokens.md](tokens.md) | `tokens` |
+
+If somebody else runs the server and gave them its address, they need no
+guide: go to their app's page, [Claude Code](../clients/claude-code.md),
+[claude.ai](../clients/claude.md) or [ChatGPT](../clients/chatgpt.md).
 
 ## Ask for these
 
