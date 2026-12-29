@@ -3,12 +3,16 @@
 // tests import it.
 
 import { expect } from "vitest";
+import { automationFrom, storedFrom } from "../actual/automation-terms.js";
 import type {
+  AutomationRemoval,
+  AutomationsApplying,
   BudgetEditor,
   BudgetedChange,
   BudgetedMove,
   CategoryChange,
   ClearedChange,
+  NewAutomation,
   NewSchedule,
   NewTransaction,
   NewTransactions,
@@ -36,6 +40,22 @@ export const KEY = "a-key-for-this-one";
 export const PAYEE_ID = "0b2d6c1e-6f0a-4c39-9d5e-2f6f2a3b4c5d";
 export const ROW_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
+/** Budgets 400.00 every month. */
+export const AUTOMATION = automationFrom(
+  storedFrom(
+    {
+      kind: "fixed-amount",
+      amount: 40000,
+      every: 1,
+      unit: "month",
+      starting: "2026-12-01",
+    },
+    1,
+    null,
+  ),
+  40000,
+);
+
 /** A fake budget to change: what was asked of it, and logged. */
 export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const logged: LogEntry[] = [];
@@ -54,6 +74,9 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const paid: SchedulePayment[] = [];
   const skipped: ScheduleSkip[] = [];
   const planned: NewSchedule[] = [];
+  const automated: NewAutomation[] = [];
+  const unautomated: AutomationRemoval[] = [];
+  const rehearsed: AutomationsApplying[] = [];
   let opened = 0;
   const editor = fakeEditor({
     accounts: async () => ACCOUNTS,
@@ -261,6 +284,51 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
         }),
       };
     },
+    createAutomation: async (asked) => {
+      automated.push(asked);
+      const { categoryId, terms } = asked;
+      return {
+        changed: true,
+        shownInActual: false,
+        removed: null,
+        now: {
+          categoryId,
+          source: "automations",
+          automations: [automationFrom(storedFrom(terms, 1, "Rent"), 40000)],
+          noteLines: [],
+          projected: 40000,
+          problem: null,
+        },
+      };
+    },
+    deleteAutomation: async (asked) => {
+      unautomated.push(asked);
+      return {
+        changed: true,
+        shownInActual: true,
+        removed: AUTOMATION,
+        now: {
+          categoryId: asked.categoryId,
+          source: "automations",
+          automations: [],
+          noteLines: [],
+          projected: 0,
+          problem: null,
+        },
+      };
+    },
+    rehearseAutomations: async (asked) => {
+      rehearsed.push(asked);
+      return {
+        // Those of `args` in the tests of applying them.
+        before: month({ food: 30000, clubs: -550 }),
+        categories: asked.categoryIds.map((categoryId) => ({
+          categoryId,
+          amount: 40000,
+          projected: 50000,
+        })),
+      };
+    },
     ...given,
   });
   const source = {
@@ -294,6 +362,9 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     paid,
     skipped,
     planned,
+    automated,
+    unautomated,
+    rehearsed,
     opened: () => opened,
   };
 }

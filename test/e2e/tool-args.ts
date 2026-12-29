@@ -25,6 +25,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
     account: "Checking",
     lines: [{ date: "2026-10-05", amount: "-5.00" }],
   },
+  list_budget_automations: { month: "2026-11" },
 };
 
 export function argsOf(tool: string): Record<string, unknown> {

@@ -54,11 +54,13 @@ Nothing by default. With [`writes` enabled](writes.md) for a budget:
   which locks its cleared transactions and dates it.
 - **It can also change what you planned.** It can set what is budgeted for up
   to 100 categories in a month, or move part of it between two. It can create
-  a schedule, change its amount or dates, skip its next day, add its payment,
-  and link a transaction to it or unlink it.
-- **It can't change anything else,** including your categories and rules.
-  (Actual stores each schedule as a rule, so changing a schedule updates that
-  one.)
+  and delete [budget automations](tools.md#budget-automations), and apply them
+  to a month, which replaces what is budgeted for the categories named. It can
+  create a schedule, change its amount or dates, skip its next day, add its
+  payment, and link a transaction to it or unlink it.
+- **It can't change anything else,** including your rules, and your categories'
+  names and groups. (Actual stores each schedule as a rule, so changing a
+  schedule updates that one.)
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
 - **Adding an expected payment marks its schedule as paid.**
@@ -100,8 +102,9 @@ A line for each event, with:
 - the transaction. Of a transfer it made, both sides; of several marked
   cleared or uncleared, each one that changed; of several added from a
   statement, each one;
-- an account it reconciled, the categories whose budgeted amount it changed, a
-  schedule it changed, paid or made, and the payee if it made one;
+- an account it reconciled, the categories whose budgeted amount or
+  automations it changed, a schedule it changed, paid or made, and the payee if
+  it made one;
 - the account, payee, category and schedule that a change took away.
 
 They are random-looking codes that say nothing by themselves, but find the row

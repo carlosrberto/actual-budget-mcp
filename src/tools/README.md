@@ -28,6 +28,8 @@ returns plain data. It knows nothing about MCP, auth or people.
   and where an account stands, is in `account-standing.ts`.
 - What the two tools of budgeted amounts share, how an amount is said and what
   they answer, is in `budgeted-amounts.ts`.
+- What the tools of budget automations share, how a call says one and how an
+  answer shows a category's, is in `automation-line.ts`.
 - **Several budgets come by themselves.** A tool is written for one budget, the
   one its context reaches. For someone with several, `several-budgets.ts` adds
   a `budget` argument to every tool of the registry, runs the call with that
@@ -41,8 +43,8 @@ returns plain data. It knows nothing about MCP, auth or people.
     without). `request-key`, for one that adds something: one key for the
     call, however many things it adds, from which all their ids are made;
     `used-keys.ts` refuses that key in another budget. `expected-state`, for
-    one that replaces or removes: the required arguments that say what it
-    expects to find;
+    one that replaces or removes, or adds to a list that is saved whole: the
+    required arguments that say what it expects to find;
   - have a line in `src/testing/change-args.ts`, with which the tests hold it
     to that.
 

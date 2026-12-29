@@ -1,12 +1,12 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: in progress. Everything here is built and reviewed. Tried from a real
+Status: in progress. Everything here but the last (#47) is built and reviewed. Tried from a real
 client: the first two tools (#11), updating, deleting, splits, transfers and the
 link to a schedule (#17), the cleared state (#28) and reconciling an account
 (#29). Left, for the maintainer: trying the rest from a real client, which is
 what rules fill in (#20), budgeted amounts (#35), a bank statement (#36) and
-schedules (#38)
-Updated: 2026-12-28
+schedules (#38). Budget automations (#47) are built, and wait for their review
+Updated: 2026-12-29
 
 ## Why a phase of its own
 
@@ -31,13 +31,14 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Fifteen tools,** each making one change: the two below, those of
+- **Eighteen tools,** each making one change: the two below, those of
   [#17](#updating-and-deleting-a-transaction), that of
   [#28](#marking-transactions-cleared), that of
   [#29](#reconciling-an-account), which also adds one that reads, the two
   of [#35](#budgeted-amounts), the one of
-  [#36](#checking-a-bank-statement), with another that reads, and the five of
-  [#38](#schedules).
+  [#36](#checking-a-bank-statement), with another that reads, the five of
+  [#38](#schedules), and the three of [#47](#budget-automations), with one that
+  reads.
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -315,6 +316,23 @@ flowchart TD
     R -- no --> U[write-unconfirmed]
 ```
 
+### Budget automations
+
+Issue #47. The choices, what Actual does when it applies them, and why that is
+done in a copy that is thrown away, are
+[decision 0046](../decisions/0046-automations-are-worked-out-by-actual-in-a-copy.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `list_budget_automations` | each category's automations and what they would budget; what applying some, or creating one, would do | reads only |
+| `create_budget_automation` | adds a fixed amount, saving by a date or covering a schedule to a category | not destructive, idempotent |
+| `delete_budget_automation` | removes one automation, of any kind | destructive, idempotent |
+| `apply_budget_automations` | budgets what those of 1 to 100 categories ask for in one month | destructive, idempotent |
+
+Actual calls the feature experimental, so what is relied on is held by tests
+that say what an update changed: `src/actual/automation-engine.test.ts` and
+`test/e2e/automations-contract.test.ts`.
+
 ### Order and done
 
 The order of the work:
@@ -350,7 +368,9 @@ Done means:
 Left out as the smallest useful set, each a module to add when asked for:
 
 - categorizing several at once; linking two transactions into a transfer;
-- of the budget itself: holding for next month, rollover.
+- of the budget itself: holding for next month, rollover;
+- of automations: changing one in place, the kinds that Actual alone makes, the
+  clean-up at the end of a month, and applying by itself every month.
 
 Later, if ever asked for: payees, categories and groups, rules, deleting a
 schedule, closing and reopening accounts. Never: running bank sync, importing or
@@ -382,6 +402,8 @@ which says where to change each:
    [0040](../decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md),
    and those of #36, in
    [0039](../decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md).
+   Not confirmed yet: those of #47, in
+   [0046](../decisions/0046-automations-are-worked-out-by-actual-in-a-copy.md).
 2. **Opt-in:** per person, and per budget for someone with several, on or
    off, set by whoever runs the server; off by default.
 3. **Confirmation:** none from the server; the AI client asks, by the

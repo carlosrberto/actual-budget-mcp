@@ -57,6 +57,7 @@ export interface ToolHints {
  * - `expected-state`: the call says what it expects to find, in these
  *   required arguments, and is refused if it isn't so. In another budget
  *   it is refused too, unless that one happens to have all of it (0038).
+ *   One that only adds is so when what it adds to is saved whole (0046).
  */
 export type SafeRepeat<Input> =
   | { readonly by: "request-key"; readonly key: (input: Input) => string }

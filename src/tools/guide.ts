@@ -25,10 +25,12 @@ export const GUIDE: readonly string[] = [
   "Use the narrowest tool: `update_transaction_category` for a category, `update_transactions_cleared` for the cleared state, all in one call, `update_transaction` for the account, day, amount, payee or notes. Correct a transaction, don't delete and add it again: `delete_transaction` can't be undone.",
   "A bank statement is `get_statement_comparison`, then, with the person's yes, `create_statement_transactions` for what is missing, all in one call: never line by line.",
   "What is left to spend in a month is `get_budget_month`; categories over several months, `get_category_trend`; months side by side, `list_budget_months`.",
+  "What a category's automations would budget is `list_budget_automations`.",
   "Balances now are `list_accounts`; what the person has and owes over time, `get_net_worth`; what is due, `list_schedules`.",
   "Whether an account matches its bank is `get_account_reconciliation`, with the bank's balance as the person says it: ask, never copy `clearedBalance`. If it doesn't match, ask for a statement and compare it with `get_statement_comparison`.",
   "Once it matches, `reconcile_account`. Adding the difference, as a cleared `create_transaction`, is the last step, when nothing explains it and the person agrees.",
   "What is budgeted is changed by `update_budget_month_amounts`, or `move_budgeted_amount` from one category to another.",
+  "Of automations, `create_budget_automation` and `delete_budget_automation` change what a category has; none runs by itself: `apply_budget_automations` budgets them in a month.",
   "Of a schedule, `update_schedule` changes the amount or the days from now on, `update_schedule_next_date` skips only the next day, `create_schedule` plans a new one, and `update_transaction_schedule` links a payment that is in the account already. None deletes one: that is done in Actual.",
 ];
 

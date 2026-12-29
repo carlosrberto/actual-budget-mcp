@@ -51,6 +51,7 @@ The docs have [more examples](docs/examples.md).
 | `search_transactions` | transactions, filtered by date, account, category, group, payee, text or amount, or the uncategorized ones |
 | `list_payees` | payees, optionally filtered by name |
 | `list_schedules` | scheduled payments: what's due, missed or coming up |
+| `list_budget_automations` | what each category's automations in Actual would budget in a month |
 | `get_account_reconciliation` | whether an account matches its bank: cleared and uncleared balances, what isn't reconciled yet, and when it last was |
 | `get_statement_comparison` | a bank statement's lines against an account: which match, which are missing, which are doubtful |
 
@@ -77,6 +78,9 @@ budget. Each call makes one change:
 | `update_schedule` | changes a schedule's amount or dates |
 | `update_schedule_next_date` | skips a schedule's next day |
 | `create_schedule` | creates a scheduled payment, income or transfer |
+| `create_budget_automation` | adds an automation to a category: a fixed amount, saving by a date, or covering a schedule |
+| `delete_budget_automation` | deletes an automation from a category |
+| `apply_budget_automations` | budgets what the automations of the categories you name ask for in a month |
 
 If you add a transaction without a category or notes, your own rules in Actual
 [may fill them in](docs/tools.md#your-rules-in-actual). The answer tells you

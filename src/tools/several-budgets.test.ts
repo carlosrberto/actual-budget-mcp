@@ -140,8 +140,11 @@ describe("every tool that changes the budget", () => {
       return;
     }
     // It replaces or removes what the call says is there. One that only adds
-    // has nothing to expect.
-    expect(tool.hints.destructiveHint).toBe(true);
+    // has nothing to expect, unless what it adds to is saved whole, and has
+    // no ids for a key to make (decision 0046).
+    expect(tool.hints.destructiveHint).toBe(
+      name !== "create_budget_automation",
+    );
     expect(shapeOf(tool.input)).not.toHaveProperty("requestKey");
     expect(repeat?.states.length).toBeGreaterThan(0);
     expect(required).toEqual(
@@ -187,7 +190,12 @@ describe("every tool that changes the budget", () => {
   each(
     "%s, failing after its change, says so and keeps its key",
     async (name, tool) => {
-      const { ask, home, shop } = changing(name, { close: lost });
+      // Only once it is made: one may open the budget before, to work it out.
+      const { ask, home, shop } = changing(name, {
+        close: async () => {
+          if (home.logged.length > 0) await lost();
+        },
+      });
       const failure = await failureOf(ask("Home"));
       expect(home.logged).toContainEqual(
         expect.objectContaining({ event: "write", tool: name, outcome: "ok" }),

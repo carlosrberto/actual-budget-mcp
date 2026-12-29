@@ -158,6 +158,29 @@ const CALLS = [
       requestKey: "writes-off-4",
     },
   },
+  {
+    name: "create_budget_automation",
+    arguments: {
+      category: "c",
+      automation: {
+        kind: "fixed-amount",
+        amount: "1",
+        starting: "2026-12-01",
+      },
+      currentAutomations: [],
+    },
+  },
+  {
+    name: "delete_budget_automation",
+    arguments: { category: "c", automation: "a", currentAutomations: ["a"] },
+  },
+  {
+    name: "apply_budget_automations",
+    arguments: {
+      month: "2026-12",
+      categories: [{ category: "c", currentAmount: "0" }],
+    },
+  },
 ];
 
 it("offers the tools that change a budget to whoever has writes on, and no one else", async () => {

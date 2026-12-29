@@ -45,6 +45,7 @@ import { USER_J } from "./seed/user-j.js";
 import { USER_M, USER_M_TRACKING } from "./seed/user-m.js";
 import { USER_N } from "./seed/user-n.js";
 import { USER_Q, USER_Q_POSTING } from "./seed/user-q.js";
+import { USER_R, USER_R_KINDS, USER_R_TRACKING } from "./seed/user-r.js";
 
 export interface SeededPerson {
   readonly syncId: string;
@@ -92,6 +93,10 @@ export interface E2eContext {
   /** Those whose schedules the tests change, or let Actual post. */
   readonly userQ: SeededPerson;
   readonly userQPosting: SeededPerson;
+  /** Those with budget automations (test/seed/user-r.ts). */
+  readonly userR: SeededPerson;
+  readonly userRKinds: SeededPerson;
+  readonly userRTracking: SeededPerson;
 }
 
 export interface SeededBudgets {
@@ -252,6 +257,9 @@ export async function setupWith(
       shopOfP,
       userQ,
       userQPosting,
+      userR,
+      userRKinds,
+      userRTracking,
     ] = await seedBudgets(
       server.url,
       password,
@@ -277,6 +285,9 @@ export async function setupWith(
         USER_P_SHOP,
         USER_Q,
         USER_Q_POSTING,
+        USER_R,
+        USER_R_KINDS,
+        USER_R_TRACKING,
       ],
       {
         [USER_B.name]: userBEncryption,
@@ -305,7 +316,10 @@ export async function setupWith(
       !homeOfP ||
       !shopOfP ||
       !userQ ||
-      !userQPosting
+      !userQPosting ||
+      !userR ||
+      !userRKinds ||
+      !userRTracking
     ) {
       throw new Error("The seed did not return every budget");
     }
@@ -374,6 +388,9 @@ export async function setupWith(
       },
       userQ: await person("user-q", userQ),
       userQPosting: await person("user-q-posting", userQPosting),
+      userR: await person("user-r", userR),
+      userRKinds: await person("user-r-kinds", userRKinds),
+      userRTracking: await person("user-r-tracking", userRTracking),
     });
   } catch (error) {
     await forwarder?.close();

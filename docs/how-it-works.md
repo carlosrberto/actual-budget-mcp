@@ -271,6 +271,9 @@ sequenceDiagram
   the schedules that are due, unless its copy says that they ran today. The
   worker says so before it sends each change. That is kept in the copy, and
   never sent.
+- **Applying budget automations takes two workers,** one after the other. In the
+  first, Actual applies them in the copy, which is never sent, and the amounts
+  are read from it. The second saves those amounts, and nothing else.
 - **Between the check and the save someone may change the same
   transaction** in Actual, a second or so. As between two of Actual's own
   apps, the later one stays.
@@ -282,7 +285,9 @@ schedule,
 what the rules fill in,
 [0037](decisions/0037-rules-fill-in-what-is-left-empty.md), and why no
 schedule is posted,
-[0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md).
+[0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md),
+and for automations,
+[0046](decisions/0046-automations-are-worked-out-by-actual-in-a-copy.md).
 
 Why a process per user, and per read:
 [0007](decisions/0007-a-worker-per-person.md) and

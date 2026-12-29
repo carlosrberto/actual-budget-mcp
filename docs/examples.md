@@ -14,6 +14,7 @@ Ask in your own words, and your AI app picks the right [tools](tools.md).
 | "How much did we spend on food each month this year, without the holidays?" | a total for each month, and what was left out |
 | "Who did I pay the most since October?" | spending by payee |
 | "Do I have more than at the start of the year?" | assets, debts and net worth, month by month |
+| "What would my automations budget in January?" | each category's automations, and how much they ask for |
 | "Did I forget to categorize anything?" | the transactions with no category |
 | "My bank says I have 657.30 in checking. Does Actual agree?" | the difference, if there is one |
 
@@ -32,6 +33,8 @@ will change and wait for your yes.
 | "I moved 300 from checking to savings." | a transfer is added to both accounts in Actual; nothing moves at the bank |
 | "The cinema on the 20th was fun, not groceries." | its category is changed |
 | "Set 450 for groceries in January." | the budgeted amount is set |
+| "Save 1,200 for the holidays by December." | a [budget automation](tools.md#budget-automations) is created; it budgets nothing until it is applied |
+| "Apply the automations for groceries and the holidays to January." | what they ask for is budgeted, in place of what each had |
 | "Skip the gym's next payment." | the schedule's next day is skipped |
 | "From January I'll pay 12 a month for music, on the 3rd." | a schedule is created |
 

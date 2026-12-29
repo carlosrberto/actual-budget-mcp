@@ -13,7 +13,8 @@ ask](examples.md).
   [transactions](#refused-transactions), [transfers and
   reconciling](#transfers-changes-and-reconciling),
   [statements](#adding-missing-statement-lines), [budgeted
-  amounts](#budgeted-amounts) and [schedules](#schedules)
+  amounts](#budgeted-amounts), [budget automations](#budget-automations) and
+  [schedules](#schedules)
 
 ## Read-only tools
 
@@ -45,6 +46,7 @@ lists what it left out, and why.
 | `get_budget_month` | A month as Actual's budget page shows it: what is left to budget, and each category's budgeted amount, activity and balance. |
 | `list_budget_months` | The budget's months, with their totals. |
 | `list_categories` | Category groups and their categories. |
+| `list_budget_automations` | Each category's [budget automations](#budget-automations), and what they would budget in a month. |
 
 **Schedules**
 
@@ -80,6 +82,9 @@ to your budget.
 | --- | --- |
 | `update_budget_month_amounts` | Sets the budgeted amounts of up to 100 categories in one month: all of them or none. |
 | `move_budgeted_amount` | Moves budgeted money from one category to another within a month, and records the move in the month's notes, as Actual does. |
+| `create_budget_automation` | Adds a [budget automation](#budget-automations) to a category: a fixed amount, saving by a date, or covering a schedule. |
+| `delete_budget_automation` | Deletes one automation from a category. |
+| `apply_budget_automations` | Budgets what the automations of up to 100 categories ask for in one month: all of them or none. |
 
 **Schedules**
 
@@ -389,6 +394,75 @@ category to another within a month.
 To undo a change, ask for the previous amounts, shown in the answer. The line
 in the notes stays until you remove it in Actual.
 
+## Budget automations
+
+An automation says how much a category should get: 400 every month, 1,200 by
+December, or enough for a scheduled payment. **It doesn't run by itself.** Its
+money is budgeted when someone applies it to a month, in Actual or with
+`apply_budget_automations`.
+
+> [!NOTE]
+> Actual calls [budget
+> automations](https://actualbudget.org/docs/experimental/budget-automation/)
+> experimental, so they may change or stop working with an update of Actual.
+> They work here even if the feature is off in Actual. Its app then shows the
+> budgeted amounts, but not the automations. To see them there, turn on **Goal
+> templates** and then **Budget automations UI**, in the experimental features of
+> Actual's settings.
+
+`list_budget_automations` shows what each category has, and what it asks for in
+a month. It changes nothing, so use it to see the result first:
+
+- **Before creating one,** it can work out what the new one would budget.
+- **Before applying,** name the categories to see what each would get. Applied
+  together, they share the money left to budget, so one can get less than it
+  asks for (`short`).
+- **One whose date has passed** is marked `over`, and asks for nothing. One for a
+  completed schedule is marked `scheduleCompleted`: Actual still budgets for it,
+  so you may want to delete it.
+- **Every kind is shown,** including those only Actual can make. One this server
+  doesn't know is marked `unknown` and shown as Actual stores it.
+
+`create_budget_automation` adds one of three kinds:
+
+| kind | example |
+| --- | --- |
+| fixed amount | 400 every month, or 50 every 2 weeks |
+| save by a date | 1,200 by December, once or every year |
+| cover a schedule | the insurance, saved up month by month, or all when it is due |
+
+Make the other kinds in Actual: a share of income, an average of earlier months,
+a balance cap, or whatever is left. `delete_budget_automation` deletes any kind.
+To change one, delete it and create another.
+
+- **Nothing is budgeted yet.** Apply it to each month you want.
+- **The category's other automations stay exactly as they are.** The call
+  includes the ones it has now, and is refused if they have changed
+  (`changed-since`).
+- **Automations written in a category's notes,** such as `#template 400`, are
+  shown and can be applied. Creating and deleting are refused there, because
+  Actual would stop reading the notes. First open the category's automations in
+  Actual, and save them.
+- **Refused:** a schedule that is over, or has no name or amount, a date that
+  has passed, and income categories, except in a tracking budget.
+
+`apply_budget_automations` budgets what the automations of the categories you
+name ask for in one month.
+
+- **It replaces the budgeted amounts** of those categories, and changes no other
+  category. The answer shows each amount before and after.
+- **The call includes the current amounts.** If any is out of date, nothing
+  changes (`changed-since`).
+- **Money goes by priority,** as in Actual. Automations with priority 0 are
+  budgeted even if there is no money left, so To Budget can go below zero.
+- **All or none:** if one category has no automations, or one whose schedule was
+  deleted, nothing is applied, and the answer says which.
+- **In a tracking budget, apply the income categories first,** on their own.
+  Actual counts their money only once it is budgeted.
+- **Not supported:** end-of-month cleanup, and applying by itself every month.
+  Actual's goal colors are only updated for the current month, when you create
+  or delete an automation.
+
 ## Schedules
 
 Five tools change your scheduled payments or their links. To delete a
@@ -490,6 +564,8 @@ Decisions
 [0035](decisions/0035-an-account-is-reconciled-with-the-banks-balance.md)
 (reconciling),
 [0038](decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md)
-(budgeted amounts) and
+(budgeted amounts),
+[0046](decisions/0046-automations-are-worked-out-by-actual-in-a-copy.md)
+(budget automations) and
 [0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md)
 (changing and paying schedules).

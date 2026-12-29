@@ -2,7 +2,7 @@
 // in turn, over the fake budget of change-tool.ts. A tool added to the
 // registry fails those tests until it has a line here.
 
-import { KEY, ROW_ID } from "./change-tool.js";
+import { AUTOMATION, KEY, ROW_ID } from "./change-tool.js";
 import { SCHEDULE_ID } from "./schedules.js";
 
 const CURRENT = {
@@ -98,6 +98,24 @@ const ARGS: Record<string, Record<string, unknown>> = {
     amount: { kind: "exact", amount: "-12" },
     dates: { once: "2027-02-01" },
     requestKey: KEY,
+  },
+  create_budget_automation: {
+    category: "Food",
+    automation: {
+      kind: "fixed-amount",
+      amount: "400",
+      starting: "2026-12-01",
+    },
+    currentAutomations: [],
+  },
+  delete_budget_automation: {
+    category: "Food",
+    automation: AUTOMATION.id,
+    currentAutomations: [AUTOMATION.id],
+  },
+  apply_budget_automations: {
+    month: "2026-12",
+    categories: [{ category: "Food", currentAmount: "300" }],
   },
 };
 

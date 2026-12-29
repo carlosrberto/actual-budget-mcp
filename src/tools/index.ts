@@ -3,12 +3,15 @@
 // is its own module, built with defineTool, and knows nothing of its
 // neighbours, MCP or auth.
 
+import { applyBudgetAutomations } from "./apply-budget-automations.js";
+import { createBudgetAutomation } from "./create-budget-automation.js";
 import { createSchedule } from "./create-schedule.js";
 import { createSchedulePayment } from "./create-schedule-payment.js";
 import { createStatementTransactions } from "./create-statement-transactions.js";
 import { createTransaction } from "./create-transaction.js";
 import { createTransfer } from "./create-transfer.js";
 import type { ChangeDeps, ChangeTool } from "./define-change.js";
+import { deleteBudgetAutomation } from "./delete-budget-automation.js";
 import { deleteTransaction } from "./delete-transaction.js";
 import { getAccountReconciliation } from "./get-account-reconciliation.js";
 import { getBudgetMonth } from "./get-budget-month.js";
@@ -17,6 +20,7 @@ import { getNetWorth } from "./get-net-worth.js";
 import { getSpendingSummary } from "./get-spending-summary.js";
 import { getStatementComparison } from "./get-statement-comparison.js";
 import { listAccounts } from "./list-accounts.js";
+import { listBudgetAutomations } from "./list-budget-automations.js";
 import { listBudgetMonths } from "./list-budget-months.js";
 import { listCategories } from "./list-categories.js";
 import { listPayees } from "./list-payees.js";
@@ -46,6 +50,7 @@ export const TOOLS: readonly Tool[] = [
   listPayees,
   getAccountReconciliation,
   getStatementComparison,
+  listBudgetAutomations,
 ];
 
 /** The tools that change the budget: only for a person whose writes are on. */
@@ -65,6 +70,9 @@ export const CHANGE_TOOLS: readonly ChangeTool[] = [
   createSchedulePayment,
   updateScheduleNextDate,
   createSchedule,
+  createBudgetAutomation,
+  deleteBudgetAutomation,
+  applyBudgetAutomations,
 ];
 
 /**
