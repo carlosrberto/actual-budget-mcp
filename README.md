@@ -6,14 +6,16 @@
 > [releases](https://github.com/carlosrberto/actual-budget-mcp/releases)
 > say what changed.
 
-An [MCP](https://modelcontextprotocol.io) server for
-[Actual Budget](https://actualbudget.org) that several people can share.
-You ask your AI client about your money, and it answers from your budget.
-It can also change the budget for you, such as adding a transaction,
-moving budgeted money or reconciling an account, once whoever runs the
-server turns that on for that budget: until then, it only reads. Each person
-reaches only their own budgets, with their own Actual credentials, and a separate
-process opens each person's budget.
+An [MCP](https://modelcontextprotocol.io) server for [Actual
+Budget](https://actualbudget.org) that several people can share. MCP is the
+protocol that lets an AI app use other programs. You ask your AI app about
+your money, and it answers from your budget.
+
+It can also change the budget for you, such as adding a transaction, moving
+budgeted money or reconciling an account, once whoever runs the server turns
+that on for that budget: until then, it only reads. Each person reaches only
+their own budgets, with their own Actual credentials, and a separate process
+opens each person's budget.
 
 ## What it can do
 
@@ -86,13 +88,22 @@ what each answer leaves out.
 
 | I want to | read |
 | --- | --- |
-| use it myself, with Claude Code | [Claude Code over stdio](docs/clients/claude-code.md#over-stdio-for-yourself) |
-| run it for several people | pick how they get in: [`tokens`](docs/auth/tokens.md) you hand out, or [`oidc`](docs/auth/oidc.md) sign-in. Then run [the container](docs/container.md) or [from npm or source](docs/install.md) |
-| let people add themselves | [the enrollment page](docs/enrolling.md#set-it-up) (needs `oidc`) |
-| enroll on a page someone sent me | [Enrolling](docs/enrolling.md#enrolling) |
-| connect with a token I was given | [Claude Code](docs/clients/claude-code.md#over-http-with-a-token), or [claude.ai and the Claude apps](docs/clients/claude.md#with-a-token-on-a-personal-plan) (untested with a token) |
-| connect by signing in | [Claude Code](docs/clients/claude-code.md#over-http-signing-in), [claude.ai and the Claude apps](docs/clients/claude.md#signing-in-with-oauth), [ChatGPT](docs/clients/chatgpt.md) |
-| work out which auth mode I need | [How the server knows who's asking](docs/auth/README.md) |
+| use it myself, with Claude Code | [For yourself](docs/setup/just-me.md): about ten minutes, on your own computer |
+| share it with a few people who use Claude Code | [A token each](docs/setup/tokens.md): a container, behind HTTPS |
+| use it with ChatGPT or claude.ai, or have people sign in | [Signing in](docs/setup/sign-in.md): the same, and a sign-in provider |
+| find out which of these is for me | [Which setup is for me?](docs/setup/README.md) |
+| have an AI agent set it up | [With an AI agent](docs/setup/agent.md): what to paste, and what stays yours to do |
+| connect to a server someone else runs | [Claude Code](docs/clients/claude-code.md), [claude.ai and the Claude apps](docs/clients/claude.md) or [ChatGPT](docs/clients/chatgpt.md) |
+| enroll on a page someone sent me | [Enroll on a page you were sent](docs/enroll-yourself.md) |
+| fix something that doesn't work | [Troubleshooting](docs/troubleshooting.md) |
+
+You need an Actual server of version 26.12 or later, with your budget synced
+to it.
+
+The server follows the MCP standard, so it should work with any AI app that
+supports it, though only the apps above have a guide. The app has to run the
+server on your own machine (stdio), or connect to one over HTTPS, with a token
+or by signing in.
 
 The same docs, in order and with a search, are at
 <https://actual-budget-mcp.carlosroberto.dev>, for the latest release.

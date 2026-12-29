@@ -1,7 +1,7 @@
 # Privacy
 
-Read this before you connect anything: the server shows your budget to an
-AI provider, and with [writes on](#what-a-write-changes) lets it make
+Read this before you connect anything. The server shows your budget to an AI
+provider and, with [writes on](#what-a-write-changes), lets its model make
 changes.
 
 - **What a tool returns goes to your AI provider.** The answers (your
@@ -12,30 +12,12 @@ changes.
   serves, **and change it:** it holds their keys, and Actual has no
   read-only ones. Whether this server writes or not, they could use a
   key without it. Use one run by someone you trust with that.
-- **What is asked and answered is never in the server's log.** It names the
-  event, the person (their id in the principals file, the one made for them
-  when they [enrolled](#if-you-enrolled-on-the-servers-page), or `default`),
-  which of their budgets (a short code made from its Sync ID, never its name),
-  the tool, the outcome and how long it took; never a key, a token or a
-  password. A change has a line of its own (`write`), with the ids of the
-  transaction (of a transfer it made, both sides; of several marked cleared or
-  uncleared, each one that changed; of several added from a statement, each
-  one), of an account it reconciled, of the categories whose budgeted amount
-  it changed, of a schedule it changed, paid or made, of the payee if it made
-  one, and of the account, payee, category and schedule that a change took
-  away: random-looking codes that say nothing by themselves, but find the row
-  for whoever has the budget. What an amount, a day or a note was before is
-  only in the tool's answer. When a delete's answer was lost, the log has the
-  transaction's id alone, also after a repeat finds it deleted. When no
-  schedule could be looked for, the line says why, by a fixed word, and so
-  when nothing was taken from your rules, never what a rule says. An id that
-  isn't such a code, as an importer may give, is logged as its hash; when the
-  change wasn't confirmed, only as `not-a-uuid`, as it may be no transaction's
-  id.
+- **What is asked and answered is never in the server's log,** and nor is a
+  key, a token or a password: [what is there](#what-the-server-logs).
 
 ## If you enrolled on the server's page
 
-[Enrolling](enrolling.md) stores these in a database on the server:
+[Enrolling](enroll-yourself.md) stores these in a database on the server:
 
 - **your Actual key for each budget,** and the budget's encryption password if
   it has one, encrypted with a key kept in another file;
@@ -64,16 +46,17 @@ Nothing, unless whoever runs the server
 [turned writes on](writes.md) for you: they
 are off for everyone by default. With them on, through this server:
 
-- **Your AI client can,** one at a time, add a transaction or a transfer
-  between your accounts (making a payee, if asked), change a transaction
-  (its account, day, amount, payee, notes or category) and delete one. It can
-  also add up to 100 at once from a bank statement, mark up to 100 at once as
-  cleared or uncleared, and reconcile an account, which locks its cleared
-  transactions and dates it.
-  It can set what is budgeted for up to 100 categories in a month, or move
-  part of it between two. It can create a schedule, change its amount or dates,
-  skip its next day, add its payment, and link a transaction to it or unlink
-  it. It can't change anything else of your accounts, your budget or your
+- **Your AI client can change your transactions.** One at a time, it can add a
+  transaction or a transfer between your accounts (making a payee, if asked),
+  change a transaction (its account, day, amount, payee, notes or category)
+  and delete one. It can also add up to 100 at once from a bank statement,
+  mark up to 100 at once as cleared or uncleared, and reconcile an account,
+  which locks its cleared transactions and dates it.
+- **It can also change what you planned.** It can set what is budgeted for up
+  to 100 categories in a month, or move part of it between two. It can create
+  a schedule, change its amount or dates, skip its next day, add its payment,
+  and link a transaction to it or unlink it.
+- **It can't change anything else** of your accounts, your budget or your
   schedules, nor your categories or rules, except that a schedule is a rule in
   Actual, which these change with it.
 - **A deleted transaction can't be brought back** in Actual, only added
@@ -106,6 +89,35 @@ are off for everyone by default. With them on, through this server:
   text, and then what you agree to add: those days and amounts, with the
   payees, categories and notes the client chose.
 - **Neither is logged,** as for every tool: only the ids of what was added.
+
+## What the server logs
+
+A line for each event, with:
+
+- the person: their id in the principals file, the one made for them when they
+  [enrolled](#if-you-enrolled-on-the-servers-page), or `default`;
+- which of their budgets: a short code made from its Sync ID, never its name;
+- the tool, the outcome and how long it took.
+
+**A change has a line of its own** (`write`), with the ids of what it touched:
+
+- the transaction. Of a transfer it made, both sides; of several marked
+  cleared or uncleared, each one that changed; of several added from a
+  statement, each one;
+- an account it reconciled, the categories whose budgeted amount it changed, a
+  schedule it changed, paid or made, and the payee if it made one;
+- the account, payee, category and schedule that a change took away.
+
+They are random-looking codes that say nothing by themselves, but find the row
+for whoever has the budget. An id that isn't such a code, as an importer may
+give, is logged as its hash; when the change wasn't confirmed, only as
+`not-a-uuid`, as it may be no transaction's id.
+
+What an amount, a day or a note was before is only in the tool's answer. When
+a delete's answer was lost, the log has the transaction's id alone, also after
+a repeat finds it deleted. When no schedule could be looked for, the line says
+why, by a fixed word. So it does when nothing was taken from your rules, and
+never what a rule says.
 
 ## Who can do what
 
@@ -194,7 +206,7 @@ below were read on 2026-12-22, and link to where.
 
 1. [Revoke your key in Actual](actual-key.md#what-to-know-about-the-key).
    It stops at once, whoever holds it. Nobody else has to do anything.
-2. [Remove your key](enrolling.md#enrolling) on the server's page, if you
+2. [Remove your key](enroll-yourself.md) on the server's page, if you
    enrolled there. Otherwise whoever runs the server does it: they revoke the
    token you were given, or take you off the server's list if you sign in.
 3. Remove the server from your client:

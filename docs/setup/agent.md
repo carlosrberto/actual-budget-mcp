@@ -1,14 +1,14 @@
 # Set it up with an AI agent
 
-An AI agent that can run commands on your computer, such as Claude Code, can do
-most of the setup. You make the API key in Actual, type the secrets yourself, and
-say yes or no. The first part of this page is for you, and the rest is for the
-agent.
+An AI agent that can run commands on your computer, such as Claude Code, can
+do most of the setup. You make the API key in Actual, type the secrets
+yourself, and say yes or no. The first part of this page is for you, and the
+rest is for the agent.
 
 ## What to paste
 
-Start the agent on the machine where the server will run: your own computer if it
-is just for you. Then paste this:
+Start the agent on the machine where the server will run: your own computer if
+it is just for you. Then paste this:
 
 ```text
 Set up actual-budget-mcp, an MCP server for Actual Budget, on this machine.
@@ -31,8 +31,8 @@ Read each command before you allow it, as with anything an agent runs.
 
 ## For the agent: rules
 
-1. **Never ask for a secret in the chat.** The person types each one in their own
-   terminal, with the block that the guide has for it.
+1. **Never ask for a secret in the chat.** The person types each one in their
+   own terminal, with the block that the guide has for it.
 2. **Never read or print a secret.** Leave these files alone:
    - every file in `config/secrets/`;
    - `data/tokens.json` and `data/people.sqlite`;
@@ -40,16 +40,16 @@ Read each command before you allow it, as with anything an agent runs.
    - Claude Code's own configuration, which may have a token or a key.
 
    To check that one is there, count its characters with `wc -c`. Don't run
-   `docker inspect`, or `docker compose config` without `--quiet`: they print the
-   passwords.
-3. **Follow one guide, in its order.** Its files are complete. Change only what its
-   table of what to replace names, and add no setting of your own.
-4. **Check each step** against what the guide says you should see. If it differs,
-   stop and look it up in [Troubleshooting](../troubleshooting.md).
+   `docker inspect`, or `docker compose config` without `--quiet`: they print
+   the passwords.
+3. **Follow one guide, in its order.** Its files are complete. Change only
+   what its table of what to replace names, and add no setting of your own.
+4. **Check each step** against what the guide says you should see. If it
+   differs, stop and look it up in [Troubleshooting](../troubleshooting.md).
 5. **Ask before you replace** a file or a server that is there already, or run
    anything that deletes.
-6. **Leave writes off,** unless the person asks for them in so many words. They let
-   an AI app [change the budget](../writes.md).
+6. **Leave writes off,** unless the person asks for them in so many words.
+   They let an AI app [change the budget](../writes.md).
 
 ## Choose the guide
 
@@ -82,8 +82,8 @@ None of them is a secret. Ask for all of them at once.
 
 ## Who does each step
 
-**You** is the agent. Give the person the guide's block as it is, and tell them to
-run it in another terminal window, in the folder the guide says.
+**You** is the agent. Give the person the guide's block as it is, and tell
+them to run it in another terminal window, in the folder the guide says.
 
 ### For just one person
 
@@ -138,8 +138,8 @@ Every step is in [sign-in.md](sign-in.md).
 | 8. Enroll, if they chose the page | each person, in a browser | **You are connected** |
 | 9 and 10. Connect an app, and ask | each person: they sign in, in a browser | the balances are of their own budget |
 
-`kc`, from step 6, is a function of the shell. If each of your commands runs in a new
-shell, put its definition in front of every command that uses it.
+`kc`, from step 6, is a function of the shell. If each of your commands runs
+in a new shell, put its definition in front of every command that uses it.
 
 ## When you finish
 
@@ -149,13 +149,13 @@ Tell the person:
 - what you checked, and what is left for them to do;
 - that the server only reads;
 - that what it answers [goes to their AI provider](../privacy.md);
-- with the page of 7B, to keep a copy of `config/secrets/sealing-key` apart from the
-  backups.
+- with the page of 7B, to keep a copy of `config/secrets/sealing-key` apart
+  from the backups.
 
 ## Read the docs as text
 
-- [`llms.txt`](https://actual-budget-mcp.carlosroberto.dev/llms.txt) lists every page
-  with a line about each.
-- **Every page is there as Markdown too:** put `.md` in place of the final `/` of its
-  address, as in
+- [`llms.txt`](https://actual-budget-mcp.carlosroberto.dev/llms.txt) lists
+  every page with a line about each.
+- **Every page is there as Markdown too:** put `.md` in place of the final `/`
+  of its address, as in
   <https://actual-budget-mcp.carlosroberto.dev/docs/setup/just-me.md>.

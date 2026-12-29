@@ -1,6 +1,7 @@
 # The tools
 
-You ask in your own words, and your AI client picks the tool.
+You ask in your own words, and your AI client picks the tool. A *tool* is one
+thing the server can do for it, such as listing your accounts.
 
 - [What to ask](#what-to-ask)
 - [The tools that read](#the-tools-that-read), and

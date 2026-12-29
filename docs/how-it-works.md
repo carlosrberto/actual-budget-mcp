@@ -1,8 +1,19 @@
 # How it works
 
-What a question goes through, from your client to Actual and back. What
-each part is, in the code, is in [AGENTS.md](../AGENTS.md#layout) and in
-the `README.md` of each folder of `src/`.
+What a question goes through, from your AI app to Actual and back. You don't
+need this page to use the server or to set it up. In short:
+
+1. Your app sends the question's tool call, with your token if it is over HTTP.
+2. The server finds out whose call it is, or refuses it.
+3. It starts a separate process for you, which downloads your budget with your
+   Actual key.
+4. That process answers, deletes its copy and ends.
+
+The words used here: a *tool* is one thing the server can do, such as
+`list_accounts`; a *principal* is a person the server answers to; a *worker*
+is that separate process. What each part is, in the code, is in
+[AGENTS.md](../AGENTS.md#layout) and in the `README.md` of each folder of
+`src/`.
 
 ## The layers a request goes through
 
@@ -38,12 +49,11 @@ flowchart TD
 - **Transport** speaks MCP, and knows nothing about people.
 - **Auth** turns a request into a person's name or a refusal, and knows
   nothing about Actual. Over stdio there is no request to recognise: the
-  settings name the person, and the server checks at start that they are
-  in the principals file.
-  How it recognises one is the [auth mode](auth/README.md): a token's hash
-  in a file ([drawn here](auth/tokens.md#what-happens-to-one-question)), or
-  a provider's signature
-  ([drawn here](auth/oidc.md#what-happens-when-someone-connects)).
+  settings name the person, and the server checks at start that they are in
+  the principals file. How it recognises one is the [auth
+  mode](auth/README.md): a token's hash in a file ([drawn
+  here](auth/tokens.md#what-happens-to-one-question)), or a provider's
+  signature ([drawn here](auth/oidc.md#what-happens-when-someone-connects)).
 - **Principals** turns the name into that person's own source of budget
   reads, or refuses it. Someone with
   [several budgets](#someone-with-several-budgets) has a source for each.
@@ -105,9 +115,9 @@ flowchart TD
 
 With one budget there is nothing to choose, and its tools are used as they
 are. Someone who enrolled on the page adds, renames and removes their budgets
-there; a change to one stops what ran in it at once, and nothing in the
-others ([0042](decisions/0042-several-budgets-on-the-page.md)). Why it is built this way:
-[0036](decisions/0036-several-budgets-through-one-connection.md).
+there; a change to one stops what ran in it at once, and nothing in the others
+([0042](decisions/0042-several-budgets-on-the-page.md)). Why it is built this
+way: [0036](decisions/0036-several-budgets-through-one-connection.md).
 
 ## A worker's life, for one read
 
@@ -143,9 +153,9 @@ sequenceDiagram
     S-->>T: closed: the answer can go out
 ```
 
-- **One person's reads take turns,** whichever budget they are of; another person's don't wait for
-  them. Up to 20 of one person's reads wait, and one more is refused
-  (`busy`).
+- **One person's reads take turns,** whichever budget they are of; another
+  person's don't wait for them. Up to 20 of one person's reads wait, and one
+  more is refused (`busy`).
 - **No step may take longer than `ACTUAL_READ_TIMEOUT_SECONDS`:** the
   start, the download, each read, or the wait for the read ahead. Past it
   the worker is killed, its copy is swept, and the question fails with
@@ -283,10 +293,10 @@ flowchart LR
 
 A key is encrypted together with whose it is, the Actual server, the budget,
 whether writes are on in it, and the name its person gave it. A person has a
-key for each of their budgets. Someone who can change the database, without the
-sealing key, can't move it to another person or budget, give it another
-budget's name, or point it elsewhere: it no longer opens. No worker gets the sealing key
-([decision 0021](decisions/0021-keys-at-rest-are-sealed.md)).
+key for each of their budgets. Someone who can change the database, without
+the sealing key, can't move it to another person or budget, give it another
+budget's name, or point it elsewhere: it no longer opens. No worker gets the
+sealing key ([decision 0021](decisions/0021-keys-at-rest-are-sealed.md)).
 
 One person over stdio, with the settings in the environment:
 

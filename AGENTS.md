@@ -244,6 +244,10 @@ commitlint.config.ts
                   what a commit message must be, for the hook and for CI
 Dockerfile        the image: HTTP, not root (decision 0013)
 docs/README.md    the index of the pages below, for whoever uses the server
+docs/setup/       step by step, a page per situation, each complete by itself;
+                  and what to give an AI agent to do it
+docs/troubleshooting.md
+                  every error, and what to do; other pages link here
 docs/tools.md, docs/writes.md
                   what the tools answer; turning on those that change a budget
 docs/install.md, docs/container.md
@@ -251,7 +255,9 @@ docs/install.md, docs/container.md
 docs/settings.md, docs/principals.md
                   every variable; the file that lists several people
 docs/auth/        a page per auth mode, and how to choose one
-docs/enrolling.md the page where people enroll: using it, setting it up,
+docs/enroll-yourself.md
+                  the page where people enroll, for whoever was sent to it
+docs/enrolling.md the same, for whoever runs the server: setting it up,
                   stopping someone, backups, changing the sealing key
 docs/clients/     a page per AI client, from its official docs, linked
 docs/actual-key.md, docs/how-it-works.md, docs/privacy.md

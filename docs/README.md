@@ -1,7 +1,7 @@
 # Documentation
 
-New here? [Choose how people are recognised](auth/README.md), follow
-that page, then your client's.
+New here? [Find the setup for you](setup/README.md), and follow its guide. Something
+went wrong? See [Troubleshooting](troubleshooting.md).
 
 | page | what it answers |
 | --- | --- |
@@ -23,7 +23,7 @@ that page, then your client's.
 | [enrolling.md](enrolling.md) | With `oidc`: a page where people give their own key: how to set it up, back it up and stop someone. |
 | [enroll-yourself.md](enroll-yourself.md) | You were sent a page to enroll on: how to use it. |
 | [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
-| [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and what to do when it doesn't connect. |
+| [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, in each of the three ways. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
 | [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, which needs people to sign in. |
 | [troubleshooting.md](troubleshooting.md) | What each error means, and what to do. |

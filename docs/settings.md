@@ -1,9 +1,22 @@
 # Settings
 
-The server takes its settings from environment variables: your client
-sets them over stdio, you do over HTTP. The `ACTUAL_` ones are read once
-at start and then removed from the server's environment; `TZ` is Node's
-own.
+Every setting is an environment variable. The [guides](setup/README.md) set
+the ones each setup needs, so this list is for looking one up.
+
+**Where to set them:**
+
+| the server is started by | set them |
+| --- | --- |
+| your AI app, over stdio | in the app's configuration: for Claude Code, `-e NAME=value` in [the command that adds it](setup/just-me.md#6-add-it-to-claude-code) |
+| Docker | in `compose.yaml`, under `environment`: `NAME: value` ([an example](setup/tokens.md#4-write-what-runs)) |
+| you, in a terminal | with `export NAME=value` before you start it |
+
+A change needs a restart. The `ACTUAL_` ones are read once at start and then
+removed from the server's environment; `TZ` is Node's own.
+
+**What "required" says:** *one person* is for the form with no files,
+*principals file* for the other, and *the page* for [the enrollment
+page](enrolling.md). HTTP ones are required only with `ACTUAL_HTTP_PORT` set.
 
 | variable | required | what |
 | --- | --- | --- |
@@ -38,6 +51,8 @@ own.
 | `ACTUAL_ENROLL_ADMINS` | the page | Who may see the people enrolled, stop them, and turn their writes on: values of the same claim, separated by commas. |
 | `ACTUAL_ENROLL_DETAILS_FILE` | no | The path of a file with what people must type in their AI client, such as a client ID, which the page shows to whoever is enrolled, in a box per client if it names them (see docs/enrolling.md). |
 | `TZ` | no | The time zone whose day is "today" in the answers, such as Europe/Lisbon. The machine's by default, which in a container is UTC; a name it doesn't know is read as UTC. |
+
+## What it doesn't take
 
 The server never takes Actual's server password: in Actual, that
 password opens every budget on the server, not one person's. Other

@@ -1,43 +1,78 @@
 # Letting it change a budget
 
-Off by default. Whoever runs the server turns it on for each budget:
+By default the server only reads. Whoever runs it can let a person's AI app
+change their budget too: add a transaction, move budgeted money, reconcile an
+account and [more](tools.md#the-tools-that-change-a-budget).
 
-- **for yourself, with one budget:** `ACTUAL_WRITES=true`;
-- **for a person of a principals file:** `"writes": true` in their entry or, if
-  they have [several budgets](principals.md#several-budgets-for-one-person), in
-  each one that may be changed;
-- **for someone who [enrolled themselves](enrolling.md):** an admin does it on
-  the page, for each of their budgets, with no restart.
+## Before you turn it on
 
-After changing a setting or the file, restart the server. Your client may need
-to read the tools again. To turn it off, take the setting out and restart, or
-have an admin turn it off on the page. [What to ask](tools.md#what-to-ask) has
-examples.
+- **There is no undo.** An update's answer says what was there before, so you
+  can ask for that again. A deleted transaction can only be added again, as a
+  new one: Actual has no way to bring it back. The answer says all of what it
+  was.
+- **Keep your app's own question on.** The server tells the model to say what
+  will change and wait for your yes, but can't enforce it: a model can forget
+  to ask, or be misled, by a note in your budget too. The question your AI app
+  asks before it uses a tool is the one that a model can't skip.
 
-- **Without it the tools aren't there,** and a call to one is refused. If only
-  some of your budgets may be changed, the tools are there, and refuse the
-  others.
-- **You may be asked twice before a change.** The server tells the model to
-  say what will change and wait for your yes: a question in the conversation.
-  Your AI client may then ask for permission to use the tool. The server
-  can't enforce either: a model can forget to ask, or be misled, by a note in
-  your budget too. So don't choose "always allow" for the tools that change
-  it: your client's question is the one that a model can't skip.
-- **Each call makes one change,** and answers only once Actual has it.
-  When it can't tell, it says `write-unconfirmed`: asking for the same
-  again never adds a second one.
-- **There is no undo.** An update's answer says what was there before, so
-  you can ask for that again. A deleted transaction can only be added again,
-  as a new one: Actual has no way to bring it back. The answer says all of
-  what it was.
-- **A payment that a schedule expects is linked to it,** as in Actual's
-  app, so that a schedule that posts by itself doesn't add it again. The
-  answer names the schedule.
+> [!WARNING]
+> Don't choose "always allow" for the tools that change your budget. Try them
+> first on a budget you can afford to get wrong.
+
+## Turn it on
+
+It is on or off for each budget. How depends on how the server knows you:
+
+| the budget is | to turn writes on |
+| --- | --- |
+| in a [principals file](principals.md), as the guides make | add `"writes": true` to the person's entry, as below, and restart the server |
+| one of [several of a person's](principals.md#several-budgets-for-one-person) | the same, in each budget that may be changed |
+| of someone who [enrolled on the page](enrolling.md) | an admin does it on the page, with no restart |
+| in your app's configuration, with no file | set `ACTUAL_WRITES=true`, and restart the app |
+
+In a principals file:
+
+```json
+{
+  "id": "user-a",
+  "serverUrl": "https://actual.example.com",
+  "syncId": "00000000-0000-0000-0000-000000000000",
+  "apiKeyFile": "secrets/user-a-actual-key",
+  "writes": true
+}
+```
+
+`true` has no quotes, and the line above it ends with a comma. Over stdio,
+restarting the server means starting a new session in your app. In the
+container it is `docker compose restart actual-budget-mcp`.
+
+**To check it,** ask for something small: "Add 1.00 at Test Shop today, from
+checking." The app should say what it will add, and ask you first. If it says
+that it has no such tool, have it read the tools again: in most apps, start a
+new conversation or connect again.
+
+**To turn it off,** take the setting out and restart, or have an admin turn it
+off on the page. Without it the tools aren't there, and a call to one is
+refused. If only some of your budgets may be changed, the tools are there, and
+refuse the others.
+
+[What to ask](tools.md#what-to-ask) has examples.
+
+## How a change is made
+
+- **Each call makes one change,** and answers only once Actual has it. When it
+  can't tell, it says `write-unconfirmed`: asking for the same again never
+  adds a second one.
+- **A payment that a schedule expects is linked to it,** as in Actual's app,
+  so that a schedule that posts by itself doesn't add it again. The answer
+  names the schedule.
 - **Your rules in Actual fill in a category or notes you left out** of a
-  transaction it adds, [and nothing else](#what-your-rules-fill-in). It
-  makes no new rule from it.
+  transaction it adds, [and nothing else](#what-your-rules-fill-in). It makes no
+  new rule from it.
 
-`create_transaction` also refuses what looks like a mistake:
+## A new transaction that looks like a mistake
+
+`create_transaction` refuses:
 
 - **A day more than ten years ago or one year ahead,** often a mistyped
   year. Actual would add every month in between to your budget. A wrong
@@ -302,8 +337,9 @@ A schedule that posts by itself can still add a payment twice:
   fails:** the schedule may not be found. The answer says so
   (`scheduleNotChecked`), and `update_transaction_schedule` links it.
 
-Try it first on a budget you can afford to get wrong. Why it is built
-this way: decisions
+## Why it is built this way
+
+Decisions
 [0019](decisions/0019-writes-are-off-and-one-at-a-time.md) (writes),
 [0028](decisions/0028-update-and-delete-one-plain-transaction.md)
 (updates and deletes),

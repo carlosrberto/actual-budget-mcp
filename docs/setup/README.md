@@ -18,8 +18,8 @@ Two more cases:
   [ChatGPT](../clients/chatgpt.md). If the address ends in `/enroll`,
   [start there](../enroll-yourself.md).
 
-**Have an AI agent do it?** [Give it this page](agent.md): it says what to paste, and
-what you do yourself.
+**Have an AI agent do it?** [Give it this page](agent.md): it says what to
+paste, and what you do yourself.
 
 Not sure? Start with yourself. The files you make there are the ones the other
 setups use.
