@@ -66,8 +66,10 @@ words of its own: when a fact it repeats changes in the docs, change it too.
 - a page without a description, its own address, or its social card; an id
   used twice; a sitemap that isn't the list of the pages.
 
-The first two are in Hugo's templates, the rest in
-`scripts/website-check.ts`, with its tests.
+The first is Hugo's, and so is a doc that isn't there or has no row. A doc in
+no list is found by `scripts/website-docs.ts`, in any folder of `docs/` but
+`decisions/` and `plans/`. The rest is in `scripts/website-check.ts`. Both have
+tests.
 
 It says nothing about how the site looks. After changing a template or a
 style, look at each kind of page (home, `/docs/`, a doc with a wide table, one

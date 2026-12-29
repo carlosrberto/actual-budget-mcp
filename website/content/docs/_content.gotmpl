@@ -1,11 +1,9 @@
-{{/* A page for each doc that docs.toml lists. A doc that is in neither of its
-lists, or one that is listed and isn't there, fails the build. */}}
-{{ $listed := hugo.Data.docs.on_github | append "docs/README.md" }}
+{{/* A page for each doc that docs.toml lists. One that is listed and isn't
+there fails the build; one that is in no list, scripts/website-docs.ts finds. */}}
 {{ $weight := 0 }}
 {{ range $group := hugo.Data.docs.group }}
   {{ range $entry := $group.page }}
     {{ $weight = add $weight 1 }}
-    {{ $listed = $listed | append $entry.file }}
     {{ $doc := partial "func/doc.html" $entry.file }}
     {{ $.AddPage (dict
       "path" (partial "func/page-path.html" $entry.file)
@@ -17,11 +15,5 @@ lists, or one that is listed and isn't there, fails the build. */}}
         "name" $entry.name
         "group" $group.title
         "description" $doc.description)) }}
-  {{ end }}
-{{ end }}
-{{ range resources.Match "repo/docs/**.md" }}
-  {{ $file := strings.TrimPrefix "repo/" (strings.TrimPrefix "/" .Name) }}
-  {{ if not (in $listed $file) }}
-    {{ errorf "%s is in no menu: add it to a group of website/docs.toml, or to its on_github" $file }}
   {{ end }}
 {{ end }}
