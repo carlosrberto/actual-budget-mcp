@@ -64,7 +64,8 @@ export function startDemo() {
       step.toggleAttribute("data-running", at === index && running);
     }
     chat.dataset.state = state;
-    button.textContent = LABELS[state];
+    button.setAttribute("aria-label", LABELS[state]);
+    button.title = LABELS[state];
     lastTop = log.scrollTop; // when it starts again, there is less to scroll
     if (wanted && !held()) toEnd();
   };

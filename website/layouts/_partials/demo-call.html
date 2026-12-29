@@ -1,7 +1,7 @@
 {{/* One tool call of the demonstration; the context is its files' name in
 website/demo/: its place in the story, and the tool's name. */}}
 <details class="call" data-step="call">
-  <summary><span class="sr-only">Tool: </span><code>{{ substr . 3 }}</code><span class="state"><span class="done">done</span><span class="running" aria-hidden="true">running</span></span></summary>
+  <summary><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><use href="{{ "favicon.svg" | relURL }}#mark"/></svg><span class="sr-only">Tool: </span><code>{{ substr . 3 }}</code><span class="state"><span class="done"><span class="sr-only">done</span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m3.6 8.4 3 3 5.8-6.4"/></svg></span><span class="running" aria-hidden="true"></span></span></summary>
   <p>Sent</p>
   {{ transform.Highlight (os.ReadFile (printf "demo/%s.sent.json" .)) "json" }}
   <p>Came back (shortened)</p>

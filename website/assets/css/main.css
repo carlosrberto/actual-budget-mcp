@@ -60,6 +60,12 @@ to know the theme. */
   --font-mono: "Atkinson Hyperlegible Mono", "Menlo", "Consolas", monospace;
 }
 
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
 @keyframes demo-late {
   from {
     opacity: 0;
@@ -338,18 +344,21 @@ to know the theme. */
     }
   }
 
-  /* The demonstration (layouts/_partials/demo.html): a chat, the person's
-  messages on the right, that scrolls in a box of its own. */
+  /* The demonstration (layouts/_partials/demo.html): a chat that scrolls in a
+  box of its own. The person's messages are in bubbles on the right; the app's
+  are plain, beside its mark. */
   .chat {
     min-width: 0;
   }
   .chat-box {
     display: flex;
     flex-direction: column;
-    height: min(37rem, 70svh);
+    height: min(39rem, 76svh);
     border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--paper);
+    border-radius: 16px;
+    background: var(--raised);
+    box-shadow: 0 18px 40px -22px
+      light-dark(rgb(20 32 58 / 0.4), rgb(0 0 0 / 0.7));
     overflow: hidden;
   }
   .chat-bar {
@@ -357,38 +366,73 @@ to know the theme. */
     flex: none;
     align-items: center;
     justify-content: space-between;
-    min-height: 2.75rem;
-    padding: 0 0.4rem 0 1rem;
+    min-height: 3rem;
+    padding: 0 0.6rem 0 1.15rem;
     border-bottom: 1px solid var(--line);
-    background: var(--raised);
-    font-weight: 700;
+    font-weight: 600;
   }
   .chat-play {
-    min-width: 4.75rem;
+    display: grid;
+    place-items: center;
+    width: 2rem;
     height: 2rem;
-    border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: 50%;
     color: var(--soft);
-    font-size: 0.95rem;
-    font-weight: 400;
+  }
+  .chat-play[hidden] {
+    display: none;
   }
   .chat-play:hover {
-    border-color: var(--accent);
+    background: var(--paper);
     color: var(--accent);
+  }
+  .chat-play svg {
+    display: none;
+    width: 1.1rem;
+    fill: currentColor;
+  }
+  .chat[data-state="playing"] .pause,
+  .chat[data-state="finished"] .replay,
+  .chat:not([data-state="playing"], [data-state="finished"]) .play {
+    display: block;
   }
   .chat-log {
     position: relative;
     flex: 1;
     min-height: 0;
-    padding: 0.2rem 0.9rem 0.9rem;
+    padding: 0.5rem 1.15rem 1.25rem;
     font-size: 1rem;
-    line-height: 1.45;
+    line-height: 1.5;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
   }
   .chat-log:focus-visible {
     outline-offset: -3px;
   }
+  .chat-field {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0.9rem 0.9rem;
+    padding: 0.4rem 0.4rem 0.4rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 1.6rem;
+    background: var(--bg);
+    color: var(--muted);
+    cursor: default;
+    user-select: none;
+  }
+  .chat-field svg {
+    width: 2.1rem;
+    padding: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
   .chat li {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
@@ -396,20 +440,39 @@ to know the theme. */
   .chat .person {
     justify-items: end;
   }
+  .chat .app {
+    padding-left: 2.6rem;
+  }
+  /* The app's mark, once it has something to say. */
+  .chat .app::before {
+    content: "AI" / "";
+    position: absolute;
+    top: 0.95rem;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .chat .app:has(> [data-step]:first-child[data-later])::before {
+    display: none;
+  }
   .chat [data-step] {
-    margin-top: 0.4rem;
+    margin-top: 0.55rem;
   }
   .chat li > [data-step]:first-child {
-    margin-top: 0.7rem;
+    margin-top: 1.1rem;
   }
   .chat .person p {
     max-width: 85%;
-    padding: 0.4rem 0.9rem;
-    border-radius: 14px 14px 3px 14px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-family: var(--font-display);
-    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: 1.2rem 1.2rem 0.3rem 1.2rem;
+    background: var(--paper);
   }
   .chat .thinking {
     color: var(--muted);
@@ -420,15 +483,17 @@ to know the theme. */
     font-weight: 600;
   }
   .chat .reply {
-    max-width: 92%;
-    padding: 0.5rem 0.9rem;
-    border: 1px solid var(--line);
-    border-radius: 14px 14px 14px 3px;
-    background: var(--raised);
+    width: 100%;
   }
   .chat table {
-    width: 22rem;
+    width: 25rem;
     max-width: 100%;
+    margin-top: 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--bg);
     font-variant-numeric: tabular-nums;
   }
   .chat th {
@@ -439,7 +504,7 @@ to know the theme. */
     text-align: right;
   }
   .chat :is(th, td) {
-    padding: 0.15rem 0;
+    padding: 0.35rem 0.9rem;
     border-bottom: 1px solid var(--line);
   }
   .chat .bars tr:last-child :is(th, td) {
@@ -464,6 +529,7 @@ to know the theme. */
   }
   .chat .bars span {
     height: 0.6rem;
+    border-radius: 0 3px 3px 0;
     background: var(--accent);
   }
   .chat figcaption {
@@ -473,11 +539,12 @@ to know the theme. */
     text-wrap: pretty;
   }
 
-  /* A tool call, closed until someone opens it. */
+  /* A tool call, closed until someone opens it: this server's mark, the
+  tool's name, and a tick once it has answered. */
   .call {
     max-width: 100%;
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: 10px;
     background: var(--bg);
     font-size: 0.9rem;
   }
@@ -487,8 +554,9 @@ to know the theme. */
   .call summary {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.3rem 0.7rem;
+    gap: 0.55rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 10px;
     color: var(--soft);
     list-style: none;
     cursor: pointer;
@@ -496,17 +564,25 @@ to know the theme. */
   .call summary::-webkit-details-marker {
     display: none;
   }
-  .call summary::before {
+  .call .mark {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+  .call summary::after {
     content: "";
     flex: none;
-    width: 0.45rem;
-    height: 0.45rem;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-left: auto;
     border: solid currentColor;
     border-width: 0 1.5px 1.5px 0;
-    rotate: -45deg;
-  }
-  .call[open] summary::before {
     rotate: 45deg;
+    translate: 0 -0.1rem;
+  }
+  .call[open] summary::after {
+    rotate: 225deg;
+    translate: 0 0.1rem;
   }
   .call summary:hover {
     color: var(--accent);
@@ -518,13 +594,28 @@ to know the theme. */
   }
   .call .state {
     position: relative;
-    color: var(--muted);
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.1rem;
+    height: 1.1rem;
+    color: light-dark(#1b7a43, #7fd6a2);
+  }
+  .call .done svg {
+    display: block;
+    width: 1.1rem;
   }
   .call .running {
     display: none;
+    width: 0.95rem;
+    height: 0.95rem;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
   }
   .call[data-running] .running {
-    display: inline;
+    display: block;
+    animation: turn 0.7s linear infinite;
   }
   /* Still there for a screen reader, which isn't told of the running. */
   .call[data-running] .done {
@@ -600,6 +691,7 @@ to know the theme. */
       opacity: 1;
     }
     .chat-play,
+    .chat-field,
     .call[data-running] .running {
       display: none;
     }
