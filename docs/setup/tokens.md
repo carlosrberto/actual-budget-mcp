@@ -267,7 +267,8 @@ A token sent over plain HTTP can be read on the way. So a *reverse proxy*, a
 small program that speaks HTTPS, stands between the internet and this server.
 
 1. At whoever has your domain's DNS, make a record that points
-   `mcp.example.com` to this machine's public address. Open ports 80 and 443
+   `mcp.example.com` to this machine's public address: type `A` for an IPv4
+   address, `AAAA` for an IPv6 one. Open ports 80 and 443
    to it, in the firewall and in the router.
 2. Save this as `Caddyfile`:
 
@@ -284,7 +285,8 @@ small program that speaks HTTPS, stands between the internet and this server.
    ```
 
 Check it **from outside your network**: on a phone on mobile data, or a
-computer elsewhere, open this address, with your name in it.
+computer elsewhere, open this address, with your domain name in place of
+`mcp.example.com`.
 
 ```text
 https://mcp.example.com/health
@@ -337,9 +339,24 @@ In a new Claude Code session:
 Claude Code asks for permission to use `list_accounts`. The balances should be
 the ones Actual shows for your budget. **You are done.**
 
+**To use it from another computer too,** make another token on the server:
+
+```sh
+cd "$HOME/actual-budget-mcp-files"
+docker compose run --rm -T actual-budget-mcp token create user-a --name "User A's other laptop"
+```
+
+Then do [step 8](#8-connect-claude-code) on that computer. Nothing needs a
+restart.
+
 ## Invite someone
 
 Each person gets a key, an entry and a token of their own. Here it is `user-b`.
+Start in the folder:
+
+```sh
+cd "$HOME/actual-budget-mcp-files"
+```
 
 > [!WARNING]
 > **Their key opens their budget and can change it.** The best way to pass it
@@ -348,7 +365,7 @@ Each person gets a key, an entry and a token of their own. Here it is `user-b`.
 > or chat. **Never paste it in an AI chat,** and tell them the same.
 >
 > **Their token** is as good as a password. Give it to them through a password
-> manager, and to nobody else. **Never put it in the message of step 5.**
+> manager, and to nobody else. **Never put it in the message below.**
 >
 > **Never one token for two users:** the server would take both for the same
 > one, and show them the same budget.
@@ -356,13 +373,16 @@ Each person gets a key, an entry and a token of their own. Here it is `user-b`.
 1. **Tell them that you could read and change their budget,** as the server
    holds their key, and that what they ask goes to the company behind their AI
    app too.
-2. **They make an API key** in Actual, with their own budget open, as in step
-   2, and give you the budget's Sync ID. Then, at the server's terminal, run
-   the block of step 2 with `user=user-b` in it, and they paste the key.
+2. **They make an API key** in Actual, with their own budget open, as in [step
+   2 above](#2-save-your-actual-key), and give you the budget's Sync ID. Then,
+   at the server's terminal, run that step's block with `user=user-b` in it,
+   and they paste the key.
 3. **Add their entry** to `config/principals.json`, after yours, with a comma
-   between the two:
+   between the two. This is the whole file, with both:
 
    ```json
+   {
+     "principals": [
        {
          "id": "user-a",
          "serverUrl": "https://actual.example.com",
@@ -375,17 +395,36 @@ Each person gets a key, an entry and a token of their own. Here it is `user-b`.
          "syncId": "00000000-0000-0000-0000-00000000000b",
          "apiKeyFile": "secrets/user-b-actual-key"
        }
+     ]
+   }
    ```
 
-4. **Create their token,** and restart the server, which then reads the new
+   Is their budget encrypted? Save its password the same way, in
+   `config/secrets/user-b-encryption-password`, and add the line for it to
+   their entry, as in [step 3 above](#3-say-which-budget-it-is).
+4. **Check that their budget opens.** This opens it once, and stops:
+
+   ```sh
+   docker compose run --rm -T --entrypoint env actual-budget-mcp -i \
+     ACTUAL_PRINCIPALS_FILE=/config/principals.json ACTUAL_PRINCIPAL=user-b \
+     /usr/local/bin/node /app/dist/index.js </dev/null
+   ```
+
+   You should see a line with `"event":"start","outcome":"ok"`. If it has
+   `"outcome":"failed"`, its `message` says what is wrong, such as the key or
+   the Sync ID. The running server isn't touched.
+5. **Create their token,** and restart the server, which then reads the new
    entry:
 
    ```sh
    docker compose run --rm -T actual-budget-mcp token create user-b --name "User B's laptop"
    docker compose restart actual-budget-mcp
+   sleep 10
+   docker compose ps actual-budget-mcp
    ```
 
-5. **Send them this,** with your address. **Never put the token in it:** that
+   You should see the token, and then `(healthy)`.
+6. **Send them this,** with your address. **Never put the token in it:** that
    goes through the password manager.
 
    ```text
@@ -458,6 +497,12 @@ see [where the server listens](../auth/tokens.md#let-users-reach-it).
 
 ## When someone leaves, or loses a laptop
 
+Start in the folder:
+
+```sh
+cd "$HOME/actual-budget-mcp-files"
+```
+
 **A lost laptop:** find its token's id in the list, and revoke it. It stops
 working at once, and nothing needs a restart:
 
@@ -470,21 +515,27 @@ docker compose run --rm -T actual-budget-mcp token revoke the-id
 
 1. Revoke each of their tokens, as above. That stops them at once.
 2. Take their entry out of `config/principals.json`, and the comma before it.
-3. Delete their key and restart the server, which has them until then:
+3. Delete their key, and their encryption password if there is one. Restart the
+   server, which has them until then:
 
    ```sh
-   rm config/secrets/user-b-actual-key
+   rm -f config/secrets/user-b-actual-key config/secrets/user-b-encryption-password
+   ls config/secrets
    docker compose restart actual-budget-mcp
    sleep 10
    docker compose ps actual-budget-mcp
    docker compose run --rm -T actual-budget-mcp token list
    ```
 
-   You should see `(healthy)`, and no token of theirs. With one left, the
-   server doesn't start.
+   You should see no file of theirs, `(healthy)`, and no token of theirs. With
+   no token at all, or one of a user who isn't in the file, it doesn't start.
 4. They [revoke the key in
    Actual](../actual-key.md#what-to-know-about-the-key), since you have had
-   it.
+   it, and take the server out of Claude Code:
+
+   ```sh
+   claude mcp remove actual-budget-mcp --scope user
+   ```
 
 ## What next
 

@@ -73,7 +73,7 @@ These are the invented values in this guide. Put yours wherever they appear:
 | `1000:1000` | what `echo "$(id -u):$(id -g)"` prints |
 | `Etc/UTC` | your time zone, such as `Europe/Lisbon` |
 
-`user-a` is the name you log in with. You can leave it, or put another in
+`user-a` is the name you sign in with. You can leave it, or put another in
 lowercase, with letters, digits, `.`, `_` and `-`.
 
 ## 1. Make the folder
@@ -328,7 +328,8 @@ A *reverse proxy*, a small program that speaks HTTPS, stands between the
 internet and what runs here.
 
 1. At whoever has your domain's DNS, make a record for each of the two names,
-   pointing to this machine's public address.
+   pointing to this machine's public address: type `A` for an IPv4 address,
+   `AAAA` for an IPv6 one.
 2. Open ports 80 and 443 to it, in the firewall and in the router.
 3. Save this as `Caddyfile`:
 
@@ -357,7 +358,7 @@ docker compose up -d keycloak caddy
 
 The first start can take a minute or two. Check it **from outside your
 network**: on a phone on mobile data, or a computer elsewhere, open this
-address, with your name in it.
+address, with your domain name in place of `id.example.com`.
 
 ```text
 https://id.example.com/realms/people/.well-known/openid-configuration
@@ -376,6 +377,7 @@ the administrator:
 
 ```sh
 {
+  cd "$HOME/actual-budget-mcp-files"
   kc() { docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
   docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD" \
     /opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm.config \
@@ -582,7 +584,8 @@ In a new chat or session:
 > Using actual-budget-mcp, what are my account balances?
 
 The app asks for permission to use `list_accounts`. The balances should be the
-ones Actual shows for your budget. **You are done.**
+ones Actual shows for your budget. **You are done.** On another computer, or
+in another app, do [step 9](#9-connect-your-ai-app) again.
 
 Last, remove the administrator's session that `kc` left in Keycloak's
 container:
@@ -597,6 +600,11 @@ Each person gets an account, a key and an entry of their own. Here it is
 `user-b`. If you invite more than two or three, or don't want to hold their
 keys' files, [let them add their own key](#let-users-add-their-own-key)
 instead.
+Start in the folder:
+
+```sh
+cd "$HOME/actual-budget-mcp-files"
+```
 
 > [!WARNING]
 > **Their key opens their budget and can change it.** The best way to pass it
@@ -607,21 +615,33 @@ instead.
 1. **Tell them that you could read and change their budget,** as the server
    holds their key, and that what they ask goes to the company behind their AI
    app too.
-2. **Make their account.** Run the first block of step 6 again, then this:
+2. **Make their account.** Run the first block of [step 6
+   above](#6-make-your-account) again, then this:
 
    ```sh
    kc create users -r people -s username=user-b -s enabled=true -s 'groups=["/budgets"]'
    ```
 
-   Give it a first password as in step 6, with `--username user-b`, and tell
+   Give it a first password as in that step, with `--username user-b`, and tell
    them it, privately.
-3. **They make an API key** in Actual, with their own budget open, as in step
-   7, and give you the budget's Sync ID. Then, at the server's terminal, run
-   that step's block with `user=user-b` in it, and they paste the key.
+3. **They make an API key** in Actual, with their own budget open, as in [step
+   7 above](#7-say-which-budget-is-yours), and give you the budget's Sync ID.
+   Then, at the server's terminal, run that step's block with `user=user-b` in
+   it, and they paste the key.
 4. **Add their entry** to `config/principals.json`, after yours, with a comma
-   between the two. `kc get users`, from step 7, shows their id:
+   between the two. `kc get users`, from that step, shows their id. This is the
+   whole file, with both:
 
    ```json
+   {
+     "principals": [
+       {
+         "id": "user-a",
+         "oidcIdentity": "8f14e45f-ceea-467f-a8d2-1b2c3d4e5f60",
+         "serverUrl": "https://actual.example.com",
+         "syncId": "00000000-0000-0000-0000-00000000000a",
+         "apiKeyFile": "secrets/user-a-actual-key"
+       },
        {
          "id": "user-b",
          "oidcIdentity": "c9f0f895-fb98-4b91-99f4-1b2c3d4e5f60",
@@ -629,9 +649,35 @@ instead.
          "syncId": "00000000-0000-0000-0000-00000000000b",
          "apiKeyFile": "secrets/user-b-actual-key"
        }
+     ]
+   }
    ```
 
-   Then `docker compose restart actual-budget-mcp`.
+   Is their budget encrypted? Save its password the same way, in
+   `config/secrets/user-b-encryption-password`, and add the line for it to
+   their entry, as in [step 7 above](#7-say-which-budget-is-yours).
+
+   Check that their budget opens. This opens it once, and stops:
+
+   ```sh
+   docker compose run --rm -T --entrypoint env actual-budget-mcp -i \
+     ACTUAL_PRINCIPALS_FILE=/config/principals.json ACTUAL_PRINCIPAL=user-b \
+     /usr/local/bin/node /app/dist/index.js </dev/null
+   ```
+
+   You should see a line with `"event":"start","outcome":"ok"`. If it has
+   `"outcome":"failed"`, its `message` says what is wrong, such as the key or
+   the Sync ID. The running server isn't touched.
+
+   Then restart the server, which reads the new entry:
+
+   ```sh
+   docker compose restart actual-budget-mcp
+   sleep 10
+   docker compose ps actual-budget-mcp
+   ```
+
+   You should see `(healthy)`.
 5. **Send them this,** with your address:
 
    ```text
@@ -901,20 +947,28 @@ audience](../auth/oidc.md#the-audience) first, and set `ACTUAL_OIDC_AUDIENCE`.
 
 ## When someone leaves
 
+Start in the folder:
+
+```sh
+cd "$HOME/actual-budget-mcp-files"
+```
+
 Here it is `user-b`. In this order:
 
 1. Take their entry out of `config/principals.json`, and the comma before it.
-   Delete their key, and restart the server, which has them until then:
+   Delete their key, and their encryption password if there is one. Restart the
+   server, which has them until then:
 
    ```sh
-   rm config/secrets/user-b-actual-key
+   rm -f config/secrets/user-b-actual-key config/secrets/user-b-encryption-password
+   ls config/secrets
    docker compose restart actual-budget-mcp
    sleep 10
    docker compose ps actual-budget-mcp
    ```
 
-   You should see `(healthy)`. From then on they are refused. If they added
-   their key on the page, [disable or remove them
+   You should see no file of theirs, and `(healthy)`. From then on they are
+   refused. If they added their key on the page, [disable or remove them
    there](../enrolling.md#what-a-page-admin-does) instead, with no restart.
 2. Remove their account at Keycloak. Alone it isn't enough: a token that their
    app already has works until it expires. `kc` is from the first block of
@@ -932,7 +986,8 @@ Here it is `user-b`. In this order:
    last command of step 10](#10-ask) again.
 3. They [revoke the key in
    Actual](../actual-key.md#what-to-know-about-the-key), since you have had
-   it.
+   it, and take the server out of their AI app. In Claude Code, that is
+   `claude mcp remove actual-budget-mcp --scope user`.
 
 ## What next
 
