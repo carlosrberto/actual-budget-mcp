@@ -1,6 +1,6 @@
 # Documentation
 
-New here? [Set it up on your computer](setup/on-your-computer.md), in four steps.
+New here? [Set it up on your computer](setup/on-your-computer.md), in three steps.
 
 | page | what it covers |
 | --- | --- |

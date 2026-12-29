@@ -8,8 +8,9 @@ The file contains no secrets, only the paths to each user's [API
 key](actual-key.md) and encryption password. Only the process opening that
 user's budget reads them.
 
-The guides [on your computer](setup/on-your-computer.md) and [with access
-tokens](setup/tokens.md) write one, step by step. With sign-in, users are added
+[On your computer](setup/on-your-computer.md), the `setup` command writes it, and
+[changes it](setup/on-your-computer.md#change-it-later) when you run it again. The
+guide [with access tokens](setup/tokens.md) writes one step by step. With sign-in, users are added
 on [the enrollment page](enrolling.md) instead. This page has every field.
 
 ```json

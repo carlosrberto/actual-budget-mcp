@@ -92,8 +92,8 @@ None of them is a secret. Ask for all of them at once.
 | --- | --- | --- |
 | the Actual server's address, as they open it in a browser | `https://actual.example.com` | all |
 | whether Actual runs on this same machine | no | a server. If so, and it has no `https://` address, its address in the files is another: see the table in the step that writes the address |
-| the budget's Sync ID: in Actual, **Settings**, **Advanced**, **Budget file** | `00000000-0000-0000-0000-000000000000` | all but sign-in |
-| whether the budget is end-to-end encrypted | no | all but sign-in |
+| the budget's Sync ID: in Actual, **Settings**, **Advanced**, **Budget file** | `00000000-0000-0000-0000-000000000000` | with access tokens |
+| whether the budget is end-to-end encrypted | no | with access tokens |
 | which app they use | Claude Code | all |
 | this server's name, in a domain of theirs | `mcp.example.com` | a server |
 | the name they want to sign in with | `user-a` | with sign-in |
@@ -116,10 +116,9 @@ Every step is in [on-your-computer.md](on-your-computer.md).
 | step | who | how to know it worked |
 | --- | --- | --- |
 | 1. Check Node | you | `node --version` starts with `v26` |
-| 2. Connect the budget | **the user,** in Actual, and in their terminal: the block waits for the key | they see `"event":"start","outcome":"ok"`. You can check the key's length, `50`, with `wc -c < ~/.config/actual-budget-mcp/secrets/user-a-actual-key` |
-| the encryption password, if there is one | **the user,** in their terminal. Then you test it by hand | a line has `"event":"start","outcome":"ok"` |
-| 3. Add it to their AI app | you, by that app's section: no secret is in it. Keep what the app's file has already | the app's own check, in the same section |
-| 4. Ask | the user, in a **new** session: this one doesn't have the server yet | the balances are the ones in Actual |
+| 2. Run the setup | **the user,** in Actual, and in their terminal: it asks questions, and refuses to run without a terminal, so you can't run it. They can add it to their app there too | they see `Opened`, with their budget's name, and `Saved in`. `~/.config/actual-budget-mcp/principals.json` is there: it holds no secret |
+| their AI app's file, if the setup printed JSON for it | you, by that app's section: they can give you the JSON, as no secret is in it. Keep what the file has already | the app's own check, in the same section |
+| 3. Ask | the user, in a **new** session: this one doesn't have the server yet | the balances are the ones in Actual |
 
 ### On a server, with access tokens
 

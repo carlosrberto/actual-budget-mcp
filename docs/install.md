@@ -7,7 +7,7 @@ container](container.md).
 You need **Node 26** (`node --version`). On any other line the server refuses
 to start, and says why. If your system has another Node, a version manager
 installs 26 beside it. Then start the server with that Node's full path, as
-[the guide](setup/on-your-computer.md#3-add-it-to-your-ai-app) does.
+[the guide](setup/on-your-computer.md#your-ai-app) does.
 
 Each release is tested on Linux, on amd64 with glibc. macOS and Linux on arm64
 should work the same, but no release is tested there. Windows is untested.

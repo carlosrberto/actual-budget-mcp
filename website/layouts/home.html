@@ -21,16 +21,14 @@ and docs/: when one of those changes, look here too. */}}
     <p>For Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor and VS Code. You need macOS or Linux, <a href="https://nodejs.org/en/download">Node 26</a>, and an Actual server of version 26.12 or later.</p>
     <ol class="quick">
       <li>
-        <h3>Connect your budget</h3>
-        <p>Open your budget in Actual, and paste this in a terminal. It asks for Actual’s address, the Sync ID (<b>Settings</b>, <b>Advanced</b>) and an API key (<b>Settings</b>, <b>General</b>, <b>API keys</b>), then opens your budget to check.</p>
-        <div class="prose">{{ transform.Highlight (partial "func/block.html" (dict "file" $guide "has" "Sync ID: ")) "sh" }}</div>
-        <p>The last line should say <code>"outcome":"ok"</code>.</p>
+        <h3>Run the setup</h3>
+        <p>Paste this in a terminal:</p>
+        <div class="prose">{{ transform.Highlight (partial "func/block.html" (dict "file" $guide "has" "@latest setup")) "sh" }}</div>
+        <p>It asks for Actual’s address and an API key, and opens your budget to check them.</p>
       </li>
       <li>
-        <h3>Add it to your app</h3>
-        <p>For Claude Code:</p>
-        <div class="prose">{{ transform.Highlight (partial "func/block.html" (dict "file" $guide "has" "claude mcp add")) "sh" }}</div>
-        <p>Another app? <a href="{{ "/docs/setup/on-your-computer/#3-add-it-to-your-ai-app" | relURL }}">Here is how to add it to yours</a>.</p>
+        <h3>Choose your app</h3>
+        <p>It adds itself to Claude Code or Codex if you say yes. For the other apps, it prints what to paste, and says where.</p>
       </li>
       <li>
         <h3>Ask your first question</h3>

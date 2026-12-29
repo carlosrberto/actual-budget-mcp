@@ -67,8 +67,8 @@ After a change to the principals file, restart the app. After a change to a
 setting, correct it in the app's configuration too.
 
 If it starts by hand but not from the app, the app has a different
-configuration or can't find Node: compare its configuration with [the guide's
-step 3](setup/on-your-computer.md#3-add-it-to-your-ai-app). Each app keeps the
+configuration or can't find Node: compare its configuration with [the
+guide](setup/on-your-computer.md#your-ai-app). Each app keeps the
 server's log somewhere:
 
 | app | the log |

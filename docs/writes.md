@@ -31,12 +31,12 @@ Follow the section for your setup, then [check it](#check-it):
 
 ### On your computer
 
-1. Open `principals.json`:
+1. Run the setup again:
 
    ```sh
-   nano ~/.config/actual-budget-mcp/principals.json
+   npx -y @carlosrberto/actual-budget-mcp@latest setup
    ```
-2. Add `"writes": true` to [your entry](#the-line-in-principalsjson), and save.
+2. Choose **Change a budget**, then **Let your AI app change it**, and say yes.
 3. Close the AI app completely, and open it again. In Claude Code or Codex,
    start a new session.
 
@@ -117,8 +117,10 @@ If the tools are missing, start a new conversation or reconnect the server.
 
 ## Turn it off
 
-Turn off the budget's switch in **Users**, or remove the line from
-`principals.json` and restart. The write tools disappear, and any call to them
+On your computer, run the setup again, and choose **Change a budget**, then
+**Make it read-only**. On a server, turn off the budget's switch in **Users**, or
+remove the line from `principals.json`. Then restart the app or, with that file,
+the server. The write tools disappear, and any call to them
 is refused.
 
 With several budgets, the write tools appear once one budget allows changes.

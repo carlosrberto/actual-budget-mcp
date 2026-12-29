@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// The entry point: with no argument, the server; with `token`, the
+// The entry point: with no argument, the server; with `setup`, the questions
+// that connect a budget to an AI app on this computer; with `token`, the
 // command that administers tokens; with `enrollment`, the one that makes a
 // sealing key and backs up the enrolled people; with `health`, the one that
 // asks a running server whether it answers (all in cli/). It checks the
@@ -23,6 +24,9 @@ const [command, ...args] = process.argv.slice(2);
 if (command === undefined) {
   const { main } = await import("./main.js");
   await main();
+} else if (command === "setup") {
+  const { setupMain } = await import("./cli/setup.js");
+  process.exitCode = await setupMain(args);
 } else if (command === "token") {
   const { tokenMain } = await import("./cli/index.js");
   process.exitCode = tokenMain(args);
@@ -34,7 +38,7 @@ if (command === undefined) {
   process.exitCode = await healthMain();
 } else {
   syncStderr.write(
-    "Unknown command. Run it with no argument to serve, with `token` to administer tokens, with `enrollment` to make a sealing key or a backup of the enrolled people, or with `health` to ask a running server whether it answers.\n",
+    "Unknown command. Run it with no argument to serve, with `setup` to connect a budget to an AI app on this computer, with `token` to administer tokens, with `enrollment` to make a sealing key or a backup of the enrolled people, or with `health` to ask a running server whether it answers.\n",
   );
   process.exitCode = 1;
 }

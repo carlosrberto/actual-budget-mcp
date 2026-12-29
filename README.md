@@ -87,7 +87,7 @@ See [docs/tools.md](docs/tools.md) for the details of each tool.
 
 ## Where to start
 
-**[Set it up on your computer](docs/setup/on-your-computer.md),** in four steps.
+**[Set it up on your computer](docs/setup/on-your-computer.md),** in three steps.
 It works with Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor,
 VS Code and other apps with MCP support. You need Node 26, and an Actual server of
 version 26.12 or later. You can also [have an AI agent do

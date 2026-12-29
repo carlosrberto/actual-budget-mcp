@@ -154,6 +154,15 @@ describe("installed with npm", () => {
     expect(stderr).toContain(`${ENV.httpPort} is not set`);
   });
 
+  it("has `setup`, with the library that asks, and asks only in a terminal", () => {
+    const { status, stdout, stderr } = spawnSync(command, ["setup"], {
+      env: { PATH, HOME: tmpdir() },
+      encoding: "utf8",
+    });
+    expect([status, stdout]).toEqual([1, ""]);
+    expect(stderr).toContain("it needs a terminal");
+  });
+
   it("refuses another Node, saying why, before anything loads", () => {
     // Node 24.14 as the version check sees it; the real one runs.
     // No double quotes, which NODE_OPTIONS would take for its own.

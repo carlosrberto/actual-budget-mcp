@@ -225,7 +225,9 @@ src/
   tools/          the MCP tools: reads, and changes for whoever has writes
                   on; nothing about auth or MCP
   testing/        fakes for unit tests; not in the build
-  cli/            the `token` command: makes, lists and revokes tokens;
+  cli/            the `setup` command: connects a budget to an AI app on this
+                  computer, and edits what it saved, with questions;
+                  the `token` command: makes, lists and revokes tokens;
                   `enrollment`: a new sealing key, and a backup;
                   and `health`, the image's health check
   log/            the log: JSON lines on stderr, typed fields only

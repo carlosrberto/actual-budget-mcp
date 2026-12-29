@@ -3,6 +3,30 @@
 The program's commands besides serving, run by `src/index.ts` when the
 first argument names one.
 
+## `setup`
+
+Connects a budget to an AI app on this computer, by asking, and changes what it
+saved when run again. In `setup/`:
+
+- `setup-command.ts`: the command, as a plain function over what the others give.
+- `questions.ts`: what it needs of a terminal, and nothing of how one works.
+  `terminal.ts` does it with Clack, and alone knows that library
+  ([decision 0045](../../docs/decisions/0045-setup-asks-with-clack.md)).
+- `address.ts`: whether an Actual server answers at an address, before a key goes
+  there.
+- `try-budget.ts`: opens a budget as the server would, asking again for what is
+  wrong; `connect.ts`: the questions for a new one; `edit.ts`: a user's list of
+  budgets with one added, changed or removed.
+- `principals-text.ts`: the principals file with one user's budgets replaced, as
+  text; `store.ts`: that file and the secrets' files on the disk.
+- `node-dir.ts`: the folder of this Node that an upgrade keeps; `apps.ts`: how an
+  app starts the server, as a command or as text for its file;
+  `add-to-app.ts`: offers them.
+- `../setup.ts` wires them to the terminal, the home folder and the workers.
+
+Knows the principals file's format, and tries a key in a worker as the page where
+people enroll does; nothing of MCP or HTTP.
+
 ## `token`
 
 The only way tokens are administered

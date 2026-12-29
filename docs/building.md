@@ -27,9 +27,9 @@ your app runs the server from it.
 
 ## Use your build in an AI app
 
-Follow [On your computer](setup/on-your-computer.md), with your build in place
-of `npx`: in step 2, `node dist/index.js`, and in step 3, the full path of
-Node and that of `dist/index.js`. For Claude Code, in the server's folder:
+Connect your budget with `node dist/index.js setup`, and choose **None** when it
+asks for the app: it would add the npm package. Then give your app the full path
+of Node and that of `dist/index.js`. For Claude Code, in the server's folder:
 
 ```sh
 claude mcp add --scope user actual-budget-mcp \
