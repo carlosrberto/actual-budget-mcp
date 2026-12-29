@@ -18,9 +18,18 @@ describe("whole", () => {
 });
 
 describe("opensWhole", () => {
-  it("is for one that isn't smaller so than on the page", () => {
+  it("is for one that is half as large again so as on the page", () => {
+    expect(opensWhole({ width: 500, height: 533 }, room, 1)).toBe(true);
+    expect(opensWhole({ width: 500, height: 534 }, room, 1)).toBe(false);
+  });
+
+  it("is for one as wide as the room so, though it hardly grows", () => {
     expect(opensWhole({ width: 1000, height: 800 }, room, 1)).toBe(true);
     expect(opensWhole({ width: 1000, height: 801 }, room, 1)).toBe(false);
+  });
+
+  it("is for a wide one that the page shows small", () => {
+    expect(opensWhole({ width: 1200, height: 400 }, room, 0.5)).toBe(true);
   });
 });
 
@@ -29,8 +38,9 @@ describe("near", () => {
     expect(near(tall, room, 1)).toBe(1.25);
   });
 
-  it("has a limit", () => {
-    expect(near({ width: 200, height: 3200 }, room, 1)).toBe(1.5);
+  it("is half as large again as on the page, where there is room", () => {
+    expect(near({ width: 250, height: 600 }, room, 1)).toBe(1.5);
+    expect(near({ width: 200, height: 3200 }, room, 0.5)).toBe(0.75);
   });
 
   it("is never smaller than on the page, though it is wider than a phone", () => {

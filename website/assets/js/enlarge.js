@@ -1,6 +1,6 @@
 // Opens a diagram large, in a box over the whole window: its button does it,
-// or a click on the diagram. It is never smaller there than on the page: a tall
-// one starts at its top, and the box scrolls. A click on it shows it whole, and
+// or a click on the diagram. It is half as large again there as on the page, or
+// as wide as the box: a tall one starts at its top, and the box scrolls. A click on it shows it whole, and
 // another zooms in around that point.
 
 import { closeOutside } from "./dialog.js";

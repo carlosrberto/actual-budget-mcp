@@ -9,6 +9,9 @@ export interface Size {
 // Larger than this, a diagram of a few boxes is only blown up.
 const LARGEST = 1.5;
 
+// How much larger than on the page one opens, if it doesn't open whole.
+const LARGER = 1.5;
+
 /** How many times its own size a drawing is, to be seen whole in `room`. */
 export function whole(drawing: Size, room: Size): number {
   return Math.min(
@@ -19,20 +22,23 @@ export function whole(drawing: Size, room: Size): number {
 }
 
 /**
- * Whether it opens whole: only if that isn't smaller than `page`, how many
- * times its own size it is on the page.
+ * Clearly larger than on the page, where it is `page` times its own size: half
+ * as large again, or as wide as the room if that is less, however tall. Never
+ * smaller than on the page.
  */
-export function opensWhole(drawing: Size, room: Size, page: number): boolean {
-  return whole(drawing, room) >= page;
+function enlarged(drawing: Size, room: Size, page: number): number {
+  return Math.max(page, Math.min(room.width / drawing.width, LARGER * page));
 }
 
-/**
- * The same, to read it closely: as wide as the room, however tall, and never
- * smaller than on the page. One that opens whole is twice that.
- */
+/** Whether it opens whole: only if it is no smaller so than `enlarged`. */
+export function opensWhole(drawing: Size, room: Size, page: number): boolean {
+  return whole(drawing, room) >= enlarged(drawing, room, page);
+}
+
+/** The same, to read it closely. One that opens whole is twice that. */
 export function near(drawing: Size, room: Size, page: number): number {
   if (opensWhole(drawing, room, page)) return 2 * whole(drawing, room);
-  return Math.max(page, Math.min(room.width / drawing.width, LARGEST));
+  return enlarged(drawing, room, page);
 }
 
 /**
