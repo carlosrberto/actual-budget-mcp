@@ -34,16 +34,13 @@ flowchart TD
     S -- "with their Actual key" --> A
 ```
 
-The provider here is [Keycloak](https://www.keycloak.org), which is free, runs
-on your machine, and has accounts and groups of its own. This project's tests
-sign in at it.
+**Any OpenID Connect provider will do.** This guide sets one up as an example,
+[Keycloak](https://www.keycloak.org), which is free, runs on your machine, and
+has accounts and groups of its own.
 
-> **What was tried** with these very files, on 2026-12-28, with Keycloak
-> 26.8.4 and version 0.8.0 of this server: Claude Code 2.1.358 signing in, on
-> Linux; a question before and after the sign-in was renewed; and enrolling on
-> the page. The certificates were Caddy's own, for a test. **Not tried with
-> these files:** claude.ai and ChatGPT, which have signed in to this server in
-> other setups.
+**Do you have a provider already?** Read [what
+changes](#if-you-have-a-provider-already) first: you skip the steps that set
+Keycloak up.
 
 ## What you need
 
@@ -61,11 +58,53 @@ sign in at it.
 **Do you have some of it already?**
 
 - **A reverse proxy:** leave Caddy out. Step 5 says what yours has to do.
-- **A provider** (Authentik, Auth0, another Keycloak): leave Keycloak and
-  Postgres out, and skip steps 2, 3 and 6. Your provider has to do what [its
-  page lists](../auth/oidc.md#what-the-provider-has-to-do), above all put this
-  server's address in the token's `aud`. Put its issuer in
-  `ACTUAL_OIDC_ISSUER`.
+- **A provider:** see the next section.
+
+### If you have a provider already
+
+It has to be one that this server can use: [what a provider has to
+do](../auth/oidc.md#what-the-provider-has-to-do). Most OpenID Connect ones can.
+
+**First, read its discovery document.** It is at its issuer's address,
+followed by `/.well-known/openid-configuration`:
+
+```sh
+curl https://id.example.com/.well-known/openid-configuration
+```
+
+| in the document | what it is for |
+| --- | --- |
+| `issuer` | the value of `ACTUAL_OIDC_ISSUER`, copied exactly, to the last slash |
+| `code_challenge_methods_supported` | has to have `S256` |
+| `scopes_supported` | if it has `offline_access`, keep it in `ACTUAL_OIDC_SCOPES`, so that users stay signed in. If not, leave `openid` alone there |
+
+**Then register these clients** at the provider. All use the authorization
+code flow with PKCE:
+
+| client | redirect address | needed |
+| --- | --- | --- |
+| Claude Code | `http://localhost:3118/callback` | if users have it. A public client, with no secret |
+| claude.ai and the Claude apps | `https://claude.ai/api/mcp/auth_callback` | if users have them |
+| ChatGPT | the one it shows as you [add the server](../clients/chatgpt.md#connect-it) | if users have it |
+| the enrollment page | `https://mcp.example.com/enroll/callback` | only for step 7B. A client of its own, whose ID token has the user's groups |
+
+**Make the access tokens of the AI apps' clients for this server:** their
+`aud` has to be `https://mcp.example.com/mcp`, and nothing else's. If your
+provider can only put the client's ID there, read [the
+audience](../auth/oidc.md#the-audience) first, and set `ACTUAL_OIDC_AUDIENCE`.
+
+**In the steps:**
+
+| step | what changes |
+| --- | --- |
+| 1 | leave the folder `keycloak` out |
+| 2 and 3 | skip them |
+| 4 | leave out the services `keycloak` and `postgres`, the volume `keycloak-db`, and the `networks` of `caddy`. Put your issuer in `ACTUAL_OIDC_ISSUER`, and the scopes from above in `ACTUAL_OIDC_SCOPES` |
+| 5 | only `mcp.example.com` needs a DNS record and a block in the `Caddyfile`. Start `caddy` alone |
+| 6 | skip it: your users have accounts. For step 7B, have two groups there: those who may enroll, and those who may stop them |
+| 7A | each `oidcIdentity` is the user's `sub`. In most providers it is the ID on the user's page; [how to find it](../auth/oidc.md#whose-budget-is-whose) |
+| 7B | use the second block there. Your two groups go in `ACTUAL_ENROLL_ALLOWED` and `ACTUAL_ENROLL_ADMINS`, and your clients' IDs in `connection-details.json` and `ACTUAL_ENROLL_CLIENT_ID` |
+| 9 | use your clients' IDs |
 
 ### What to replace
 
@@ -91,7 +130,8 @@ mkdir -p -m 700 "$files" "$files/config" "$files/config/secrets" "$files/data" "
 cd "$files"
 ```
 
-Stay in this folder, and in this terminal, for all the steps. At the end it has:
+Stay in this folder, and in this terminal, for all the steps. At the end it
+has:
 
 ```
 actual-budget-mcp-files/
@@ -521,7 +561,22 @@ key*. Make that key, and save the secret that Keycloak made for the page:
 }
 ```
 
-You should see `44` for the first file, and more than `30` for the second.
+**With a provider you had already,** this makes the key too, and asks for the
+secret of the page's client, which your provider shows you:
+
+```sh
+{
+  (umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 \
+    enrollment new-key > config/secrets/sealing-key)
+  printf "The page's client secret: "; IFS= read -rs secret; echo
+  (umask 077; printf '%s' "$secret" > config/secrets/page-client-secret)
+  unset secret
+  wc -c config/secrets/sealing-key config/secrets/page-client-secret
+}
+```
+
+You should see `44` for the first file, and the length of the secret for the
+second: more than `30`, with Keycloak.
 
 > [!WARNING]
 > Copy `config/secrets/sealing-key` somewhere safe, apart from any backup of

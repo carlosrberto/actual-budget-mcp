@@ -112,9 +112,9 @@ Replace two values, and leave the rest as it is:
 | `https://actual.example.com` | your Actual server's address, with `https://` or `http://` |
 | `00000000-0000-0000-0000-000000000000` | your Sync ID |
 
-A *principal* is a user of the server. Here there is one, you, called `user-a`.
-The file only says where your key is, so the key never goes in your AI app's own
-configuration.
+A *principal* is a user of the server. Here there is one, you, called
+`user-a`. The file only says where your key is, so the key never goes in your
+AI app's own configuration.
 
 **Is your budget end-to-end encrypted?** Then it needs
 [one more file and one more line](#if-your-budget-is-encrypted).
@@ -138,8 +138,8 @@ The second has `"outcome":"ok"`:
 {"time":"…","level":"info","event":"start","outcome":"ok","durationMs":489,"principal":"user-a"}
 ```
 
-If it says `"outcome":"failed"` or `"level":"error"`, its `message` says what to
-correct. [The usual ones](#if-something-goes-wrong) are below.
+If it says `"outcome":"failed"` or `"level":"error"`, its `message` says what
+to correct. [The usual ones](#if-something-goes-wrong) are below.
 
 ## 6. Add it to your AI app
 
@@ -200,12 +200,6 @@ Many apps take this `mcpServers` form as it is. Go to yours:
 > the `"actual-budget-mcp": { … }` part inside it, with a comma between the
 > two.
 
-> **What was tried,** on 2026-12-28, with version 0.8.0 of this server on
-> macOS: Claude Code 2.1.358; Codex 0.169.0, through its app server; and the
-> JSON above, with the MCP SDK's own client. **Not tried yet:** Claude
-> Desktop, Cursor and VS Code. Their steps come from their docs, read the same
-> day.
-
 ### Claude Code
 
 ```sh
@@ -234,10 +228,10 @@ More about it: [Claude Code](../clients/claude-code.md), and
 
 ### Claude Desktop
 
-1. In the menu bar, open **Claude**, then **Settings…**, then **Developer**, and
-   choose **Edit Config**. It opens `claude_desktop_config.json`, which is in
-   `~/Library/Application Support/Claude/` on macOS and `~/.config/Claude/` on
-   Linux.
+1. In the menu bar, open **Claude**, then **Settings…**, then **Developer**,
+   and choose **Edit Config**. It opens `claude_desktop_config.json`, which is
+   in `~/Library/Application Support/Claude/` on macOS and `~/.config/Claude/`
+   on Linux.
 2. Put the JSON you printed in it, and save.
 3. Quit Claude Desktop completely, and open it again.
 
@@ -365,8 +359,8 @@ told. If it doesn't, its `message` and `code` say why:
 
 ## If your budget is encrypted
 
-Only if Actual asks for an encryption password when you open the budget on a new
-device. Save that password as you saved the key:
+Only if Actual asks for an encryption password when you open the budget on a
+new device. Save that password as you saved the key:
 
 ```sh
 {
@@ -389,8 +383,8 @@ Then go on with step 5.
 ## What next
 
 - [What you can ask](../tools.md#what-to-ask), with examples.
-- [Let it change your budget](../writes.md), such as adding a transaction. It is
-  off until you turn it on.
+- [Let it change your budget](../writes.md), such as adding a transaction. It
+  is off until you turn it on.
 - [Use more than one budget](../principals.md#several-budgets-for-one-user).
 - [Update it, or choose the version](../install.md#from-npm).
 - To stop using it, remove it from your app, [revoke the key in

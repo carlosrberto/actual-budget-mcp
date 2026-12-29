@@ -11,11 +11,8 @@ Claude Code can use this server in three ways:
 The server's admin says which of the last two it is. Then
 [check that it works](#check-that-it-works).
 
-> **What was tried,** with Claude Code 2.1.355 and 2.1.358: all three, on
-> macOS, but signing in on Linux. What this page says it shows or does,
-> without a link, is what those versions did; another may differ. Its own docs
-> are [Connect Claude Code to tools via
-> MCP](https://code.claude.com/docs/en/mcp).
+Its own docs are [Connect Claude Code to tools via
+MCP](https://code.claude.com/docs/en/mcp).
 
 The commands that ask for a secret don't show it, and keep it out of your
 shell's history and off the command line. They need `jq`, and work in zsh and

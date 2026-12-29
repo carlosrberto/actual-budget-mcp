@@ -11,10 +11,11 @@ knows whose budget to open.
 **At the end** each user asks Claude Code about their own budget, from any
 computer. They can read it, and change nothing.
 
-It works with Claude Code. By Anthropic's docs an access token also works in
-claude.ai on a personal plan, but nobody has tried it with this server.
-ChatGPT, and Claude on a Team or Enterprise plan, can't use one: there [users
-sign in](sign-in.md) instead.
+The steps are for Claude Code. By Anthropic's docs, claude.ai on a personal
+plan [can send an access token
+too](../clients/claude.md#with-a-token-on-a-personal-plan). ChatGPT, and
+Claude on a Team or Enterprise plan, can't use one: there [users sign
+in](sign-in.md) instead.
 
 > [!IMPORTANT]
 > The server's admin can read and change every budget on it, as it holds every
@@ -143,7 +144,8 @@ answers to: anyone who isn't in this file is refused.
   [Use this instead](#if-actual-runs-on-the-same-machine).
 - **Is a budget end-to-end encrypted?** Save its password as in step 2, in
   `config/secrets/user-a-encryption-password`, and add
-  `"encryptionPasswordFile": "secrets/user-a-encryption-password"` to the entry.
+  `"encryptionPasswordFile": "secrets/user-a-encryption-password"` to the
+  entry.
 
 ## 4. Write what runs
 
@@ -250,8 +252,8 @@ user. If the second line says `"outcome":"failed"`, look its `code` up
 
 ## 7. Put HTTPS in front
 
-A token sent over plain HTTP can be read on the way. So a reverse proxy, a small
-server that speaks HTTPS, stands between the internet and this one.
+A token sent over plain HTTP can be read on the way. So a reverse proxy, a
+small server that speaks HTTPS, stands between the internet and this one.
 
 **With Caddy:**
 

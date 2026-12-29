@@ -15,11 +15,9 @@ Which ones your app can use:
 | app | `stdio` | `tokens` | `oidc` |
 | --- | --- | --- | --- |
 | [Claude Code](../clients/claude-code.md) | yes | yes | yes |
-| [Claude Desktop, Codex, Cursor, VS Code](../setup/single-user.md#6-add-it-to-your-ai-app) | yes: tried with Codex, by their docs for the others | not tried | not tried |
-| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan, by its docs | yes |
+| [Claude Desktop, Codex, Cursor, VS Code](../setup/single-user.md#6-add-it-to-your-ai-app) | yes | no guide here | no guide here |
+| [claude.ai and the Claude apps](../clients/claude.md) | no | on a personal plan, [by its docs](https://claude.com/docs/connectors/custom/add-unlisted.md#authenticate-with-request-headers) | yes |
 | [ChatGPT](../clients/chatgpt.md) | no | no | yes |
-
-"By its docs" is what hasn't been tried with this server yet.
 
 Over stdio there is no mode to set: it is what the server does without
 `ACTUAL_HTTP_PORT`. With that port set, `ACTUAL_AUTH_MODE` chooses the mode,

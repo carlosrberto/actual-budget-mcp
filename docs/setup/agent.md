@@ -21,9 +21,9 @@ Do one step at a time, and check each before the next.
 ```
 
 > [!WARNING]
-> **Type secrets in another terminal window,** never in the chat. Whatever is in
-> the chat goes to the agent's provider. In Claude Code that includes a command
-> run with `!`, and what it prints.
+> **Type secrets in another terminal window,** never in the chat. Whatever is
+> in the chat goes to the agent's provider. In Claude Code that includes a
+> command run with `!`, and what it prints.
 
 Read each command before you allow it, as with anything an agent runs.
 
@@ -61,7 +61,7 @@ Ask who will use the server, and from which app. Take the first row that fits:
 | someone else runs the server, and gave them an address | none: [connect the app](README.md) | |
 | only them, on this computer, in an app that can run a local MCP server: Claude Code, Claude Desktop, Codex, Cursor, VS Code | [single-user.md](single-user.md) | `stdio` |
 | ChatGPT on the web, or Claude on a Team or Enterprise plan | [sign-in.md](sign-in.md) | `oidc` |
-| claude.ai or the Claude apps, on a personal plan | [sign-in.md](sign-in.md), which has been tried; a token hasn't | `oidc` |
+| claude.ai or the Claude apps, on a personal plan | [sign-in.md](sign-in.md): it fits every plan, and nobody has to copy a token | `oidc` |
 | several users or several computers, all in Claude Code | [tokens.md](tokens.md) | `tokens` |
 
 ## Ask for these
@@ -76,9 +76,9 @@ None of them is a secret. Ask for all of them at once.
 | which app they use | Claude Code | single-user |
 | a short name for each user | `user-a` | tokens, sign-in |
 | this server's name, in a domain of theirs | `mcp.example.com` | tokens, sign-in |
-| the provider's name | `id.example.com` | sign-in |
+| whether they have a sign-in provider already, and its issuer | no | sign-in |
+| the provider's name, without one | `id.example.com` | sign-in |
 | whether they have a reverse proxy already | no | tokens, sign-in |
-| whether they have a sign-in provider already | no | sign-in |
 | whether they will list the users, or have them enroll on a page | list | sign-in |
 | their time zone | `Europe/Lisbon` | tokens, sign-in |
 
@@ -121,7 +121,9 @@ Every step is in [tokens.md](tokens.md).
 
 ### Multiple users with sign-in
 
-Every step is in [sign-in.md](sign-in.md).
+Every step is in [sign-in.md](sign-in.md). If they have a provider already,
+follow [its section for that](sign-in.md#if-you-have-a-provider-already),
+which says what changes in each step.
 
 | step | who | how to know it worked |
 | --- | --- | --- |

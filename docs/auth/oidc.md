@@ -8,9 +8,11 @@ whose it is. It isn't one of the access tokens of [the other mode](tokens.md):
 nobody makes it, sees it or hands it out. This server keeps no password of
 theirs, and has no login page of its own.
 
-**To set it up,** follow [the guide](../setup/sign-in.md). It has every step and
-file, with Keycloak as the provider, the container and HTTPS. This page is the
-reference: what any provider has to do, each choice, and how it works.
+**To set it up,** follow [the guide](../setup/sign-in.md). It has every step
+and file, with the container, HTTPS and an example provider, and says [what to
+do with one you have](../setup/sign-in.md#if-you-have-a-provider-already).
+This page is the reference: what any provider has to do, each choice, and how
+it works.
 
 **Use it when** an app can only sign in with OAuth
 ([ChatGPT](../clients/chatgpt.md), or
@@ -18,18 +20,13 @@ reference: what any provider has to do, each choice, and how it works.
 users already have accounts at a provider. If neither is so,
 [`tokens`](tokens.md) is less to run.
 
-> **What was tried:** the whole sign-in, with the MCP SDK's own client against
-> [Dex](https://dexidp.io) 2.46.1 and [Keycloak](https://www.keycloak.org)
-> 26.8.4, in this project's tests; claude.ai signing in at Dex; Claude Code
-> signing in at Keycloak; and ChatGPT.
-
 ## What the provider has to do
 
 Any OpenID Connect provider will do if it:
 
 - **gives JWT access tokens,** signed with RSA, ECDSA or Ed25519. A JWT is a
-  token that this server can read and check by itself. An opaque one, which only
-  the provider can read, is refused (`malformed-token`);
+  token that this server can read and check by itself. An opaque one, which
+  only the provider can read, is refused (`malformed-token`);
 - **publishes its discovery document** at
   `<issuer>/.well-known/openid-configuration`, over HTTPS, with `S256` in
   `code_challenge_methods_supported`: MCP clients refuse to go on without it;
@@ -55,12 +52,13 @@ If yours can't, there is [another way](README.md#an-oauth-proxy-in-front).
 | `ACTUAL_OIDC_CLAIM` | `sub`, the default | which part of the token says who the user is |
 | `ACTUAL_OIDC_SCOPES` | `openid offline_access` | what the app is told to ask the provider for; `openid` by default |
 
-For a provider like Dex, the last three are:
+For example, if your provider can only put the client's ID in `aud`, and gives
+the user's id inside another claim, for which it needs a scope of its own:
 
 ```sh
 ACTUAL_OIDC_AUDIENCE=the-client-id
-ACTUAL_OIDC_CLAIM=/federated_claims/user_id
-ACTUAL_OIDC_SCOPES="openid federated:id"
+ACTUAL_OIDC_CLAIM=/account/id
+ACTUAL_OIDC_SCOPES="openid account"
 ```
 
 Without a container, set them with `export`, with `ACTUAL_HTTP_PORT` and
@@ -80,11 +78,12 @@ authorization code flow, PKCE, and the app's redirect address:
 
 - **Give access tokens a short life:** minutes, not days. One already given
   works until it expires, even after its user signs out or is removed at the
-  provider. Dex's last 24 hours unless its `expiry.idTokens` says otherwise.
+  provider. Look for the setting: some providers give them a day unless told
+  otherwise.
 - **Let the client have refresh tokens,** so that users don't sign in again
   each time.
-- **Mind who can sign up.** Anyone who can make an account can get a good token.
-  They are still refused here unless you list them.
+- **Mind who can sign up.** Anyone who can make an account can get a good
+  token. They are still refused here unless you list them.
 
 ## The audience
 
@@ -93,13 +92,14 @@ server and nothing else.** If other services get tokens with the same audience,
 whoever runs one of them can use the tokens it receives to read budgets here.
 
 - **Best is this server's address,** the default here. An app sends it to the
-  provider as `resource`, and some providers use that. In others you set it
-  for the client. In Keycloak that is a mapper of type *Audience* with the
-  address as *Included Custom Audience*.
-- **Never one that a provider puts in every token,** such as Keycloak's
-  `account`.
-- **If the provider can only put the client's ID there,** as Dex does, set
-  `ACTUAL_OIDC_AUDIENCE` to that ID, and make that client for this server alone.
+  provider as `resource`, and some providers use that. In others you set it,
+  for the client or for one of its scopes: look in their docs for the
+  *audience* of an access token.
+- **Never one that a provider puts in every token,** whichever client it is
+  for.
+- **If the provider can only put the client's ID there,** set
+  `ACTUAL_OIDC_AUDIENCE` to that ID, and make that client for this server
+  alone.
 
 > [!WARNING]
 > With a client's ID as the audience, that client's **ID tokens can open a
@@ -115,9 +115,9 @@ do](https://developers.openai.com/plugins/build/auth.md)), and addresses end
 up in browser histories and logs.
 
 This server refuses an ID token when it can tell, which is only when it has a
-`c_hash`. Dex puts one in the ID token of a sign-in, but not of a refresh,
-which then looks just like an access token. Other providers may put it in
-none: with the usual sign-in (the authorization code flow) it is optional.
+`c_hash`. With the usual sign-in (the authorization code flow) it is optional:
+a provider may put it in no ID token, or in that of a sign-in and not of a
+refresh. One without it looks just like an access token.
 
 ## What says who a user is
 
@@ -128,7 +128,7 @@ knows a user by `sub`, which a provider never gives to two users.
 | `ACTUAL_OIDC_CLAIM` | when | mind that |
 | --- | --- | --- |
 | `sub` (the default) | nearly always | it may look like noise: some providers that pass users on from another one (brokers) encode where they came from in it. Copy it as it is; this server never decodes it |
-| `/federated_claims/user_id` | a broker that also gives the id as it was at the source; Dex does, with the scope `federated:id` | it is unique only within that source. With several behind one provider, two users can have the same one: use `sub` |
+| a path, such as `/account/id` | the id you want is inside another claim. A broker may give there the id as it was at the source | that id is unique only within that source. With several behind one provider, two users can have the same one: use `sub` |
 | `email` | you know users' addresses and not their ids | it counts only if the token says `email_verified: true` next to it, also when it is inside another claim. An address in a claim of any other name isn't checked so. If an address passes to someone else, so does the budget |
 | `groups` | the users of a group share one budget | **everyone in the group is one user here,** with one Actual key, and the log can't say which of them asked. Whoever manages the group at the provider grants the budget: adding someone is enough, with no change here. Any value of the list can match; someone whose groups match two entries is refused |
 
@@ -162,7 +162,7 @@ one can't sign in. With the same one twice, or with nobody who has one, the
 server doesn't start.
 
 **Where to find it:** in most providers, on the user's page in the
-administration (in Keycloak, the user's **ID**).
+administration, as their ID.
 
 For a provider that encodes it, look inside a token of theirs. They sign in
 with a client that shows them the token, and this prints its claims on their
@@ -279,9 +279,9 @@ each means.
 ## When a user leaves
 
 1. **Take them off the principals file,** delete their key's file, and
-   **restart the server;** or, if they enrolled themselves,
-   [disable or remove them](../enrolling.md#what-a-page-admin-does) on the page,
-   with no restart. From then on they are refused, whatever token they have.
+   **restart the server;** or, if they enrolled themselves, [disable or remove
+   them](../enrolling.md#what-a-page-admin-does) on the page, with no restart.
+   From then on they are refused, whatever token they have.
 2. **Remove them at the provider,** or from what it lets them use. Alone it
    isn't enough: a token they already have works until it expires.
 3. **They [revoke the key in

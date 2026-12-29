@@ -1,8 +1,8 @@
 # claude.ai and the Claude apps
 
-A *connector* is how Claude reaches a server like this one. The web, the desktop
-app and the phone apps share one list of them, kept in your Claude account: add
-this server once, on the web, and it is in all of them.
+A *connector* is how Claude reaches a server like this one. The web, the
+desktop app and the phone apps share one list of them, kept in your Claude
+account: add this server once, on the web, and it is in all of them.
 
 How you connect depends on your plan, and on how the server knows users.
 Its admin can say which it is.
@@ -14,13 +14,6 @@ Its admin can say which it is.
 
 On Free, you can have [one custom
 connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in all.
-
-> **What was tried,** on 2026-12-22: claude.ai signing in at a provider
-> (Dex) for this server's `oidc` mode, with a client ID and secret made
-> beforehand, and Claude Code using that same connector; and claude.ai
-> through an OAuth proxy in front of the `tokens` mode. **Not tried yet:**
-> Claude sending a token itself. Those steps come from Anthropic's docs,
-> read the same day.
 
 > [!WARNING]
 > **Never use a token on a Team or Enterprise plan.** There an Owner adds the
@@ -118,8 +111,8 @@ the desktop app included. So:
 - the address has to be the final one: when it redirects to another name,
   [Claude drops the
   token](https://claude.com/docs/connectors/building/troubleshooting.md#your-server-url-redirects-to-a-different-host);
-- a firewall has to let in
-  [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses);
+- a firewall has to let in [Anthropic's
+  addresses](https://platform.claude.com/docs/en/api/ip-addresses);
 - it may have to allow the site Claude names in its requests, if it names
   one: [the `Origin` check](#the-origin-check). See to it if the first try
   is refused.

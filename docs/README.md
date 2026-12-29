@@ -8,7 +8,7 @@ Something went wrong? See [Troubleshooting](troubleshooting.md).
 | [setup/](setup/README.md) | Which of the setups is for you. |
 | [setup/single-user.md](setup/single-user.md) | Step by step: a single user, with an AI app on their computer. |
 | [setup/tokens.md](setup/tokens.md) | Step by step: multiple users with access tokens, in a container behind HTTPS. |
-| [setup/sign-in.md](setup/sign-in.md) | Step by step: multiple users with sign-in, with Keycloak, in a container behind HTTPS. |
+| [setup/sign-in.md](setup/sign-in.md) | Step by step: multiple users with sign-in, at a provider of yours or an example one, in a container behind HTTPS. |
 | [setup/agent.md](setup/agent.md) | Have an AI agent set it up: what to paste, and what the agent has to ask, do and check. |
 | [tools.md](tools.md) | What you can ask, and what each tool answers or changes. |
 | [install.md](install.md) | Running the server from npm, or building it from its source, and updating it. |

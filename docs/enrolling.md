@@ -13,9 +13,9 @@ side.
 yourself](enroll-yourself.md) is the page for you. This one is for the
 server's admin.
 
-**To set it up from the start,** with Keycloak and the container, follow [the
-guide](setup/sign-in.md#b-they-enroll-on-a-page). The steps below are for a
-server and a provider of your own.
+**To set it up from the start,** with the container and an example provider,
+follow [the guide](setup/sign-in.md#b-they-enroll-on-a-page). The steps below
+are for a server and a provider of your own.
 
 - [Set it up](#set-it-up)
 - [Stop a user, and allow changes](#what-a-page-admin-does)
@@ -47,14 +47,14 @@ Don't use the AI apps' own client. What the page gets when a user signs in
 would then open their budget, so the server refuses to start if the page's
 client is one of its audiences.
 
-| provider | the client | who may enroll, in step 2 |
-| --- | --- | --- |
-| Keycloak | **Client authentication** on, which gives it a secret; only **Standard flow**; the address above as the one **Valid redirect URI**. In its dedicated scope, a mapper of type **Group Membership**: claim name `groups`, **Full group path** off, **Add to ID token** on | `groups`, the default |
-| Dex | an entry of `staticClients` with the address in `redirectURIs`, and a `secret`, or `public: true` without one | `groups` if your connector gives them, with `groups` added to the scopes; else `email` |
-| another | the same: one redirect address, and a secret if it can keep one | any claim of its ID token |
+In the provider's settings, look for these:
 
-> **What was tried,** in this project's tests: Keycloak 26.8.4 with a secret
-> and `groups`, and Dex 2.46.1 with a public client and `email`.
+| what | why |
+| --- | --- |
+| a *confidential* client, with a secret | the page can keep one. A *public* client, without a secret, will do too |
+| only the authorization code flow, sometimes called *standard flow* | the page uses no other |
+| the address above as its one redirect address | the provider refuses any other |
+| a claim **in the ID token** that says who may enroll, such as the user's groups | step 2 reads it. Many providers leave groups out until you add them to the client, or to a scope |
 
 **The page and users' AI apps must see the same user.** The server knows a
 user by the claim of `ACTUAL_OIDC_CLAIM` (`sub` by default), here from the ID
@@ -64,8 +64,8 @@ token.
   (*pairwise* subject identifiers). Then a user enrolls, and their AI app is
   refused with `unknown-identity`. Have the provider give both clients the
   same, or choose a claim that is.
-- If the claim needs a scope, as Dex's `/federated_claims/user_id` does, add
-  it to `ACTUAL_ENROLL_SCOPES` too.
+- If the claim needs a scope of its own, add that to `ACTUAL_ENROLL_SCOPES`
+  too.
 - A claim that is a list, such as `groups`, can't say who a user is here.
 
 ### 2. Choose who may enroll
@@ -160,7 +160,8 @@ over HTTPS, unless that address is on this machine.
 
 ### 7. Start the server, and enroll yourself
 
-Open `https://mcp.example.com/enroll`. It should end with **You are connected**.
+Open `https://mcp.example.com/enroll`. It should end with **You are
+connected**.
 
 ### In the container
 
@@ -400,7 +401,7 @@ with a `code`, and the user's id once they are known:
 | `row-broken`, `seal-broken`, `person-damaged` | the user's row, or one of their budgets', was changed outside the server, or damaged: remove them, and they enroll again |
 | `enrollment-unreadable` | the database can't be read or written: check its folder, and the disk |
 
-For their AI client's requests, the codes are those
-[of `oidc`](troubleshooting.md#with-oidc), and for users of the page also
-`person-disabled`, `server-changed` (they must paste a key again), `seal-broken`
-and, as a `503`, `enrollment-unreadable`.
+For their AI client's requests, the codes are those [of
+`oidc`](troubleshooting.md#with-oidc), and for users of the page also
+`person-disabled`, `server-changed` (they must paste a key again),
+`seal-broken` and, as a `503`, `enrollment-unreadable`.

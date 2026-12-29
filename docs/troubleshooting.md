@@ -86,14 +86,15 @@ log somewhere:
 closed` when the server stopped as it started. See [the reasons
 above](#an-app-on-your-own-computer) first.
 
-After changing a setting, add the server to Claude Code again. A principals file
-needs no new `claude mcp add`: restart Claude Code, or reconnect in `/mcp`.
+After changing a setting, add the server to Claude Code again. A principals
+file needs no new `claude mcp add`: restart Claude Code, or reconnect in
+`/mcp`.
 
 ### Read the log in Claude Code
 
-Claude Code keeps the log per folder you ran it from. On macOS, run `claude mcp
-get actual-budget-mcp` and, right after it, this, which needs `jq`. It shows the
-latest attempt from any folder:
+Claude Code keeps the log per folder you ran it from. On macOS, run
+`claude mcp get actual-budget-mcp` and, right after it, this, which needs
+`jq`. It shows the latest attempt from any folder:
 
 ```sh
 command ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-actual-budget-mcp/*.jsonl \
@@ -101,14 +102,12 @@ command ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-actual-budget-mcp/*.
   | xargs jq -r '(.error // .debug // empty) | select(contains("\"event\":"))'
 ```
 
-On Linux the same folder is likely under `~/.cache/claude-cli-nodejs/` (not
-checked).
+On Linux the same folder is under `~/.cache/claude-cli-nodejs/`.
 
-The reason is usually there twice. When the server stopped at start, Claude
-Code 2.1.355 started it once more, and keeps the first run under `debug`
-("stderr of the stdio server before restarting it") and the second under
-`error` ("Server stderr"). Its docs don't describe this. They say that its
-[retries of a first
+The reason is usually there twice. When the server stops at start, Claude Code
+starts it once more, and keeps the first run under `debug` ("stderr of the
+stdio server before restarting it") and the second under `error` ("Server
+stderr"). Its docs don't describe this. They say that its [retries of a first
 connection](https://code.claude.com/docs/en/mcp#failed-first-connections)
 don't apply to stdio.
 
@@ -234,8 +233,9 @@ Over HTTP the log has a line for each: `"event":"request"` and a `code`.
 
 ## The `Origin` check
 
-A request can name the website it comes from, in an `Origin` header. This server
-refuses one that names a site it doesn't know, and takes one that names none.
+A request can name the website it comes from, in an `Origin` header. This
+server refuses one that names a site it doesn't know, and takes one that names
+none.
 
 Anthropic lists, among the causes of a failed connection, [an overly strict
 `Origin` check that rejects its
@@ -255,8 +255,8 @@ If the log says `origin-not-allowed`, do one of these:
 
 - **Allow that site** in `ACTUAL_HTTP_ALLOWED_ORIGINS`, with its scheme, as in
   `https://claude.ai`. That one is a guess: the log doesn't say which `Origin`
-  came, but your reverse proxy's log can. It is allowed as an `Origin` only, and
-  a token is still needed.
+  came, but your reverse proxy's log can. It is allowed as an `Origin` only,
+  and a token is still needed.
 
 With [the enrollment page](enrolling.md), drop it for `/mcp` alone: the page
 needs the header to know its own forms.

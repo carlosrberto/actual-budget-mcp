@@ -7,12 +7,6 @@ mode, which [the guide](../setup/sign-in.md) sets up. (Or [an OAuth
 proxy](../auth/README.md#an-oauth-proxy-in-front) signs you in, in front of
 the `tokens` mode.)
 
-> **Tried on 2026-12-23:** signed in through `oidc`, and the read tools
-> answered. Tried by 2026-12-28, in voice mode: marking transactions
-> cleared, and seeing where an account stands and reconciling it. Not
-> checked yet: the other write tools, and a session that outlives the first
-> access token. The rest comes from OpenAI's docs, read on 2026-12-22.
-
 ## Connect it
 
 From OpenAI's [Add custom MCP
@@ -31,7 +25,8 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
 
 ### In the provider
 
-For the server's admin. In Keycloak, as the guide sets it up, that is
+For the server's admin: register a client for ChatGPT, with PKCE, as for [any
+app](../auth/oidc.md#register-each-app). With the guide's provider, that is
 [one command](../setup/sign-in.md#add-chatgpt).
 
 - **The redirect address** is the one ChatGPT shows as you add the server,

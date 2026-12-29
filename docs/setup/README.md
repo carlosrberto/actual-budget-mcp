@@ -14,16 +14,17 @@ who runs the server. For a single user, they are the same.
 - **An access token** is a long random password that the admin creates for
   each user, or for each of their devices. The AI app sends it with every
   question, so the server knows whose budget to open.
-- **With sign-in,** users log in at a provider, such as Keycloak, in their
-  browser. Nobody hands out tokens.
+- **With sign-in,** users log in at a provider, a service that has their
+  accounts, in their browser. Nobody hands out tokens.
 
 Both also fit a single user who wants their budget on a phone or on several
 computers.
 
 A few more cases:
 
-- **claude.ai and the Claude apps on a personal plan** should work with an
-  access token too, by Anthropic's docs, but that hasn't been tried.
+- **claude.ai and the Claude apps on a personal plan** can send [an access
+  token too](../clients/claude.md#with-a-token-on-a-personal-plan), by
+  Anthropic's docs.
 - **Someone else runs the server, and gave you an address?** You only have to
   connect: [Claude Code](../clients/claude-code.md#over-http-with-a-token),
   [claude.ai and the Claude apps](../clients/claude.md) or
