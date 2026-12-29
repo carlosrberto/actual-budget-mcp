@@ -99,7 +99,7 @@ You should see a line with `"event":"start","outcome":"ok"`. It serves MCP at
 Then [put HTTPS in front](#reverse-proxy-and-https), connect your app ([Claude
 Code](../clients/claude-code.md#with-an-access-token), or [claude.ai and the
 Claude apps](../clients/claude.md#with-a-token-on-a-personal-plan)), and
-[invite others](../setup/tokens.md#invite-someone).
+[invite others](../inviting.md#with-access-tokens).
 
 ## Reverse proxy and HTTPS
 
@@ -211,9 +211,8 @@ it, the server goes on and drops lines, then says how many
 
 ## Removing a user
 
-In a container, [the
-guide](../setup/tokens.md#revoke-access) has each
-command. In this order:
+[Remove someone](../inviting.md#remove-someone-with-access-tokens) has each
+command, for a server made with the guide. In this order:
 
 1. **Revoke each of their tokens** (`token list`, `token revoke <id>`).
    That stops them at once.

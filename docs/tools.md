@@ -101,11 +101,13 @@ to your budget.
 
 ## Several budgets
 
-With [more than one budget](principals.md#several-budgets-for-one-user), you
-also get `list_budgets`. Every other tool then takes a `budget` name, and
-repeats it in the answer. Name the budget in your question. There is no
-default: a call without a name is refused with the list of your budgets, and
-your app should ask you which one.
+You can have several budgets on one server: add them [on the enrollment
+page](enrolling.md#add-another-budget) with sign-in, or [in the principals
+file](principals.md#several-budgets-for-one-user) otherwise. You then also get
+`list_budgets`. Every other tool then takes a `budget` name, and repeats it in
+the answer. Name the budget in your question. There is no default: a call
+without a name is refused with the list of your budgets, and your app should
+ask you which one.
 
 - **Each call covers one budget.** To compare two, the app makes two calls.
 - **Write tools** appear if you can change at least one of your budgets. On a

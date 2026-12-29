@@ -24,7 +24,7 @@ yours.
 
 | in the container | what | mount it |
 | --- | --- | --- |
-| `/config` | `principals.json`, and the secret files it names | read-only |
+| `/config` | the secret files, with `principals.json` (access tokens) or the sealing key and the page's settings (sign-in) | read-only |
 | `/data` | `tokens.json`, made by the `token` command; the database, with [the enrollment page](enrolling.md#in-the-container) on | the folder, writable: the command replaces the file |
 | `/tmp` | each read's copy of the budget, removed when it ends | in memory (`tmpfs`), so a budget is never on disk |
 
@@ -64,7 +64,7 @@ In the folder of `compose.yaml`:
 | --- | --- |
 | see whether it runs | `docker compose ps` |
 | read its log | `docker compose logs actual-budget-mcp` |
-| take a change to `principals.json` | `docker compose restart actual-budget-mcp` |
+| take a change to `principals.json`, if you have one | `docker compose restart actual-budget-mcp` |
 | take a change to `compose.yaml` | `docker compose up -d` |
 | make, list or revoke tokens | `docker compose run --rm -T actual-budget-mcp token list`, whether or not the server is up ([the others](auth/tokens.md#make-list-and-revoke-tokens)) |
 
@@ -76,8 +76,9 @@ such as a wrong key, are in the log.
 1. Read the
    [releases](https://github.com/carlosrberto/actual-budget-mcp/releases),
    which say what is new.
-2. With [the enrollment page](enrolling.md), back its database up first:
-   [before upgrading](enrolling.md#before-upgrading).
+2. If your server uses sign-in, [back up its
+   database](enrolling.md#backing-up) first
+   ([why](enrolling.md#before-upgrading)).
 3. If the minor version changed, change the tag in `compose.yaml`.
 4. Get it and start it:
 
@@ -88,8 +89,9 @@ such as a wrong key, are in the log.
 
 ## Without compose
 
-This defines a short name, `abm`, for the options that every command shares.
-Run it in the folder that has `config` and `data`.
+For a server [with access tokens](setup/tokens.md). This defines a short name,
+`abm`, for the options that every command shares. Run it in the folder that
+has `config` and `data`.
 
 ```sh
 abm() {

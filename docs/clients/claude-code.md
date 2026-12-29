@@ -128,9 +128,7 @@ synced to Actual.
 See also [What you can ask](../examples.md) and [Who sees your
 budget](../privacy.md).
 
-**To invite someone,** the guides end with it: [with access
-tokens](../setup/tokens.md#invite-someone), or [with
-sign-in](../setup/sign-in.md#invite-someone).
+**To add someone else,** see [Invite and remove users](../inviting.md).
 
 ## Changing or removing it
 

@@ -25,8 +25,8 @@ removed from the server's environment; `TZ` is Node's own.
 | it says | the setting is required |
 | --- | --- |
 | *one person* | for [a single user with no files](#a-single-user-with-no-files) |
-| *principals file* | with [the principals file](principals.md), as in the guides |
-| *the page* | with [the enrollment page](enrolling.md) |
+| *principals file* | with [the principals file](principals.md), as on your computer and with access tokens |
+| *the page* | with [the enrollment page](enrolling.md), as in the guide with sign-in |
 
 Those for HTTP are required only with `ACTUAL_HTTP_PORT` set.
 

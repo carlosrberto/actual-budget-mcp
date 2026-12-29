@@ -251,18 +251,21 @@ commitlint.config.ts
 Dockerfile        the image: HTTP, not root (decision 0013)
 docs/README.md    the index of the pages below, for whoever uses the server
 docs/setup/       step by step, a page per setup, each complete by itself;
-                  and what to give an AI agent to do it
+                  what changes with a sign-in provider of your own; and what
+                  to give an AI agent to do it
 docs/troubleshooting.md
                   every error, and what to do; other pages link here
 docs/examples.md, docs/tools.md, docs/writes.md
-                  what to ask; what the tools answer, change and refuse; turning changes on
+                  what to ask; what the tools answer, change and refuse;
+                  turning changes on
 docs/install.md, docs/container.md
                   running it from npm or the source, or from the image
 docs/settings.md, docs/principals.md
                   every variable; the file that lists several people
 docs/auth/        the reference of the two auth modes over HTTP
-docs/enrolling.md the page where people enroll: setting it up, inviting them,
-                  stopping someone, backups, changing the sealing key
+docs/inviting.md  adding people to a server, and removing them
+docs/enrolling.md the page where people enroll: their budgets, its admins,
+                  backups, changing the sealing key, setting it up
 docs/clients/     a page per AI client, from its official docs, linked
 docs/actual-key.md, docs/how-it-works.md, docs/privacy.md
                   the key every mode needs; the layers, a worker's life

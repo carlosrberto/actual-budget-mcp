@@ -39,8 +39,8 @@ password: the one Actual asks for when you open the budget on a new device.
 ## Save it in a file
 
 You only need this for a [principals file](principals.md). The
-[guides](setup/README.md) already include this step, and with [the enrollment
-page](enrolling.md) users paste their key there instead.
+[guides](setup/README.md) that use one include this step. With [the enrollment
+page](enrolling.md) you paste your key there instead.
 
 This creates a private folder and asks for the key, without showing it or
 saving it in your shell's history (zsh or bash). On a server set up with a

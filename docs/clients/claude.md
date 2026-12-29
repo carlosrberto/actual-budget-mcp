@@ -103,9 +103,7 @@ sign-in settings can't be edited.
 > With `writes` enabled, keep **Allow once** for the [write
 > tools](../tools.md#write-tools), above all `delete_transaction`.
 
-**To invite someone,** the guides end with it: [with
-sign-in](../setup/sign-in.md#invite-someone), or [with access
-tokens](../setup/tokens.md#invite-someone).
+**To add someone else,** see [Invite and remove users](../inviting.md).
 
 An answer has to come within 240 seconds and fit in about 150,000 characters
 ([Claude's
@@ -114,8 +112,7 @@ this server's are well under both unless many questions wait in line.
 
 ## Server requirements
 
-Claude reaches the server [from Anthropic's servers, not from
-your
+Claude reaches the server [from Anthropic's servers, not from your
 device](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp),
 the desktop app included. So:
 

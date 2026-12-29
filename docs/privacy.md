@@ -226,7 +226,6 @@ you added on claude.ai.
    connectors in claude.ai or ChatGPT.
 4. Delete the conversations you don't want kept.
 
-**When one of your users stops,** follow [the steps for access
-tokens](auth/tokens.md#removing-a-user) or [for
-sign-in](auth/oidc.md#removing-a-user). They revoke their own key in
+**When one of your users stops,** follow [Invite and remove
+users](inviting.md). They revoke their own key in
 Actual, which works at once, even without you.

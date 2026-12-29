@@ -21,6 +21,7 @@ page = [
   { file = "docs/setup/on-your-computer.md", name = "On your computer" },
   { file = "docs/setup/tokens.md", name = "On a server, with access tokens" },
   { file = "docs/setup/sign-in.md", name = "On a server, with sign-in" },
+  { file = "docs/setup/own-provider.md", name = "Use your own sign-in provider" },
   { file = "docs/setup/agent.md", name = "Have an AI agent do it" },
 ]
 
@@ -44,13 +45,14 @@ page = [
 [[group]]
 title = "Invite others"
 page = [
-  { file = "docs/enrolling.md", name = "Let users add their own key" },
+  { file = "docs/inviting.md", name = "Invite and remove users" },
 ]
 
 [[group]]
 title = "Reference"
 page = [
   { file = "docs/actual-key.md", name = "Your Actual API key and Sync ID" },
+  { file = "docs/enrolling.md", name = "The enrollment page" },
   { file = "docs/principals.md", name = "The users file" },
   { file = "docs/settings.md", name = "Settings" },
   { file = "docs/auth/tokens.md", name = "Access tokens" },

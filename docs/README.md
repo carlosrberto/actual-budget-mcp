@@ -9,6 +9,7 @@ New here? [Choose your setup](setup/README.md), and follow its guide.
 | [setup/on-your-computer.md](setup/on-your-computer.md) | Step by step: an AI app on your computer, with no server to run. |
 | [setup/tokens.md](setup/tokens.md) | Step by step: Claude Code on any computer, with a server of yours. |
 | [setup/sign-in.md](setup/sign-in.md) | Step by step: ChatGPT, claude.ai and the Claude apps, with a server of yours. |
+| [setup/own-provider.md](setup/own-provider.md) | With sign-in: using a provider you already have, instead of Keycloak. |
 | [setup/agent.md](setup/agent.md) | A prompt for your AI agent, and the instructions it follows. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and checking that it works. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
@@ -17,7 +18,8 @@ New here? [Choose your setup](setup/README.md), and follow its guide.
 | [tools.md](tools.md) | Every tool: what it returns, changes and refuses. |
 | [writes.md](writes.md) | Enabling `writes` for a budget, and the risks. |
 | [troubleshooting.md](troubleshooting.md) | What each error means, and what to do. |
-| [enrolling.md](enrolling.md) | With sign-in: a page where users add their own key, how to back it up, and how to remove a user. |
+| [inviting.md](inviting.md) | Adding someone to your server, and removing them. |
+| [enrolling.md](enrolling.md) | With sign-in: adding more budgets, managing users, backups, and every detail of the page. |
 | [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
 | [principals.md](principals.md) | The server's users, and several budgets for one user. |
 | [settings.md](settings.md) | Every environment variable the server reads. |

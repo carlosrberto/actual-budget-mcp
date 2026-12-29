@@ -46,8 +46,8 @@ With `@latest`, restart your AI app. If you named a version, change it in your
 app's configuration first. In Claude Code or Codex, [remove
 it](setup/on-your-computer.md#uninstall) and add it again.
 
-With [the enrollment page](enrolling.md), back its database up first: see
-[before upgrading](enrolling.md#before-upgrading).
+**If you run a server with sign-in this way,** [back up its
+database](enrolling.md#backing-up) first.
 
 ### Good to know
 
@@ -115,10 +115,8 @@ refuse to start.
 
 ### Update your build
 
-
-Back the database up first if you have [the enrollment
-page](enrolling.md) ([before upgrading](enrolling.md#before-upgrading)). Then,
-in the same folder:
+If it is a server with sign-in, [back up its
+database](enrolling.md#backing-up) first. Then, in the same folder:
 
 ```sh
 git pull

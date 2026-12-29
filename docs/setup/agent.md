@@ -65,8 +65,8 @@ AI app they want to use is. Take the first row that fits:
 | Claude Code, on several computers | [On a server, with access tokens](tokens.md) |
 
 Set it up for the user alone, through to the first answer. If they want to
-invite others, do that after it works, with the guide's own section, **Invite
-someone**.
+invite others, do that after it works, with [Invite and remove
+users](../inviting.md).
 
 ## Check the requirements
 
@@ -91,9 +91,9 @@ None of them is a secret. Ask for all of them at once.
 | ask for | for example | for |
 | --- | --- | --- |
 | the Actual server's address, as they open it in a browser | `https://actual.example.com` | all |
-| whether Actual runs on this same machine | no | a server. If so, and it has no `https://` address, its address in the files is another: see the table in the step that writes `principals.json` |
-| the budget's Sync ID: in Actual, **Settings**, **Advanced**, **Budget file** | `00000000-0000-0000-0000-000000000000` | all |
-| whether the budget is end-to-end encrypted | no | all |
+| whether Actual runs on this same machine | no | a server. If so, and it has no `https://` address, its address in the files is another: see the table in the step that writes the address |
+| the budget's Sync ID: in Actual, **Settings**, **Advanced**, **Budget file** | `00000000-0000-0000-0000-000000000000` | all but sign-in |
+| whether the budget is end-to-end encrypted | no | all but sign-in |
 | which app they use | Claude Code | all |
 | this server's name, in a domain of theirs | `mcp.example.com` | a server |
 | the name they want to sign in with | `user-a` | with sign-in |
@@ -144,21 +144,21 @@ Every step is in [tokens.md](tokens.md).
 ### On a server, with sign-in
 
 Every step is in [sign-in.md](sign-in.md). If they have a provider already,
-follow [its section for that](sign-in.md#using-your-own-provider),
-which says what changes in each step.
+start with [Use your own sign-in provider](own-provider.md), which says what
+changes in each step.
 
 | step | who | how to know it worked |
 | --- | --- | --- |
 | 1. Make the folder | you | `ls ~/actual-budget-mcp-files` shows `config`, `data` and `keycloak` |
-| 2. Make Keycloak's passwords | you: the block shows neither | `ls keycloak` shows the two files |
-| 3 and 4. Write `people-realm.json` and `compose.yaml` | you | `docker compose config --quiet` prints nothing |
+| 2. Make the passwords and the sealing key | you: the blocks show none of them | `ls keycloak` shows the two files, and `wc -c` on the sealing key says `44` |
+| 3 and 4. Write `people-realm.json`, `connection-details.json` and `compose.yaml` | you | `docker compose config --quiet` prints nothing |
 | 5. The DNS records and the ports | the user | both names lead to this machine |
 | 5. Write `Caddyfile`, and start both | you | the user opens the address in that step on a phone on mobile data, and sees Keycloak's `issuer`. A `curl` from this machine may fail even when all is well |
 | 6. Make the account | you | `Created new user with id` |
 | 6. Give it a first password | **the user,** in their terminal: it waits for the password | they say so. Don't go by the command's exit code |
-| 7. Make an API key, and save it | **the user,** in Actual, and in their terminal | `wc -c` on the file says `50` |
-| 7. Show the id, write `principals.json` | you | `oidcIdentity` is the id of that account |
-| 8. Start it | you | `(healthy)`, and `"event":"start","outcome":"ok"`. Then the user opens the address in that step, as in step 5 |
+| 6. Save the page's secret | you: the block shows only its length | a number above `30` |
+| 7. Start it | you | `(healthy)`, and `"event":"start","outcome":"ok"`. Then the user opens the address in that step, as in step 5 |
+| 8. Add the budget | **the user,** in Actual and on the page: they paste the key there, never here | the page says **You are connected** |
 | 9. Connect Claude Code, or claude.ai | the user: they sign in, in a browser | the app says it is connected |
 | 9. Connect ChatGPT | in turns. **The user** starts adding the server in ChatGPT and gives you the redirect address it shows, which isn't a secret; **you** add the client in Keycloak with it; **the user** enters the client ID `chatgpt` and signs in | `Created new client with id`, and then ChatGPT says it is connected |
 | 10. Ask | the user, in a new chat | the balances are the ones in Actual |
@@ -176,9 +176,8 @@ Tell the user:
 - that the server only reads;
 - that what it answers [goes to the company behind their AI
   app](../privacy.md);
-- if you turned on [the page where users add their own
-  key](sign-in.md#let-users-add-their-own-key), to keep a copy of
-  `config/secrets/sealing-key` apart from the backups.
+- with sign-in, to keep a copy of `config/secrets/sealing-key` apart from the
+  backups.
 
 ## Read the docs as text
 

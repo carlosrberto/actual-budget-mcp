@@ -23,26 +23,57 @@ budgeted money, reconcile accounts and [more](tools.md#write-tools).
 
 ## Turn it on
 
-| the budget is | what to do |
-| --- | --- |
-| in `principals.json`, as the guides make it | add `"writes": true`, as below, and restart |
-| one of [several for the same user](principals.md#several-budgets-for-one-user) | the same, in each budget you want to change |
-| added by its user [on the enrollment page](enrolling.md) | a page admin enables it on the page, with no restart |
-| in your app's configuration, [with no file](settings.md#a-single-user-with-no-files) | set `ACTUAL_WRITES=true` there, and restart the app |
+Follow the section for your setup, then [check it](#check-it):
 
-Open `principals.json` where the MCP server runs. On your computer:
+- [On your computer](#on-your-computer)
+- [On a server, with access tokens](#on-a-server-with-access-tokens)
+- [On a server, with sign-in](#on-a-server-with-sign-in)
 
-```sh
-nano ~/.config/actual-budget-mcp/principals.json
-```
+### On your computer
 
-On a server set up with a guide:
+1. Open `principals.json`:
 
-```sh
-nano ~/actual-budget-mcp-files/config/principals.json
-```
+   ```sh
+   nano ~/.config/actual-budget-mcp/principals.json
+   ```
+2. Add `"writes": true` to [your entry](#the-line-in-principalsjson), and save.
+3. Close the AI app completely, and open it again. In Claude Code or Codex,
+   start a new session.
 
-Add `"writes": true` to the user's entry:
+If your app's configuration has [all the settings and no
+file](settings.md#a-single-user-with-no-files), set `ACTUAL_WRITES=true` there
+instead.
+
+### On a server, with access tokens
+
+1. On the server, open `principals.json`:
+
+   ```sh
+   cd ~/actual-budget-mcp-files
+   nano config/principals.json
+   ```
+2. Add `"writes": true` to [the user's entry](#the-line-in-principalsjson), and
+   save.
+3. Restart the server:
+
+   ```sh
+   docker compose restart actual-budget-mcp
+   ```
+
+### On a server, with sign-in
+
+1. Open `/enroll` on your server, such as `https://mcp.example.com/enroll`, and
+   sign in.
+2. Open **People**. You see it if you are a [page
+   admin](enrolling.md#page-admins), as the guide makes you.
+3. Choose **Enable write tools** beside the budget. The list shows a budget by
+   its id, such as `b-` and 12 characters. On their own page, under **Your
+   budget**, each user sees which id is which.
+
+Nothing needs a restart. If you list your users in `principals.json` instead of
+using the page, do as with access tokens.
+
+### The line in `principals.json`
 
 ```json
 {
@@ -55,14 +86,13 @@ Add `"writes": true` to the user's entry:
 ```
 
 `true` has no quotes, and the line above it ends with a comma. In `nano`,
-**Ctrl+O** and Enter save, and **Ctrl+X** closes. Then restart:
+**Ctrl+O** and Enter save, and **Ctrl+X** closes. With [several
+budgets](principals.md#several-budgets-for-one-user), the line goes in each
+budget you want to change.
 
-- **On your computer:** close the AI app completely, and open it again. In
-  Claude Code or Codex, start a new session.
-- **On a server:** `docker compose restart actual-budget-mcp`, in the folder of
-  `compose.yaml`.
+## Check it
 
-**To check it,** first ask your app for its tools:
+First ask your app for its tools:
 
 > Which tools of actual-budget-mcp do you have?
 
@@ -82,7 +112,8 @@ If the tools are missing, start a new conversation or reconnect the server.
 
 ## Turn it off
 
-Remove the line and restart, or have a page admin turn it off. The write tools
+Choose **Disable write tools** in **People**, or remove the line from
+`principals.json` and restart. The write tools
 disappear, and any call to them is refused.
 
 With several budgets, the write tools appear once one budget allows changes.

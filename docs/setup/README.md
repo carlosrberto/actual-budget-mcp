@@ -6,7 +6,7 @@ Where is the AI app you want to use?
 | --- | --- | --- |
 | **on your computer:** Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [On your computer](on-your-computer.md) | Node 26 |
 | **Claude Code, on several computers** | [On a server, with access tokens](tokens.md) | an always-on Linux machine with Docker; a domain name you own; ports 80 and 443 open to the internet |
-| **on the web or your phone:** ChatGPT on the web, claude.ai, the Claude apps | [On a server, with sign-in](sign-in.md) | the same, plus about 1 GB of memory for a sign-in provider (the guide sets one up) |
+| **on the web or your phone:** ChatGPT on the web, claude.ai, the Claude apps | [On a server, with sign-in](sign-in.md) | the same, plus about 1 GB of memory for a sign-in provider (the guide sets one up, or you [use your own](own-provider.md)) |
 
 For all of them you need an Actual server of version 26.12 or later.
 
@@ -29,10 +29,10 @@ each. Follow [On your computer](on-your-computer.md) on each one.
 claude.ai and the Claude apps can use [an access token
 too](../clients/claude.md#with-a-token-on-a-personal-plan), on a personal plan.
 
-**You can invite others later.** Set the server up for yourself first; each
-guide ends with how to invite someone. Users reach only their own budgets. The
-server holds their Actual keys, so you could read and change those budgets:
-[tell them](../privacy.md).
+**You can [invite others](../inviting.md) later.** Set the server up for
+yourself first. Users reach only their own budgets. The server holds their
+Actual keys, so you could read and change those budgets: [tell
+them](../privacy.md).
 
 ## Good to know
 

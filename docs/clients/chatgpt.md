@@ -21,9 +21,9 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
    the `/mcp` path included, such as `https://mcp.example.com/mcp`.
 3. Choose **OAuth**. It shows a redirect address: copy it, and [tell Keycloak
    about it](../setup/sign-in.md#chatgpt) or [your own
-   provider](#register-chatgpt-at-your-provider). Then enter the client ID you made for ChatGPT
-   (`chatgpt`, in the guide), and its secret if it has one. It identifies
-   ChatGPT, not you.
+   provider](#register-chatgpt-at-your-provider). Then enter the client ID you
+   made for ChatGPT (`chatgpt`, in the guide), and its secret if it has one.
+   It identifies ChatGPT, not you.
 4. Read the risk warning, select **I understand and want to continue**, then
    **Create as a plugin**, and sign in **as yourself**. ChatGPT sees the
    budget of the account you sign in with.
@@ -79,6 +79,7 @@ look, and what each `code` means. OpenAI's pages linked here say nothing of an
 `Origin` header; for `origin-not-allowed`, there are [two
 ways](../troubleshooting.md#the-origin-check).
 
-**To invite someone,** see [the guide](../setup/sign-in.md#invite-someone).
+**To add someone else,** see [Invite and remove
+users](../inviting.md#with-sign-in).
 
 Next: [where your answers go](../privacy.md#chatgpt).

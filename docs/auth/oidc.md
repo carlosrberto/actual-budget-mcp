@@ -1,8 +1,8 @@
 # Sign-in reference
 
 Reference for servers with sign-in (`ACTUAL_AUTH_MODE=oidc`). **To set one up,
-follow [the guide](../setup/sign-in.md),** which also covers [using your own
-provider](../setup/sign-in.md#using-your-own-provider).
+follow [the guide](../setup/sign-in.md),** with Keycloak or [your own
+provider](../setup/own-provider.md).
 
 Users sign in with their browser at a **sign-in provider** of your choice,
 where they have an account. The provider gives their app a short-lived token,
@@ -76,7 +76,8 @@ ACTUAL_OIDC_SCOPES="openid account"
 ```
 
 Without a container, set them with `export`, with `ACTUAL_HTTP_PORT` and
-`ACTUAL_PRINCIPALS_FILE` too, and start the server
+`ACTUAL_PRINCIPALS_FILE` (or [the enrollment page's
+settings](../enrolling.md#4-set-the-variables)) too, and start the server
 [as in `tokens`](tokens.md#3-start-the-server). There are no tokens to make.
 
 ## Register each app
@@ -97,7 +98,8 @@ authorization code flow, PKCE, and the app's redirect address:
 - **Let the client have refresh tokens,** so that users don't sign in again
   each time.
 - **Mind who can sign up.** Anyone who can make an account can get a good
-  token. They are still refused here unless you list them.
+  token. They are still refused here unless you list them, or let them use the
+  enrollment page.
 
 ## The audience
 
@@ -155,9 +157,9 @@ claim, dots and all.
 
 ## Linking users to budgets
 
-[Let users add their own key](../enrolling.md) on a page of the server's, or
-list each in the [principals file](../principals.md) with that claim's value
-as `oidcIdentity`:
+Users add their own key on [the enrollment page](../enrolling.md), as in the
+guide. Or list each in the [principals file](../principals.md) with that
+claim's value as `oidcIdentity`:
 
 ```json
 {
@@ -290,12 +292,12 @@ each means.
 
 ## Removing a user
 
-With the guide's container and provider, [it has each
-command](../setup/sign-in.md#remove-someone). In this order:
+[Remove someone](../inviting.md#remove-someone-with-sign-in) has each command,
+for a server made with the guide. In this order:
 
-1. **Take them off the principals file,** delete their key's file, and
-   **restart the server;** or, if they enrolled themselves, [disable or remove
-   them](../enrolling.md#page-admins) on the page, with no restart.
+1. **[Remove them](../enrolling.md#page-admins) on the enrollment page,** with
+   no restart. If they are in the principals file instead, take them off it,
+   delete their key's file, and **restart the server.**
    From then on they are refused, whatever token they have.
 2. **Remove them at the provider,** or from what it lets them use. Alone it
    isn't enough: a token they already have works until it expires.

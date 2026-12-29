@@ -1,38 +1,238 @@
-# Let users add their own key
+# The enrollment page
 
-**To invite someone,** follow the end of your guide: [with access
-tokens](setup/tokens.md#invite-someone), or [with
-sign-in](setup/sign-in.md#invite-someone). This page is another way, for
-sign-in only.
+With sign-in, the server has a page at `/enroll`, such as
+`https://mcp.example.com/enroll`. There, users sign in, paste their Actual API
+key and pick their budget. Page admins manage the users there too.
 
-With sign-in, the users you invite can add their own Actual API key on a page
-of your server, instead of giving it to you. They sign in, paste the key and
-pick a budget, and their AI app can use it right away. You choose who may use
-the page.
+**[The guide](setup/sign-in.md) sets it up.** This page has the details, for
+later:
 
-You only need this if you invite others and don't want to handle their keys.
-These docs and the settings call it *enrolling*.
-
-Without it, you collect each user's key and write their entry in the
-[principals file](principals.md). The two work side by side, so you can stay
-in the file yourself.
-
-**To set it up from the start,** with the container and an example provider,
-follow [the guide](setup/sign-in.md#let-users-add-their-own-key). The steps
-below are for a server without a container, or a provider of your own.
-
-- [Set it up](#set-it-up)
-- [Invite your users](#invite-your-users), and [what they can do
-  later](#managing-their-own-budgets)
-- [Stop a user, and allow changes](#page-admins)
+- [Manage your budgets](#manage-your-budgets): add another one, rename it, give
+  it a new key
+- [Manage users](#page-admins): allow changes, or stop someone. To add one, see
+  [Invite and remove users](inviting.md)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
 - [When it refuses](#error-codes)
+- [Set it up without the guide](#set-it-up-without-the-guide), and [the details
+  file](#the-details-file)
 
-## Set it up
+The settings and the log call it *enrolling*. The page is optional: without it,
+you list each user in the [principals file](principals.md). The two work side
+by side.
 
-First set up [sign-in](auth/oidc.md), with the server's address and the clients
-for users' AI apps. Then:
+## Manage your budgets
+
+You and your users do this on the page, each for their own budgets. It takes
+effect at your app's next question.
+
+### Add another budget
+
+1. In Actual, open the other budget and [make a key
+   there](actual-key.md#make-an-api-key-as-yourself): a key opens only the
+   budget it was made in.
+2. On the page, under **Add a budget, or give one a new key**, paste it and
+   choose **Check the key**.
+3. Give the new budget a name, such as "Shop". The first time, name the one you
+   have too, such as "Household". Then choose **Add this budget**.
+
+The budget you add starts read-only, until a page admin turns on its write
+tools. A key that opens several budgets stays on the page for ten minutes, to
+add the others without pasting it again.
+
+**With two or more budgets, say the name in each question:** "in Household,
+what's left for groceries?" A question without one is refused, never answered
+from one of them. A chat that was open before may need to start again to see the
+names.
+
+### Rename, replace a key, or remove
+
+- **Rename:** the old name is refused at once, and your app is told the current
+  ones. A name has up to 50 characters. Naming your first budget also stops what
+  your app was doing in it right then: ask again.
+- **Give a budget a new key:** paste it in the same form, and choose **Give it
+  this key**. The budget keeps the rest, write tools included. Then delete the
+  old key [in Actual](actual-key.md#keeping-the-key-safe).
+- **Remove one budget, or all:** it stops at once what your app was doing in it,
+  and nothing in the others. With one budget left, you don't have to name it
+  any more.
+
+**Only you and your AI app see the names.** The log and the list of users have
+an id instead: `b-` and 12 characters, which the page shows you too.
+
+**The page signs you out** after 15 minutes without using it, and after an hour
+in any case. Your AI app stays signed in.
+
+### Move to another Actual server
+
+After you change `ACTUAL_ENROLL_SERVER_URL`, everyone's AI app is refused until
+they paste a key from the new server. With one budget, the one they pick takes
+its place, keeps its name, and starts read-only again. With several, the page
+names those whose key is for the old server: each needs a new key, or to be
+removed.
+
+## Page admins
+
+Users whose group is in `ACTUAL_ENROLL_ADMINS`, such as you, are *page
+admins*. They have a **People** link on the page. It lists who enrolled: the
+name the provider gives, their id (the one in the server's log), whether they
+are disabled, each of their budgets by its id in the log, whether write tools
+are on in each, and since when. It never shows a key, a budget's name or a
+Sync ID. Users of the principals file are listed by id, and changed there.
+
+| button | what it does |
+| --- | --- |
+| Disable | stops the user at once, their AI app included. They can't enroll again until enabled, though they can remove their key |
+| Enable | lets them back in, with the key they had. If they removed it, they enroll again |
+| Enable write tools, Disable write tools | turns [writes](writes.md) on or off in one of their budgets, and stops only what runs in that one. Every budget added starts with them off |
+| Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
+
+A question being answered is cut short. A change being made may be saved or
+not (`write-unconfirmed`).
+
+> [!WARNING]
+> **Taking a user out of the group at the provider doesn't stop them.** Who
+> may enroll is asked when they sign in to the page, not at each question from
+> their AI app. To stop a user, disable them.
+
+If they are leaving, follow [remove
+someone](inviting.md#remove-someone-with-sign-in).
+
+A page admin who signed in stays one until that session ends, an hour at most,
+whatever changes at the provider.
+
+## Before upgrading
+
+**Back the database up first** ([below](#backing-up)). A new version may
+update the database when it starts, and says so in the log, with the versions
+before and after (`"code":"database-updated"`). An older version refuses the
+file from then on, so the only way back to it is the backup made before,
+which also undoes every change made on the page since. 0.8.0, for example,
+updates the database of 0.7.0.
+
+If the log also says `database-not-compacted`, the update is done and the
+file works; making it smaller needs free room for a copy of it, and is tried
+again at no later start.
+
+## Backing up
+
+While the server runs, in the folder of `compose.yaml`:
+
+```sh
+docker compose exec -T actual-budget-mcp \
+  node dist/index.js enrollment backup /data/people-backup.sqlite
+```
+
+The copy is then `data/people-backup.sqlite`. Move it somewhere else.
+
+Without the container, with `ACTUAL_ENROLL_DATABASE` set as the server has it:
+
+```sh
+"$(node -p process.execPath)" dist/index.js enrollment backup "$data/people-backup.sqlite"
+```
+
+It writes a new file, and refuses a path that has one, or that is in the
+sealing key's folder. The copy is checked, and removed if it came out damaged.
+Don't copy the database yourself while the server runs: it may be in the middle
+of a change.
+
+**The keys in it are encrypted,** but it says who is enrolled, with their Sync
+IDs and the names they gave their budgets. With the sealing key beside it, it
+is everyone's budgets, so **keep the two apart.**
+
+### Restore a backup
+
+1. Stop the server.
+2. If there is a `people.sqlite-journal` beside the database, delete it. It
+   belongs to the database you are replacing, and would be written into this
+   one.
+3. Put the backup in the database's place, owned by the same account, with
+   mode `600`.
+4. See that the sealing key it was made under is among the lines of the key
+   file.
+5. Start the server.
+6. Look at the People list. Changes made after the backup are undone: disabled
+   or removed users are active again, and so are their old budgets and names.
+
+A backup made by an older version is updated when the server starts on it
+([before upgrading](#before-upgrading)).
+
+## Changing the sealing key
+
+If it may have been seen, or once in a while. The file has one key a line: the
+first encrypts, all of them decrypt.
+
+1. Make a new one, and put it as the **first line**, above the old. In the
+   guide's folder:
+
+   ```sh
+   (
+     umask 077; set -C
+     docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 \
+       enrollment new-key > config/secrets/new-sealing-key &&
+     cat config/secrets/sealing-key >> config/secrets/new-sealing-key &&
+     mv config/secrets/new-sealing-key config/secrets/sealing-key
+   )
+   ```
+2. Restart: `docker compose restart actual-budget-mcp`. Before it serves
+   anyone, the server encrypts every key of every budget again with the new
+   one.
+3. Take the old line out, and restart again. Backups made before need the old
+   key: keep it with nothing else, or make a new backup and delete them.
+
+If the old line goes too early, the server refuses to start and says so; put
+it back. If someone may have had the database **and** the sealing key, changing
+it isn't enough: everyone has to revoke their key in Actual.
+
+## How enrollment works
+
+```mermaid
+sequenceDiagram
+    actor P as a user's browser
+    participant S as the main process
+    participant O as the sign-in provider
+    participant W as a worker
+    participant A as Actual server
+    P->>S: sign in
+    S-->>P: to the provider, with what to check<br/>later sealed in a cookie
+    P->>O: signs in
+    O-->>P: back to the page, with a code
+    P->>S: the code
+    S->>O: the code, and the PKCE proof
+    O-->>S: an ID token
+    Note over S: Is it signed, for the page, and for this sign-in?<br/>Is it one user? May they enroll?
+    S-->>P: a session
+    P->>S: their Actual key
+    S->>W: the key
+    W->>A: which budgets does it open?
+    A-->>W: their names and Sync IDs
+    W-->>S: the same
+    S-->>P: pick one
+    P->>S: the budget, and its encryption password
+    S->>W: open it, as a read does
+    W->>A: downloads it
+    W-->>S: it opens
+    Note over S: Encrypts the key for this user's row,<br/>and only now writes it
+    S-->>P: connected, and what to type in the AI app
+```
+
+- **Nothing is stored until the budget has opened.** Until then the pasted key
+  is in memory, for 10 minutes at most, and it is never sent back to the
+  browser.
+- **A user can have 5 keys checked in 10 minutes,** one at a time.
+- **The page runs no script,** and every change is a form that only the page
+  itself can send.
+
+Why it is built this way: decisions
+[0020](decisions/0020-enrolled-people-in-node-sqlite.md) to
+[0027](decisions/0027-connection-details-are-a-list.md), and
+[0031](decisions/0031-connection-details-by-client-and-from-files.md).
+
+## Set it up without the guide
+
+For a server without the container, or one that already has sign-in and a
+[principals file](principals.md). First set up [sign-in](auth/oidc.md), with
+the server's address and the clients for users' AI apps. Then:
 
 ### 1. Make a client for the page
 
@@ -161,7 +361,7 @@ over HTTPS, unless that address is on this machine.
   from both: `/budget/enroll` goes to the server as `/enroll`.
 - **The proxy is also where** to send `Strict-Transport-Security`, and to
   limit how often one address may ask for `/enroll/callback`: the server sees
-  only the proxy's. [The guide](setup/sign-in.md#let-users-add-their-own-key)
+  only the proxy's. [The guide](setup/sign-in.md#5-set-up-https)
   has the header for Caddy. It has no limit: Caddy needs a plugin for that.
 
 ### 7. Start the server and try the page
@@ -200,74 +400,6 @@ and the others as in step 4. This makes the sealing key:
 
 `/data` must be kept between containers: the users are there.
 
-## Invite your users
-
-Make each one's account at the sign-in provider first, and let it enroll: in
-the guide, that is the group `budgets`. Then send them this, with your
-address:
-
-```text
-I run a server that lets an AI app answer questions about your budget.
-
-1. In Actual, open your own budget. In Settings, General, Security, API keys,
-   choose Add key, and copy the key.
-2. Open https://mcp.example.com/enroll and sign in with your account there.
-   Paste the key on that page, and nowhere else. Then pick your budget.
-3. The page then says what to add to your AI app. Sign in there with the same
-   account.
-
-I run the server, so I could read and change your budget: do this only if you are
-fine with that. What the app reads also goes to the company behind it.
-```
-
-> [!IMPORTANT]
-> **You can read and change the budgets on your server,** as it holds their
-> keys. Users should enroll only if they trust you with that.
-> [Privacy](privacy.md) says who sees what.
-
-## Managing their own budgets
-
-All of it on the same page, and it takes effect at their app's next question:
-
-- **Give a budget a new key.** It keeps what the budget had, write tools
-  included. They then delete the old key [in
-  Actual](actual-key.md#keeping-the-key-safe).
-- **Remove one budget, or all.** It stops at once what their app was doing in
-  it, and nothing in the others.
-- **Add another budget.** Actual makes a key for the budget that is open, so
-  each needs a key of its own. The page lists the budgets that a key opens,
-  each with a button. A key that opens more than one stays on the page for ten
-  minutes, to add the others without pasting it again.
-
-**With two budgets, each needs a name,** such as "Household" and "Shop", in up
-to 50 characters. The page asks for both when they add the second, and calls
-the first "First budget" unless they type another. Then:
-
-- **They say the name in each question:** "in Household, what's left for
-  groceries?" A question that names none is refused, never answered from one
-  of them. A chat that was open before may need to start again to see the
-  names.
-- **Only they and their AI app see the names.** You see an id instead, in the
-  log and in the list of users: `b-` and 12 characters, which the page shows
-  them too.
-- **Renaming one takes effect at once.** The old name is refused, and their
-  app is told the names there are.
-- **Naming the first budget** also stops what their app was doing in it right
-  then. They ask again if something was under way.
-- **With one budget left,** they don't have to name it any more.
-
-**A budget they add starts read-only,** until a page admin turns write tools
-on for it.
-
-**The page signs them out** after 15 minutes without using it, and after an
-hour in any case. Their AI app stays signed in.
-
-**If you move to another Actual server,** the page asks them for a key from
-there, and their app is refused until they give it. With one budget, the one
-they pick takes its place, keeps its name, and starts read-only again. With
-several, the page names those whose key is for the old server: they give each
-a new key, or remove it.
-
 ## The details file
 
 Each entry has a `label`, and its text in `value` or in `valueFile`. A label,
@@ -290,82 +422,6 @@ two lines would be copied wrong.
   as secret as what is in it.
 - **All of it is read at start,** so a change needs a restart.
 
-## How enrollment works
-
-```mermaid
-sequenceDiagram
-    actor P as a user's browser
-    participant S as the main process
-    participant O as the sign-in provider
-    participant W as a worker
-    participant A as Actual server
-    P->>S: sign in
-    S-->>P: to the provider, with what to check<br/>later sealed in a cookie
-    P->>O: signs in
-    O-->>P: back to the page, with a code
-    P->>S: the code
-    S->>O: the code, and the PKCE proof
-    O-->>S: an ID token
-    Note over S: Is it signed, for the page, and for this sign-in?<br/>Is it one user? May they enroll?
-    S-->>P: a session
-    P->>S: their Actual key
-    S->>W: the key
-    W->>A: which budgets does it open?
-    A-->>W: their names and Sync IDs
-    W-->>S: the same
-    S-->>P: pick one
-    P->>S: the budget, and its encryption password
-    S->>W: open it, as a read does
-    W->>A: downloads it
-    W-->>S: it opens
-    Note over S: Encrypts the key for this user's row,<br/>and only now writes it
-    S-->>P: connected, and what to type in the AI app
-```
-
-- **Nothing is stored until the budget has opened.** Until then the pasted key
-  is in memory, for 10 minutes at most, and it is never sent back to the
-  browser.
-- **A user can have 5 keys checked in 10 minutes,** one at a time.
-- **The page runs no script,** and every change is a form that only the page
-  itself can send.
-
-Why it is built this way: decisions
-[0020](decisions/0020-enrolled-people-in-node-sqlite.md) to
-[0027](decisions/0027-connection-details-are-a-list.md), and
-[0031](decisions/0031-connection-details-by-client-and-from-files.md).
-
-## Page admins
-
-Page admins have a **People** link on the page. It lists who enrolled: the
-name the provider gives, their id (the one in the server's log), whether they
-are disabled, each of their budgets by its id in the log, whether write tools
-are on in each, and since when. It never shows a key, a budget's name or a
-Sync ID. Users of the principals file are listed by id, and changed there.
-
-| button | what it does |
-| --- | --- |
-| Disable | stops the user at once, their AI app included. They can't enroll again until enabled, though they can remove their key |
-| Enable | lets them back in, with the key they had. If they removed it, they enroll again |
-| Enable write tools, Disable write tools | turns [writes](writes.md) on or off in one of their budgets, and stops only what runs in that one. Every budget added starts with them off |
-| Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
-
-A question being answered is cut short. A change being made may be saved or
-not (`write-unconfirmed`).
-
-> [!WARNING]
-> **Taking a user out of the group at the provider doesn't stop them.** Who
-> may enroll is asked when they sign in to the page, not at each question from
-> their AI app. To stop a user, disable them.
-
-If they are leaving:
-
-1. Disable or remove them on the page.
-2. Take them out of the group, or remove them at the provider.
-3. They [revoke the key in Actual](actual-key.md#keeping-the-key-safe).
-
-A page admin who signed in stays one until that session ends, an hour at most,
-whatever changes at the provider.
-
 ## Moving a user from the principals file
 
 A user who is in the file and also enrolled is refused (`ambiguous-identity`).
@@ -377,76 +433,6 @@ Everyone else goes on working, and the log warns at start
 2. They enroll, with a new key.
 3. They delete the old key in Actual, and you delete its file. If their writes
    were on, a page admin allows changes again.
-
-## Before upgrading
-
-**Back the database up first** ([below](#backing-up)). A new version may
-update the database when it starts, and says so in the log, with the versions
-before and after (`"code":"database-updated"`). An older version refuses the
-file from then on, so the only way back to it is the backup made before,
-which also undoes every change made on the page since. 0.8.0, for example,
-updates the database of 0.7.0.
-
-If the log also says `database-not-compacted`, the update is done and the
-file works; making it smaller needs free room for a copy of it, and is tried
-again at no later start.
-
-## Backing up
-
-While the server runs, with `ACTUAL_ENROLL_DATABASE` set as the server has it:
-
-```sh
-"$(node -p process.execPath)" dist/index.js enrollment backup "$data/people-backup.sqlite"
-```
-
-In the container:
-
-```sh
-docker compose exec -T actual-budget-mcp \
-  node dist/index.js enrollment backup /data/people-backup.sqlite
-```
-
-It writes a new file, and refuses a path that has one, or that is in the
-sealing key's folder. The copy is checked, and removed if it came out damaged.
-Don't copy the database yourself while the server runs: it may be in the middle
-of a change.
-
-**The keys in it are encrypted,** but it says who is enrolled, with their Sync
-IDs and the names they gave their budgets. With the sealing key beside it, it
-is everyone's budgets, so **keep the two apart.**
-
-### Restore a backup
-
-1. Stop the server.
-2. If there is a `people.sqlite-journal` beside the database, delete it. It
-   belongs to the database you are replacing, and would be written into this
-   one.
-3. Put the backup in the database's place, owned by the same account, with
-   mode `600`.
-4. See that the sealing key it was made under is among the lines of the key
-   file.
-5. Start the server.
-6. Look at the People list. Changes made after the backup are undone: disabled
-   or removed users are active again, and so are their old budgets and names.
-
-A backup made by an older version is updated when the server starts on it
-([before upgrading](#before-upgrading)).
-
-## Changing the sealing key
-
-If it may have been seen, or once in a while. The file has one key a line: the
-first encrypts, all of them decrypt.
-
-1. Make a new one with `enrollment new-key`, and put it as the **first line**,
-   above the old.
-2. Restart. Before it serves anyone, the server encrypts every key of every
-   budget again with the new one.
-3. Take the old line out, and restart again. Backups made before need the old
-   key: keep it with nothing else, or make a new backup and delete them.
-
-If the old line goes too early, the server refuses to start and says so; put
-it back. If someone may have had the database **and** the sealing key, changing
-it isn't enough: everyone has to revoke their key in Actual.
 
 ## Log events
 

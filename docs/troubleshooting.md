@@ -35,9 +35,9 @@ fail.
 | `code` | what it means | what to do |
 | --- | --- | --- |
 | `budget-not-found` | the key can't reach a budget with that Sync ID | copy the **Sync ID**, not the Budget ID above it; make the key with this budget open |
-| `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted when the server's password changed, or the server is older than 26.12 | [make a new key](actual-key.md), and put it where the old one was |
-| `invalid-connection` | the key's file doesn't contain a valid Actual API key: a character is missing, or it is a password | save the key again: `actual_` and 43 more characters |
-| `encryption-failed` | the budget is encrypted, and its encryption password is missing or wrong | give the right one: `encryptionPasswordFile` in the principals file, or `ACTUAL_ENCRYPTION_PASSWORD` |
+| `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted when the server's password changed, or the server is older than 26.12 | [make a new key](actual-key.md), and put it where the old one was: in its file or, with sign-in, [on the page](enrolling.md#rename-replace-a-key-or-remove) |
+| `invalid-connection` | the key's file doesn't contain a valid Actual API key: a character is missing, or it is a password | save the key's file again: `actual_` and 43 more characters |
+| `encryption-failed` | the budget is encrypted, and its encryption password is missing or wrong | give the right one: `encryptionPasswordFile` in the principals file, or `ACTUAL_ENCRYPTION_PASSWORD`. With sign-in, give the budget its key again on the page, which asks for the password |
 | `network-failure` | nothing answered at that address | open it from the machine the server runs on. In a container, `localhost` is the container itself. Look for a typo, a VPN, or a certificate that Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its certificate file) |
 | `timeout` | the budget took too long | as `network-failure`. For a large budget on a slow link, raise `ACTUAL_READ_TIMEOUT_SECONDS` or, at a start on your computer, [`ACTUAL_START_TIMEOUT_SECONDS`](#claude-code-gives-up-waiting) |
 | `rate-limited` | Actual refuses requests from this address for now. It allows 500 a minute, and each start or question takes a few | wait, then try again. The message says how long when the Actual server does. The address and the key are fine |
@@ -138,8 +138,9 @@ The server didn't start at all.
 
 `connection timed out after 30000ms` has two usual causes:
 
-- **The first download.** Run this once in a terminal, which only downloads the
-  server, and try again: `npx -y -p @carlosrberto/actual-budget-mcp@latest true`.
+- **The first download.** Run this once in a terminal, which only downloads
+  the server, and try again: `npx -y -p @carlosrberto/actual-budget-mcp@latest
+  true`.
 - **A start timeout above 12 seconds,** with a budget slow to open. Claude Code
   waits 30 seconds in all, and starts the server twice. If you raised
   `ACTUAL_START_TIMEOUT_SECONDS`, start Claude Code with an `MCP_TIMEOUT` (in
@@ -159,7 +160,7 @@ detail`.
 | --- | --- |
 | `HTTP 401` | With a token: it is mistyped or revoked; [make another](auth/tokens.md#make-list-and-revoke-tokens). If you sign in: do it again, `claude mcp login actual-budget-mcp`. If it goes on, the server's log has [the reason](#requests-the-server-refused) |
 | `HTTP 403`, "This Host is not allowed" | add the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`, and check that the reverse proxy passes `Host` on |
-| `HTTP 403`, "This server doesn't serve you" | With a token: its user was added to the principals file after the server started, which needs a restart. If you sign in: you used an account that isn't listed there |
+| `HTTP 403`, "This server doesn't serve you" | With a token: its user was added to the principals file after the server started, which needs a restart. If you sign in: that account has no budget on this server yet. Add one at `/enroll`, or sign in with the other account |
 | `HTTP 503`, "can't check tokens now" | With a token: the server can't read its tokens file, or the file is malformed; `token list` on the server says which. If you sign in: it can't reach the provider. Your token may be fine |
 | `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |
 | `ENOTFOUND` | the name in the address doesn't exist: look for a typo |
@@ -221,7 +222,7 @@ The log has a line for each refused request, with `"event":"request"` and a
 | 401 | `wrong-token-type` | a JWT of another kind, by its own header |
 | 401 | `id-token` | the app sent its ID token instead of the access token |
 | 401 | `unknown-key`, `bad-signature` | not signed with a key the provider publishes |
-| 403 | `unknown-identity` | a good token of a user who isn't listed: check `oidcIdentity`, and restart after changing it. With [the page](enrolling.md), they haven't enrolled, or the provider gives the page another `sub` for them |
+| 403 | `unknown-identity` | a good token of a user this server doesn't know. They haven't added a budget at `/enroll`, or signed in with another account, or the provider gives the page [another `sub`](enrolling.md#1-make-a-client-for-the-page) for them. If you list users in the principals file, check `oidcIdentity`, and restart after changing it |
 | 403 | `person-disabled` | they enrolled, and a page admin stopped them |
 | 403 | `server-changed` | they enrolled when the server used another Actual: they must paste a key again |
 | 403 | `claim-missing` | the token has no such claim, or it isn't text: check `ACTUAL_OIDC_CLAIM`, and whether the provider needs a scope to give it (`ACTUAL_OIDC_SCOPES`) |

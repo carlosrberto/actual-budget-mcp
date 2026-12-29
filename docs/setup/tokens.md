@@ -3,9 +3,9 @@
 For Claude Code on several computers, with a server at your own address.
 
 You create an *access token*, a long random password. Claude Code sends it
-with every question, so the server knows whose budget to open. You set it up
-for yourself first, and can invite others at the end. Each user has their own
-token and reaches only their own budget.
+with every question, so the server knows whose budget to open. This guide
+sets the server up for you alone. You can [invite others](../inviting.md) once
+it works.
 
 **At the end** you can ask Claude Code about your budget from any of your
 computers. Access is read-only.
@@ -14,11 +14,6 @@ computers. Access is read-only.
 too](../clients/claude.md#with-a-token-on-a-personal-plan), by Anthropic's
 docs. ChatGPT, and Claude on a Team or Enterprise plan, can't use one: they
 need [the server with sign-in](sign-in.md).
-
-> [!IMPORTANT]
-> **If you invite others, you can read and change their budgets,** because the
-> server holds their Actual keys. Tell them before they give you one. [Who
-> sees your budget](../privacy.md) says what else to tell them.
 
 ```mermaid
 flowchart TD
@@ -212,7 +207,7 @@ user-a`. The first run also downloads the image.
 > The token is shown only once, and anyone with it can read your budget. Keep
 > it in a password manager until step 8.
 
-A lost token can't be recovered: [revoke it](#revoke-access), and make
+A lost token can't be recovered: [revoke it](#if-you-lose-a-computer), and make
 another. You can make one for each computer, and revoke them separately.
 
 ## 6. Start the server and check it
@@ -341,96 +336,6 @@ docker compose run --rm -T actual-budget-mcp token create user-a --name "User A'
 Then do [step 8](#8-connect-claude-code) on that computer. Nothing needs a
 restart.
 
-## Invite someone
-
-Each user has their own key, entry and token. This example adds `user-b`.
-
-Start in the folder:
-
-```sh
-cd "$HOME/actual-budget-mcp-files"
-```
-
-> [!WARNING]
-> **Their key can read and change their budget.** Ideally, they paste it at
-> the server's terminal themselves. Otherwise, have them send it through a
-> password manager, never by email or chat. **Never paste it in an AI chat,**
-> and tell them the same.
->
-> **Their token** is as good as a password. Give it to them through a password
-> manager, and to nobody else. **Never put it in the message below.** **Never
-> share one token between users:** they would all see the same budget.
-
-1. **Tell them who can see their budget.** You could read and change it,
-   because the server holds their key. Their questions and answers also go to
-   the company behind their AI app.
-2. **They make an API key** in Actual, with their own budget open, as in [step
-   2 above](#2-save-your-actual-key), and give you the budget's Sync ID. Then,
-   at the server's terminal, run that step's block with `user=user-b` in it,
-   and they paste the key.
-3. **Add their entry** to `config/principals.json`, after yours, with a comma
-   between the two. This is the whole file, with both:
-
-   ```json
-   {
-     "principals": [
-       {
-         "id": "user-a",
-         "serverUrl": "https://actual.example.com",
-         "syncId": "00000000-0000-0000-0000-00000000000a",
-         "apiKeyFile": "secrets/user-a-actual-key"
-       },
-       {
-         "id": "user-b",
-         "serverUrl": "https://actual.example.com",
-         "syncId": "00000000-0000-0000-0000-00000000000b",
-         "apiKeyFile": "secrets/user-b-actual-key"
-       }
-     ]
-   }
-   ```
-
-   Is their budget encrypted? Save its password the same way, in
-   `config/secrets/user-b-encryption-password`, and add the line for it to
-   their entry, as in [step 3 above](#3-choose-the-budget).
-4. **Check that their budget opens.** This opens it once, and stops:
-
-   ```sh
-   docker compose run --rm -T --entrypoint env actual-budget-mcp -i \
-     ACTUAL_PRINCIPALS_FILE=/config/principals.json ACTUAL_PRINCIPAL=user-b \
-     /usr/local/bin/node /app/dist/index.js </dev/null
-   ```
-
-   You should see a line with `"event":"start","outcome":"ok"`. If it has
-   `"outcome":"failed"`, its `message` says what is wrong, such as the key or
-   the Sync ID. The running server isn't touched.
-5. **Create their token,** and restart the server, which then reads the new
-   entry:
-
-   ```sh
-   docker compose run --rm -T actual-budget-mcp token create user-b --name "User B's laptop"
-   docker compose restart actual-budget-mcp
-   sleep 10
-   docker compose ps actual-budget-mcp
-   ```
-
-   You should see the token, and then `(healthy)`.
-6. **Send them this,** with your address. **Don't include the token:** send
-   that through the password manager.
-
-   ```text
-   You can now ask Claude Code about your budget.
-
-   1. Do this step on your computer:
-      https://actual-budget-mcp.carlosroberto.dev/docs/setup/tokens/#8-connect-claude-code
-      The address it asks for is https://mcp.example.com/mcp
-      I send you the token separately. Treat it as a password.
-   2. Ask "What are my account balances?", and check that they are yours.
-
-   I run the server, so I could read and change your budget. What Claude Code reads
-   also goes to the company whose model you use.
-   ```
-
 ## If something goes wrong
 
 | you see | what to do |
@@ -485,52 +390,22 @@ must not buffer responses.
 If it runs in a container, or on another machine, `127.0.0.1` isn't this one:
 see [where the server listens](../auth/tokens.md#reverse-proxy-and-https).
 
-## Revoke access
+## If you lose a computer
 
-Start in the folder:
+Find its token's id in the list, and revoke it. It stops working at once, and
+nothing needs a restart:
 
 ```sh
 cd "$HOME/actual-budget-mcp-files"
-```
-
-**A lost laptop:** find its token's id in the list, and revoke it. It stops
-working at once, and nothing needs a restart:
-
-```sh
 docker compose run --rm -T actual-budget-mcp token list
 docker compose run --rm -T actual-budget-mcp token revoke the-id
 ```
 
-**Someone leaves,** here `user-b`. In this order:
-
-1. Revoke each of their tokens, as above. That stops them at once.
-2. Take their entry out of `config/principals.json`, and the comma before it.
-3. Delete their key, and their encryption password if there is one. Then
-   restart the server, which still has them in memory:
-
-   ```sh
-   rm -f config/secrets/user-b-actual-key config/secrets/user-b-encryption-password
-   ls config/secrets
-   docker compose restart actual-budget-mcp
-   sleep 10
-   docker compose ps actual-budget-mcp
-   docker compose run --rm -T actual-budget-mcp token list
-   ```
-
-   You should see no file of theirs, `(healthy)`, and no token of theirs. With
-   no token at all, or one of a user who isn't in the file, it doesn't start.
-4. They [revoke the key in
-   Actual](../actual-key.md#keeping-the-key-safe), since you have had
-   it, and take the server out of Claude Code:
-
-   ```sh
-   claude mcp remove actual-budget-mcp --scope user
-   ```
-
 ## Next steps
 
 - [What you can ask](../examples.md), and [the tools](../tools.md)
-- [Allow the MCP to change your budget](../writes.md), or another user's
+- [Allow the MCP to change your budget](../writes.md)
+- [Invite someone](../inviting.md#with-access-tokens)
 - [Use more than one budget](../principals.md#several-budgets-for-one-user)
 - [Update it](../container.md#update-it)
 - [Access token reference](../auth/tokens.md)
