@@ -2,11 +2,18 @@
 # them in. `name` is the page's name in the menu; its title and its text are
 # the file's own, and its description is its row in docs/README.md.
 #
-# Every file of docs/, docs/auth/ and docs/clients/ is here or in
-# `on_github`, or the build fails.
+# Every file of docs/, in any folder but decisions/ and plans/, is here or
+# in `on_github`, or the build fails.
 
 # For whoever works on the server: links to them go to GitHub.
 on_github = ["docs/committing.md", "docs/releasing.md", "docs/tool-names.md"]
+
+[[group]]
+title = "Set it up"
+page = [
+  { file = "docs/setup/README.md", name = "Which setup is for me?" },
+  { file = "docs/setup/just-me.md", name = "Just me, Claude Code" },
+]
 
 [[group]]
 title = "Start"
@@ -45,6 +52,7 @@ page = [
 [[group]]
 title = "Reference"
 page = [
+  { file = "docs/troubleshooting.md", name = "Troubleshooting" },
   { file = "docs/settings.md", name = "Settings" },
   { file = "docs/privacy.md", name = "Privacy" },
   { file = "docs/how-it-works.md", name = "How it works" },

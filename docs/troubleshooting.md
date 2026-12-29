@@ -1,0 +1,239 @@
+# Troubleshooting
+
+Find what you see, then the table that explains it.
+
+| where you are | what you see | go to |
+| --- | --- | --- |
+| Claude Code, on your own machine | `✘ Failed to connect`, `Connection closed` | [Claude Code over stdio](#claude-code-over-stdio) |
+| Claude Code, with a server's address | `HTTP 401`, `HTTP 403`, `Unable to connect` | [Claude Code over HTTP](#claude-code-over-http) |
+| claude.ai, the Claude apps, ChatGPT | the connection fails | [claude.ai and ChatGPT](#claudeai-and-chatgpt) |
+| a chat, after connecting | a question fails | [When a budget doesn't open](#when-a-budget-doesnt-open) |
+| the server's log | a line with a `code` | [Requests it refused](#requests-the-server-refused), or [budgets that don't open](#when-a-budget-doesnt-open) |
+| the enrollment page | it refuses you | [its own table](enrolling.md#when-it-refuses) |
+
+## Where the log is
+
+Most answers are in the server's log. It never has a key, a token, or what a
+budget says. It does name people, by their id in your files.
+
+- **In a container:** `docker compose logs actual-budget-mcp`, in the folder of
+  your `compose.yaml`.
+- **Started by hand:** in the terminal it runs in. (It writes to stderr.)
+- **Started by Claude Code, over stdio:** Claude Code keeps it.
+  [How to read it](#read-the-log-in-claude-code) is below.
+
+Each line is JSON. `message` says what is wrong, often naming the setting to
+check, and `code` is a short name to look up here.
+
+## When a budget doesn't open
+
+The server knows who you are, and can't open your budget with what it has. Over
+stdio it stops as it starts. Over HTTP it starts, and only that person's
+questions fail.
+
+| `code` | what it means | what to do |
+| --- | --- | --- |
+| `budget-not-found` | the key can't reach a budget with that Sync ID | copy the **Sync ID**, not the Budget ID above it; make the key with this budget open |
+| `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted when the server's password changed, or the server is older than 26.12 | [make a new key](actual-key.md), and put it where the old one was |
+| `invalid-connection` | what is in the key's file isn't an Actual API key: a character is missing, or it is a password | save the key again: `actual_` and 43 more characters |
+| `encryption-failed` | the budget is encrypted, and its encryption password is missing or wrong | give the right one: `encryptionPasswordFile` in the principals file, or `ACTUAL_ENCRYPTION_PASSWORD` |
+| `network-failure` | nothing answered at that address | open it from the machine the server runs on. In a container, `localhost` is the container itself. Look for a typo, a VPN, or a certificate that Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its certificate file) |
+| `timeout` | the budget took too long | as `network-failure`. For a large budget on a slow link, raise `ACTUAL_READ_TIMEOUT_SECONDS` or, at a start over stdio, [`ACTUAL_START_TIMEOUT_SECONDS`](#claude-code-gives-up-waiting) |
+| `rate-limited` | Actual refuses requests from this address for now. It allows 500 a minute, and each start or question takes a few | wait, then try again. The message says how long when the Actual server does. The address and the key are fine |
+| `credential-unreadable` | a key's or password's file can't be read, or is empty | the message names the field; check the file, and that the server's user can read it |
+| `busy` | too many questions of this person were waiting. One is read at a time | ask again once the earlier answers have come |
+| `actual-error` | Actual's library failed without saying why | check that the Actual server is 26.12 (**Settings**, **General**, **About**) |
+| `worker-failed` | the process reading the budget stopped unexpectedly | try again; if it keeps happening, it is a bug in this server |
+
+## Claude Code over stdio
+
+`claude mcp get actual-budget-mcp` says `✘ Failed to connect` and `Connection
+closed`: the server stopped as it started, and its log says why.
+
+With a principals file, as in [the guide](setup/just-me.md), the quickest way to
+see the reason is to [start the server by
+hand](setup/just-me.md#6-check-that-it-opens-your-budget).
+
+If the line has a `code`, look it up [above](#when-a-budget-doesnt-open). If it
+has none, a setting is wrong:
+
+| the message says | what it means | what to do |
+| --- | --- | --- |
+| "… is not set" | a required setting is missing or empty | add the server again, with every value filled in |
+| "… is wrong" | a value has the wrong shape: an address without `https://`, something that isn't an API key, a Sync ID with spaces, a timeout that isn't a whole number of seconds | the message names the setting; copy the value again |
+| "`ACTUAL_PRINCIPALS_FILE` is wrong" | the file can't be read, an entry in it is wrong, or a key's file isn't there | the message names the entry and the field |
+| "… are both set" | there is a principals file, and the settings of one person too. One of them often comes from the terminal Claude Code was started in | keep one form; `unset` the other in that terminal |
+| "… is set but empty or blank" | `ACTUAL_ENCRYPTION_PASSWORD` is there with nothing in it | leave it out if the budget isn't encrypted. With the command that asks, press Enter at the encryption password |
+
+After changing a setting, add the server to Claude Code again. A principals file
+needs no new `claude mcp add`: restart Claude Code, or reconnect in `/mcp`.
+
+### Read the log in Claude Code
+
+Claude Code keeps the log per folder you ran it from. On macOS, run `claude mcp
+get actual-budget-mcp` and, right after it, this, which needs `jq`. It shows the
+latest attempt from any folder:
+
+```sh
+command ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-actual-budget-mcp/*.jsonl \
+  | head -1 \
+  | xargs jq -r '(.error // .debug // empty) | select(contains("\"event\":"))'
+```
+
+On Linux the same folder is likely under `~/.cache/claude-cli-nodejs/` (not
+checked).
+
+The reason is usually there twice. When the server stopped at start, Claude Code
+2.1.355 started it once more, and keeps the first run under `debug` ("stderr of
+the stdio server before restarting it") and the second under `error` ("Server
+stderr"). Its docs don't describe this. They say that its
+[retries of a first connection](https://code.claude.com/docs/en/mcp#failed-first-connections)
+don't apply to stdio.
+
+Other lines you may see:
+
+- `"event":"worker"`: the process reading the budget started or stopped. With
+  `worker-output`, Actual's library wrote warnings: the line says how many, and
+  never what they said, as they may name a path.
+- `"event":"crash"` ("An unexpected error stopped the server"): the server
+  failed in a way it doesn't explain, so that no detail of your budget reaches
+  the log. Start it again (in Claude Code, `/mcp`, then reconnect). If it keeps
+  happening, it is a bug in this server.
+
+### `Connection closed`, and nothing from the server
+
+The server didn't start at all.
+
+- **Is the path still there?** `claude mcp get actual-budget-mcp` shows it. It
+  goes away when you update or remove that Node: add the server again. For a
+  build of your own, check that `dist/index.js` is there.
+- **What did npm or Node say?** That is plain text, which the command above
+  leaves out. Run it without its `select(…)` to see it. An unsupported Node is
+  refused there.
+- **`command not found` from `npx`:** Claude Code runs in a clone of this
+  repository, where npm takes the name for the folder's own project. Use a
+  [build of your own](clients/claude-code.md#from-a-build-of-your-own) there.
+
+### Claude Code gives up waiting
+
+`connection timed out after 30000ms` has two usual causes:
+
+- **The first download.** Run
+  `npx -y -p @carlosrberto/actual-budget-mcp@0.7 node --version` once in a
+  terminal, and try again.
+- **A start timeout above 12 seconds,** with a budget slow to open. Claude Code
+  waits 30 seconds in all, and starts the server twice. If you raised
+  `ACTUAL_START_TIMEOUT_SECONDS`, start Claude Code with an `MCP_TIMEOUT` (in
+  milliseconds) above twice it, plus a few seconds. For 30 seconds:
+  `MCP_TIMEOUT=70000 claude`.
+
+With the default start timeout the server stops first and says why, so you see
+`Connection closed` instead.
+
+## Claude Code over HTTP
+
+`claude mcp get actual-budget-mcp` says why. For a `401` or a `403` it always
+suggests checking the token. The server's own words come after, at `Error
+detail`.
+
+| it says | what to do |
+| --- | --- |
+| `HTTP 401` | With a token: it is mistyped or revoked; ask for another. If you sign in: do it again, `claude mcp login actual-budget-mcp`. If it goes on, the server's log has [the reason](#requests-the-server-refused) |
+| `HTTP 403`, "This Host is not allowed" | whoever runs the server adds the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`, and checks that the reverse proxy passes `Host` on |
+| `HTTP 403`, "This server doesn't serve you" | With a token: its person was added to the principals file after the server started, which needs a restart. If you sign in: you used an account that isn't listed there |
+| `HTTP 503`, "can't check tokens now" | With a token: the server can't read its tokens file, or the file is malformed; `token list` on the server says which. If you sign in: it can't reach the provider. Your token may be fine |
+| `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |
+| `ENOTFOUND` | the name in the address doesn't exist: look for a typo |
+| "MCP endpoint not found" | the address must end in `/mcp`, with nothing after it |
+| "The TLS handshake failed" | the address says `https://`, and what answers there speaks plain HTTP: check the reverse proxy |
+
+## claude.ai and ChatGPT
+
+They reach the server from their own servers, never from your device. So first
+see whether the request arrived at all, in [the server's log](#where-the-log-is):
+
+- **Nothing in the log:** it didn't arrive. Check the DNS name, port 443, the
+  certificate and the firewall. An address that only your home network or VPN
+  reaches doesn't work.
+- **A line with a `code`:** look it up in the next table.
+- **One `no-token` and nothing after it,** when you sign in: that line is how
+  each sign-in starts, and the client got no further. It couldn't read the
+  server's metadata or the provider's discovery document, or it isn't
+  registered at the provider.
+
+Anthropic has a list of its own,
+[Troubleshoot your connector](https://claude.com/docs/connectors/building/troubleshooting.md).
+
+## Requests the server refused
+
+Over HTTP the log has a line for each: `"event":"request"` and a `code`.
+
+### In any mode
+
+| status | `code` | what to do |
+| --- | --- | --- |
+| 403 | `host-not-allowed` | add the server's own name to `ACTUAL_HTTP_ALLOWED_HOSTS`, and have the reverse proxy pass `Host` on |
+| 403 | `origin-not-allowed` | the request named a website that this server doesn't know: [the `Origin` check](#the-origin-check) |
+
+### With `tokens`
+
+| status | `code` | what to do |
+| --- | --- | --- |
+| 401 | `no-token` | the client was added without the token. In claude.ai, remove the connector, and choose **API key** this time |
+| 401 | `malformed-token` | what arrived isn't one of this server's tokens: often `Bearer` typed twice, or not at all |
+| 401 | `unknown-token` | mistyped or revoked: make another |
+| 403 | `unknown-principal` | the token is for someone added to the principals file since the server started: restart it |
+| 503 | `tokens-file-unusable` | the server can't read its tokens file, or the file is malformed: `token list` says which. It is often the `token` command run as another user, such as root |
+
+### With `oidc`
+
+| status | `code` | what it means |
+| --- | --- | --- |
+| 401 | `no-token` | the client hasn't signed in yet. One of these starts every sign-in. If nothing follows, the client couldn't read the metadata or the provider's discovery, or isn't registered there |
+| 401 | `wrong-audience` | the token isn't for this server. Compare its `aud` with `ACTUAL_OIDC_AUDIENCE` or, without that setting, with the server's address: see [its step 2](auth/oidc.md#set-it-up) |
+| 401 | `wrong-issuer` | `ACTUAL_OIDC_ISSUER` isn't what the provider writes in `iss`, or the token is from another one |
+| 401 | `malformed-token` | not a JWT, or one without `exp`: an opaque token, or one of the `tokens` mode |
+| 401 | `expired-token` | normal: the client gets another. If it always says so, a clock is wrong |
+| 401 | `token-not-valid-yet` | the provider's clock is over 30 seconds ahead of this one's |
+| 401 | `algorithm-not-allowed` | signed with a shared secret (`HS256`) or not at all: choose RS256 or ES256 in the provider |
+| 401 | `wrong-token-type` | a JWT of another kind, by its own header |
+| 401 | `id-token` | the client sent its ID token instead of the access token |
+| 401 | `unknown-key`, `bad-signature` | not signed with a key the provider publishes |
+| 403 | `unknown-identity` | a good token of someone who isn't listed: check `oidcIdentity`, and restart after changing it. With [the page](enrolling.md), they haven't enrolled, or the provider gives the page another `sub` for them |
+| 403 | `person-disabled` | they enrolled, and an admin stopped them |
+| 403 | `server-changed` | they enrolled when the server used another Actual: they must paste a key again |
+| 403 | `claim-missing` | the token has no such claim, or it isn't text: check `ACTUAL_OIDC_CLAIM`, and whether the provider needs a scope to give it (`ACTUAL_OIDC_SCOPES`) |
+| 403 | `email-not-verified` | the claim is `email`, and the token doesn't say it is verified |
+| 403 | `ambiguous-identity` | the claim's list matches two people, or one person is in the principals file and has enrolled too |
+| 503 | `provider-unreachable` | the provider didn't answer this server, or not with a `200` within a few seconds |
+| 503 | `provider-misconfigured` | its discovery document names another issuer, has no key set over HTTPS, or is over 1 MiB: compare `ACTUAL_OIDC_ISSUER` with the document's `issuer` |
+| 503 | `key-not-known-yet` | the token names a key this server doesn't have and hasn't looked for yet: normal for up to 30 seconds after the provider changes its keys. If the provider has no such key, it becomes a 401 `unknown-key` at the next look |
+| 503 | `enrollment-unreadable` | the database of those who enrolled can't be read, and the file doesn't have this person: check its folder, and the disk |
+
+## The `Origin` check
+
+A request can name the website it comes from, in an `Origin` header. This server
+refuses one that names a site it doesn't know, and takes one that names none.
+
+Anthropic lists, among the causes of a failed connection,
+[an overly strict `Origin` check that rejects its requests](https://claude.com/docs/connectors/building/testing.md).
+It doesn't say which `Origin` Claude sends, or when.
+
+If the log says `origin-not-allowed`, do one of these:
+
+- **Have the reverse proxy drop the `Origin` header.** Nothing changes in this
+  server. In a Caddyfile:
+
+  ```caddyfile
+  reverse_proxy actual-budget-mcp:8080 {
+  	header_up -Origin
+  }
+  ```
+
+- **Allow that site** in `ACTUAL_HTTP_ALLOWED_ORIGINS`, with its scheme, as in
+  `https://claude.ai`. That one is a guess: the log doesn't say which `Origin`
+  came, but your reverse proxy's log can. It is allowed as an `Origin` only, and
+  a token is still needed.
+
+With [the enrollment page](enrolling.md), drop it for `/mcp` alone: the page
+needs the header to know its own forms.

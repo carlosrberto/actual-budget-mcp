@@ -5,6 +5,8 @@ that page, then your client's.
 
 | page | what it answers |
 | --- | --- |
+| [setup/](setup/README.md) | Which of the setups is for you. |
+| [setup/just-me.md](setup/just-me.md) | Step by step: you alone, with Claude Code on your computer. |
 | [tools.md](tools.md) | What you can ask, and what each tool answers or changes. |
 | [install.md](install.md) | Running the server from npm, or building it from its source, and updating it. |
 | [container.md](container.md) | Running the published image, with or without compose. |
@@ -20,6 +22,7 @@ that page, then your client's.
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and what to do when it doesn't connect. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
 | [clients/chatgpt.md](clients/chatgpt.md) | Connecting ChatGPT, which needs people to sign in. |
+| [troubleshooting.md](troubleshooting.md) | What each error means, and what to do. |
 | [privacy.md](privacy.md) | Where your answers go, who can read your budget, and what a write changes. |
 | [how-it-works.md](how-it-works.md) | What a question goes through, and who holds which secret. |
 
