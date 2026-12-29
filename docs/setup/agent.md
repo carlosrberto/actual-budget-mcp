@@ -158,7 +158,7 @@ changes in each step.
 | 6. Give it a first password | **the user,** in their terminal: it waits for the password | they say so. Don't go by the command's exit code |
 | 6. Save the page's secret | you: the block shows only its length | a number above `30` |
 | 7. Start it | you | `(healthy)`, and `"event":"start","outcome":"ok"`. Then the user opens the address in that step, as in step 5 |
-| 8. Add the budget | **the user,** in Actual and on the page: they paste the key there, never here | the page says **You are connected** |
+| 8. Connect the budget | **the user,** in Actual and on the page: they paste the key there, never here | the page says **You are connected** |
 | 9. Connect Claude Code, or claude.ai | the user: they sign in, in a browser | the app says it is connected |
 | 9. Connect ChatGPT | in turns. **The user** starts adding the server in ChatGPT and gives you the redirect address it shows, which isn't a secret; **you** add the client in Keycloak with it; **the user** enters the client ID `chatgpt` and signs in | `Created new client with id`, and then ChatGPT says it is connected |
 | 10. Ask | the user, in a new chat | the balances are the ones in Actual |

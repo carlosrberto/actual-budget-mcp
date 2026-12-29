@@ -59,7 +59,7 @@ flowchart TD
 - **Enrollment** is there only when [the page](enrolling.md) is turned on. It
   keeps the users who enroll in a database, beside those of the principals
   file, and knows nothing about MCP. A user found in both is refused. When a
-  user changes something, or a page admin stops them, what they have running is
+  user changes something, or an admin stops them, what they have running is
   stopped, and their next request finds them as they are now. To check a key
   or a budget it starts a worker too, as below
   ([drawn here](enrolling.md#how-enrollment-works)).

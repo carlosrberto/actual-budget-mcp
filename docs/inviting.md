@@ -64,9 +64,9 @@ I run a server that lets an AI app answer questions about your budget.
    choose Add key, and copy the key.
 2. Open https://mcp.example.com/enroll and sign in as user-b, with the password
    I send you separately. Paste the key on that page, and nowhere else. Then
-   choose your budget.
-3. Add the server to your AI app. The page shows the address and the client ID to
-   type, and these are the steps:
+   pick your budget.
+3. Add the server to your AI app. Connect an app, on the page, has the address and the
+   client ID to type, and these are the steps:
    Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/setup/sign-in/#claude-code
    claude.ai: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude/#signing-in-with-oauth
    ChatGPT: https://actual-budget-mcp.carlosroberto.dev/docs/clients/chatgpt/#connect-it

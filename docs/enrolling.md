@@ -2,15 +2,14 @@
 
 With sign-in, the server has a page at `/enroll`, such as
 `https://mcp.example.com/enroll`. There, users sign in, paste their Actual API
-key and pick their budget. Page admins manage the users there too.
+key and pick their budget. Admins manage the users there too.
 
 **[The guide](setup/sign-in.md) sets it up.** This page has the details, for
 later:
 
-- [Manage your budgets](#manage-your-budgets): add another one, rename it, give
-  it a new key
-- [Manage users](#page-admins): allow changes, or stop someone. To add one, see
-  [Invite and remove users](inviting.md)
+- [The menu](#the-menu): **Budgets**, **Add a budget**, **Connect an app** and,
+  for admins, **Users**. To add a user, see [Invite and remove
+  users](inviting.md)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
 - [When it refuses](#error-codes)
@@ -21,48 +20,49 @@ The settings and the log call it *enrolling*. The page is optional: without it,
 you list each user in the [principals file](principals.md). The two work side
 by side.
 
-## Manage your budgets
+## The menu
 
-You and your users do this on the page, each for their own budgets. It takes
-effect at your app's next question.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/budgets-dark.png">
+  <img alt="The page Your budgets: Household, read and write, and Shop, read-only, each with Rename, Replace the key, Details and Remove" src="images/budgets-light.png">
+</picture>
 
-### Add another budget
+| in the menu | what you do there | who sees it |
+| --- | --- | --- |
+| [Budgets](#budgets) | see your budgets, rename or remove one | everyone who signs in |
+| [Add a budget](#add-a-budget) | paste a key, for another budget or to replace one | whoever has a budget here |
+| [Connect an app](#connect-an-app) | copy what to type in your AI app | whoever is connected |
+| [Users](#users) | stop a user, or allow changes to a budget | admins |
 
-1. In Actual, open the other budget and [make a key
-   there](actual-key.md#make-an-api-key-as-yourself): a key opens only the
-   budget it was made in.
-2. On the page, open **Add a budget**, paste it and choose **Check the key**.
-3. Give the new budget a name, such as "Shop". The first time, name the one you
-   have too, such as "Household". Then choose **Add this budget**.
+The first time, **Budgets** asks for your key: [the guide](setup/sign-in.md#8-connect-your-budget)
+goes through it. What you change on the page takes effect at your app's next
+question.
 
-The budget you add starts read-only, until a page admin turns on its write
-tools. A key that opens several budgets stays on the page for ten minutes, to
-add the others without pasting it again.
+**The page signs you out** after 15 minutes without using it, and after an hour
+in any case. Your AI app stays signed in.
 
-**With two or more budgets, say the name in each question:** "in Household,
-what's left for groceries?" A question without one is refused, never answered
-from one of them. A chat that was open before may need to start again to see the
-names.
+## Budgets
 
-### Rename, replace a key, or remove
+Each of your budgets says **Read-only** or **Read and write**, which is what
+your AI app can do in it. An admin [changes that](writes.md).
 
-On the page, under **Budgets**, each budget has these beside it.
+### Rename, replace the key, or remove
+
+Each budget has these below its name:
 
 - **Rename:** the old name is refused at once, and your app is told the current
   ones. A name has up to 50 characters. Naming your first budget also stops what
   your app was doing in it right then: ask again.
-- **Replace the key:** paste the new one, and choose **Give it this key**. The budget keeps the rest, write tools included. Then delete the
-  old key [in Actual](actual-key.md#keeping-the-key-safe).
-- **Remove one budget, or all:** it stops at once what your app was doing in it,
-  and nothing in the others. With one budget left, you don't have to name it
-  any more.
+- **Replace the key:** opens **Add a budget**. Paste the new key, choose **Check
+  the key**, then **Give it this key**. The budget keeps the rest, write tools
+  included. Then delete the old key [in Actual](actual-key.md#keeping-the-key-safe).
+- **Details:** its Sync ID, and the id an admin and the log know it by: `b-` and
+  12 characters. Only you and your AI app see its name.
+- **Remove:** stops at once what your app was doing in that budget, and nothing
+  in the others. With one budget left, you don't have to name it any more.
 
-**Only you and your AI app see the names.** The log and the list of users have
-an id instead: `b-` and 12 characters, which the page shows you too, under
-**Details**.
-
-**The page signs you out** after 15 minutes without using it, and after an hour
-in any case. Your AI app stays signed in.
+**Remove all your budgets,** at the end of the page, removes them together,
+and their keys.
 
 ### Move to another Actual server
 
@@ -72,21 +72,68 @@ its place, keeps its name, and starts read-only again. With several, the page
 names those whose key is for the old server: each needs a new key, or to be
 removed.
 
-## Page admins
+## Add a budget
 
-Users whose group is in `ACTUAL_ENROLL_ADMINS`, such as you, are *page
-admins*. They have **Users** in the page's menu. It lists who enrolled: the
-name the provider gives, their id (the one in the server's log), whether they
-are disabled, each of their budgets by its id in the log, whether write tools
-are on in each, and since when. It never shows a key, a budget's name or a
-Sync ID. Users of the principals file are listed by id, and changed there.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/add-a-budget-dark.png">
+  <img alt="The page Add a budget: a field for the API key, and the button Check the key" src="images/add-a-budget-light.png">
+</picture>
+
+1. In Actual, open the other budget and [make a key
+   there](actual-key.md#make-an-api-key-as-yourself): a key opens only the
+   budget it was made in.
+2. On the page, open **Add a budget**, paste it and choose **Check the key**.
+3. Under **What to call it**, give the new budget a name, such as "Shop". The
+   first time, name the one you have too, such as "Household".
+4. Choose **Add this budget**.
+
+The new budget is **Read-only** until an admin turns on its write tools. A key
+that opens several budgets stays on the page for ten minutes, to add the others
+without pasting it again.
+
+**With two or more budgets, say the name in each question:** "in Household,
+what's left for groceries?" A question without one is refused, never answered
+from one of them. A chat that was open before may need to start again to see the
+names.
+
+## Connect an app
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/connect-an-app-dark.png">
+  <img alt="The page Connect an app: the address of the server, and a client ID for each AI app, each with a button to copy it" src="images/connect-an-app-light.png">
+</picture>
+
+It has what to type in your AI app, each with a button to copy it: the server's
+address, and what you put in [the details file](#the-details-file), such as a
+client ID. The steps in each app are in its own guide: [Claude
+Code](clients/claude-code.md#with-sign-in), [claude.ai and the Claude
+apps](clients/claude.md#signing-in-with-oauth) or
+[ChatGPT](clients/chatgpt.md#connect-it).
+
+## Users
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/users-dark.png">
+  <img alt="The page Users: a table with each user's state, their budgets with a switch for the write tools, and Remove" src="images/users-light.png">
+</picture>
+
+Users whose group is in `ACTUAL_ENROLL_ADMINS`, such as you, are *admins*, and
+have **Users** in the menu. For each user who enrolled, it lists:
+
+- **User:** the name the provider gives, and their id in the server's log;
+- **State:** a switch, on while they are enrolled;
+- **Budgets and write tools:** each budget by its id in the log, with a switch;
+- **Enrolled** and **Last changed:** when.
+
+It never shows a key, a budget's name or a Sync ID. Users of the principals file
+are listed by id, and changed there.
 
 | control | what it does |
 | --- | --- |
 | The switch under **State**, off | stops the user at once, their AI app included. They can't enroll again until enabled, though they can remove their key |
 | The same switch, on | lets them back in, with the key they had. If they removed it, they enroll again |
-| The switch beside a budget | turns [writes](writes.md) on or off in one of their budgets, and stops only what runs in that one. Every budget added starts with them off |
-| Remove | deletes them and their key. If they are still allowed to enroll, they may come back |
+| The switch beside a budget | turns [writes](writes.md) on or off in that budget, and stops only what runs in it. Every budget added starts with them off |
+| **Remove** | deletes them and their key. If they are still allowed to enroll, they may come back |
 
 A question being answered is cut short. A change being made may be saved or
 not (`write-unconfirmed`).
@@ -94,12 +141,12 @@ not (`write-unconfirmed`).
 > [!WARNING]
 > **Taking a user out of the group at the provider doesn't stop them.** Who
 > may enroll is asked when they sign in to the page, not at each question from
-> their AI app. To stop a user, disable them.
+> their AI app. To stop a user, turn off their switch under **State**.
 
 If they are leaving, follow [remove
 someone](inviting.md#remove-someone-with-sign-in).
 
-A page admin who signed in stays one until that session ends, an hour at most,
+An admin who signed in stays one until that session ends, an hour at most,
 whatever changes at the provider.
 
 ## Before upgrading
@@ -152,7 +199,7 @@ is everyone's budgets, so **keep the two apart.**
 4. See that the sealing key it was made under is among the lines of the key
    file.
 5. Start the server.
-6. Look at the People list. Changes made after the backup are undone: disabled
+6. Look at **Users**. Changes made after the backup are undone: disabled
    or removed users are active again, and so are their old budgets and names.
 
 A backup made by an older version is updated when the server starts on it
@@ -273,8 +320,8 @@ token.
 
 ### 2. Choose who may enroll
 
-Say who may enroll, and who is a *page admin*, by the values of one claim of
-the ID token. A page admin can stop users and turn their writes on, on the
+Say who may enroll, and who is an *admin*, by the values of one claim of
+the ID token. An admin can stop users and turn their writes on, on the
 page. It may be you alone, or users you trust with that: they needn't have
 access to the server.
 
@@ -285,11 +332,11 @@ access to the server.
 - With `email`, list addresses. One counts only when the provider says it is
   verified.
 
-A page admin may enroll only if the first list has them too.
+An admin may enroll only if the first list has them too.
 
 > [!WARNING]
 > Anyone who manages that claim at the provider can add users, and make
-> themselves a page admin.
+> themselves an admin.
 
 ### 3. Make the sealing key
 
@@ -377,8 +424,8 @@ can't enroll as well. If not, add your own key:
 3. Pick the budget. If it has end-to-end encryption, type its encryption
    password too. The server opens the budget once, to see that it works.
 
-You should see **You are connected**, and under **Connect an app** what to type
-in your AI app. [Connect it](clients/claude-code.md#with-sign-in), signing in
+You should see **You are connected**. **Connect an app**, in the menu, has what to
+type in your AI app. [Connect it](clients/claude-code.md#with-sign-in), signing in
 there with the same account, and ask "What are my account balances?".
 
 ### In the container
@@ -434,7 +481,7 @@ Everyone else goes on working, and the log warns at start
    from here until step 2.
 2. They enroll, with a new key.
 3. They delete the old key in Actual, and you delete its file. If their writes
-   were on, a page admin allows changes again.
+   were on, an admin allows changes again.
 
 ## Log events
 
@@ -443,7 +490,7 @@ with the user's id and a `code`: `enrolled`, `budget-added`, `key-changed`,
 `budget-replaced` (their only budget, whose key was for the Actual server
 before), `budget-renamed`, `budget-removed` and `left` (also for the last
 budget removed) by the user; `disabled`, `enabled`, `removed`, `writes-on`
-and `writes-off` by a page admin, whose id is in `by`. A line about one budget
+and `writes-off` by an admin, whose id is in `by`. A line about one budget
 has its id in `budget`, never its name.
 
 At the start, `"event":"start"` with `database-updated` says the database was
@@ -468,10 +515,10 @@ with a `code`, and the user's id once they are known:
 | `identity-not-plain-text` | the claim that says who they are has over 512 characters, or some that can't be printed: use another in `ACTUAL_OIDC_CLAIM` |
 | `too-many-sign-ins` | many were signing in at that moment: they try again in a few seconds |
 | `bad-form-token` | the page was open since before they signed in again: they reload it, and do it again |
-| `no-such-person` | a page admin changed someone who was removed meanwhile |
+| `no-such-person` | an admin changed someone who was removed meanwhile |
 | `not-allowed` | they aren't in `ACTUAL_ENROLL_ALLOWED`: check the claim, and that the provider puts it **in the ID token** |
 | `in-the-file` | they are in the principals file |
-| `person-disabled` | a page admin stopped them |
+| `person-disabled` | an admin stopped them |
 | `needs-budget-name`, `same-budget-name`, `bad-budget-name` | adding a second budget needs a name for each, unique among theirs, of one line and up to 50 characters |
 | `no-such-budget` | the budget they changed was removed meanwhile, in another window |
 | `key-refused`, `budget-not-there`, `wrong-encryption-password` | what they gave doesn't open the budget |

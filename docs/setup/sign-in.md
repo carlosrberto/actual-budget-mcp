@@ -492,7 +492,14 @@ You should see this server's address, and Keycloak's in
 `authorization_servers`. This is how an AI app learns where to send you to
 sign in.
 
-## 8. Add your budget
+## 8. Connect your budget
+
+You paste a key from Actual on the server's own page, which looks like this:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/first-budget-dark.png">
+  <img alt="The page Connect your budget, at its second step, API key: a field for the key, and the button Check the key" src="../images/first-budget-light.png">
+</picture>
 
 1. **In Actual,** open your budget and make an API key: **Settings**,
    **General**, **Security**, **API keys**, **Add key** ([in
@@ -501,17 +508,27 @@ sign in.
 2. **Open `https://mcp.example.com/enroll`** and sign in as `user-a`, with the
    password from step 6. Keycloak then has you choose a new one.
 3. **Paste the key** under **API key**, and choose **Check the key**.
-4. **Choose your budget.** If it is end-to-end encrypted, type its encryption
-   password first. The server opens the budget once, to see that it works.
+4. **Pick your budget.** If it is end-to-end encrypted, type its encryption
+   password first. Choose **Use this budget**. The server opens it once, to see
+   that it works.
 
-You should see **You are connected**. **Connect an app**, in the menu, has the
-address and client IDs to copy.
+You should see **You are connected**, and more in the menu: **Budgets**, **Add a
+budget**, **Connect an app** and **Users**. [The enrollment
+page](../enrolling.md#the-menu) says what each is for.
 
 > [!WARNING]
 > The key opens your budget and can change it. Paste it only on this page, never
 > in an AI chat.
 
-## 9. Connect your AI app
+## 9. Connect an app
+
+**Connect an app,** in the page's menu, has the address and the client IDs to
+copy:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/connect-an-app-dark.png">
+  <img alt="The page Connect an app: the address of the server, and a client ID for each AI app, each with a button to copy it" src="../images/connect-an-app-light.png">
+</picture>
 
 Go to yours: [Claude Code](#claude-code), [claude.ai and the Claude
 apps](#claudeai-and-the-claude-apps) or [ChatGPT](#chatgpt).
@@ -590,7 +607,7 @@ In a new chat or session:
 
 The app asks for permission to use `list_accounts`. The balances should be the
 ones Actual shows for your budget. **You are done.** On another computer, or
-in another app, do [step 9](#9-connect-your-ai-app) again.
+in another app, do [step 9](#9-connect-an-app) again.
 
 Last, remove the administrator's session that `kc` left in Keycloak's
 container:
@@ -686,7 +703,7 @@ there. It has to:
 - **Allow changes to your budget:** read [what to know
   first](../writes.md), then [turn on its write
   tools](../writes.md#on-a-server-with-sign-in)
-- [Add another budget](../enrolling.md#add-another-budget), on the same page
+- [Add another budget](../enrolling.md#add-a-budget), on the same page
 - [Invite someone](../inviting.md#with-sign-in)
 - **Back up** `config`, `keycloak`, Docker's volume `keycloak-db`, which has
   the accounts, and [the server's database](../enrolling.md#backing-up). **Keep

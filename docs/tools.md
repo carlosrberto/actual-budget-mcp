@@ -102,7 +102,7 @@ to your budget.
 ## Several budgets
 
 You can have several budgets on one server: add them [on the enrollment
-page](enrolling.md#add-another-budget) with sign-in, or [in the principals
+page](enrolling.md#add-a-budget) with sign-in, or [in the principals
 file](principals.md#several-budgets-for-one-user) otherwise. You then also get
 `list_budgets`. Every other tool then takes a `budget` name, and repeats it in
 the answer. Name the budget in your question. There is no default: a call

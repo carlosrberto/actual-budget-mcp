@@ -33,10 +33,10 @@ for each user:
 | the database, or a backup of it | who enrolled, their Sync IDs and what they call their budgets; no Actual key |
 | the encryption key alone | nothing |
 | both, as you do | everyone's Actual key, and so their budgets |
-| a page admin | each user's name and id, whether they are disabled, each budget's id in the log and whether its write tools are on, and since when. Not a key, a budget's name or its Sync ID; but they can turn write tools on or off in each, and stop a user |
+| an admin | each user's name and id, whether they are disabled, each budget's id in the log and whether its write tools are on, and since when. Not a key, a budget's name or its Sync ID; but they can turn write tools on or off in each, and stop a user |
 
 **When a user removes a budget on the page, its key, name and Sync ID are
-deleted** at once. Removing all of them deletes everything, unless a page
+deleted** at once. Removing all of them deletes everything, unless an
 admin disabled the user: then only the budgets go. A backup made before still
 has it, encrypted, so they should revoke the key in Actual as well. The log
 has the id that the server made for them, and never their name or who they are

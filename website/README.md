@@ -48,7 +48,18 @@ A page for whoever works on the server goes in `on_github` instead.
   called by the heading it is under. There it is half as large again as on the page,
   or as wide as the box, and never smaller than on the page: a tall one starts at
   its top and scrolls, and a button shows it whole.
-- **Images** fail the build: there is no place for them yet.
+- **Images** are the enrollment page's, in `docs/images/`, each in light and dark.
+  `pnpm docs:pictures` takes them all again, in a few seconds, from the page's own
+  views and invented data (`scripts/enroll-pictures.ts`). Do so after a change to
+  the page, on a Mac: its fonts are the system's. A doc shows one like this,
+  outside a list, and the build fails on any other:
+
+  ```html
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/users-dark.png">
+    <img alt="What it shows" src="images/users-light.png">
+  </picture>
+  ```
 
 **For AI agents,** each doc is on the site as Markdown too, at its page's address
 with `.md` in place of the final `/`: `/docs/auth/tokens.md`. `/llms.txt` lists them

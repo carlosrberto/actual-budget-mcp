@@ -243,7 +243,8 @@ test/package/     the smoke test of the packed npm package
 website/          the website, built from README.md and docs/ (decision 0043);
                   its README has how to see it, change it and publish it
 scripts/          what a workflow runs that is worth testing, the website's
-                  commands and its check, and the rules for a commit message
+                  commands and its check, the docs' pictures, and the rules for a
+                  commit message
 .husky/           the git hooks: lint, and the commit message
 mise.toml         Node and pnpm for mise, as package.json pins them
 commitlint.config.ts
@@ -266,6 +267,7 @@ docs/auth/        the reference of the two auth modes over HTTP
 docs/inviting.md  adding people to a server, and removing them
 docs/enrolling.md the page where people enroll: their budgets, its admins,
                   backups, changing the sealing key, setting it up
+docs/images/      the enrollment page's pictures, taken by a script
 docs/clients/     a page per AI client, from its official docs, linked
 docs/actual-key.md, docs/how-it-works.md, docs/privacy.md
                   the key every mode needs; the layers, a worker's life
@@ -322,6 +324,8 @@ pnpm website:serve  the website at http://localhost:1313; it and the next
 pnpm website:check  build it and check its links, anchors and menu, in a
                  folder removed afterwards
 pnpm website:build  the same, into website/public
+pnpm docs:pictures  take the docs' pictures of the enrollment page again, after
+                 changing it; needs Chrome (website/README.md)
 pnpm build       clean dist/, compile src/ to it; no output on a type error
 ```
 

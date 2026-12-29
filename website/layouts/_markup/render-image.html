@@ -1,1 +1,15 @@
-{{- errorf "%s shows the image %q: the site has no images from the docs yet (website/layouts/_markup/render-image.html)" .Page.Params.source .Destination -}}
+{{- /* A picture of the docs, in light and dark: the theme shows one of them, and
+the browser loads that one alone. A click opens it whole, as on GitHub. */ -}}
+{{- $page := .Page }}{{ $alt := .PlainText }}
+{{- if not (hasSuffix .Destination "-light.png") -}}
+  {{- errorf "%s shows the image %q, not a pair in docs/images/ (website/README.md)" $page.Params.source .Destination -}}
+{{- end -}}
+{{- $light := .Destination }}
+{{- range $theme := slice "light" "dark" -}}
+  {{- $to := replaceRE `-light\.png$` (printf "-%s.png" $theme) $light -}}
+  {{- $file := path.Join (path.Dir $page.Params.source) $to -}}
+  {{- $src := partial "func/link.html" (dict "page" $page "to" $to) -}}
+  {{- with resources.Get (printf "repo/%s" $file) -}}
+    <a class="shot shot-{{ $theme }}" href="{{ $src }}"><img src="{{ $src }}" alt="{{ $alt }}" width="{{ .Width }}" height="{{ .Height }}" loading="lazy"></a>
+  {{- end -}}
+{{- end -}}

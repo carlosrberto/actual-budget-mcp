@@ -50,7 +50,7 @@ min = "0.170.0"
 [[module.mounts]]
 source = "../docs"
 target = "assets/repo/docs"
-files  = ["**.md", "! decisions/**", "! plans/**"]
+files  = ["**.md", "images/*.png", "! decisions/**", "! plans/**"]
 [[module.mounts]]
 source = "../README.md"
 target = "assets/repo/README.md"

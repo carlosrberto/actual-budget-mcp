@@ -1026,6 +1026,32 @@ to know the theme. */
     min-width: 100%;
     font-size: 1em;
   }
+  /* A picture of the enrollment page, one for each theme. */
+  .prose .shot {
+    display: block;
+    max-width: 54rem;
+    border: 1px solid var(--line);
+  }
+  .prose .shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .prose .shot-dark,
+  :root[data-theme="dark"] .prose .shot-light {
+    display: none;
+  }
+  :root[data-theme="dark"] .prose .shot-dark {
+    display: block;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .prose .shot-light {
+      display: none;
+    }
+    :root:not([data-theme="light"]) .prose .shot-dark {
+      display: block;
+    }
+  }
   /* A table is a page of the account book: a frame as a code block has, a head
   on paper over the double line, and a rule after the first column, which says
   what the row is about. */
@@ -1035,6 +1061,8 @@ to know the theme. */
     overflow-x: auto;
   }
   .prose * + .table-box,
+  .prose * + .shot,
+  .prose .shot + :is(p, ul, ol),
   .prose .table-box + :is(p, ul, ol) {
     margin-top: 1.5rem;
   }

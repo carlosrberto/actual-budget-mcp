@@ -35,7 +35,7 @@ fail.
 | `code` | what it means | what to do |
 | --- | --- | --- |
 | `budget-not-found` | the key can't reach a budget with that Sync ID | copy the **Sync ID**, not the Budget ID above it; make the key with this budget open |
-| `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted when the server's password changed, or the server is older than 26.12 | [make a new key](actual-key.md), and put it where the old one was: in its file or, with sign-in, [on the page](enrolling.md#rename-replace-a-key-or-remove) |
+| `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted when the server's password changed, or the server is older than 26.12 | [make a new key](actual-key.md), and put it where the old one was: in its file or, with sign-in, [on the page](enrolling.md#rename-replace-the-key-or-remove) |
 | `invalid-connection` | the key's file doesn't contain a valid Actual API key: a character is missing, or it is a password | save the key's file again: `actual_` and 43 more characters |
 | `encryption-failed` | the budget is encrypted, and its encryption password is missing or wrong | give the right one: `encryptionPasswordFile` in the principals file, or `ACTUAL_ENCRYPTION_PASSWORD`. With sign-in, give the budget its key again on the page, which asks for the password |
 | `network-failure` | nothing answered at that address | open it from the machine the server runs on. In a container, `localhost` is the container itself. Look for a typo, a VPN, or a certificate that Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its certificate file) |
@@ -223,7 +223,7 @@ The log has a line for each refused request, with `"event":"request"` and a
 | 401 | `id-token` | the app sent its ID token instead of the access token |
 | 401 | `unknown-key`, `bad-signature` | not signed with a key the provider publishes |
 | 403 | `unknown-identity` | a good token of a user this server doesn't know. They haven't added a budget at `/enroll`, or signed in with another account, or the provider gives the page [another `sub`](enrolling.md#1-make-a-client-for-the-page) for them. If you list users in the principals file, check `oidcIdentity`, and restart after changing it |
-| 403 | `person-disabled` | they enrolled, and a page admin stopped them |
+| 403 | `person-disabled` | they enrolled, and an admin stopped them |
 | 403 | `server-changed` | they enrolled when the server used another Actual: they must paste a key again |
 | 403 | `claim-missing` | the token has no such claim, or it isn't text: check `ACTUAL_OIDC_CLAIM`, and whether the provider needs a scope to give it (`ACTUAL_OIDC_SCOPES`) |
 | 403 | `email-not-verified` | the claim is `email`, and the token doesn't say it is verified |

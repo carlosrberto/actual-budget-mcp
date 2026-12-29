@@ -64,11 +64,16 @@ instead.
 
 1. Open `/enroll` on your server, such as `https://mcp.example.com/enroll`, and
    sign in.
-2. Open **Users**. You see it if you are a [page
-   admin](enrolling.md#page-admins), as the guide makes you.
+2. Open **Users**, in the menu. You see it if you are an
+   [admin](enrolling.md#users), as the guide makes you.
 3. Turn on the switch beside the budget: it then says **Read and write**. The
    list shows a budget by its id, such as `b-` and 12 characters. On their own
-   page, under **Details**, each user sees which id is which.
+   page, under **Budgets**, then **Details**, each user sees which id is which.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/users-dark.png">
+  <img alt="The page Users: a table with each user's state, their budgets with a switch for the write tools, and Remove" src="images/users-light.png">
+</picture>
 
 Nothing needs a restart. If you list your users in `principals.json` instead of
 using the page, do as with access tokens.

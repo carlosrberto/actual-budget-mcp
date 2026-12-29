@@ -295,7 +295,7 @@ each means.
 [Remove someone](../inviting.md#remove-someone-with-sign-in) has each command,
 for a server made with the guide. In this order:
 
-1. **[Remove them](../enrolling.md#page-admins) on the enrollment page,** with
+1. **[Remove them](../enrolling.md#users) on the enrollment page,** with
    no restart. If they are in the principals file instead, take them off it,
    delete their key's file, and **restart the server.**
    From then on they are refused, whatever token they have.

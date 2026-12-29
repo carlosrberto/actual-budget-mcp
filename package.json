@@ -44,6 +44,7 @@
     "test:unit": "vitest run --project unit",
     "test:image": "vitest run --project image",
     "test:package": "vitest run --project package",
+    "docs:pictures": "node --input-type=module -e \"await (await import('vite')).runnerImport('./scripts/enroll-pictures.ts')\"",
     "website:serve": "node scripts/website.ts serve",
     "website:build": "node scripts/website.ts build",
     "website:check": "node scripts/website.ts check",

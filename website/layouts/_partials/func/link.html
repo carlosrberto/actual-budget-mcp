@@ -1,6 +1,6 @@
 {{/* Where a link of a page made from a repo file goes. A relative one is
 resolved from the file's folder, as on GitHub: to the file's page here, or
-else to the file on GitHub. Others stay as they are. That the page, the
+else to the file on GitHub. A picture is published here. Others stay as they are. That the page, the
 anchor and the file are there is checked on the built site
 (scripts/website-check.ts). Takes dict "page" and "to". */}}
 {{ $url := urls.Parse .to }}
@@ -14,8 +14,15 @@ anchor and the file are there is checked on the built site
     {{ $pages = merge $pages (dict .file $here) }}
     {{ if hasSuffix .file "/README.md" }}{{ $pages = merge $pages (dict (path.Dir .file) $here) }}{{ end }}
   {{ end }}{{ end }}
-  {{ with index $pages $file }}
-    {{ $out = relURL . }}
+  {{ $here := index $pages $file }}
+  {{ if $here }}
+    {{ $out = relURL $here }}
+  {{ else if hasPrefix $file "docs/images/" }}
+    {{ with resources.Get (printf "repo/%s" $file) }}
+      {{ $out = (resources.Copy $file .).RelPermalink }}
+    {{ else }}
+      {{ errorf "%s shows %s, and there is no such file" $.page.Params.source $file }}
+    {{ end }}
   {{ else }}
     {{ $kind := cond (eq (path.Ext $file) "") "tree" "blob" }}
     {{ if eq $file "LICENSE" }}{{ $kind = "blob" }}{{ end }}

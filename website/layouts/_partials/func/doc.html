@@ -10,6 +10,14 @@ it, and its description (its row in docs/README.md). Takes its path. */}}
     {{ errorf "%s doesn't start with a # heading" $file }}
   {{ end }}
   {{ $body = replaceRE `^\s*# .+\n` "" $raw 1 }}
+  {{/* A picture in light and dark, as GitHub wants it, to a Markdown image of
+  the light one: _markup/render-image.html shows both. */}}
+  {{ range findRESubmatch `<picture>\s*<source media="\(prefers-color-scheme: dark\)" srcset="([^"]+)-dark\.png">\s*<img alt="([^"]+)" src="([^"]+)-light\.png">\s*</picture>` $body }}
+    {{ if eq (index . 1) (index . 3) }}
+      {{ $body = replace $body (index . 0) (printf "![%s](%s-light.png)" (index . 2) (index . 3)) }}
+    {{ end }}
+  {{ end }}
+  {{ if in $body "<picture" }}{{ errorf "%s has a <picture> that isn't as website/README.md says" $file }}{{ end }}
 {{ else }}
   {{ errorf "%s is in website/docs.toml, and there is no such file" $file }}
 {{ end }}
