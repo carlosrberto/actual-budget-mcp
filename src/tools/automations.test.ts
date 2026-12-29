@@ -45,14 +45,14 @@ const having = (
 /** list_budget_automations over these, and what it asked for. */
 function listing(
   categories: readonly CategoryAutomations[],
-  completed = false,
+  given: Partial<BudgetReader> = {},
 ) {
   const asked: AutomationsAsked[] = [];
   const steps: string[] = [];
   const reader: Partial<BudgetReader> = {
     format: async () => USD,
     categoryGroups: async () => GROUPS,
-    schedules: async () => [schedule({ completed })],
+    schedules: async () => [schedule()],
     budgetMonth: async () => month({ food: 30000 }),
     automations: async (what) => {
       steps.push("read");
@@ -70,6 +70,7 @@ function listing(
         })),
       };
     },
+    ...given,
   };
   const { input, output, run } = listBudgetAutomations;
   const list = async (args: object = {}) =>
@@ -130,6 +131,11 @@ describe("list_budget_automations", () => {
         category: { name: "Food" },
         budgeted: { now: { cents: 30000 }, after: { cents: 25000 } },
         short: { cents: 15000 },
+        toApply: {
+          category: "food",
+          currentAmount: "300.00",
+          newAmount: "250.00",
+        },
       },
     ]);
   });
@@ -179,12 +185,37 @@ describe("list_budget_automations", () => {
     };
     const lineWith = async (completed: boolean) => {
       const automations = [automationFrom(cover, 9000)];
-      const { list } = listing([having("food", { automations })], completed);
+      const { list } = listing([having("food", { automations })], {
+        schedules: async () => [schedule({ completed })],
+      });
       const { categories } = await list();
       return categories.flatMap((it) => it.automations as object[])[0];
     };
     expect(await lineWith(true)).toMatchObject({ scheduleCompleted: true });
     expect(await lineWith(false)).not.toHaveProperty("scheduleCompleted");
+  });
+
+  it("says that a tracking budget covers a schedule only when it is due", async () => {
+    const cover = { type: "schedule", scheduleId: SCHEDULE_ID, full: false };
+    const automations = [automationFrom(cover, 0)];
+    for (const type of ["envelope", "tracking"] as const) {
+      const { list } = listing([having("food", { automations })], {
+        budgetMonth: async () => month({}, { type }),
+      });
+      expect((await list()).categories).toMatchObject([
+        { automations: [{ whenDue: type === "tracking" }] },
+      ]);
+    }
+  });
+
+  it("takes as many categories as applying them does", async () => {
+    const { list } = listing([]);
+    const names = (count: number) =>
+      Array.from({ length: count }, (_, index) => `None ${index}`);
+    const codeFor = async (count: number) =>
+      list({ categories: names(count) }).catch(({ message }) => message);
+    expect(await codeFor(101)).toContain("1 to 100");
+    expect(await codeFor(100)).not.toContain("1 to 100");
   });
 
   it("refuses both at once", async () => {
@@ -327,13 +358,15 @@ describe("apply_budget_automations", () => {
   const args = {
     month: "2026-12",
     categories: [
-      { category: "Food", currentAmount: "300" },
-      { category: "Clubs", currentAmount: "-5.5" },
+      { category: "Food", currentAmount: "300", newAmount: "400" },
+      { category: "Clubs", currentAmount: "-5.5", newAmount: "400" },
     ],
   };
 
   it("sets what was worked out in another copy, from what the call says", async () => {
-    const { call, rehearsed, budgeted, opened } = setup(applyBudgetAutomations);
+    const { call, rehearsed, budgeted, opened, read } = setup(
+      applyBudgetAutomations,
+    );
     const answer = await call(args);
     expect(rehearsed).toEqual([
       { month: "2026-12", categoryIds: ["food", "clubs"] },
@@ -347,8 +380,8 @@ describe("apply_budget_automations", () => {
         ],
       },
     ]);
-    // What was tried in the first is never sent.
-    expect(opened()).toBe(2);
+    // Tried in one that is only read, which has no way to be sent.
+    expect([read(), opened()]).toEqual([1, 1]);
     expect(answer).toMatchObject({
       changed: true,
       categories: [
@@ -358,30 +391,49 @@ describe("apply_budget_automations", () => {
     });
   });
 
-  it("refuses amounts that aren't the call's, before it changes any", async () => {
-    // As after a first call that was saved, when applying again gives more.
-    const { refused, budgeted } = setup(applyBudgetAutomations, {
-      rehearseAutomations: async () => ({
-        before: month({ food: 40000, clubs: -550 }),
-        categories: [
-          { categoryId: "food", amount: 40000, projected: 40000 },
-          { categoryId: "clubs", amount: 500, projected: 500 },
-        ],
-      }),
+  it("refuses another amount than the person saw, and says which", async () => {
+    const { refused, budgeted, opened } = setup(applyBudgetAutomations);
+    const [food, clubs] = args.categories;
+    const { code, message } = await refused({
+      ...args,
+      categories: [food, { ...clubs, newAmount: "385" }],
+    });
+    expect(code).toBe("changed-since");
+    expect(message).toContain("categories[1] would have $400.00");
+    expect(message).not.toContain("categories[0]");
+    expect([budgeted, opened()]).toEqual([[], 0]);
+  });
+
+  it("refuses a stale amount before it tries any", async () => {
+    const { refused, rehearsed } = setup(applyBudgetAutomations, {
+      budgetMonth: async () => month({ food: 1, clubs: -550 }),
     });
     const { code, message } = await refused(args);
     expect(code).toBe("changed-since");
-    expect(message).toContain("categories[0] has $400.00");
-    expect(message).not.toContain("categories[1]");
-    expect(budgeted).toEqual([]);
+    expect(message).toContain("categories[0] has $0.01");
+    expect(rehearsed).toEqual([]);
   });
 
-  it("must be told what each has now", () => {
+  it("tries nothing for a repeat, when all have their new amounts", async () => {
+    const { call, rehearsed, budgeted } = setup(applyBudgetAutomations, {
+      budgetMonth: async () => month({ food: 40000, clubs: 40000 }),
+    });
+    await call(args);
+    expect(rehearsed).toEqual([]);
+    // Which finds the same in its own copy, and sends nothing.
+    expect(budgeted).toHaveLength(1);
+  });
+
+  it("must be told what each has now, and is to have", () => {
     const { accepts } = setup(applyBudgetAutomations);
     expect(accepts(args)).toBe(true);
-    expect(accepts({ ...args, categories: [{ category: "Food" }] })).toBe(
-      false,
-    );
+    for (const given of [
+      { category: "Food" },
+      { category: "Food", currentAmount: "300" },
+      { category: "Food", newAmount: "300" },
+    ]) {
+      expect(accepts({ ...args, categories: [given] })).toBe(false);
+    }
     expect(accepts({ ...args, categories: [] })).toBe(false);
   });
 });

@@ -78,8 +78,11 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const unautomated: AutomationRemoval[] = [];
   const rehearsed: AutomationsApplying[] = [];
   let opened = 0;
+  let read = 0;
   const editor = fakeEditor({
     accounts: async () => ACCOUNTS,
+    // As the arguments of the tests of applying automations say.
+    budgetMonth: async () => month({ food: 30000, clubs: -550 }),
     categoryGroups: async () => GROUPS,
     payees: async () => PAYEES,
     format: async () => USD,
@@ -320,7 +323,6 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     rehearseAutomations: async (asked) => {
       rehearsed.push(asked);
       return {
-        // Those of `args` in the tests of applying them.
         before: month({ food: 30000, clubs: -550 }),
         categories: asked.categoryIds.map((categoryId) => ({
           categoryId,
@@ -332,7 +334,10 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     ...given,
   });
   const source = {
-    open: () => Promise.reject(new Error("opened for reading")),
+    open: async () => {
+      read += 1;
+      return editor;
+    },
     openToEdit: async () => {
       opened += 1;
       return editor;
@@ -366,6 +371,8 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     unautomated,
     rehearsed,
     opened: () => opened,
+    /** How many times it was opened to read, not to change. */
+    read: () => read,
   };
 }
 

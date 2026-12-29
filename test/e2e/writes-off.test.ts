@@ -178,7 +178,7 @@ const CALLS = [
     name: "apply_budget_automations",
     arguments: {
       month: "2026-12",
-      categories: [{ category: "c", currentAmount: "0" }],
+      categories: [{ category: "c", currentAmount: "0", newAmount: "1" }],
     },
   },
 ];

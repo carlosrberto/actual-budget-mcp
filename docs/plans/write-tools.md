@@ -1,11 +1,11 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: in progress. Everything here but the last (#47) is built and reviewed. Tried from a real
+Status: in progress. Everything here is built and reviewed. Tried from a real
 client: the first two tools (#11), updating, deleting, splits, transfers and the
 link to a schedule (#17), the cleared state (#28) and reconciling an account
 (#29). Left, for the maintainer: trying the rest from a real client, which is
-what rules fill in (#20), budgeted amounts (#35), a bank statement (#36) and
-schedules (#38). Budget automations (#47) are built, and wait for their review
+what rules fill in (#20), budgeted amounts (#35), a bank statement (#36),
+schedules (#38) and budget automations (#47)
 Updated: 2026-12-29
 
 ## Why a phase of its own

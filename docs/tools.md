@@ -417,9 +417,10 @@ a month. It changes nothing, so use it to see the result first:
 - **Before applying,** name the categories to see what each would get. Applied
   together, they share the money left to budget, so one can get less than it
   asks for (`short`).
-- **One whose date has passed** is marked `over`, and asks for nothing. One for a
-  completed schedule is marked `scheduleCompleted`: Actual still budgets for it,
-  so you may want to delete it.
+- **One whose date has passed** is marked `over`, and asks for nothing. If a
+  category has no other, applying leaves its amount as it is. One for a
+  completed schedule is marked `scheduleCompleted`: Actual may still budget for
+  it, so you may want to delete it.
 - **Every kind is shown,** including those only Actual can make. One this server
   doesn't know is marked `unknown` and shown as Actual stores it.
 
@@ -430,6 +431,9 @@ a month. It changes nothing, so use it to see the result first:
 | fixed amount | 400 every month, or 50 every 2 weeks |
 | save by a date | 1,200 by December, once or every year |
 | cover a schedule | the insurance, saved up month by month, or all when it is due |
+
+An automation can repeat every 1,000 days, weeks, months or years at most, or
+every 600 months if it saves by a date. Dates can be up to 50 years away.
 
 Make the other kinds in Actual: a share of income, an average of earlier months,
 a balance cap, or whatever is left. `delete_budget_automation` deletes any kind.
@@ -442,7 +446,9 @@ To change one, delete it and create another.
 - **Automations written in a category's notes,** such as `#template 400`, are
   shown and can be applied. Creating and deleting are refused there, because
   Actual would stop reading the notes. First open the category's automations in
-  Actual, and save them.
+  Actual, and save them. For an income category, do that to apply them too.
+- **In a tracking budget,** a schedule can only be covered all in the month it is
+  due. Actual saves nothing up for one there.
 - **Refused:** a schedule that is over, or has no name or amount, a date that
   has passed, and income categories, except in a tracking budget.
 
@@ -451,8 +457,10 @@ name ask for in one month.
 
 - **It replaces the budgeted amounts** of those categories, and changes no other
   category. The answer shows each amount before and after.
-- **The call includes the current amounts.** If any is out of date, nothing
-  changes (`changed-since`).
+- **You get the amounts you saw.** The call includes each category's current
+  amount and its new one, from the preview. If either is out of date, for example
+  because income arrived since, nothing changes (`changed-since`). The answer
+  shows the amounts as they are now, so that your app can ask you again.
 - **Money goes by priority,** as in Actual. Automations with priority 0 are
   budgeted even if there is no money left, so To Budget can go below zero.
 - **All or none:** if one category has no automations, or one whose schedule was

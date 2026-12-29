@@ -6,7 +6,10 @@ import { silentLog } from "../log/index.js";
 import { ON_YES } from "./define-change.js";
 import { CHANGE_TOOLS, TOOLS, toolsFor } from "./index.js";
 
-const unopened = { edit: () => Promise.reject(new Error("not opened")) };
+const unopened = {
+  read: () => Promise.reject(new Error("not opened")),
+  edit: () => Promise.reject(new Error("not opened")),
+};
 const WITH_CHANGES = toolsFor({ budget: unopened, log: silentLog });
 const CHANGES = WITH_CHANGES.slice(TOOLS.length);
 

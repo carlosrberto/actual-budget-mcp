@@ -17,7 +17,8 @@
 //   envelope budget it answers 0 and no error.
 // - `getCategoryTemplateAmount` (`api/budget-get-category-template-amount`)
 //   does it for lines in the notes, read anew and stored nowhere. It throws
-//   for a line it can't read, and for income.
+//   for a line it can't read, and for income, whose lines no other message
+//   reads without storing them.
 // - An error is for the category whole: what is wrong is told apart here, as
 //   its text names a schedule or a category.
 // - The app shows automations with two of its experimental features on, kept
@@ -37,9 +38,12 @@ import {
 import {
   automationFrom,
   automationLines,
+  isOver,
   type StoredAutomation,
   sharesPriority,
 } from "./automation-terms.js";
+import { readBudgetMonth } from "./budget-months.js";
+import { categoryIn } from "./budget-rules.js";
 import { ActualError } from "./errors.js";
 import { isRecord } from "./plain-data.js";
 import {
@@ -185,12 +189,16 @@ async function workOut(
     stored,
   );
   if (failed) return without(problemOf(stored, await readScheduleRefs()));
+  // The dry run answers 0, and applying leaves what there is.
+  const projected = stored.every((one) => isOver(one, month))
+    ? (categoryIn(await readBudgetMonth(month), categoryId)?.budgeted ?? 0)
+    : amount;
   return {
     ...common,
     automations: stored.map((one, index) =>
       automationFrom(one, parts[index] ?? 0),
     ),
-    projected: amount,
+    projected,
     problem: null,
   };
 }
@@ -207,7 +215,7 @@ async function workOutNotes(
     noteLines: automationLines(note),
   } as const;
   if (income) {
-    const problem = tracking ? "cannot-work-out" : "income";
+    const problem = tracking ? "income-in-notes" : "income";
     return { ...common, projected: null, problem };
   }
   const amount: unknown = await api

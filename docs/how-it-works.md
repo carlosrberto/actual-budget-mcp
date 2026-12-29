@@ -272,8 +272,9 @@ sequenceDiagram
   worker says so before it sends each change. That is kept in the copy, and
   never sent.
 - **Applying budget automations takes two workers,** one after the other. In the
-  first, Actual applies them in the copy, which is never sent, and the amounts
-  are read from it. The second saves those amounts, and nothing else.
+  first is started to read: Actual applies them in its copy, which is never sent.
+  If that gives the amounts the user saw, the second saves them, and nothing
+  else.
 - **Between the check and the save someone may change the same
   transaction** in Actual, a second or so. As between two of Actual's own
   apps, the later one stays.

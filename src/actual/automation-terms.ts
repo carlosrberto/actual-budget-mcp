@@ -195,12 +195,21 @@ export function automationFrom(
   };
 }
 
-/** Whether its month has passed by `month`, so that it budgets nothing. */
-export function isOver(terms: AutomationTerms, month: string): boolean {
+/**
+ * Whether its month has passed by `month`, so that Actual skips it
+ * (`isTemplateExpired`). Of a category with none but such, it leaves what is
+ * budgeted as it is (`hasOnlyExpiredTemplates`).
+ */
+export function isOver(
+  { type, repeat, annual, month: until }: StoredAutomation,
+  month: string,
+): boolean {
   return (
-    terms.kind === "save-by-date" &&
-    terms.everyMonths === null &&
-    terms.month < month
+    (type === "by" || type === "spend") &&
+    !repeat &&
+    !annual &&
+    typeof until === "string" &&
+    until.slice(0, 7) < month
   );
 }
 

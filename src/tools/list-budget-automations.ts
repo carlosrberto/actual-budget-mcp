@@ -4,7 +4,7 @@
 // that a change can be shown before it is made. Nothing is saved.
 
 import * as z from "zod";
-import { categoryIn } from "../actual/budget-rules.js";
+import { categoryIn, MAX_BUDGETED } from "../actual/budget-rules.js";
 import { monthOf } from "../actual/days.js";
 import type { AutomationsRehearsed, BudgetFormat } from "../actual/index.js";
 import {
@@ -16,7 +16,13 @@ import {
   termsAsked,
 } from "./automation-line.js";
 import { defineTool, READS_ONLY } from "./define-tool.js";
-import { currencyOf, currencySchema, money, moneySchema } from "./money.js";
+import {
+  currencyOf,
+  currencySchema,
+  exactAmount,
+  money,
+  moneySchema,
+} from "./money.js";
 import {
   namedInput,
   namedSchema,
@@ -34,7 +40,7 @@ const input = z.strictObject({
   categories: severalInput()
     .optional()
     .describe(
-      "Only these, by id or exact name, up to 50; the answer then has `ifApplied` too: what each would have once they are applied together. Give it before apply_budget_automations.",
+      `Only these, by id or exact name, up to ${MAX_BUDGETED}; the answer then has \`ifApplied\` too: what each would have once they are applied together. Give it before apply_budget_automations.`,
     ),
   tryNew: z
     .strictObject({
@@ -59,6 +65,15 @@ const output = z.strictObject({
       z.strictObject({
         category: namedSchema,
         budgeted: z.strictObject({ now: moneySchema, after: moneySchema }),
+        toApply: z
+          .strictObject({
+            category: z.string(),
+            currentAmount: z.string(),
+            newAmount: z.string(),
+          })
+          .describe(
+            "To give apply_budget_automations in `categories`, just as it is, once the person has said yes to `budgeted`.",
+          ),
         short: moneySchema
           .nullable()
           .describe(
@@ -84,6 +99,11 @@ export function describeRehearsed(
         now: money(category?.budgeted ?? 0, format),
         after: money(amount, format),
       },
+      toApply: {
+        category: id,
+        currentAmount: exactAmount(category?.budgeted ?? 0),
+        newAmount: exactAmount(amount),
+      },
       short: projected > amount ? money(projected - amount, format) : null,
     };
   });
@@ -108,8 +128,6 @@ export const listBudgetAutomations = defineTool({
     return budget.read(async (open) => {
       const context = await readShown(open, month, today());
       const { categories: all, format } = context;
-      // Refused here for a month that the budget doesn't have.
-      await open.budgetMonth(month);
       const proposed =
         tryNew === undefined
           ? undefined
@@ -120,7 +138,7 @@ export const listBudgetAutomations = defineTool({
       const only =
         wanted === undefined
           ? proposed && [proposed.categoryId]
-          : pickAll(all, wanted, "category").map(({ id }) => id);
+          : pickAll(all, wanted, "category", MAX_BUDGETED).map(({ id }) => id);
       const { shownInActual, categories } = await open.automations({
         month,
         ...(proposed === undefined ? {} : { proposed }),

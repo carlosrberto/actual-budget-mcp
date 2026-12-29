@@ -372,6 +372,8 @@ export type AutomationProblem =
   | "schedule-missing"
   /** Those that save by a date or cover a schedule must share a priority. */
   | "priorities-differ"
+  /** Income's lines in the notes: the library works them out for no caller. */
+  | "income-in-notes"
   | "cannot-work-out";
 
 /** A category's automations, and what they would budget in a month. */
@@ -386,7 +388,10 @@ export interface CategoryAutomations {
   readonly automations: readonly Automation[];
   /** The lines, for `notes`. */
   readonly noteLines: readonly string[];
-  /** As if the category were alone, whatever there is to budget. */
+  /**
+   * As if the category were alone, whatever there is to budget; what it has
+   * already when they are all over, as applying them leaves it.
+   */
   readonly projected: number | null;
   readonly problem: AutomationProblem | null;
 }

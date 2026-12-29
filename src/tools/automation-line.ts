@@ -51,7 +51,7 @@ export const automationInput = z
         .boolean()
         .default(false)
         .describe(
-          "True to budget it all in the month it is due; otherwise it is saved up month by month.",
+          "True to budget it all in the month it is due; otherwise it is saved up month by month. In a tracking budget only true is taken: Actual saves nothing up there.",
         ),
     }),
   ])
@@ -109,12 +109,17 @@ export const automationSchema = z.strictObject({
     .nullable()
     .optional()
     .describe("Null when it was deleted."),
-  whenDue: z.boolean().optional(),
+  whenDue: z
+    .boolean()
+    .optional()
+    .describe(
+      "Budgeted all in the month it is due, as always in a tracking budget; false: saved up month by month.",
+    ),
   scheduleCompleted: z
     .literal(true)
     .optional()
     .describe(
-      "Its schedule is over, and Actual budgets for it all the same: tell the person, who may want it deleted.",
+      "Its schedule is over, and Actual may budget for it all the same, as `wouldBudget` says: tell the person, who may want it deleted.",
     ),
   stored: z
     .record(z.string(), z.unknown())
@@ -152,7 +157,7 @@ export const categoryAutomationsSchema = z.strictObject({
   wouldBudget: moneySchema
     .nullable()
     .describe(
-      "What they ask for in the month, for this category alone: applying gives less if the money runs out. Null when it can't be worked out: see `problem`.",
+      "What they ask for in the month, for this category alone: applying gives less if the money runs out. What it has budgeted already, if they are all `over`. Null when it can't be worked out: see `problem`.",
     ),
   problem: z.string().nullable(),
 });
@@ -165,12 +170,14 @@ const PROBLEMS: Readonly<
   "schedule-missing": "One is for a schedule that was deleted, or has no name.",
   "priorities-differ":
     "Those that save by a date or cover a schedule must have the same priority: the person changes it in Actual.",
+  "income-in-notes":
+    "They are lines in the notes of an income category, which can't be worked out here: the person moves them to automations in Actual.",
   "cannot-work-out": "Actual can't work them out: the person looks in Actual.",
 };
 
 function termsLine(
   terms: AutomationTerms,
-  month: string,
+  tracking: boolean,
   scheduleOf: (id: string) => Named | null,
   isDone: (id: string) => boolean,
   format: BudgetFormat,
@@ -185,12 +192,11 @@ function termsLine(
         amount: money(terms.amount, format),
         month: terms.month,
         repeatsEveryMonths: terms.everyMonths,
-        ...(isOver(terms, month) ? { over: true as const } : {}),
       };
     case "cover-schedule":
       return {
         schedule: scheduleOf(terms.scheduleId),
-        whenDue: terms.whenDue,
+        whenDue: terms.whenDue || tracking,
         ...(isDone(terms.scheduleId)
           ? { scheduleCompleted: true as const }
           : {}),
@@ -203,6 +209,8 @@ export interface AutomationsShown {
   readonly categories: readonly (Named & { readonly hidden: boolean })[];
   readonly schedules: readonly Schedule[];
   readonly format: BudgetFormat;
+  /** Whether it is a tracking budget. */
+  readonly tracking: boolean;
 }
 
 /** What an answer about automations is written with, from an open budget. */
@@ -221,6 +229,8 @@ export async function readShown(
     ),
     schedules: await open.schedules(today),
     format: await open.format(),
+    // Refused here for a month that the budget doesn't have.
+    tracking: (await open.budgetMonth(month)).type === "tracking",
   };
 }
 
@@ -230,6 +240,7 @@ export function automationDescriber({
   categories,
   schedules,
   format,
+  tracking,
 }: AutomationsShown) {
   const scheduleOf = namer(
     schedules.map(({ id, name }) => ({ id, name: name ?? "" })),
@@ -247,7 +258,8 @@ export function automationDescriber({
       kind,
       ...(terms === null
         ? { stored }
-        : termsLine(terms, month, scheduleOf, isDone, format)),
+        : termsLine(terms, tracking, scheduleOf, isDone, format)),
+      ...(isOver(stored, month) ? { over: true as const } : {}),
       priority,
       note,
     };

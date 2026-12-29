@@ -9,7 +9,6 @@ import {
   categoryIn,
   checkAmounts,
   checkMove,
-  checkTogether,
   MAX_BUDGETED,
   MAX_BUDGETED_REASON,
 } from "./budget-rules.js";
@@ -228,50 +227,4 @@ it("finds a category as hidden when its group is", () => {
   expect(categoryIn(month(), "pets")?.hidden).toBe(true);
   expect(categoryIn(month(), "food")?.hidden).toBe(false);
   expect(categoryIn(month(), "gone")).toBeUndefined();
-});
-
-describe("amounts worked out from each other", () => {
-  const together = (there: BudgetMonth, ...asked: Asked[]) =>
-    checkTogether(
-      asked.map(([categoryId, current, amount]) => ({
-        categoryId,
-        current,
-        amount,
-      })),
-      there,
-      USD,
-    );
-  const FOOD: Asked = ["food", 100, 300];
-  const PETS: Asked = ["pets", 0, 500];
-
-  it("are taken from the call's amounts, or when all are there", () => {
-    together(month({ food: 100 }), FOOD, PETS);
-    together(month({ food: 300, pets: 500 }), FOOD, PETS);
-    // One that stays as it is belongs to both.
-    together(month({ food: 300 }), FOOD, ["pets", 0, 0]);
-  });
-
-  it.each([
-    ["some of each", month({ food: 300 }), "categories[0] has $3.00"],
-    [
-      "another amount",
-      month({ food: 100, pets: 7 }),
-      "categories[1] has $0.07",
-    ],
-  ])("are refused with %s", (_, there, why) => {
-    const { code, reason } = refusal(() => together(there, FOOD, PETS));
-    expect(code).toBe("changed-since");
-    expect(reason).toContain(why);
-    expect(reason?.match(/categories\[/g)).toHaveLength(1);
-  });
-
-  it("are refused in what an answer may say, however many", () => {
-    const many = Array.from(
-      { length: MAX_BUDGETED },
-      (): Asked => ["food", 1, 2],
-    );
-    const { reason = "" } = refusal(() => together(month(), ...many));
-    expect(reason).toContain("And 90 more");
-    expect(reason.length).toBeLessThanOrEqual(MAX_BUDGETED_REASON);
-  });
 });

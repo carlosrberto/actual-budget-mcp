@@ -115,7 +115,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   },
   apply_budget_automations: {
     month: "2026-12",
-    categories: [{ category: "Food", currentAmount: "300" }],
+    categories: [{ category: "Food", currentAmount: "300", newAmount: "400" }],
   },
 };
 

@@ -33,7 +33,10 @@ import { updateTransactionsCleared } from "./update-transactions-cleared.js";
 describe("the hints of a change", () => {
   const hintsOf = (tool: ChangeTool) =>
     tool({
-      budget: { edit: () => Promise.reject(new Error("not opened")) },
+      budget: {
+        read: () => Promise.reject(new Error("not opened")),
+        edit: () => Promise.reject(new Error("not opened")),
+      },
       log: { write: () => undefined },
     }).hints;
 

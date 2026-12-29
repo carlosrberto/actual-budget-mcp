@@ -9,6 +9,8 @@
 // - the engine skips a schedule it has no name for, or none at all, with an
 //   error for the whole category (`checkByAndSchedule`), and takes no income
 //   category of an envelope budget (`acceptsTemplates`);
+// - a tracking budget saves nothing up for a schedule: whatever `full` says, it
+//   is budgeted whole in the month it is due (`runScheduleForecast`);
 // - the app doesn't let one be saved for a schedule that is over.
 //
 // A refusal says which category by its place in the call, never by its name,
@@ -23,13 +25,16 @@ import {
   sharesPriority,
   storedFrom,
 } from "./automation-terms.js";
-import { MAX_BUDGETED } from "./budget-rules.js";
+import { MAX_BUDGETED, say } from "./budget-rules.js";
 import { addMonths, isDay, isMonth, monthOf } from "./days.js";
 import { ActualError } from "./errors.js";
 import { isRecord } from "./plain-data.js";
 import type {
   AutomationProblem,
+  AutomationsRehearsed,
   AutomationTerms,
+  BudgetedChange,
+  BudgetFormat,
   CategoryAutomations,
   Schedule,
 } from "./types.js";
@@ -178,6 +183,11 @@ export function newStored(
   checkTerms(terms, ground.today);
   const schedule =
     terms.kind === "cover-schedule" ? checkSchedule(ground) : null;
+  if (terms.kind === "cover-schedule" && ground.tracking && !terms.whenDue) {
+    throw invalid(
+      "In a tracking budget Actual saves nothing up for a schedule: it budgets it all in the month it is due. Tell the person, and give `whenDue` true if they want that.",
+    );
+  }
   const sibling =
     terms.kind === "fixed-amount" ? undefined : list.find(sharesPriority);
   const { priority } = sibling ?? {};
@@ -247,6 +257,8 @@ const WHY: Readonly<Record<AutomationProblem, string>> = {
     "has an automation for a schedule that is gone, or has no name: the person puts it right in Actual, or it is deleted",
   "priorities-differ":
     "has automations that save by a date or cover a schedule with different priorities: the person gives them one in Actual",
+  "income-in-notes":
+    "is income with automations in its notes, which can't be worked out here: the person moves them to automations in Actual",
   "cannot-work-out": "has an automation that Actual can't work out",
 };
 
@@ -296,4 +308,35 @@ export function checkApplying(
       ...(more > 0 ? [`And ${more} more can't be applied.`] : []),
     ].join(" "),
   );
+}
+
+/**
+ * Throws unless applying gives each category the new amount the call says,
+ * which is the one the person said yes to: income, spending or another day
+ * may have changed it since. Says the amounts it would give by now.
+ */
+export function checkAsPreviewed(
+  asked: BudgetedChange["categories"],
+  { categories }: AutomationsRehearsed,
+  format: BudgetFormat,
+): void {
+  const others = asked.flatMap(({ categoryId, amount }, index) => {
+    const now = categories.find((it) => it.categoryId === categoryId)?.amount;
+    if (now === undefined) throw new ActualError("actual-error");
+    return now === amount
+      ? []
+      : [
+          `categories[${index}] would have ${say(now, format)}, not ${say(amount, format)}.`,
+        ];
+  });
+  if (others.length === 0) return;
+  const more = others.length - MAX_REFUSED;
+  throw new ActualError("changed-since", {
+    reason: [
+      "None of them was changed: applied now, the automations give other amounts than the call says.",
+      ...others.slice(0, MAX_REFUSED),
+      ...(more > 0 ? [`And ${more} more would have another amount.`] : []),
+      "Show the person what each would have now (list_budget_automations), and ask again.",
+    ].join(" "),
+  });
 }

@@ -97,8 +97,9 @@ A change is made in three steps, the first plain functions over plain data:
   ([decision 0040](../../docs/decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md)).
 
 `library-calls.test.ts` keeps the library's calls that write to `changes.ts`
-and `deliver-change.ts`, trying automations to `rehearse-automations.ts`, and running the rules to `rules-run.ts`, for
-`changes.ts` and `schedule-link.ts` alone.
+and `deliver-change.ts`, trying automations to `rehearse-automations.ts`,
+and running the rules to `rules-run.ts`, for `changes.ts` and
+`schedule-link.ts` alone.
 
 ### Adding a change
 

@@ -164,6 +164,7 @@ export function defineChange<Input extends z.ZodType, Output extends z.ZodType>(
   const { destructive, idempotent, repeat, run, ...rest } = spec;
   return ({ budget, log }) => {
     const accessOf = (onMade: () => void): EditAccess => ({
+      read: (use) => budget.read(use),
       edit: (use) =>
         budget.edit((open: BudgetEdit) =>
           use({ ...open, ...audited(open, spec.name, log, onMade) }),

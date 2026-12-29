@@ -13,7 +13,10 @@ import {
 } from "./index.js";
 
 const ALL = toolsFor({
-  budget: { edit: () => Promise.reject(new Error("not opened")) },
+  budget: {
+    read: () => Promise.reject(new Error("not opened")),
+    edit: () => Promise.reject(new Error("not opened")),
+  },
   log: silentLog,
 });
 /** Someone with two budgets has these: every tool there is. */

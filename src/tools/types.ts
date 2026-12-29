@@ -23,8 +23,11 @@ export interface BudgetAccess {
 /** What a tool that changes the budget may do with it: read it, and change it once. */
 export type BudgetEdit = BudgetView & BudgetChanges;
 
-/** As `BudgetAccess`, for one change; only a tool built with defineChange gets it. */
-export interface EditAccess {
+/**
+ * As `BudgetAccess`, and for one change; only a tool built with defineChange
+ * gets it. What it reads with `read` is in a copy that can't be sent.
+ */
+export interface EditAccess extends BudgetAccess {
   edit<T>(use: (budget: BudgetEdit) => Promise<T>): Promise<T>;
 }
 

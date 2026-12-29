@@ -61,7 +61,10 @@ function problems({ name, hints }: Pick<Tool, "name" | "hints">): string[] {
 const ALL = [
   listBudgets([]),
   ...toolsFor({
-    budget: { edit: () => Promise.reject(new Error("not opened")) },
+    budget: {
+      read: () => Promise.reject(new Error("not opened")),
+      edit: () => Promise.reject(new Error("not opened")),
+    },
     log: silentLog,
   }),
 ];

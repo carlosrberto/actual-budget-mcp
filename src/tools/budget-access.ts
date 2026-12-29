@@ -55,6 +55,7 @@ export function budgetAccess(source: BudgetSource): BudgetAccess {
 /** The same for a change; the source refuses it when writes are off. */
 export function editAccess(source: EditableSource): EditAccess {
   return {
+    ...budgetAccess(source),
     async edit<T>(use: (budget: BudgetEdit) => Promise<T>): Promise<T> {
       const editor = await source.openToEdit();
       const changes: BudgetChanges = editor;

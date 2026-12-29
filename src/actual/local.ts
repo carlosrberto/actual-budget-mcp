@@ -34,11 +34,13 @@
 //     that event this module sets `lastScheduleRun` to today through
 //     the `save-prefs` handler, which assigns the pref synchronously,
 //     so the service's own check after the sync sees it.
-//   - Any later sync would send the copy's local changes. A read makes
-//     none (a change does, and sends it: changes.ts), the token is cleared (`subscribe-set-token`) once the open
-//     is done, so a sync would be refused by the server, and close uses
-//     the `close-budget` handler instead of `shutdown()`, which syncs
-//     first.
+//   - Any later sync would send the copy's local changes. A change makes
+//     some, and sends them (changes.ts). Of the reads only trying
+//     automations does (rehearse-automations.ts), and nothing more is
+//     asked of its copy. The token is cleared (`subscribe-set-token`) once
+//     the open is done, so a sync would be refused by the server, and
+//     close uses the `close-budget` handler instead of `shutdown()`,
+//     which syncs first.
 //   - That `save-prefs` is not awaited by the download, and writes the
 //     copy's `metadata.json` (`savePrefs`, through `atomicWriteFile`: a
 //     temporary file, then a rename, retried 20 times with a logged

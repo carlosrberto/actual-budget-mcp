@@ -22,13 +22,30 @@ export function money(cents: number, format: BudgetFormat): Money {
   return { cents, formatted: formatAmount(cents, format) };
 }
 
+/** The cents of an amount in units, "-12.50", whatever the currency. */
+export function exactCents(amount: string): number {
+  const negative = amount.startsWith("-");
+  const [units = "", decimals = ""] = amount.replace("-", "").split(".");
+  const cents = Number(units) * 100 + Number(decimals.padEnd(2, "0"));
+  // Not -0, which is another value to some comparisons.
+  return negative && cents !== 0 ? -cents : cents;
+}
+
+/**
+ * The opposite of `exactCents`: for a call to say an amount that the
+ * currency's own form may round, as Actual can work out a part of a yen.
+ */
+export function exactAmount(cents: number): string {
+  const digits = String(Math.abs(cents)).padStart(3, "0");
+  return `${cents < 0 ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
 /**
  * The cents of an amount written in units without a sign, "12.50". Refuses
  * decimals of a currency that has none.
  */
 export function unsignedCents(amount: string, format: BudgetFormat): number {
-  const [units = "", decimals = ""] = amount.split(".");
-  const cents = Number(units) * 100 + Number(decimals.padEnd(2, "0"));
+  const cents = exactCents(amount);
   if (format.currency.decimalPlaces === 0 && cents % 100 !== 0) {
     throw new ToolFailure(
       "invalid-request",

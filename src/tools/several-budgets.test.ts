@@ -23,7 +23,10 @@ const REFUSING = changesThrough(() =>
 );
 const NOT_OPENED = () => Promise.reject(new Error("not opened"));
 const CONTEXT = { budget: { read: NOT_OPENED }, today: () => "2026-12-28" };
-const WITH_CHANGES = toolsFor({ budget: { edit: NOT_OPENED }, log: silentLog });
+const WITH_CHANGES = toolsFor({
+  budget: { read: NOT_OPENED, edit: NOT_OPENED },
+  log: silentLog,
+});
 
 const budget = (
   name: string,

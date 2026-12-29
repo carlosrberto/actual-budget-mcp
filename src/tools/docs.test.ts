@@ -11,7 +11,10 @@ import { listBudgets } from "./list-budgets.js";
 const REGISTERED = [
   listBudgets([]),
   ...toolsFor({
-    budget: { edit: () => Promise.reject(new Error("not opened")) },
+    budget: {
+      read: () => Promise.reject(new Error("not opened")),
+      edit: () => Promise.reject(new Error("not opened")),
+    },
     log: silentLog,
   }),
 ].map(({ name }) => name);

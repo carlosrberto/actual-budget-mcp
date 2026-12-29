@@ -40,7 +40,7 @@ interface Category {
 interface Listed {
   readonly shownInActual: boolean;
   readonly categories: readonly Category[];
-  readonly ifApplied: readonly unknown[] | null;
+  readonly ifApplied: readonly { readonly toApply: object }[] | null;
 }
 interface Made {
   readonly created?: boolean;
@@ -71,13 +71,22 @@ const idsIn = async (category: string) => {
   const { categories } = await list({ categories: category });
   return categories.flatMap((it) => it.automations.map(({ id }) => id));
 };
-const apply = (month: string, ...categories: [string, string][]) => ({
+const apply = (month: string, ...categories: [string, string, string][]) => ({
   month,
-  categories: categories.map(([category, currentAmount]) => ({
+  categories: categories.map(([category, currentAmount, newAmount]) => ({
     category,
     currentAmount,
+    newAmount,
   })),
 });
+/** What the list gives to apply those categories with. */
+const previewed = async (...categories: string[]) => {
+  const { ifApplied } = await list({ categories });
+  return {
+    month: NOVEMBER,
+    categories: (ifApplied ?? []).map(({ toApply }) => toApply),
+  };
+};
 const fixed = (amount: string) => ({
   kind: "fixed-amount",
   amount,
@@ -339,12 +348,13 @@ describe("applying", () => {
   // 500.00, less the 15.00 of Pets: Food's 100.00 is there to share again.
   // Gifts asks for 100.00, Fun for 400.00 and Food for 200.00, and are given
   // it in that order, the budget's: a new category is its group's first.
-  const CATEGORIES: [string, string][] = [
-    ["Food", "100"],
-    ["Fun", "0"],
-    ["Gifts", "0"],
-  ];
-  const SET = apply(NOVEMBER, ...CATEGORIES);
+  const NAMES = ["Food", "Fun", "Gifts"];
+  const SET = apply(
+    NOVEMBER,
+    ["Food", "100", "0"],
+    ["Fun", "0", "385"],
+    ["Gifts", "0", "100"],
+  );
 
   it("is told before what the money there is gives each together", async () => {
     for (const [category, amount] of [
@@ -359,7 +369,7 @@ describe("applying", () => {
     }
     const sent = await r.messages();
     const { categories, ifApplied } = await list({
-      categories: CATEGORIES.map(([name]) => name),
+      categories: NAMES,
     });
     // Alone each would have it all.
     expect(categories.map((it) => it.wouldBudget?.cents).sort()).toEqual([
@@ -373,6 +383,11 @@ describe("applying", () => {
       {
         budgeted: { now: { cents: 0 }, after: { cents: 38500 } },
         short: { cents: 1500 },
+        toApply: {
+          category: idOf("fun"),
+          currentAmount: "0.00",
+          newAmount: "385.00",
+        },
       },
       {
         budgeted: { now: { cents: 0 }, after: { cents: 10000 } },
@@ -385,36 +400,79 @@ describe("applying", () => {
   it.each<[string, Args, RegExp]>([
     [
       "a stale amount",
-      apply(NOVEMBER, ["Food", "100"], ["Fun", "1"]),
+      apply(NOVEMBER, ["Food", "100", "0"], ["Fun", "1", "385"]),
       /changed-since.*categories\[1\]/,
     ],
     [
+      "another amount than they give",
+      apply(NOVEMBER, ["Food", "100", "200"], ["Fun", "0", "385"]),
+      /changed-since.*categories\[1\] would have \$400\.00/,
+    ],
+    [
       "one with none",
-      apply(NOVEMBER, ["Food", "100"], ["Pets", "15"]),
+      apply(NOVEMBER, ["Food", "100", "0"], ["Pets", "15", "20"]),
       /categories\[1\] has no automations/,
     ],
     [
       "income",
-      apply(NOVEMBER, ["Salary", "0"]),
-      /categories\[0\] has no automations/,
+      apply(NOVEMBER, ["Salary", "0", "5"]),
+      /categories\[0\] is income/,
     ],
     [
       "one twice",
-      apply(NOVEMBER, ["Food", "100"], ["Food", "100"]),
+      apply(NOVEMBER, ["Food", "100", "0"], ["Food", "100", "0"]),
       /is there twice/,
     ],
-    ["a month there isn't", apply("2099-01", ["Food", "100"]), /no such month/],
+    [
+      "a month there isn't",
+      apply("2099-01", ["Food", "100", "0"]),
+      /no such month/,
+    ],
   ])("refuses %s, and changes none", async (_, args, why) => {
     const before = await monthOf(r, NOVEMBER);
     expect(await refused(APPLY, args)).toMatch(why);
     expect(await monthOf(r, NOVEMBER)).toEqual(before);
   });
 
+  it("saves nothing once income has changed what they give, and says what", async () => {
+    const seen = await previewed(...NAMES);
+    const before = await monthOf(r, NOVEMBER);
+    const income = await inActual(userR, async () => {
+      const account = userR.accountIds.checking as string;
+      await api.addTransactions(account, [
+        { date: "2026-11-10", amount: 2000, category: idOf("salary") },
+      ]);
+      const rows = await api.getTransactions(
+        account,
+        "2026-11-10",
+        "2026-11-10",
+      );
+      return rows[0]?.id as string;
+    });
+    const said = await refused(APPLY, seen);
+    expect(said).toMatch(/changed-since/);
+    expect(said).toContain("categories[0] would have $5.00 (500 cents)");
+    expect(said).toContain("categories[1] would have $400.00 (40000 cents)");
+    expect(said).not.toContain("categories[2]");
+    expect((await monthOf(r, NOVEMBER)).budgeted).toEqual(before.budgeted);
+    // Asked again, they are the new ones.
+    expect((await previewed(...NAMES)).categories).toMatchObject([
+      { newAmount: "5.00" },
+      { newAmount: "400.00" },
+      { newAmount: "100.00" },
+    ]);
+    await inActual(userR, () => api.deleteTransaction(income));
+    expect(await previewed(...NAMES)).toEqual(seen);
+  });
+
   it("budgets just that, and changes nothing of any other", async () => {
     const stored = await storedNow();
     const before = await monthOf(r, NOVEMBER);
     const sent = await r.messages();
-    const answer = await r.call<BudgetedAnswer>(APPLY, SET);
+    const answer = await r.call<BudgetedAnswer>(
+      APPLY,
+      await previewed(...NAMES),
+    );
     expect(answer).toMatchObject({
       changed: true,
       categories: [
@@ -446,6 +504,20 @@ describe("applying", () => {
       ],
     });
     expect(await r.messages()).toBe(after);
+
+    // With one of them put back, the same amounts are still what they give.
+    await r.call("update_budget_month_amounts", {
+      month: NOVEMBER,
+      categories: [{ category: "Gifts", currentAmount: "100", amount: "0" }],
+    });
+    expect(await r.call<BudgetedAnswer>(APPLY, SET)).toMatchObject({
+      changed: true,
+      categories: [
+        { changed: false },
+        { changed: false },
+        { budgeted: from(0, 10000) },
+      ],
+    });
   });
 
   it("is what Actual itself sets for them together", async () => {
@@ -468,7 +540,10 @@ describe("applying", () => {
 
   it("takes the lines of a category's notes, beyond the money with priority 0", async () => {
     expect(
-      await r.call<BudgetedAnswer>(APPLY, apply(NOVEMBER, ["Noted", "0"])),
+      await r.call<BudgetedAnswer>(
+        APPLY,
+        apply(NOVEMBER, ["Noted", "0", "30"]),
+      ),
     ).toMatchObject({
       categories: [{ budgeted: from(0, 3000) }],
       toBudget: from(0, -3000),
@@ -495,7 +570,7 @@ describe("applying", () => {
         automations: [{ kind: "cover-schedule", schedule: null }],
       },
     ]);
-    expect(await refused(APPLY, apply(NOVEMBER, ["Mixed", "0"]))).toMatch(
+    expect(await refused(APPLY, apply(NOVEMBER, ["Mixed", "0", "5"]))).toMatch(
       /categories\[0\] has an automation for a schedule that is gone/,
     );
     const currentAutomations = await idsIn("Mixed");
@@ -531,6 +606,32 @@ describe("applying", () => {
     ]);
   });
 
+  it("leaves what there is when the only one is over, and says so before", async () => {
+    await storeInActual("trip", [
+      {
+        directive: "template",
+        type: "by",
+        amount: 50,
+        month: "2026-10",
+        priority: 1,
+      },
+    ]);
+    await r.call("update_budget_month_amounts", {
+      month: NOVEMBER,
+      categories: [{ category: "Holiday", currentAmount: "0", amount: "3" }],
+    });
+    expect(await list({ categories: "Holiday" })).toMatchObject({
+      categories: [
+        { wouldBudget: { cents: 300 }, automations: [{ over: true }] },
+      ],
+      ifApplied: [{ budgeted: { now: { cents: 300 }, after: { cents: 300 } } }],
+    });
+    // And not 0, the part it has in it.
+    expect(
+      await refused(APPLY, apply(NOVEMBER, ["Holiday", "3", "0"])),
+    ).toContain("categories[0] would have $3.00");
+  });
+
   it("says which can't share a category, made so in Actual", async () => {
     const by = {
       directive: "template",
@@ -542,7 +643,7 @@ describe("applying", () => {
       { ...by, priority: 1 },
       { ...by, priority: 2 },
     ]);
-    expect(await refused(APPLY, apply(NOVEMBER, ["Mixed", "0"]))).toMatch(
+    expect(await refused(APPLY, apply(NOVEMBER, ["Mixed", "0", "5"]))).toMatch(
       /different priorities/,
     );
   });
@@ -576,7 +677,7 @@ it.each(LOST)(
     expect(ids).toHaveLength(currentAutomations.length + 1);
 
     // With priority 0, budgeted whatever there is.
-    const set = apply(month, ["Noted", "0"]);
+    const set = apply(month, ["Noted", "0", "30"]);
     expect(await cutShort(r, proxy, APPLY, set, end)).toContain(
       "write-unconfirmed",
     );

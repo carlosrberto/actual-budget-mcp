@@ -138,13 +138,13 @@ it("keeps what is stored beside what it says", () => {
 });
 
 it("is over once its month has passed, unless it repeats", () => {
-  const once = termsOf(BY) as AutomationTerms;
+  const once = { type: "by", amount: 5, month: "2027-12" };
   expect(isOver(once, "2027-12")).toBe(false);
   expect(isOver(once, "2028-01")).toBe(true);
-  expect(
-    isOver({ ...once, everyMonths: 1 } as AutomationTerms, "2028-01"),
-  ).toBe(false);
-  expect(isOver(termsOf(FIXED) as AutomationTerms, "2099-01")).toBe(false);
+  expect(isOver({ ...once, type: "spend" }, "2028-01")).toBe(true);
+  for (const more of [{ repeat: 1 }, { annual: true }, { type: "goal" }]) {
+    expect(isOver({ ...once, ...more }, "2028-01")).toBe(false);
+  }
 });
 
 it("finds the lines of a note that Actual reads", () => {

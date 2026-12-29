@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { USD } from "../testing/budget.js";
+import { month } from "../testing/months.js";
 import { schedule } from "../testing/schedules.js";
 import {
   type AutomationGround,
   checkAddition,
   checkApplying,
+  checkAsPreviewed,
   checkRemoval,
   editableList,
   idsOf,
@@ -16,6 +19,7 @@ import type { StoredAutomation } from "./automation-terms.js";
 import { ActualError } from "./errors.js";
 import type {
   AutomationProblem,
+  AutomationsRehearsed,
   AutomationTerms,
   CategoryAutomations,
 } from "./types.js";
@@ -129,8 +133,10 @@ describe("newStored", () => {
     const income = { ...GROUND, income: true, tracking: true };
     expect(newStored(FIXED, [], income)).toMatchObject({ amount: 400 });
     const paid = schedule({ amount: { kind: "exact", from: 5, to: 5 } });
-    expect(newStored(COVER, [], { ...income, schedule: paid })).toMatchObject({
+    const cover = { ...COVER, whenDue: true };
+    expect(newStored(cover, [], { ...income, schedule: paid })).toMatchObject({
       type: "schedule",
+      full: true,
     });
   });
 
@@ -184,6 +190,12 @@ describe("newStored", () => {
       COVER,
       { income: true, tracking: true, schedule: schedule() },
       /pays money out/,
+    ],
+    [
+      "saving up for a schedule in a tracking budget",
+      COVER,
+      { tracking: true, schedule: schedule() },
+      /all in the month it is due/,
     ],
   ])("refuses %s", (_, terms, ground, why) => {
     const { reason } = refusalOf(() =>
@@ -276,6 +288,7 @@ describe("checkApplying", () => {
       "unreadable",
       "schedule-missing",
       "priorities-differ",
+      "income-in-notes",
       "cannot-work-out",
     ];
     for (const problem of problems) {
@@ -286,5 +299,46 @@ describe("checkApplying", () => {
       expect(reason).toContain("And 90 more");
       expect(reason.length).toBeLessThanOrEqual(MAX_APPLYING_REASON);
     }
+  });
+});
+
+describe("checkAsPreviewed", () => {
+  const giving = (count: number, amount: number): AutomationsRehearsed => ({
+    before: month(),
+    categories: Array.from({ length: count }, (_, index) => ({
+      categoryId: `c${index}`,
+      amount,
+      projected: amount,
+    })),
+  });
+  const asked = (count: number, amount: number) =>
+    giving(count, amount).categories.map(({ categoryId }) => ({
+      categoryId,
+      current: 0,
+      amount,
+    }));
+
+  it("takes the amounts the person saw, and no others", () => {
+    checkAsPreviewed(asked(2, 500), giving(2, 500), USD);
+    const { code, reason } = refusalOf(() =>
+      checkAsPreviewed(
+        [...asked(1, 700), ...asked(2, 500).slice(1)],
+        giving(2, 700),
+        USD,
+      ),
+    );
+    expect(code).toBe("changed-since");
+    expect(reason).toContain(
+      "categories[1] would have $7.00 (700 cents), not $5.00 (500 cents)",
+    );
+    expect(reason).not.toContain("categories[0]");
+  });
+
+  it("says ten at most", () => {
+    const { reason = "" } = refusalOf(() =>
+      checkAsPreviewed(asked(100, 1), giving(100, 2), USD),
+    );
+    expect(reason.match(/categories\[/g)).toHaveLength(10);
+    expect(reason).toContain("And 90 more");
   });
 });
