@@ -1,22 +1,28 @@
 {{- /* In a box of its own. Where the box is narrow, each row stands as a
 block, and a cell says its column's name (main.css). The roles are there for
-that: a table shown as blocks is no longer one for some screen readers. */ -}}
+that: a table shown as blocks is no longer one for some screen readers.
+A column's name gets its capital here; one that starts with code stays as it is.
+An address in a cell may break after a slash, and is copied as it was. */ -}}
 {{- $names := slice -}}
-{{- range index .THead 0 }}{{ $names = $names | append (.Text | plainify | htmlUnescape) }}{{ end -}}
+{{- range index .THead 0 }}{{ $names = $names | append (.Text | strings.FirstUpper | plainify | htmlUnescape) }}{{ end -}}
 {{- $label := gt (len $names) 2 -}}
 <div class="table-box">
 <table role="table">
   <thead role="rowgroup">
   {{- range .THead }}
     <tr role="row">
-    {{- range . }}{{ if .Text }}<th role="columnheader" scope="col"{{ with .Alignment }} class="text-{{ . }}"{{ end }}>{{ .Text }}</th>{{ else }}<td role="cell"></td>{{ end }}{{ end -}}
+    {{- range . }}{{ if .Text }}<th role="columnheader" scope="col"{{ with .Alignment }} class="text-{{ . }}"{{ end }}>{{ .Text | strings.FirstUpper | safeHTML }}</th>{{ else }}<td role="cell"></td>{{ end }}{{ end -}}
     </tr>
   {{- end }}
   </thead>
   <tbody role="rowgroup">
   {{- range .TBody }}
     <tr role="row">
-    {{- range $at, $cell := . }}<td role="cell"{{ if and $label (gt $at 0) }} data-label="{{ index $names $at }}"{{ end }}{{ with .Alignment }} class="text-{{ . }}"{{ end }}>{{ .Text }}</td>{{ end -}}
+    {{- range $at, $cell := . }}
+    {{- $text := string .Text }}
+    {{- range findRE `<code>[^<]*/[^<]*</code>` $text }}
+      {{- $text = replace $text . (replaceRE `([^/<])/([^/<])` "$1/<wbr>$2" .) }}
+    {{- end }}<td role="cell"{{ if and $label (gt $at 0) }} data-label="{{ index $names $at }}"{{ end }}{{ with .Alignment }} class="text-{{ . }}"{{ end }}>{{ $text | safeHTML }}</td>{{ end -}}
     </tr>
   {{- end }}
   </tbody>
