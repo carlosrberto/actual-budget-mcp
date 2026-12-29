@@ -94,7 +94,7 @@ version 26.12 or later. You can also [have an AI agent do
 it](docs/setup/agent.md).
 
 **Advanced:** ChatGPT on the web, claude.ai and the Claude apps on your phone need
-actual-budget-mcp [on a server of yours](docs/setup/README.md).
+actual-budget-mcp [self-hosted on a server](docs/setup/README.md).
 
 The docs for the latest release are at
 <https://actual-budget-mcp.carlosroberto.dev>, with search. In this

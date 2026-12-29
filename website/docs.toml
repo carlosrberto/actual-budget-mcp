@@ -31,9 +31,9 @@ page = [
 ]
 
 [[group]]
-title = "Advanced: your own server"
+title = "Advanced: self-hosting"
 page = [
-  { file = "docs/setup/README.md", name = "When you need a server" },
+  { file = "docs/setup/README.md", name = "When to self-host" },
   { file = "docs/setup/sign-in.md", name = "On a server, with sign-in" },
   { file = "docs/setup/own-provider.md", name = "Use your own sign-in provider" },
   { file = "docs/setup/tokens.md", name = "On a server, with access tokens" },

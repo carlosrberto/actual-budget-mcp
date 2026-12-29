@@ -7,8 +7,8 @@ New here? [Set it up on your computer](setup/on-your-computer.md), in three step
 | [setup/on-your-computer.md](setup/on-your-computer.md) | The easiest way to start: an AI app on your computer, with no server to run. |
 | [privacy.md](privacy.md) | Where your data goes, who can read your budget, and what write tools can change. |
 | [setup/](setup/README.md) | For ChatGPT on the web, claude.ai and your phone: what a server needs, and which guide to follow. |
-| [setup/tokens.md](setup/tokens.md) | Step by step: Claude Code on any computer, with a server of yours. |
-| [setup/sign-in.md](setup/sign-in.md) | Step by step: ChatGPT, claude.ai and the Claude apps, with a server of yours. |
+| [setup/tokens.md](setup/tokens.md) | Step by step: Claude Code on any computer, self-hosted. |
+| [setup/sign-in.md](setup/sign-in.md) | Step by step: ChatGPT, claude.ai and the Claude apps, self-hosted. |
 | [setup/own-provider.md](setup/own-provider.md) | With sign-in: using a provider you already have, instead of Keycloak. |
 | [setup/agent.md](setup/agent.md) | A prompt for your AI agent, and the instructions it follows. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and checking that it works. |

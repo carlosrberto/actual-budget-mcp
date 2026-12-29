@@ -1,11 +1,11 @@
-# When you need a server
+# When to self-host
 
-**Most people don't.** For an AI app on your computer, follow [On your
+**Most people don't need to.** For an AI app on your computer, follow [On your
 computer](on-your-computer.md), on each one you use.
 
 ChatGPT on the web, claude.ai and the Claude apps on your phone can't start a
-program on your computer. For those, you run actual-budget-mcp on a server that
-they reach over the internet.
+program on your computer. For those, you self-host actual-budget-mcp: you run it
+on a server that they reach over the internet.
 
 ## What you need
 
