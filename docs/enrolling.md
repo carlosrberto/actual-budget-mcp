@@ -13,8 +13,8 @@ later:
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
 - [When it refuses](#error-codes)
-- [Set it up without the guide](#set-it-up-without-the-guide), and [the details
-  file](#the-details-file)
+- [Add the page to a server you have](#add-the-page-to-a-server-you-have), and
+  [the details file](#the-details-file)
 
 The settings and the log call it *enrolling*. The page is optional: without it,
 you list each user in the [principals file](principals.md). The two work side
@@ -173,12 +173,6 @@ docker compose exec -T actual-budget-mcp \
 
 The copy is then `data/people-backup.sqlite`. Move it somewhere else.
 
-Without the container, with `ACTUAL_ENROLL_DATABASE` set as the server has it:
-
-```sh
-"$(node -p process.execPath)" dist/index.js enrollment backup "$data/people-backup.sqlite"
-```
-
 It writes a new file, and refuses a path that has one, or that is in the
 sealing key's folder. The copy is checked, and removed if it came out damaged.
 Don't copy the database yourself while the server runs: it may be in the middle
@@ -277,11 +271,11 @@ Why it is built this way: decisions
 [0027](decisions/0027-connection-details-are-a-list.md), [0031](decisions/0031-connection-details-by-client-and-from-files.md) and
 [0044](decisions/0044-one-script-on-the-page.md).
 
-## Set it up without the guide
+## Add the page to a server you have
 
-For a server without the container, or one that already has sign-in and a
-[principals file](principals.md). First set up [sign-in](auth/oidc.md), with
-the server's address and the clients for users' AI apps. Then:
+For a server with [sign-in](auth/oidc.md) whose users are in a [principals
+file](principals.md). A new server gets the page from [the
+guide](setup/sign-in.md). Run the commands in the folder of `compose.yaml`.
 
 ### 1. Make a client for the page
 
@@ -338,60 +332,62 @@ An admin may enroll only if the first list has them too.
 > Anyone who manages that claim at the provider can add users, and make
 > themselves an admin.
 
-### 3. Make the sealing key
+### 3. Save the two secrets
 
-Users' Actual keys are encrypted in the database with it. Keep it out of the
-database's folder: the server refuses to start otherwise. This makes both
-folders, and the key:
+Users' Actual keys are encrypted in the database with the sealing key. This
+makes it:
 
 ```sh
-config="$HOME/.config/actual-budget-mcp"
-data="$HOME/.local/share/actual-budget-mcp"
-mkdir -p "$config/secrets" "$data"
-chmod 700 "$config" "$config/secrets" "$data"
-(umask 077; set -C; "$(node -p process.execPath)" dist/index.js enrollment new-key > "$config/secrets/sealing-key")
+(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 enrollment new-key > config/secrets/sealing-key)
 ```
 
+Then [save the page's client
+secret](setup/own-provider.md#save-the-pages-secret), in
+`config/secrets/page-client-secret`.
+
 > [!WARNING]
-> **Keep a copy of it somewhere safe, apart from the database's backups.** If
-> it is lost, nobody's key can be opened, and everyone has to enroll again.
+> **Keep a copy of the sealing key somewhere safe, apart from the database's
+> backups.** If it is lost, nobody's key can be opened, and everyone has to
+> enroll again.
 
 ### 4. Set the variables
 
-Besides those of `oidc`:
+In `compose.yaml`, under `environment`, beside those of `oidc`:
 
-```sh
-export ACTUAL_ENROLL_DATABASE="$data/people.sqlite"
-export ACTUAL_ENROLL_KEY_FILE="$config/secrets/sealing-key"
-export ACTUAL_ENROLL_SERVER_URL=https://actual.example.com
-export ACTUAL_ENROLL_CLIENT_ID=enrollment-page
-export ACTUAL_ENROLL_CLIENT_SECRET_FILE="$config/secrets/page-client-secret"
-export ACTUAL_ENROLL_ALLOWED=budgets
-export ACTUAL_ENROLL_ADMINS=admins
+```yaml
+      ACTUAL_ENROLL_SERVER_URL: https://actual.example.com
+      ACTUAL_ENROLL_DATABASE: /data/people.sqlite
+      ACTUAL_ENROLL_KEY_FILE: /config/secrets/sealing-key
+      ACTUAL_ENROLL_CLIENT_ID: enrollment-page
+      ACTUAL_ENROLL_CLIENT_SECRET_FILE: /config/secrets/page-client-secret
+      ACTUAL_ENROLL_DETAILS_FILE: /config/connection-details.json
+      ACTUAL_ENROLL_ALLOWED: budgets
+      ACTUAL_ENROLL_ADMINS: admins
 ```
 
-The database is made at the first start, in the folder that step 3 made. That
-has to be on a disk of this machine rather than a network share, and only the
-server may be able to write there. [Settings](settings.md) has every variable.
+The database is made at the first start. Keep `/data` between containers, as
+the users are there, on a disk of this machine rather than a network share.
+[Settings](settings.md) has every variable.
 
 - **Everyone who enrolls uses one Actual server,** the one you name. If its
   address changes, they are refused until they paste a key again: a key is
   sent only to the server it was given for.
-- **You may leave out the principals file,** or keep it.
+- **To stop using the principals file,** set `ACTUAL_PRINCIPALS_FILE: ""`.
 - **One server per database.** A second one refuses to start.
 
 ### 5. Add the connection details
 
-If your users need to type a client ID or a secret in their AI app, the page
-can show it to them. Put the details in a file, and set
-`ACTUAL_ENROLL_DETAILS_FILE` to its path:
+If your users need to type a client ID or a secret in their AI app, **Connect
+an app** can show it to them. Save the details as
+`config/connection-details.json`. If they need none, leave
+`ACTUAL_ENROLL_DETAILS_FILE` out.
 
 ```json
 [
   { "client": "Claude", "label": "Client ID", "value": "claude-web" },
   { "client": "Claude", "label": "Then", "value": "In a new chat, turn on actual in the connectors menu, then sign in.", "note": true },
   { "client": "ChatGPT", "label": "Client ID", "value": "chatgpt" },
-  { "client": "ChatGPT", "label": "Client secret", "valueFile": "/etc/actual-mcp/secrets/chatgpt-client-secret", "secret": true }
+  { "client": "ChatGPT", "label": "Client secret", "valueFile": "secrets/chatgpt-client-secret", "secret": true }
 ]
 ```
 
@@ -415,6 +411,10 @@ over HTTPS, unless that address is on this machine.
 
 ### 7. Start the server and try the page
 
+```sh
+docker compose up -d actual-budget-mcp
+```
+
 If you are in the principals file, sign in and see **Users** in the menu: you
 can't enroll as well. If not, add your own key:
 
@@ -427,27 +427,6 @@ can't enroll as well. If not, add your own key:
 You should see **You are connected**. **Connect an app**, in the menu, has what to
 type in your AI app. [Connect it](clients/claude-code.md#with-sign-in), signing in
 there with the same account, and ask "What are my account balances?".
-
-### In the container
-
-The same, with the paths as the container sees them, under `environment` in
-`compose.yaml`:
-
-```yaml
-      ACTUAL_ENROLL_DATABASE: /data/people.sqlite
-      ACTUAL_ENROLL_KEY_FILE: /config/secrets/sealing-key
-      ACTUAL_ENROLL_CLIENT_SECRET_FILE: /config/secrets/page-client-secret
-      # No principals file; leave this out to keep yours.
-      ACTUAL_PRINCIPALS_FILE: ""
-```
-
-and the others as in step 4. This makes the sealing key:
-
-```sh
-(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 enrollment new-key > config/secrets/sealing-key)
-```
-
-`/data` must be kept between containers: the users are there.
 
 ## The details file
 

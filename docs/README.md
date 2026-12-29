@@ -23,14 +23,15 @@ New here? [Choose your setup](setup/README.md), and follow its guide.
 | [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
 | [principals.md](principals.md) | The server's users, and several budgets for one user. |
 | [settings.md](settings.md) | Every environment variable the server reads. |
-| [auth/tokens.md](auth/tokens.md) | Making and revoking access tokens, a server without a container, and how it works. |
+| [auth/tokens.md](auth/tokens.md) | Making and revoking access tokens, the reverse proxy, and how it works. |
 | [auth/oidc.md](auth/oidc.md) | Provider requirements, every setting, and how it works. |
-| [install.md](install.md) | Updating it, choosing a version, and building it from its source. |
+| [install.md](install.md) | Updating the npm package, and choosing a version. |
 | [container.md](container.md) | Updating the container, what it needs, and running it without compose. |
 | [how-it-works.md](how-it-works.md) | How a question is handled, and where secrets are kept. |
 
 For whoever works on the server: [decisions/](decisions/README.md) (what
 was chosen, and why), [plans/](plans/README.md) (what isn't built yet),
+[building.md](building.md) (building it from source),
 [tool-names.md](tool-names.md) (how a tool is named),
 [committing.md](committing.md) (what is checked in a commit) and
 [releasing.md](releasing.md).

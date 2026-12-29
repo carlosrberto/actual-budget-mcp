@@ -6,7 +6,12 @@
 # in `on_github`, or the build fails.
 
 # For whoever works on the server: links to them go to GitHub.
-on_github = ["docs/committing.md", "docs/releasing.md", "docs/tool-names.md"]
+on_github = [
+  "docs/building.md",
+  "docs/committing.md",
+  "docs/releasing.md",
+  "docs/tool-names.md",
+]
 
 [[group]]
 title = "Start here"
@@ -57,7 +62,7 @@ page = [
   { file = "docs/settings.md", name = "Settings" },
   { file = "docs/auth/tokens.md", name = "Access tokens" },
   { file = "docs/auth/oidc.md", name = "Sign-in and providers" },
-  { file = "docs/install.md", name = "Run it from npm or from source" },
+  { file = "docs/install.md", name = "The npm package" },
   { file = "docs/container.md", name = "The container image" },
   { file = "docs/how-it-works.md", name = "How it works" },
 ]

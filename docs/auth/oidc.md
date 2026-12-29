@@ -75,10 +75,9 @@ ACTUAL_OIDC_CLAIM=/account/id
 ACTUAL_OIDC_SCOPES="openid account"
 ```
 
-Without a container, set them with `export`, with `ACTUAL_HTTP_PORT` and
-`ACTUAL_PRINCIPALS_FILE` (or [the enrollment page's
-settings](../enrolling.md#4-set-the-variables)) too, and start the server
-[as in `tokens`](tokens.md#3-start-the-server). There are no tokens to make.
+They go in `compose.yaml`, under `environment`. The users come from [the
+enrollment page](../enrolling.md) or the [principals file](../principals.md),
+and there are no tokens to make.
 
 ## Register each app
 

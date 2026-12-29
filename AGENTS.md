@@ -260,7 +260,8 @@ docs/examples.md, docs/tools.md, docs/writes.md
                   what to ask; what the tools answer, change and refuse;
                   turning changes on
 docs/install.md, docs/container.md
-                  running it from npm or the source, or from the image
+                  the npm package, for one computer; the image, for a server
+docs/building.md  building it from source
 docs/settings.md, docs/principals.md
                   every variable; the file that lists several people
 docs/auth/        the reference of the two auth modes over HTTP

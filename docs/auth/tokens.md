@@ -16,14 +16,12 @@ Team or Enterprise plan, need users to [sign in](oidc.md).
 
 ## Make, list and revoke tokens
 
-The `token` command changes the tokens file. How you run it depends on how the
-server runs:
+The `token` command changes the tokens file. Run it in the folder of
+`compose.yaml`, whether or not the server is up:
 
-| the server runs | the command |
-| --- | --- |
-| in [the container](../container.md) | `docker compose run --rm -T actual-budget-mcp token …` |
-| from npm | `npx -y @carlosrberto/actual-budget-mcp@latest token …` |
-| from [a build of your own](../install.md#from-the-source) | `node dist/index.js token …`, in its folder |
+```sh
+docker compose run --rm -T actual-budget-mcp token list
+```
 
 | command | what it does |
 | --- | --- |
@@ -36,70 +34,12 @@ server runs:
   hash, so a lost one is replaced, not recovered.
 - **Make one for each user or device,** so you can revoke a lost laptop's
   token without affecting the others.
-- **Run it as the account the server runs as,** never as root. The tokens file
-  is readable only by the account that last ran the command. If that is
-  another account, the server can't read the file, and answers everyone with
-  `503`.
-
-## Without a container
-
-You need the server [from npm or a build](../install.md), a [principals
-file](../principals.md), and each user's [key in a
-file](../actual-key.md#save-it-in-a-file). Run these as the account the server
-will run as, in zsh or bash, with a build in its folder.
-
-### 1. Name the files
-
-The server and the `token` command read the same settings. You don't
-make the tokens file: the next step does.
-
-```sh
-config="$HOME/.config/actual-budget-mcp"
-data="$HOME/.local/share/actual-budget-mcp"
-mkdir -p "$config/secrets" "$data"
-chmod 700 "$config" "$config/secrets" "$data"
-export ACTUAL_PRINCIPALS_FILE="$config/principals.json"
-export ACTUAL_TOKENS_FILE="$data/tokens.json"
-```
-
-These last as long as the terminal. Don't start Claude Code from it if it runs
-this server over stdio too: it passes them on, and that server refuses to
-start with both forms.
-
-### 2. Make a token for each user
-
-```sh
-node dist/index.js token create user-a --name "User A's laptop"
-```
-
-You should see the token, and `Made token … for user-a`. Give it only to that
-user. Anyone with it can read their budget.
-
-### 3. Start the server
-
-```sh
-ACTUAL_HTTP_PORT=8080 "$(node -p process.execPath)" dist/index.js
-```
-
-You should see a line with `"event":"start","outcome":"ok"`. It serves MCP at
-`http://127.0.0.1:8080/mcp`, to this machine only.
-
-- **It refuses to start** if there are no tokens, or if one is for a user
-  who isn't in the principals file.
-- **To stop it,** press Ctrl+C, or send its process `SIGTERM`. To restart it,
-  stop it and run the same again.
-- **Use the full path of Node,** as above. A version manager's `node` can be a
-  small program that starts the real one (Volta's is). Killing that one leaves
-  the server running, with the users it had before.
-- **`listen-failed` in its log** means that something else has the port, often
-  the server you meant to stop.
-- **It stops with the terminal.** To keep it running, use a service manager, or
-  [the container](../container.md).
-
-Then [put HTTPS in front](#reverse-proxy-and-https), connect your app ([Claude
-Code](../clients/claude-code.md#with-an-access-token), or [claude.ai and the
-Claude apps](../clients/claude.md#with-a-token-on-a-personal-plan)), and
-[invite others](../inviting.md#with-access-tokens).
+- **Run it as the account the server runs as,** never as root: with compose, it
+  is the one in `user:`. The tokens file is readable only by the account that
+  last ran the command. If that is another account, the server can't read the
+  file, and answers everyone with `503`.
+- **The server refuses to start** if there are no tokens, or if one is for a
+  user who isn't in the principals file.
 
 ## Reverse proxy and HTTPS
 

@@ -25,7 +25,7 @@ yours.
 | in the container | what | mount it |
 | --- | --- | --- |
 | `/config` | the secret files, with `principals.json` (access tokens) or the sealing key and the page's settings (sign-in) | read-only |
-| `/data` | `tokens.json`, made by the `token` command; the database, with [the enrollment page](enrolling.md#in-the-container) on | the folder, writable: the command replaces the file |
+| `/data` | `tokens.json`, made by the `token` command; the database, with [the enrollment page](enrolling.md) on | the folder, writable: the command replaces the file |
 | `/tmp` | each read's copy of the budget, removed when it ends | in memory (`tmpfs`), so a budget is never on disk |
 
 Everything else can be read-only.
@@ -123,8 +123,3 @@ gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.8.0 \
 Keep the last line: it is what refuses an image made on another branch. A tag
 can be moved, so to run exactly what you checked, name it by its digest
 (`actual-budget-mcp@sha256:...`).
-
-## Build it yourself
-
-In this repository's folder, `docker build -t actual-budget-mcp .`, and use
-that name as the `image`.

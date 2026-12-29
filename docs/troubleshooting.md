@@ -126,13 +126,13 @@ The server didn't start at all.
 
 - **Is the path still there?** `claude mcp get actual-budget-mcp` shows it. It
   goes away when you update or remove that Node: add the server again. For a
-  build of your own, check that `dist/index.js` is there.
+  [build of your own](building.md), check that `dist/index.js` is there.
 - **What did npm or Node say?** That is plain text, which the command above
   leaves out. Run it without its `select(…)` to see it. An unsupported Node is
   refused there.
 - **`command not found` from `npx`:** Claude Code runs in a clone of this
   repository, where npm takes the name for the folder's own project. Use a
-  [build of your own](install.md#use-your-build-in-an-ai-app) there.
+  [build of your own](building.md#use-your-build-in-an-ai-app) there.
 
 ### Claude Code gives up waiting
 
