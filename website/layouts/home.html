@@ -51,14 +51,14 @@ and docs/: when one of those changes, look here too. */}}
       <div class="table-box"><table role="table">
         <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">app</th><th role="columnheader" scope="col">how it connects</th><th role="columnheader" scope="col">where the server runs</th></tr></thead>
         <tbody role="rowgroup">
-          <tr role="row"><td role="cell"><a href="{{ "/docs/clients/claude-code/" | relURL }}">Claude Code</a></td><td role="cell" data-label="how it connects">as a single user, with a token, or by signing in</td><td role="cell" data-label="where the server runs">your own machine, or a server</td></tr>
-          <tr role="row"><td role="cell"><a href="{{ "/docs/clients/claude/" | relURL }}">claude.ai and the Claude apps</a></td><td role="cell" data-label="how it connects">by signing in, or with a token on a personal plan</td><td role="cell" data-label="where the server runs">a server on the public internet</td></tr>
+          <tr role="row"><td role="cell"><a href="{{ "/docs/clients/claude-code/" | relURL }}">Claude Code</a></td><td role="cell" data-label="how it connects">as a single user, with an access token, or by signing in</td><td role="cell" data-label="where the server runs">your own machine, or a server</td></tr>
+          <tr role="row"><td role="cell"><a href="{{ "/docs/clients/claude/" | relURL }}">claude.ai and the Claude apps</a></td><td role="cell" data-label="how it connects">by signing in, or with an access token on a personal plan</td><td role="cell" data-label="where the server runs">a server on the public internet</td></tr>
           <tr role="row"><td role="cell"><a href="{{ "/docs/clients/chatgpt/" | relURL }}">ChatGPT</a>, on the web</td><td role="cell" data-label="how it connects">by signing in</td><td role="cell" data-label="where the server runs">a server on the public internet</td></tr>
         </tbody>
       </table></div>
     </div>
     <p>Each guide says what was tried with the app, and what comes from its docs alone.</p>
-    <p>Another app needs to do one of two things: run the server on your own machine, or connect to one over HTTPS, with a token or by signing in. <a href="{{ "/docs/auth/" | relURL }}">How to choose between them</a>. We haven’t tried any app without a guide here.</p>
+    <p>Another app needs to do one of two things: run the server on your own machine, or connect to one over HTTPS, with an access token or by signing in. <a href="{{ "/docs/auth/" | relURL }}">How to choose between them</a>. We haven’t tried any app without a guide here.</p>
   </section>
 
   <section class="band" id="start">
@@ -75,7 +75,7 @@ and docs/: when one of those changes, look here too. */}}
       <div>
         <h3>Multiple users, on a server</h3>
         <ol>
-          <li><a href="{{ "/docs/auth/" | relURL }}">Choose how users get in</a>: with a token you give each of them, or by signing in at a provider of yours.</li>
+          <li><a href="{{ "/docs/auth/" | relURL }}">Choose how users get in</a>: with an access token (a long password you make for each user), or by signing in at a provider of yours.</li>
           <li><a href="{{ "/docs/container/" | relURL }}">Run the container</a>, over HTTPS.</li>
           <li>List each user with their own Actual API key, or let users <a href="{{ "/docs/enrolling/" | relURL }}">add themselves on a page</a>.</li>
           <li>Each user connects their app, and reaches only their own budgets.</li>
