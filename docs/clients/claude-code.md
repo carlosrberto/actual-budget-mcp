@@ -35,7 +35,7 @@ ID](../actual-key.md).
 that Claude Code doesn't have to wait for it (it gives up after 30 seconds):
 
 ```sh
-npx -y -p @carlosrberto/actual-budget-mcp@0.7 true
+npx -y -p @carlosrberto/actual-budget-mcp@0.8 true
 ```
 
 This asks for the Actual server's address, the Sync ID, the API key and the
@@ -52,7 +52,7 @@ end-to-end encrypted.
     --arg bin "$(dirname "$(node -p process.execPath)")" \
     --arg url "$url" --arg sync "$sync" \
     '{type: "stdio", command: ($bin + "/npx"),
-      args: ["-y", "@carlosrberto/actual-budget-mcp@0.7"],
+      args: ["-y", "@carlosrberto/actual-budget-mcp@0.8"],
       env: ({PATH: ($bin + ":/usr/bin:/bin"),
              ACTUAL_SERVER_URL: $url, ACTUAL_SYNC_ID: $sync,
              ACTUAL_API_KEY: $ENV.key}

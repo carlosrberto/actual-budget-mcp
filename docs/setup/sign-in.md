@@ -250,7 +250,7 @@ Save this as `compose.yaml`:
 ```yaml
 services:
   actual-budget-mcp:
-    image: ghcr.io/carlosrberto/actual-budget-mcp:0.7
+    image: ghcr.io/carlosrberto/actual-budget-mcp:0.8
     # You: what `id -u` and `id -g` print.
     user: "1000:1000"
     environment:
@@ -509,7 +509,7 @@ key*. Make that key, and save the secret that Keycloak made for the page:
 
 ```sh
 {
-  (umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.7 \
+  (umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 \
     enrollment new-key > config/secrets/sealing-key)
   page="$(kc get clients -r people -q clientId=enrollment-page --fields id --format csv --noquotes)"
   (umask 077; kc get "clients/$page/client-secret" -r people \

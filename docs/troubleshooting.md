@@ -120,7 +120,7 @@ The server didn't start at all.
 `connection timed out after 30000ms` has two usual causes:
 
 - **The first download.** Run this once in a terminal, which only downloads the
-  server, and try again: `npx -y -p @carlosrberto/actual-budget-mcp@0.7 true`.
+  server, and try again: `npx -y -p @carlosrberto/actual-budget-mcp@0.8 true`.
 - **A start timeout above 12 seconds,** with a budget slow to open. Claude Code
   waits 30 seconds in all, and starts the server twice. If you raised
   `ACTUAL_START_TIMEOUT_SECONDS`, start Claude Code with an `MCP_TIMEOUT` (in

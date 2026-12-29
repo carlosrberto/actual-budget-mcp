@@ -121,14 +121,14 @@ time takes a while, as `npx`, which comes with Node, downloads the server.
 ```sh
 ACTUAL_PRINCIPALS_FILE="$HOME/actual-budget-mcp-files/config/principals.json" \
 ACTUAL_PRINCIPAL=user-a \
-npx -y @carlosrberto/actual-budget-mcp@0.7 < /dev/null
+npx -y @carlosrberto/actual-budget-mcp@0.8 < /dev/null
 ```
 
 You should see two lines like these, perhaps with notes from npm around them.
 The second has `"outcome":"ok"`:
 
 ```
-{"time":"…","level":"info","event":"worker","message":"Started a worker.","principal":"user-a"}
+{"time":"…","level":"info","event":"worker","message":"Started a worker.","budget":"b-…","principal":"user-a"}
 {"time":"…","level":"info","event":"start","outcome":"ok","durationMs":489,"principal":"user-a"}
 ```
 
@@ -143,7 +143,7 @@ claude mcp add --scope user actual-budget-mcp \
   -e PATH="$bin:/usr/bin:/bin" \
   -e ACTUAL_PRINCIPALS_FILE="$HOME/actual-budget-mcp-files/config/principals.json" \
   -e ACTUAL_PRINCIPAL=user-a \
-  -- "$bin/npx" -y @carlosrberto/actual-budget-mcp@0.7
+  -- "$bin/npx" -y @carlosrberto/actual-budget-mcp@0.8
 ```
 
 You should see `Added stdio MCP server actual-budget-mcp`. *stdio* means that

@@ -25,18 +25,18 @@ an app may give up waiting for it: Claude Code waits 30 seconds. This
 downloads the server now, and does nothing else:
 
 ```sh
-npx -y -p @carlosrberto/actual-budget-mcp@0.7 true
+npx -y -p @carlosrberto/actual-budget-mcp@0.8 true
 ```
 
 ### Which version to name
 
-**Name the minor version,** as in `@carlosrberto/actual-budget-mcp@0.7`.
+**Name the minor version,** as in `@carlosrberto/actual-budget-mcp@0.8`.
 Before 1.0, a new minor version may need a change of yours.
 
 | you write | you get |
 | --- | --- |
-| `…/actual-budget-mcp@0.7` | the newest release of that minor version: `npx` asks npm at each start, and downloads a new one |
-| `…/actual-budget-mcp@0.7.0` | that release, always, with nothing to ask npm once it is downloaded |
+| `…/actual-budget-mcp@0.8` | the newest release of that minor version: `npx` asks npm at each start, and downloads a new one |
+| `…/actual-budget-mcp@0.8.0` | that release, always, with nothing to ask npm once it is downloaded |
 | `…/actual-budget-mcp` | the newest one, whatever it changes |
 
 ### Update it
@@ -52,7 +52,7 @@ With [the enrollment page](enrolling.md), back its database up first: see
 ### Good to know
 
 - **The other commands are there too.** Where these docs say `node
-  dist/index.js token list`, run `npx -y @carlosrberto/actual-budget-mcp@0.7
+  dist/index.js token list`, run `npx -y @carlosrberto/actual-budget-mcp@0.8
   token list`.
 - **For several people over HTTP,** [the container](container.md) is the
   better way.
@@ -66,7 +66,7 @@ With [the enrollment page](enrolling.md), back its database up first: see
   what you installed, in an empty folder:
 
   ```sh
-  npm init -y && npm install @carlosrberto/actual-budget-mcp@0.7
+  npm init -y && npm install @carlosrberto/actual-budget-mcp@0.8
   npm audit signatures
   ```
 

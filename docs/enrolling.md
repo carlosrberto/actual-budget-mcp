@@ -176,7 +176,7 @@ The same, with the paths as the container sees them, under `environment` in
 and the others as in step 4. This makes the sealing key:
 
 ```sh
-(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.7 enrollment new-key > config/secrets/sealing-key)
+(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 enrollment new-key > config/secrets/sealing-key)
 ```
 
 `/data` must be kept between containers: the people are there.
@@ -293,8 +293,8 @@ the log warns at start. So, one after the other:
 update the database when it starts, and says so in the log, with the versions
 before and after (`"code":"database-updated"`). An older version refuses the
 file from then on, so the only way back to it is the backup made before,
-which also undoes every change made on the page since. A database made by
-0.7.0 is updated by the first version where people have several budgets.
+which also undoes every change made on the page since. 0.8.0, for example,
+updates the database of 0.7.0.
 
 If the log also says `database-not-compacted`, the update is done and the
 file works; making it smaller needs free room for a copy of it, and is tried

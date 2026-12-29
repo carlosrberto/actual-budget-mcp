@@ -148,7 +148,7 @@ Save this as `compose.yaml`:
 ```yaml
 services:
   actual-budget-mcp:
-    image: ghcr.io/carlosrberto/actual-budget-mcp:0.7
+    image: ghcr.io/carlosrberto/actual-budget-mcp:0.8
     # You: what `id -u` and `id -g` print.
     user: "1000:1000"
     environment:
@@ -237,7 +237,7 @@ You should see `200`, and then a line of the log with `"outcome":"ok"`:
 
 ```
 200
-{"time":"…","level":"info","event":"tool","tool":"list_accounts","outcome":"ok","durationMs":209,"principal":"user-a"}
+{"time":"…","level":"info","event":"tool","tool":"list_accounts","outcome":"ok","durationMs":209,"budget":"b-…","principal":"user-a"}
 ```
 
 It doesn't show the balances, and the log never has them. Do it for each

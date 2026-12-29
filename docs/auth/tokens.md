@@ -22,7 +22,7 @@ server runs:
 | the server runs | the command |
 | --- | --- |
 | in [the container](../container.md) | `docker compose run --rm -T actual-budget-mcp token …` |
-| from npm | `npx -y @carlosrberto/actual-budget-mcp@0.7 token …` |
+| from npm | `npx -y @carlosrberto/actual-budget-mcp@0.8 token …` |
 | from [a build of your own](../install.md#from-the-source) | `node dist/index.js token …`, in its folder |
 
 | in place of `token …` | what it does |
