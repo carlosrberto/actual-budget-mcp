@@ -223,6 +223,16 @@ to know the theme. */
     font-family: var(--font-mono);
     font-size: 0.8rem;
   }
+  /* As wide as a field to type in, with its key at the end. */
+  @media (min-width: 48rem) {
+    .header-tools .search-open:not([hidden]) {
+      width: clamp(14rem, 24vw, 20rem);
+      justify-content: flex-start;
+    }
+    .search-open kbd {
+      margin-left: auto;
+    }
+  }
   @media (max-width: 47.99rem) {
     .search-open span,
     .search-open kbd {
