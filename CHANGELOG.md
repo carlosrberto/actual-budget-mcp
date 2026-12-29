@@ -1,5 +1,55 @@
 # Changelog
 
+## [0.8.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.7.0...v0.8.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **enrollment:** the first start of this version updates the database of the enrollment page, and 0.7.0 refuses it from then on. Back it up with `enrollment backup` before upgrading; going back to 0.7.0 means restoring that backup.
+
+### Features
+
+* **enrollment:** add, rename and remove budgets on the page ([#34](https://github.com/carlosrberto/actual-budget-mcp/issues/34)) ([23329ac](https://github.com/carlosrberto/actual-budget-mcp/commit/23329ac2b2684c1e55200bd85bec2f650254fa29))
+* **enrollment:** keep each budget of a person in a row of its own ([b67fbe5](https://github.com/carlosrberto/actual-budget-mcp/commit/b67fbe58e76671574689769baf39262834d88a81))
+* **enrollment:** say when a start updates the database ([#34](https://github.com/carlosrberto/actual-budget-mcp/issues/34)) ([bba1c67](https://github.com/carlosrberto/actual-budget-mcp/commit/bba1c67525e013fb52d73496082883ab377ec9b5))
+* let one person use several budgets ([#34](https://github.com/carlosrberto/actual-budget-mcp/issues/34)) ([e70489c](https://github.com/carlosrberto/actual-budget-mcp/commit/e70489c3c4fa3bcc33658eaab304c660443683c8))
+* **principals:** refresh one person, and keep one budget's request keys ([65df9e2](https://github.com/carlosrberto/actual-budget-mcp/commit/65df9e2059d311de373e0b28c0ef7e0fdbfbcd69))
+* **tools:** change the budgeted amounts of a month ([545eedf](https://github.com/carlosrberto/actual-budget-mcp/commit/545eedfc45225e2f7986968cc949e47a002dd2dc))
+* **tools:** compare a bank statement, and add what is missing ([2b12d2e](https://github.com/carlosrberto/actual-budget-mcp/commit/2b12d2e77928be22d7067ac188bfc76d64252887))
+* **tools:** fill in a new transaction from the person's rules ([#20](https://github.com/carlosrberto/actual-budget-mcp/issues/20)) ([6a9eded](https://github.com/carlosrberto/actual-budget-mcp/commit/6a9ededd9f8fb204bbb82097b5e1c00f9a92bbc9))
+* **tools:** filter the spending summary and the search alike ([f2633eb](https://github.com/carlosrberto/actual-budget-mcp/commit/f2633eb5538a307e758f65513ea82b2d322e9c9a))
+* **tools:** offer the tools of several budgets as one list ([9f0c982](https://github.com/carlosrberto/actual-budget-mcp/commit/9f0c98287b856df9607e8478c950809198f6b326))
+* **tools:** say how a repeated budgeted amount is safe ([486b0f3](https://github.com/carlosrberto/actual-budget-mcp/commit/486b0f3470f6ff13e3d35557b7323a70a90060ea))
+* **tools:** show each account's balance over time ([2ef004c](https://github.com/carlosrberto/actual-budget-mcp/commit/2ef004c37df6bd60a43dd809cc6646285663bfda))
+* **tools:** show several categories side by side ([e96ddca](https://github.com/carlosrberto/actual-budget-mcp/commit/e96ddca2ce7301e54dd1a2d51cef19313617310e))
+* **transport:** say what the server is, and ask before each change ([8c9034a](https://github.com/carlosrberto/actual-budget-mcp/commit/8c9034a26b22262e8f83b11970e16555292baa01))
+* **writes:** add several transactions to one account in one change ([d704f84](https://github.com/carlosrberto/actual-budget-mcp/commit/d704f841e9a307283dd8d17a6bbf9305786183c5))
+* **writes:** change, pay and create schedules ([#38](https://github.com/carlosrberto/actual-budget-mcp/issues/38)) ([a66edfe](https://github.com/carlosrberto/actual-budget-mcp/commit/a66edfe0e3f0292abf2fa93a1d38e3e1cda768d6))
+* **writes:** let the rules fill in what a new transaction lacks ([7163069](https://github.com/carlosrberto/actual-budget-mcp/commit/71630690cd761fc62509a72b3b7513e8067a35a1))
+* **writes:** set and move what is budgeted, from what it is now ([05c45dd](https://github.com/carlosrberto/actual-budget-mcp/commit/05c45dd55c2b4503bbeacd5d1d9885061731cf6c))
+
+
+### Bug Fixes
+
+* **enrollment:** log budget-replaced only when the budget was replaced ([41c2ef7](https://github.com/carlosrberto/actual-budget-mcp/commit/41c2ef75d4191065bdc59ac22b3fbb9d69b1e9ee))
+* **enrollment:** replace a budget at a moved server, and say what stops ([edab035](https://github.com/carlosrberto/actual-budget-mcp/commit/edab035d33262615ae8634a220b5ff183f497ca4))
+* **tools:** count what is surely missing in a doubtful group exactly ([400ac22](https://github.com/carlosrberto/actual-budget-mcp/commit/400ac225f815fa38772db41dbdb5c843fd777dd2))
+* **tools:** have every change say how a repeat of it is safe ([#34](https://github.com/carlosrberto/actual-budget-mcp/issues/34)) ([5e87599](https://github.com/carlosrberto/actual-budget-mcp/commit/5e875995ee316ce3b8aae6d723e06dc7beba3b43))
+* **tools:** keep the budget's text out of a refusal ([843884e](https://github.com/carlosrberto/actual-budget-mcp/commit/843884e117de456954ddc34bf9de635a3b071315))
+* **tools:** make every tool easy to tell from the others ([63b66f0](https://github.com/carlosrberto/actual-budget-mcp/commit/63b66f0ffb47ea6d32566c13dbd9f3722d79649b))
+* **tools:** put what a client may cut last in the guide ([#34](https://github.com/carlosrberto/actual-budget-mcp/issues/34)) ([3cf5438](https://github.com/carlosrberto/actual-budget-mcp/commit/3cf5438efbb7cb2facb6afeafb8e02a73cee779b))
+* **tools:** send only a bill to its schedule, early ones once ([#40](https://github.com/carlosrberto/actual-budget-mcp/issues/40)) ([c2f21eb](https://github.com/carlosrberto/actual-budget-mcp/commit/c2f21eb901c913cf5e03ac08f42f880a5ecb3001))
+* **tools:** settle the review of the report filters ([#37](https://github.com/carlosrberto/actual-budget-mcp/issues/37)) ([4650ba9](https://github.com/carlosrberto/actual-budget-mcp/commit/4650ba96f6e8a1b60b5bf38f86d3757be135c512))
+* **transport:** a bank statement's text is never a request either ([c005bb5](https://github.com/carlosrberto/actual-budget-mcp/commit/c005bb50be96413564e7442e362f2dc663a26838))
+* **writes:** complete a schedule only when it surely has no later day ([#38](https://github.com/carlosrberto/actual-budget-mcp/issues/38)) ([939bfc4](https://github.com/carlosrberto/actual-budget-mcp/commit/939bfc4fa22d2e044de86319ab525c0eb07ef96d))
+* **writes:** keep Actual's schedules asleep in every sync ([feff1d9](https://github.com/carlosrberto/actual-budget-mcp/commit/feff1d9e2e8b894196bad3fc947de86454e06b96))
+* **writes:** name every item at fault, grouped by why, in any number ([9b90c17](https://github.com/carlosrberto/actual-budget-mcp/commit/9b90c17966546e77fa9176cb2329272fbac2b9a0))
+* **writes:** notice a linked early payment of any amount ([#38](https://github.com/carlosrberto/actual-budget-mcp/issues/38)) ([c376618](https://github.com/carlosrberto/actual-budget-mcp/commit/c37661882d73faf2c6ee18b1578dc8f70e1becb6))
+* **writes:** read the clock once when several transactions are added ([48790c2](https://github.com/carlosrberto/actual-budget-mcp/commit/48790c29aeca24c20bc8a35c8337320c00d3804f))
+* **writes:** refuse a move that no later call could say ([2a742df](https://github.com/carlosrberto/actual-budget-mcp/commit/2a742df0129f118a0fa37c2b25f024714aee495b))
+* **writes:** refuse to pay a day that a linked payment may pay ([#38](https://github.com/carlosrberto/actual-budget-mcp/issues/38)) ([ef9ddc3](https://github.com/carlosrberto/actual-budget-mcp/commit/ef9ddc353599f8ef46b577205fb64411c25a56ad))
+* **writes:** tell what the rules did apart from what we did ([#20](https://github.com/carlosrberto/actual-budget-mcp/issues/20)) ([13cfe6b](https://github.com/carlosrberto/actual-budget-mcp/commit/13cfe6beefe91397c9f3164a4446d62d34c69cc7))
+
 ## [0.7.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.6.0...v0.7.0) (2026-12-26)
 
 
