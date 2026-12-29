@@ -136,6 +136,11 @@ the margin.
   (`scripts/website-demo.test.ts`) makes them with the real tools over an
   invented budget. It fails when one isn't what its tool takes or answers, and
   when the chat says an amount or a day that isn't in them.
+- **A doc's text** has about 72 characters a line. On a wide screen its tables
+  and code take more room than the text.
+- **A table with no room for its columns,** as on a phone, shows each row as a
+  block: the first cell as its title, then the others, with their column's
+  name when there are more than two.
 - **Besley** is for headings, and for what a person says. **Atkinson
   Hyperlegible** is for everything else: it was drawn so that `0` and `O`, or
   `1`, `l` and `I`, can't be taken for each other.

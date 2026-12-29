@@ -682,9 +682,26 @@ to know the theme. */
   }
   .docs-main {
     width: 100%;
-    max-width: 52rem;
+    --side: clamp(1rem, 4vw, 3rem);
+    max-width: calc(43rem + 2 * var(--side));
     margin: 0 auto;
-    padding: 2rem clamp(1rem, 4vw, 3rem) 4rem;
+    padding: 2rem var(--side) 4rem;
+  }
+  /* About 72 characters a line, where there is the room. */
+  @media (min-width: 40rem) {
+    .docs-main .prose {
+      font-size: 1.125rem;
+      line-height: 1.65;
+    }
+    .docs-main .prose h2 {
+      font-size: 1.75rem;
+    }
+  }
+  /* What isn't text can be wider than it. */
+  @media (min-width: 90rem) {
+    .docs-main .prose > :is(.table-box, .highlight, .code-box) {
+      margin-right: -5rem;
+    }
   }
   .docs-main h1 {
     margin-bottom: 1.75rem;
@@ -835,12 +852,13 @@ to know the theme. */
   .prose :is(blockquote, .note, li) > * + * {
     margin-top: 1rem;
   }
+  /* A heading is nearer to what it is about than to what came before. */
   .prose h2 {
-    margin-top: 3rem;
+    margin-top: 3.5rem;
     font-size: 1.6rem;
   }
   .prose h3 {
-    margin-top: 2.25rem;
+    margin-top: 2.5rem;
     font-size: 1.25rem;
     font-weight: 700;
     line-height: 1.3;
@@ -848,6 +866,12 @@ to know the theme. */
   .prose h4 {
     margin-top: 1.75rem;
     font-weight: 700;
+  }
+  .prose h2 + * {
+    margin-top: 0.85rem;
+  }
+  .prose :is(h3, h4) + * {
+    margin-top: 0.5rem;
   }
   .prose > :first-child {
     margin-top: 0;
@@ -872,7 +896,7 @@ to know the theme. */
     list-style: disc;
   }
   .prose ol {
-    padding-left: 1.6rem;
+    padding-left: 2rem;
     list-style: decimal;
   }
   .prose li + li,
@@ -881,6 +905,14 @@ to know the theme. */
   }
   .prose li::marker {
     color: var(--muted);
+  }
+  /* Steps. */
+  .prose ol > li + li {
+    margin-top: 1rem;
+  }
+  .prose ol > li::marker {
+    color: var(--accent);
+    font-weight: 700;
   }
   .prose blockquote {
     padding-left: 1.1rem;
@@ -908,15 +940,18 @@ to know the theme. */
   .docs-main code,
   .search-results code {
     font-family: var(--font-mono);
-    font-size: 0.94em;
+    font-size: 0.92em;
   }
   .docs-main :not(pre) > code {
-    padding: 0.05em 0.3em;
+    padding: 0.05em 0.2em;
     border-radius: 3px;
     background: var(--paper);
     overflow-wrap: anywhere;
   }
-  .prose td code {
+  /* A table's own lines are enough: no box in each cell. */
+  .docs-main td > code {
+    padding: 0;
+    background: none;
     overflow-wrap: normal;
   }
   .prose pre {
@@ -924,8 +959,8 @@ to know the theme. */
     border: 1px solid var(--line);
     background: var(--paper);
     font-family: var(--font-mono);
-    font-size: 0.95rem;
-    line-height: 1.55;
+    font-size: 0.9rem;
+    line-height: 1.6;
     overflow-x: auto;
   }
   .prose pre code {
@@ -935,7 +970,7 @@ to know the theme. */
     font-size: 1em;
   }
   .prose .table-box {
-    display: block;
+    container-type: inline-size;
     overflow-x: auto;
   }
   .prose table {
@@ -946,21 +981,57 @@ to know the theme. */
   }
   .prose :is(th, td) {
     min-width: 7.5rem;
-    padding: 0.6rem 1.25rem 0.6rem 0;
+    padding: 0.6rem 1rem 0.6rem 0;
     text-align: left;
     vertical-align: top;
   }
-  .prose th {
+  .prose thead :is(th, td) {
     border-bottom: 4px double var(--accent);
     font-weight: 700;
   }
-  .prose td {
+  .prose tbody td {
     border-bottom: 1px solid var(--line);
   }
   /* A last column of sentences keeps a readable width, and scrolls. */
   .prose td:last-child {
     min-width: 15rem;
     padding-right: 0;
+  }
+
+  /* No room for columns: a row is a block, its first cell the title. */
+  @container (width < 36rem) {
+    .prose table,
+    .prose :is(tbody, tr, td) {
+      display: block;
+    }
+    .prose thead {
+      display: none;
+    }
+    .prose tr {
+      padding: 0.8rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .prose tr:first-child {
+      border-top: 4px double var(--accent);
+    }
+    .prose tbody td {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+    }
+    .prose td + td {
+      margin-top: 0.25rem;
+    }
+    .prose td:first-child {
+      font-weight: 700;
+    }
+    .prose td code {
+      overflow-wrap: anywhere;
+    }
+    .prose td[data-label]::before {
+      color: var(--muted);
+      content: attr(data-label) ": ";
+    }
   }
 
   /* A code block's button (assets/js/copy.js). */
@@ -984,6 +1055,12 @@ to know the theme. */
   }
   .code-box pre {
     padding-top: 2.6rem;
+  }
+  /* One line has the button beside it, where there is the room. */
+  @media (min-width: 40rem) {
+    .code-box.one-line pre {
+      padding: 0.75rem 5.5rem 0.75rem 1.1rem;
+    }
   }
 
   .prose pre.mermaid {

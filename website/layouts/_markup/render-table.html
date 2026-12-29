@@ -1,17 +1,22 @@
-{{- /* In a box of its own, so a long table scrolls inside it. */ -}}
+{{- /* In a box of its own. Where the box is narrow, each row stands as a
+block, and a cell says its column's name (main.css). The roles are there for
+that: a table shown as blocks is no longer one for some screen readers. */ -}}
+{{- $names := slice -}}
+{{- range index .THead 0 }}{{ $names = $names | append (.Text | plainify | htmlUnescape) }}{{ end -}}
+{{- $label := gt (len $names) 2 -}}
 <div class="table-box">
-<table>
-  <thead>
+<table role="table">
+  <thead role="rowgroup">
   {{- range .THead }}
-    <tr>
-    {{- range . }}<th scope="col"{{ with .Alignment }} class="text-{{ . }}"{{ end }}>{{ .Text }}</th>{{ end -}}
+    <tr role="row">
+    {{- range . }}{{ if .Text }}<th role="columnheader" scope="col"{{ with .Alignment }} class="text-{{ . }}"{{ end }}>{{ .Text }}</th>{{ else }}<td role="cell"></td>{{ end }}{{ end -}}
     </tr>
   {{- end }}
   </thead>
-  <tbody>
+  <tbody role="rowgroup">
   {{- range .TBody }}
-    <tr>
-    {{- range . }}<td{{ with .Alignment }} class="text-{{ . }}"{{ end }}>{{ .Text }}</td>{{ end -}}
+    <tr role="row">
+    {{- range $at, $cell := . }}<td role="cell"{{ if and $label (gt $at 0) }} data-label="{{ index $names $at }}"{{ end }}{{ with .Alignment }} class="text-{{ . }}"{{ end }}>{{ .Text }}</td>{{ end -}}
     </tr>
   {{- end }}
   </tbody>

@@ -21,16 +21,15 @@ export function startCopy() {
     ".prose pre:not(.mermaid) code",
   )) {
     const pre = code.parentElement;
+    const text = code.textContent.replace(/\n$/, "");
     const box = document.createElement("div");
-    box.className = "code-box";
+    box.className = text.includes("\n") ? "code-box" : "code-box one-line";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "copy";
     button.textContent = LABEL;
     button.setAttribute("aria-live", "polite");
-    button.addEventListener("click", () =>
-      copy(button, code.textContent.replace(/\n$/, "")),
-    );
+    button.addEventListener("click", () => copy(button, text));
     pre.before(box);
     box.append(button, pre);
   }
