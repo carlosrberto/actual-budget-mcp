@@ -70,31 +70,13 @@ to know the theme. */
   html {
     scroll-padding-top: 5rem;
   }
-  /* The width of the page, and the room at its sides. The header and the footer
-  take theirs from here too, so that they line up with what is between them. */
+  /* The width of every page, and the room at its sides. The header and the
+  footer take theirs from here too, so that they line up with what is between
+  them, and stay where they are from one page to the next. */
   body {
-    --page: 78rem;
+    --page: 90rem;
     --edge: clamp(1rem, 4vw, 2.5rem);
     --gutter: calc(max(0px, (100% - var(--page)) / 2) + var(--edge));
-  }
-  /* The docs: the text alone, then with the menu, then with "On this page". */
-  body.docs-page {
-    --text: 43rem;
-    --menu: 17.5rem;
-    --side: clamp(1rem, 4vw, 3rem);
-    --edge: var(--side);
-    --page: calc(var(--text) + 2 * var(--edge));
-  }
-  @media (min-width: 62rem) {
-    body.docs-page {
-      --edge: clamp(1rem, 3vw, 2rem);
-      --page: calc(var(--menu) + var(--side) + var(--text) + var(--edge));
-    }
-  }
-  @media (min-width: 82rem) {
-    body.docs-page {
-      --page: 90rem;
-    }
   }
   body {
     display: flex;
@@ -325,13 +307,13 @@ to know the theme. */
     padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(3rem, 6vw, 5rem);
   }
   .hero h1 {
-    font-size: clamp(2.1rem, 1.4rem + 2.7vw, 3.4rem);
+    font-size: clamp(2.1rem, 1.4rem + 2.7vw, 3.8rem);
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.015em;
   }
   .lead {
-    max-width: 34rem;
+    max-width: 38rem;
     margin-top: 1.5rem;
     color: var(--soft);
     font-size: 1.2rem;
@@ -343,15 +325,15 @@ to know the theme. */
     margin-top: 2rem;
   }
   .aside {
-    max-width: 34rem;
+    max-width: 38rem;
     margin-top: 2rem;
     color: var(--muted);
     font-size: 0.95rem;
   }
   @media (min-width: 62rem) {
     .hero {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-      gap: 4rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: clamp(3rem, 5vw, 5rem);
       align-items: start;
     }
   }
@@ -364,7 +346,7 @@ to know the theme. */
   .chat-box {
     display: flex;
     flex-direction: column;
-    height: min(33rem, 70svh);
+    height: min(37rem, 70svh);
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--paper);
@@ -642,6 +624,7 @@ to know the theme. */
   .band.plain p {
     max-width: 44rem;
     margin-top: 1rem;
+    text-wrap: pretty;
     color: var(--soft);
   }
   .band .prose {
@@ -664,14 +647,24 @@ to know the theme. */
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+  /* Kinds of apps: side by side where a table has room for its columns. */
+  .apps {
+    margin-top: 2.5rem;
+  }
+  @media (min-width: 62rem) {
+    .band:has(> .apps) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 4rem;
+    }
+    .band:has(> .apps) > :not(.apps) {
+      grid-column: 1 / -1;
+    }
+  }
   .ask li {
     padding: 0.7rem 0;
     border-bottom: 1px solid var(--line);
     font-family: var(--font-display);
-  }
-  .apps {
-    max-width: 52rem;
-    margin-top: 2.5rem;
   }
   :is(.apps, .start) :is(ol, ul) {
     margin-top: 1rem;
@@ -697,6 +690,7 @@ to know the theme. */
     max-width: var(--page);
     margin: 0 auto;
     padding: 5rem var(--edge);
+    text-align: center;
   }
   .lost h1 {
     font-size: 2.4rem;
@@ -705,8 +699,12 @@ to know the theme. */
     margin-top: 1.25rem;
   }
 
-  /* The docs: the menu, the page, and what is on it. */
+  /* The docs: the menu, the page, and what is on it. The page takes all that
+  the other two leave, which are as wide as keeps its lines easy to follow. */
   .docs {
+    --menu: clamp(15rem, 21vw, 19rem);
+    --toc: clamp(14.5rem, 20vw, 18rem);
+    --gap: clamp(2.5rem, 4vw, 3.5rem);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     width: 100%;
@@ -714,25 +712,15 @@ to know the theme. */
     margin: 0 auto;
   }
   .docs-main {
-    width: 100%;
-    max-width: calc(var(--text) + 2 * var(--side));
-    margin: 0 auto;
-    padding: 2rem var(--side) 4rem;
+    padding: 2rem var(--edge) 4rem;
   }
-  /* About 72 characters a line, where there is the room. */
   @media (min-width: 40rem) {
     .docs-main .prose {
-      font-size: 1.125rem;
+      font-size: 1.1875rem;
       line-height: 1.65;
     }
     .docs-main .prose h2 {
       font-size: 1.75rem;
-    }
-  }
-  /* What isn't text can be wider than it. */
-  @media (min-width: 90rem) {
-    .docs-main .prose > :is(.table-box, .highlight, pre) {
-      margin-right: -5rem;
     }
   }
   .docs-main h1 {
@@ -760,12 +748,12 @@ to know the theme. */
   .folds {
     margin-bottom: 2rem;
   }
-  @media (min-width: 62rem) {
+  @media (min-width: 54rem) {
     .docs {
       grid-template-columns: var(--menu) minmax(0, 1fr);
     }
     .docs-main {
-      padding-right: var(--edge);
+      padding-left: var(--gap);
     }
     .docs-menu {
       display: block;
@@ -774,18 +762,28 @@ to know the theme. */
       display: none;
     }
   }
-  @media (min-width: 82rem) {
-    .docs {
-      grid-template-columns: var(--menu) minmax(0, 1fr) 16rem;
+  @media (min-width: 72rem) {
+    .docs:has(> .docs-toc) {
+      grid-template-columns: var(--menu) minmax(0, 1fr) var(--toc);
     }
-    .docs-main {
-      padding-right: var(--side);
+    .docs:has(> .docs-toc) .docs-main {
+      padding-right: var(--gap);
     }
     .docs-toc {
       display: block;
     }
     .folds {
       display: none;
+    }
+    /* Without "On this page", tables and boxes go to the page's edge; lines of
+    text stop where they would be hard to follow. */
+    .docs:not(:has(> .docs-toc)) .prose > :is(p, ul, ol) {
+      max-width: 48rem;
+    }
+    .docs:not(:has(> .docs-toc)) .index-group dl {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gap);
     }
   }
   nav section + section {

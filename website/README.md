@@ -150,9 +150,9 @@ the margin.
   pixels at 16 pixels, the size of a browser's tab: keep them there.
   `static/apple-touch-icon.png` is the same, 130 pixels wide in the middle of a
   square of 180, on `#e8f0fc`.
-- **The header and the footer** line up with the page between them. Its width and
-  the room at its sides are `--page` and `--edge`, in `assets/css/main.css`: a
-  page changes those, not its own margins.
+- **Every page has one width,** and one room at its sides: `--page` and `--edge`,
+  in `assets/css/main.css`. The header and the footer take theirs from them too,
+  so the logo stays where it is from one page to the next.
 - **Colors** are variables at the top of `assets/css/main.css`, each a pair for
   light and dark. Text has a contrast of at least 4.5 to 1 in both.
 - **The theme** follows the system until someone uses the switch
@@ -167,8 +167,11 @@ the margin.
   (`scripts/website-demo.test.ts`) makes them with the real tools over an
   invented budget. It fails when one isn't what its tool takes or answers, and
   when the chat says an amount or a day that isn't in them.
-- **A doc's text** has about 72 characters a line. On a wide screen its tables
-  and code take more room than the text.
+- **A doc's page** fills what the menu and "On this page" leave, and its text,
+  tables, code and diagrams end at the same edge. Those two columns grow with the
+  window so that a line has some 85 characters on a wide screen, and rarely more
+  than 95. A page without "On this page" goes to the page's edge, but its text
+  stops at 48rem.
 - **A table with no room for its columns,** as on a phone, shows each row as a
   block: the first cell as its title, then the others, with their column's
   name when there are more than two.
