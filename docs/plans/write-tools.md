@@ -6,7 +6,7 @@ link to a schedule (#17), the cleared state (#28) and reconciling an account
 (#29). Left, for the maintainer: trying the rest from a real client, which is
 what rules fill in (#20), budgeted amounts (#35), a bank statement (#36),
 schedules (#38) and budget automations (#47). Being built: categories, groups,
-rules and merging payees (#54), of which the categories wait for their review
+rules and merging payees (#54), of which categories and groups wait for their review
 Updated: 2026-12-30
 
 ## Why a phase of its own
@@ -32,14 +32,14 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Twenty-one tools,** each making one change: the two below, those of
+- **Twenty-four tools,** each making one change: the two below, those of
   [#17](#updating-and-deleting-a-transaction), that of
   [#28](#marking-transactions-cleared), that of
   [#29](#reconciling-an-account), which also adds one that reads, the two
   of [#35](#budgeted-amounts), the one of
   [#36](#checking-a-bank-statement), with another that reads, the five of
   [#38](#schedules), the three of [#47](#budget-automations), with one that
-  reads, and the three of [#54](#categories).
+  reads, and the six of [#54](#categories).
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -347,13 +347,16 @@ are
 | `create_category` | adds an empty category to a group, in a place | not destructive, idempotent |
 | `update_category` | its name, group, place, and whether it is hidden | destructive, idempotent |
 | `delete_category` | removes one; another takes what it has | destructive, idempotent |
+| `create_category_group` | adds an empty spending group, in a place | not destructive, idempotent |
+| `update_category_group` | its name, place, and whether it is hidden | destructive, idempotent |
+| `delete_category_group` | removes one with no category in it | destructive, idempotent |
 
 Moving and changing use messages of Actual's app that its API doesn't document,
 held by `test/e2e/categories-contract.test.ts`. A name that matches nothing gets
 close ones in the error, in every tool that takes a name.
 
-Still to build, in this order: category groups; the rules, to list, create,
-change and delete; merging payees.
+Still to build, in this order: the rules, to list, create, change and delete;
+merging payees.
 
 ### Order and done
 

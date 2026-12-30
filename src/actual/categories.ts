@@ -10,8 +10,8 @@
 // the account (`db.getPayees`). Neither writes.
 //
 // A deleted category stays as a row marked `tombstone`, with its name and its
-// group, until the budget's sync is reset (`resetSync`): a query sees it only
-// `withDead()`.
+// group, and so does a deleted group, until the budget's sync is reset
+// (`resetSync`): a query sees them only `withDead()`.
 
 import * as api from "@actual-app/api";
 import { idOrNull, read, rowsData } from "./query.js";
@@ -19,6 +19,7 @@ import type {
   Category,
   CategoryGroup,
   DeletedCategory,
+  DeletedCategoryGroup,
   Payee,
 } from "./types.js";
 
@@ -45,25 +46,44 @@ export async function readCategoryGroups(): Promise<readonly CategoryGroup[]> {
   }));
 }
 
-export async function readDeletedCategories(): Promise<
-  readonly DeletedCategory[]
-> {
+/** The rows marked as deleted, each with its name and these fields. */
+async function readDeleted(table: string, more: readonly string[] = []) {
   const rows = rowsData(
     await read(() =>
       api.aqlQuery(
         api
-          .q("categories")
+          .q(table)
           .filter({ tombstone: true })
           .withDead()
-          .select(["id", "name", "group"]),
+          .select(["id", "name", ...more]),
       ),
     ),
   );
-  return rows.map(({ id, name, group }) => ({
+  return rows.map(({ id, name, ...fields }) => ({
+    ...fields,
     id: String(id),
     name: typeof name === "string" ? name : "",
+  }));
+}
+
+export async function readDeletedCategories(): Promise<
+  readonly DeletedCategory[]
+> {
+  const rows: Record<string, unknown>[] = await readDeleted("categories", [
+    "group",
+  ]);
+  return rows.map(({ id, name, group }) => ({
+    id: String(id),
+    name: String(name),
     groupId: idOrNull(group),
   }));
+}
+
+export async function readDeletedCategoryGroups(): Promise<
+  readonly DeletedCategoryGroup[]
+> {
+  const rows = await readDeleted("category_groups");
+  return rows.map(({ id, name }) => ({ id, name }));
 }
 
 export async function readPayees(): Promise<readonly Payee[]> {

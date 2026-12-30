@@ -197,6 +197,19 @@ const CALLS = [
       current: { name: "Groceries", group: "Usual", hidden: false },
     },
   },
+  { name: "create_category_group", arguments: { name: "Trips" } },
+  {
+    name: "update_category_group",
+    arguments: {
+      group: "Usual",
+      current: { name: "Usual", hidden: false },
+      changes: { hidden: true },
+    },
+  },
+  {
+    name: "delete_category_group",
+    arguments: { group: "Usual", current: { name: "Usual", hidden: false } },
+  },
 ];
 
 it("offers the tools that change a budget to whoever has writes on, and no one else", async () => {

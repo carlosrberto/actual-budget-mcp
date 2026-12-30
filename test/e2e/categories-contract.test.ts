@@ -126,6 +126,116 @@ it("category-update writes the fields it is given alone, and any name", () =>
     await library.send("category-update", { id, name: "X" } as never);
   }));
 
+describe("the groups' commands", () => {
+  const create = (library: Library, name: string) =>
+    library.send("category-group-create", { name, hidden: false });
+  const spending = async () =>
+    (await api.getCategoryGroups())
+      .filter((group) => !group.is_income)
+      .map(({ name }) => name);
+
+  it("create puts it last, and refuses a name in another case for ASCII alone", () =>
+    inActual(person, async (library) => {
+      const id = await create(library, "Ñandú");
+      expect(await spending()).toEqual(["Letters", "Other", "Ñandú"]);
+      await expect(create(library, "other")).rejects.toThrow();
+      const other = await create(library, "ñandú");
+      await library.send("category-group-delete", { id });
+      await library.send("category-group-delete", { id: other });
+      expect(await spending()).toEqual(["Letters", "Other"]);
+    }));
+
+  it("move puts it before the target, and at the end for none", () =>
+    inActual(person, async (library) => {
+      const other = await groupId("Other");
+      const letters = await groupId("Letters");
+      const move = (id: string, targetId: string | null) =>
+        library.send("category-group-move", { id, targetId });
+      await move(other, letters);
+      expect(await spending()).toEqual(["Other", "Letters"]);
+      await move(other, null);
+      expect(await spending()).toEqual(["Letters", "Other"]);
+      // Income is shown last, wherever it is.
+      const groups = await api.getCategoryGroups();
+      expect(groups.at(-1)?.name).toBe("Income");
+    }));
+
+  it("update writes the fields it is given alone", () =>
+    inActual(person, async (library) => {
+      const id = await groupId("Other");
+      const read = async () =>
+        (await api.getCategoryGroups()).find((group) => group.id === id);
+      const before = await read();
+      const update = (fields: object) =>
+        library.send("category-group-update", { id, ...fields } as never);
+      await update({ hidden: true });
+      expect(await read()).toEqual({ ...before, hidden: true });
+      await update({ hidden: false });
+      await update({ name: "Rest" });
+      expect(await read()).toEqual({ ...before, name: "Rest" });
+      await update({ name: "Other" });
+    }));
+
+  it("delete takes the categories in it too, which this server refuses", () =>
+    inActual(person, async (library) => {
+      const id = await create(library, "Brief");
+      const inside = await library.send("category-create", {
+        name: "Inside",
+        groupId: id,
+        isIncome: false,
+        hidden: false,
+      });
+      await library.send("category-group-delete", { id });
+      const left = await api.getCategories();
+      expect(left.map((item) => item.id)).not.toContain(inside);
+    }));
+});
+
+it("a rule with a deleted group in a condition stays, and matches nothing", () =>
+  inActual(person, async (library) => {
+    const group = await library.send("category-group-create", {
+      name: "Passing",
+      hidden: false,
+    });
+    const id = await library.send("category-create", {
+      name: "Inside",
+      groupId: group,
+      isIncome: false,
+      hidden: false,
+    });
+    const rule = await api.createRule({
+      stage: null,
+      conditionsOp: "and",
+      conditions: [{ field: "category_group", op: "is", value: group }],
+      actions: [{ op: "set", field: "notes", value: "seen" }],
+    } as unknown as Parameters<typeof api.createRule>[0]);
+    const notes = async () => {
+      const transaction = {
+        id: "row",
+        account: person.accountIds.checking,
+        date: "2026-11-05",
+        amount: -100,
+        category: id,
+        notes: "as it was",
+      };
+      const ran = await library.send("rules-run", {
+        transaction: transaction as never,
+      });
+      return ran.notes;
+    };
+    expect(await notes()).toBe("seen");
+    await library.send("category-move", {
+      id,
+      groupId: await groupId("Other"),
+      targetId: null,
+    });
+    await library.send("category-group-delete", { id: group });
+    expect(JSON.stringify(await api.getRules())).toContain(group);
+    expect(await notes()).toBe("as it was");
+    await api.deleteRule(rule.id);
+    await library.send("category-delete", { id });
+  }));
+
 describe("category-delete", () => {
   it("moves the amounts of the months there are, the rows and the rules", async () => {
     await inActual(person, async (library) => {

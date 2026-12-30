@@ -38,6 +38,7 @@ will change and wait for your yes.
 | "Apply the automations for groceries and the holidays to January." | what they ask for is budgeted, in place of what each had |
 | "Create a category for books, in Leisure." | an empty category is added to the group |
 | "Move Pets to the Home group, after Garden." | the category moves, with everything it has |
+| "Put a new group, Travel, before Leisure." | an empty category group is added there |
 | "I don't use the Gym category any more. Hide it." | it leaves the budget page, and keeps its history |
 | "Delete Takeaway and put it all in Eating Out." | its transactions and budgeted amounts, of every month, go to Eating Out. It can't be undone |
 | "Skip the gym's next payment." | the schedule's next day is skipped |

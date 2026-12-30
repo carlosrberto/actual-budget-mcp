@@ -125,6 +125,16 @@ const ARGS: Record<string, Record<string, unknown>> = {
     current: FOOD,
     changes: { name: "Groceries" },
   },
+  create_category_group: { name: "Trips" },
+  update_category_group: {
+    group: "Daily",
+    current: { name: "Daily", hidden: false },
+    changes: { hidden: true },
+  },
+  delete_category_group: {
+    group: "Daily",
+    current: { name: "Daily", hidden: false },
+  },
   delete_category: { category: "Food", current: FOOD, transferTo: "Clubs" },
 };
 

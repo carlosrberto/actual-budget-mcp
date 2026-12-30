@@ -31,6 +31,12 @@ Read in Actual 26.12.0 (loot-core's `src/server/budget/app.ts` and `base.ts`,
   there is is added to the other's, for spending alone: income's is lost.
   Actual doesn't wait for those amounts to be written, but all are in the one
   batch that is saved and sent.
+- **Groups** have commands of the same kind. A new one is last. Creating and
+  renaming refuse a name that another group has, again for ASCII alone. Deleting
+  one deletes the categories in it. Income's is shown after the others wherever
+  it is, and the app has no way to hide it, nor to make another.
+- A rule can have a group in a condition. Nothing changes it when the group is
+  deleted, and it then matches nothing.
 - **What doesn't go to the other:** the notes, the automations, and whether it
   rolls its overspending over.
 - An automation that budgets a percentage of an income category finds it by id
@@ -40,14 +46,17 @@ Read in Actual 26.12.0 (loot-core's `src/server/budget/app.ts` and `base.ts`,
 
 ## Decision
 
-**Three tools:** `create_category`, `update_category` and `delete_category`.
-Renaming, hiding, showing, moving to another group and changing its place are
-one tool, as what each changes is the category itself.
+**Six tools:** `create_category`, `update_category` and `delete_category`, and
+the same three for a `category_group`. Renaming, hiding, showing, moving to
+another group and changing its place are one tool, as what each changes is the
+category itself. `update_category_group` changes a group; which group a category
+is in is `update_category`'s, and each description says so.
 
 **A category is known by its name in its group,** so creating takes no
 `requestKey`. Two of one name in a group are never made, hidden ones counted,
 upper and lower case the same in any alphabet. A repeat finds the first by that
-very name, and answers `created: false` and where it is.
+very name, and answers `created: false` and where it is. A group is known in the
+same way in the whole budget.
 
 **A place is said by what is next to it:** `"start"`, `"end"`, `{"before": …}`
 or `{"after": …}`. Never by a number, which another person's change would make
@@ -78,6 +87,8 @@ call before, the name was misspelled, nothing was changed, and the person is
 asked. The server keeps no memory of the renames it made, which a restart would
 lose, and a true repeat with it.
 
+A group is found again in the same way, by its new name in the whole budget.
+
 **Renaming income says what it stops.** It isn't refused: the answer counts the
 automations that have its old name (`automationsStopped`), its own included, and
 a repeat counts them again, as the first answer may have been lost.
@@ -100,10 +111,15 @@ flowchart TD
     I -- "all are there" --> K["sent, and read again"]
 ```
 
+**Only an empty group is deleted,** hidden categories counted: what each of its
+categories has is a question of its own, which `delete_category` asks.
+
 **Refused,** all as `invalid-request`:
 
 - moving, or giving what it has, between spending and income;
 - deleting income with an amount budgeted in a tracking budget, until it is 0;
+- deleting or hiding the income group;
+- deleting a group that a rule has in a condition;
 - deleting income that another category's automation takes a percentage of.
 
 **A name that matches nothing gets suggestions.** The error of any tool that
@@ -122,8 +138,8 @@ By the user, on 2026-12-30:
 
 | # | choice |
 | --- | --- |
-| 1 | **No `move_category`:** its place and its group are fields of `update_category`. |
-| 2 | **No request key:** a category is known by its name in its group. |
+| 1 | **No `move_category`, nor one for groups:** the place, and a category's group, are fields of the updates. |
+| 2 | **No request key:** a category is known by its name in its group, and a group by its name. |
 | 3 | **Every update is marked destructive,** as for the other tools. |
 | 4 | **A rule or a schedule that names it needs `transferTo` too,** with no transaction at all. |
 | 5 | **Automations are lost only if the call says so** (`deleteAutomations`). |
@@ -132,7 +148,9 @@ By the user, on 2026-12-30:
 | 8 | **The answer has the deleted category's notes,** as nothing in Actual shows them any more. |
 | 9 | **A repeat of creating is told by the very name and by whether it is hidden.** The same name in another case, or hidden when the call says it isn't, is refused as taken. |
 | 10 | **`position` isn't part of `current`:** someone else's reordering doesn't stop a change. |
-| 11 | **The guide's limit is 2,950 characters,** for the line about these tools. |
+| 11 | **The guide's limit is 3,050 characters,** for the line about these tools. |
+| 12 | **A group that a rule has in a condition isn't deleted:** the rule is changed in Actual first. |
+| 13 | **The income group can be renamed, and not hidden,** as in Actual's app. |
 
 ## Alternatives
 

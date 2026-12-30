@@ -93,6 +93,9 @@ to your budget.
 | `create_category` | Adds an empty [category](#categories) to a group. |
 | `update_category` | Renames a category, hides or shows it, moves it to another group, or changes its place: any of them in one call. |
 | `delete_category` | Deletes a category. What it has goes to another one you choose. It can't be undone. |
+| `create_category_group` | Adds an empty [category group](#category-groups), for spending. |
+| `update_category_group` | Renames a category group, hides or shows it with its categories, or changes its place: any of them in one call. |
+| `delete_category_group` | Deletes a category group with no category in it. |
 
 **Schedules**
 
@@ -555,6 +558,21 @@ Deleting has more rules, because it can't be undone:
 - **An income category with budgeted amounts,** in a tracking budget, is refused,
   because Actual would lose them. Set them to 0 first. So is one that another
   category's automation takes a percentage of.
+
+### Category groups
+
+`create_category_group`, `update_category_group` and `delete_category_group`
+follow the same rules for names, places and what the call includes.
+
+- **New groups are for spending,** and go last unless you say where. Actual has
+  one income group, always shown after the others. It can be renamed, but not
+  hidden or deleted.
+- **Hiding a group hides its categories.** Shown again, it shows those that
+  aren't hidden themselves.
+- **Only an empty group can be deleted.** Hidden categories count. Move them to
+  another group or delete them first, one by one, or hide the group instead.
+- **A group that a rule has in a condition** isn't deleted either, because the
+  rule would match nothing. Change the rule in Actual first.
 
 ## Schedules
 

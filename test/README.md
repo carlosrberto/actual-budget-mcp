@@ -72,7 +72,8 @@ looking further.
   `e2e/categories-contract.test.ts` holds Actual to what was read of the commands
   that move, change and delete them; `writes-user-s.test.ts` does it by the tools,
   with hidden ones, an emoji, and one that has transactions, budgeted amounts and
-  a rule; `writes-user-s-tracking.test.ts` deletes income, which has budgeted
+  a rule; `writes-user-s-groups.test.ts` does it to their groups;
+  `writes-user-s-tracking.test.ts` deletes income, which has budgeted
   amounts there.
 - `seed/user-n.ts` is a November of bank statement lines, each kind a
   statement meets, worked out by hand next to the rows:

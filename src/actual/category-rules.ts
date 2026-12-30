@@ -31,7 +31,8 @@ import type {
 } from "./types.js";
 import { invalid, MAX_NAME, notFound, ONE_LINE } from "./write-rules.js";
 
-const SAVED_NOTHING = "Nothing was changed.";
+/** What each refusal here ends with. */
+export const SAVED_NOTHING = "Nothing was changed.";
 
 /** Whether a person would read both as one name: case, and how it is encoded, aside. */
 export function sameName(one: string, other: string): boolean {
@@ -68,7 +69,10 @@ export function findCategory(
 export const orderOf = (items: readonly { readonly id: string }[]) =>
   items.map(({ id }) => id);
 
-function groupOf(groups: readonly CategoryGroup[], id: string): CategoryGroup {
+export function groupOf(
+  groups: readonly CategoryGroup[],
+  id: string,
+): CategoryGroup {
   const group = groups.find((item) => item.id === id);
   if (group === undefined) throw notFound("No category group has that id.");
   return group;

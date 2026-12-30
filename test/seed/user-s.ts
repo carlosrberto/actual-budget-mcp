@@ -1,8 +1,8 @@
 // User S's budgets, whose categories and groups are changed. Each file of tests
 // has its own:
 // - e2e/writes-user-s.test.ts, an envelope budget: a category with an emoji,
-//   hidden ones, a hidden group, one with hidden categories alone and one with
-//   none, and Food with a bit of everything that a delete has to move;
+//   hidden ones, a hidden group, and Food with a bit of everything that a delete has to move;
+// - e2e/writes-user-s-groups.test.ts, an envelope budget with few of them;
 // - e2e/writes-user-s-tracking.test.ts, where income has budgeted amounts;
 // - e2e/categories-contract.test.ts, which asks Actual itself, in one of each
 //   kind.
@@ -59,11 +59,6 @@ export const USER_S: SeedBudget = {
       hidden: true,
       categories: [{ key: "clubs", name: "Clubs" }],
     },
-    {
-      name: "Shut",
-      categories: [{ key: "stamps", name: "Stamps", hidden: true }],
-    },
-    { name: "Empty", categories: [] },
     INCOME,
   ],
   accounts: [CHECKING],
@@ -89,12 +84,29 @@ export const USER_S: SeedBudget = {
     { month: "2026-11", category: "food", amount: 9000 },
     { month: "2026-10", category: "gifts", amount: 500 },
     { month: "2026-12", category: "gifts", amount: 600 },
-    { month: "2026-10", category: "stamps", amount: 300 },
   ],
   payeeRules: [
     { payee: "Bakery", category: "food" },
     { payee: "Plant Shop", category: "garden" },
   ],
+};
+
+/** The groups' tests' own: four spending groups, two of them empty. */
+export const USER_S_GROUPS: SeedBudget = {
+  name: "User S Groups",
+  prefs: { defaultCurrencyCode: "USD" },
+  groups: [
+    { name: "🏠 Home", categories: [{ key: "rent", name: "Rent" }] },
+    {
+      name: "Shut",
+      categories: [{ key: "stamps", name: "Stamps", hidden: true }],
+    },
+    { name: "Empty", categories: [] },
+    { name: "Attic", hidden: true, categories: [] },
+    INCOME,
+  ],
+  accounts: [CHECKING],
+  transactions: [{ ...row("2026-11-07", -900, "rent"), payee: "Landlord" }],
 };
 
 export const USER_S_TRACKING: SeedBudget = {

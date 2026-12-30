@@ -14,6 +14,9 @@ budgeted money, reconcile accounts and [more](tools.md#write-tools).
 - **Answers show the previous values.** To undo a change, ask the app to
   restore them. Actual can't recover a deleted transaction, but the answer has
   all its details, so you can add it again.
+- **A deleted category can't be undone at all.** Its transactions and budgeted
+  amounts join another category's, and nothing tells them apart afterwards.
+  [Hide it](tools.md#categories) instead if you're not sure.
 - **Keep your app's permission prompt on.** The server tells the model to
   explain each change and wait for your yes, but a model can forget, or be
   misled by text in your budget, such as a note on a transaction. It can't

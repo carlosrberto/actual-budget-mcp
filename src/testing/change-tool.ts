@@ -13,11 +13,14 @@ import type {
   BudgetedMove,
   CategoryChange,
   CategoryGroup,
+  CategoryGroupRemoval,
+  CategoryGroupUpdate,
   CategoryRemoval,
   CategoryUpdate,
   ClearedChange,
   NewAutomation,
   NewCategory,
+  NewCategoryGroup,
   NewSchedule,
   NewTransaction,
   NewTransactions,
@@ -85,6 +88,9 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const newCategories: NewCategory[] = [];
   const recategorized: CategoryUpdate[] = [];
   const removedCategories: CategoryRemoval[] = [];
+  const newGroups: NewCategoryGroup[] = [];
+  const regrouped: CategoryGroupUpdate[] = [];
+  const removedGroups: CategoryGroupRemoval[] = [];
   let opened = 0;
   let read = 0;
   const editor = fakeEditor({
@@ -93,6 +99,7 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     budgetMonth: async () => month({ food: 30000, clubs: -550 }),
     categoryGroups: async () => GROUPS,
     deletedCategories: async () => [],
+    deletedCategoryGroups: async () => [],
     payees: async () => PAYEES,
     format: async () => USD,
     transactions: async () => [],
@@ -384,6 +391,40 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
         automationsStopped: 0,
       };
     },
+    createCategoryGroup: async (asked) => {
+      newGroups.push(asked);
+      const made: CategoryGroup = {
+        id: MADE_ID,
+        name: asked.name,
+        income: false,
+        hidden: asked.hidden,
+        categories: [],
+      };
+      return {
+        changed: true,
+        id: MADE_ID,
+        before: GROUPS,
+        now: [...GROUPS, made],
+      };
+    },
+    updateCategoryGroup: async (asked) => {
+      regrouped.push(asked);
+      const { groupId: id, to } = asked;
+      const now = GROUPS.map((group) =>
+        group.id === id
+          ? {
+              ...group,
+              name: to.name ?? group.name,
+              hidden: to.hidden ?? group.hidden,
+            }
+          : group,
+      );
+      return { changed: true, id, before: GROUPS, now };
+    },
+    deleteCategoryGroup: async (asked) => {
+      removedGroups.push(asked);
+      return { changed: true };
+    },
     deleteCategory: async (asked) => {
       removedCategories.push(asked);
       return {
@@ -439,6 +480,9 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     newCategories,
     recategorized,
     removedCategories,
+    newGroups,
+    regrouped,
+    removedGroups,
     opened: () => opened,
     /** How many times it was opened to read, not to change. */
     read: () => read,

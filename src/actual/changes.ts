@@ -67,6 +67,11 @@
 //   in the batch before the first of them ends: `setBudget` reaches
 //   `sendMessages`, which only adds to the batch, without awaiting anything.
 //   So all of it is one database transaction.
+// - A group is changed in the same way: `category-group-create` puts it last
+//   and answers its id, `category-group-update` writes the fields it is given
+//   alone, and `category-group-move` places it among all groups, income's too.
+//   `category-group-delete` also deletes again each category deleted from it
+//   before, which changes nothing.
 // - A row's id is what a repeat is found by, not `imported_id`: a file
 //   imported later, whose rows have ids of their own, skips rows with an
 //   `imported_id` when it looks for the ones already there
@@ -83,10 +88,12 @@ import { readBudgetMonth } from "./budget-months.js";
 import {
   readCategoryGroups,
   readDeletedCategories,
+  readDeletedCategoryGroups,
   readPayees,
 } from "./categories.js";
 import {
   countPercentagesNamed,
+  countRulesNaming,
   readBudgetedByMonth,
   readCategoryUse,
 } from "./category-use.js";
@@ -365,6 +372,19 @@ function writerOf(
         ...(transferToId === null ? {} : { transferId: transferToId }),
       });
     },
+    async createCategoryGroup({ name, hidden }) {
+      return await library.send("category-group-create", { name, hidden });
+    },
+    async updateCategoryGroup(id, fields) {
+      // As `category-update`, for its types.
+      await library.send("category-group-update", { id, ...fields } as never);
+    },
+    async moveCategoryGroup(id, targetId) {
+      await library.send("category-group-move", { id, targetId });
+    },
+    async deleteCategoryGroup(id) {
+      await library.send("category-group-delete", { id });
+    },
     async remove(id) {
       await library.send("transactions-batch-update", {
         deleted: [{ id }],
@@ -453,6 +473,8 @@ export function createChanges(
     payees: readPayees,
     categoryGroups: readCategoryGroups,
     deletedCategories: readDeletedCategories,
+    deletedCategoryGroups: readDeletedCategoryGroups,
+    rulesNaming: countRulesNaming,
     categoryUse: readCategoryUse,
     percentagesNamed: countPercentagesNamed,
     budgetedByMonth: readBudgetedByMonth,

@@ -63,6 +63,18 @@ export const hiddenInput = z
     "Whether it is hidden itself. In a hidden group it is hidden either way, until the group is shown.",
   );
 
+/** What a group is now, for a change of it to say. */
+export const currentGroupInput = z
+  .strictObject({ name: z.string(), hidden: z.boolean() })
+  .describe(
+    "What the group is now, as list_categories (with includeHidden) gives it. If it isn't so by now, nothing is changed.",
+  );
+
+/** Whether a group is hidden, which hides all in it. */
+export const hiddenGroupInput = z
+  .boolean()
+  .describe("Whether it is hidden, and with it all its categories.");
+
 export const pickGroup = (
   groups: readonly CategoryGroup[],
   wanted: string,
@@ -204,5 +216,44 @@ export function describePlaced(
     hidden: category.hidden || group.hidden,
     hiddenByGroup: group.hidden,
     ...neighboursIn(group.categories, id),
+  };
+}
+
+export const placedGroupSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  income: z.boolean(),
+  hidden: z.boolean(),
+  categories: z.int().describe("How many are in it, hidden ones included."),
+  after: namedSchema
+    .nullable()
+    .describe(
+      "The group before it, of its kind, spending or income; null when it is the first.",
+    ),
+  before: namedSchema
+    .nullable()
+    .describe("The group after it, of its kind; null when it is the last."),
+});
+
+/** Where a group stands among those of its kind. */
+export function describePlacedGroup(
+  groups: readonly CategoryGroup[],
+  id: string,
+): z.input<typeof placedGroupSchema> {
+  const group = groups.find((item) => item.id === id);
+  if (group === undefined) {
+    throw new Error("The group isn't among those it was changed in");
+  }
+  const { name, income, hidden, categories } = group;
+  return {
+    id,
+    name,
+    income,
+    hidden,
+    categories: categories.length,
+    ...neighboursIn(
+      groups.filter((item) => item.income === income),
+      id,
+    ),
   };
 }

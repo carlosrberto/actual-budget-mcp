@@ -6,6 +6,7 @@
 import { applyBudgetAutomations } from "./apply-budget-automations.js";
 import { createBudgetAutomation } from "./create-budget-automation.js";
 import { createCategory } from "./create-category.js";
+import { createCategoryGroup } from "./create-category-group.js";
 import { createSchedule } from "./create-schedule.js";
 import { createSchedulePayment } from "./create-schedule-payment.js";
 import { createStatementTransactions } from "./create-statement-transactions.js";
@@ -14,6 +15,7 @@ import { createTransfer } from "./create-transfer.js";
 import type { ChangeDeps, ChangeTool } from "./define-change.js";
 import { deleteBudgetAutomation } from "./delete-budget-automation.js";
 import { deleteCategory } from "./delete-category.js";
+import { deleteCategoryGroup } from "./delete-category-group.js";
 import { deleteTransaction } from "./delete-transaction.js";
 import { getAccountReconciliation } from "./get-account-reconciliation.js";
 import { getBudgetMonth } from "./get-budget-month.js";
@@ -33,6 +35,7 @@ import { searchTransactions } from "./search-transactions.js";
 import type { Tool } from "./types.js";
 import { updateBudgetMonthAmounts } from "./update-budget-month-amounts.js";
 import { updateCategory } from "./update-category.js";
+import { updateCategoryGroup } from "./update-category-group.js";
 import { updateSchedule } from "./update-schedule.js";
 import { updateScheduleNextDate } from "./update-schedule-next-date.js";
 import { updateTransaction } from "./update-transaction.js";
@@ -79,6 +82,9 @@ export const CHANGE_TOOLS: readonly ChangeTool[] = [
   createCategory,
   updateCategory,
   deleteCategory,
+  createCategoryGroup,
+  updateCategoryGroup,
+  deleteCategoryGroup,
 ];
 
 /**

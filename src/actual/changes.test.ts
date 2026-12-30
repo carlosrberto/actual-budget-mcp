@@ -45,14 +45,20 @@ const { findSchedule, readScheduleOf, whyNotChecked } = vi.hoisted(() => ({
 const { lists } = vi.hoisted(() => ({
   lists: { groups: [] as readonly CategoryGroup[] },
 }));
-const { countPercentagesNamed, readCategoryUse, readBudgetedByMonth } =
-  vi.hoisted(() => ({
-    countPercentagesNamed: vi.fn(),
-    readCategoryUse: vi.fn(),
-    readBudgetedByMonth: vi.fn(),
-  }));
+const {
+  countPercentagesNamed,
+  countRulesNaming,
+  readCategoryUse,
+  readBudgetedByMonth,
+} = vi.hoisted(() => ({
+  countRulesNaming: vi.fn(),
+  countPercentagesNamed: vi.fn(),
+  readCategoryUse: vi.fn(),
+  readBudgetedByMonth: vi.fn(),
+}));
 vi.mock("./category-use.js", () => ({
   countPercentagesNamed,
+  countRulesNaming,
   readCategoryUse,
   readBudgetedByMonth,
 }));
@@ -71,6 +77,7 @@ vi.mock("./transactions.js", () => ({ readTransaction, readParts }));
 vi.mock("./reconciliation.js", () => ({ readAccountRows, readSplitParts }));
 vi.mock("./categories.js", () => ({
   readDeletedCategories: async () => [],
+  readDeletedCategoryGroups: async () => [],
   readCategoryGroups: async () => lists.groups,
   readPayees: async () => budget.payees,
 }));
@@ -316,6 +323,43 @@ describe("what is asked of Actual's library", () => {
       expect(sent).toEqual([["category-delete", { id: "food", ...transfer }]]);
     },
   );
+
+  it("sends each change of a group as its own message", async () => {
+    const past = { name: "Past", hidden: true };
+    lists.groups = GROUPS.map((group) =>
+      group.id === "past" ? { ...group, categories: [] } : group,
+    );
+    countRulesNaming.mockResolvedValue(0);
+    const first = setup();
+    // The fake library changes nothing, so none is there afterwards.
+    await expect(
+      first.changes.createCategoryGroup({
+        name: "Trips",
+        hidden: false,
+        position: null,
+      }),
+    ).rejects.toMatchObject({ code: "write-unconfirmed" });
+    expect(first.sent).toEqual([
+      ["category-group-create", { name: "Trips", hidden: false }],
+    ]);
+    const second = setup();
+    await expect(
+      second.changes.updateCategoryGroup({
+        groupId: "past",
+        current: past,
+        to: { hidden: false, position: "start" },
+      }),
+    ).rejects.toMatchObject({ code: "actual-error" });
+    expect(second.sent.slice(0, 2)).toEqual([
+      ["category-group-update", { id: "past", hidden: false }],
+      ["category-group-move", { id: "past", targetId: "daily" }],
+    ]);
+    const third = setup();
+    await expect(
+      third.changes.deleteCategoryGroup({ groupId: "past", current: past }),
+    ).rejects.toMatchObject({ code: "write-unconfirmed" });
+    expect(third.sent).toEqual([["category-group-delete", { id: "past" }]]);
+  });
 
   it("sends nothing when one of several amounts can't be written", async () => {
     readBudgetMonth.mockReset().mockResolvedValue(month({ food: 100 }));

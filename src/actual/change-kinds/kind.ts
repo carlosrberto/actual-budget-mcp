@@ -5,6 +5,7 @@
 
 import type { StoredCategory } from "../automation-rules.js";
 import type { StoredAutomation } from "../automation-terms.js";
+import type { GroupWrite } from "../category-group-rules.js";
 import type { CategoryWrite } from "../category-rules.js";
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
@@ -18,8 +19,10 @@ import type {
   BudgetMonth,
   Category,
   CategoryGroup,
+  CategoryGroupState,
   CategoryUse,
   DeletedCategory,
+  DeletedCategoryGroup,
   FoundSchedule,
   Linked,
   MonthAutomations,
@@ -172,6 +175,14 @@ export interface ChangeWriter {
   ): Promise<void>;
   /** Deletes it, after `transferToId`, if given, took what it has. */
   deleteCategory(id: string, transferToId: string | null): Promise<void>;
+  /** Adds a spending group, the last of all; its id. */
+  createCategoryGroup(group: CategoryGroupState): Promise<string>;
+  /** Changes the fields given of a group. */
+  updateCategoryGroup(id: string, fields: GroupWrite["fields"]): Promise<void>;
+  /** Puts it before `targetId` among all groups; null for the end. */
+  moveCategoryGroup(id: string, targetId: string | null): Promise<void>;
+  /** Deletes it, and any category in it. */
+  deleteCategoryGroup(id: string): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */
@@ -189,6 +200,9 @@ export interface ChangeCopy {
   payees(): Promise<readonly Payee[]>;
   categoryGroups(): Promise<readonly CategoryGroup[]>;
   deletedCategories(): Promise<readonly DeletedCategory[]>;
+  deletedCategoryGroups(): Promise<readonly DeletedCategoryGroup[]>;
+  /** How many rules have that id in a condition or an action. */
+  rulesNaming(id: string): Promise<number>;
   /** What that category has, which deleting it moves or loses. */
   categoryUse(category: Category): Promise<CategoryUse>;
   /** How many automations take a percentage of income by that name. */

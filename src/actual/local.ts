@@ -85,6 +85,7 @@ import { readBudgetMonth, readBudgetMonths } from "./budget-months.js";
 import {
   readCategoryGroups,
   readDeletedCategories,
+  readDeletedCategoryGroups,
   readPayees,
 } from "./categories.js";
 import { type BudgetChanges, changesThrough } from "./change-kinds/index.js";
@@ -117,6 +118,7 @@ import type {
   BudgetReader,
   CategoryGroup,
   DeletedCategory,
+  DeletedCategoryGroup,
   MonthAutomations,
   Payee,
   Schedule,
@@ -397,6 +399,11 @@ class LocalBudgetReader implements BudgetReader {
   async deletedCategories(): Promise<readonly DeletedCategory[]> {
     this.checkOpen();
     return readDeletedCategories();
+  }
+
+  async deletedCategoryGroups(): Promise<readonly DeletedCategoryGroup[]> {
+    this.checkOpen();
+    return readDeletedCategoryGroups();
   }
 
   async payees(): Promise<readonly Payee[]> {

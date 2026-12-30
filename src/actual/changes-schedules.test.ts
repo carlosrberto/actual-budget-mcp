@@ -38,6 +38,7 @@ vi.mock("./schedules.js", () => ({
 }));
 vi.mock("./categories.js", () => ({
   readDeletedCategories: async () => [],
+  readDeletedCategoryGroups: async () => [],
   readCategoryGroups: async () => GROUPS,
   readPayees: async () => [...PAYEES, ...reads.made],
 }));

@@ -84,6 +84,9 @@ budget. Each call makes one change:
 | `create_category` | adds a category to a group |
 | `update_category` | renames, hides, shows or moves a category |
 | `delete_category` | deletes a category, giving its transactions and budgeted amounts to another |
+| `create_category_group` | adds a category group |
+| `update_category_group` | renames, hides, shows or moves a category group |
+| `delete_category_group` | deletes a category group with nothing in it |
 
 If you add a transaction without a category or notes, your own rules in Actual
 [may fill them in](docs/tools.md#your-rules-in-actual). The answer tells you

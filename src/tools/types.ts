@@ -63,8 +63,8 @@ export interface ToolHints {
  *   One that only adds is so when what it adds to is saved whole (0046).
  * - `own-name`: it adds something that is known by its name, which these
  *   required arguments say, as a category in its group. A repeat finds it by
- *   that name. In another budget it is added there too, if that one has what
- *   it goes in: it is empty, and the answer says which budget (0051).
+ *   that name. In another budget it is added there too, unless that one lacks
+ *   what it goes in: it is empty, and the answer says which budget (0051).
  */
 export type SafeRepeat<Input> =
   | { readonly by: "request-key"; readonly key: (input: Input) => string }

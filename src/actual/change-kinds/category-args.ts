@@ -1,11 +1,12 @@
-// What the changes of a category share: their arguments as they came from
-// another process, checked, and putting something in its place in a list.
+// What the changes of a category and of a group share: their arguments as they
+// came from another process, checked, and putting something in its place in a
+// list.
 
 import { orderOf } from "../category-rules.js";
 import { ActualError } from "../errors.js";
 import { isRecord, MALFORMED } from "../plain-data.js";
 import { isAt, targetOf } from "../positions.js";
-import type { CategoryState, Position } from "../types.js";
+import type { CategoryGroupState, CategoryState, Position } from "../types.js";
 import type { ChangeCopy } from "./kind.js";
 
 export function positionFrom(value: unknown): Position | typeof MALFORMED {
@@ -26,6 +27,16 @@ export function categoryStateFrom(
     typeof groupId === "string" &&
     typeof hidden === "boolean"
     ? { name, groupId, hidden }
+    : MALFORMED;
+}
+
+export function groupStateFrom(
+  value: unknown,
+): CategoryGroupState | typeof MALFORMED {
+  if (!isRecord(value)) return MALFORMED;
+  const { name, hidden } = value;
+  return typeof name === "string" && typeof hidden === "boolean"
+    ? { name, hidden }
     : MALFORMED;
 }
 

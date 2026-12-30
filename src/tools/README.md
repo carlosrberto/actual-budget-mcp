@@ -30,8 +30,8 @@ returns plain data. It knows nothing about MCP, auth or people.
   they answer, is in `budgeted-amounts.ts`.
 - What the tools of budget automations share, how a call says one and how an
   answer shows a category's, is in `automation-line.ts`.
-- What the tools of categories share, how a call says a place and what a
-  category is now, and how an answer says where one stands, is in
+- What the tools of categories and of their groups share, how a call says a
+  place and what one is now, and how an answer says where it stands, is in
   `category-place.ts`.
 - **Several budgets come by themselves.** A tool is written for one budget, the
   one its context reaches. For someone with several, `several-budgets.ts` adds

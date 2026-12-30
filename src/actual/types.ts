@@ -189,6 +189,12 @@ export interface DeletedCategory {
   readonly groupId: string | null;
 }
 
+/** A category group that was deleted, for a repeat of that to find. */
+export interface DeletedCategoryGroup {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** A payee; one with a `transferAccountId` stands for that account. */
 export interface Payee {
   readonly id: string;
@@ -518,6 +524,7 @@ export interface BudgetReader {
   /** Every category not deleted, hidden ones too, in the app's order. */
   categoryGroups(): Promise<readonly CategoryGroup[]>;
   deletedCategories(): Promise<readonly DeletedCategory[]>;
+  deletedCategoryGroups(): Promise<readonly DeletedCategoryGroup[]>;
   payees(): Promise<readonly Payee[]>;
   /** The months that have a budget, `YYYY-MM`, oldest first. */
   budgetMonths(): Promise<readonly string[]>;
@@ -1007,6 +1014,41 @@ export interface CategoryUse {
   /** Automations of other categories that take a part of its income. */
   readonly percentagesOfIt: number;
   readonly note: string | null;
+}
+
+/** A new group, for spending categories: Actual has one for income. */
+export interface NewCategoryGroup {
+  readonly name: string;
+  readonly hidden: boolean;
+  /** Among the spending groups; null for the last, where Actual puts it. */
+  readonly position: Position | null;
+}
+
+/** What a call says a group is now. */
+export interface CategoryGroupState {
+  readonly name: string;
+  readonly hidden: boolean;
+}
+
+export interface CategoryGroupUpdate {
+  readonly groupId: string;
+  readonly current: CategoryGroupState;
+  /** What to change: a field left out stays. */
+  readonly to: {
+    readonly name?: string;
+    readonly hidden?: boolean;
+    readonly position?: Position;
+  };
+}
+
+export interface CategoryGroupRemoval {
+  readonly groupId: string;
+  readonly current: CategoryGroupState;
+}
+
+export interface CategoryGroupRemoved {
+  /** False when it had been deleted already, and nothing was sent. */
+  readonly changed: boolean;
 }
 
 export interface CategoryRemoved {

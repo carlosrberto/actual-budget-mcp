@@ -55,6 +55,7 @@ import {
   USER_S,
   USER_S_CONTRACT,
   USER_S_CONTRACT_TRACKING,
+  USER_S_GROUPS,
   USER_S_TRACKING,
 } from "./seed/user-s.js";
 
@@ -111,6 +112,7 @@ export interface E2eContext {
   readonly userRTracking: SeededPerson;
   /** Those whose categories the tests change (test/seed/user-s.ts). */
   readonly userS: SeededPerson;
+  readonly userSGroups: SeededPerson;
   readonly userSTracking: SeededPerson;
   readonly userSContract: SeededPerson;
   readonly userSContractTracking: SeededPerson;
@@ -279,6 +281,7 @@ export async function setupWith(
       userRRefill,
       userRTracking,
       userS,
+      userSGroups,
       userSTracking,
       userSContract,
       userSContractTracking,
@@ -312,6 +315,7 @@ export async function setupWith(
         USER_R_REFILL,
         USER_R_TRACKING,
         USER_S,
+        USER_S_GROUPS,
         USER_S_TRACKING,
         USER_S_CONTRACT,
         USER_S_CONTRACT_TRACKING,
@@ -349,6 +353,7 @@ export async function setupWith(
       !userRRefill ||
       !userRTracking ||
       !userS ||
+      !userSGroups ||
       !userSTracking ||
       !userSContract ||
       !userSContractTracking
@@ -425,6 +430,7 @@ export async function setupWith(
       userRRefill: await person("user-r-refill", userRRefill),
       userRTracking: await person("user-r-tracking", userRTracking),
       userS: await person("user-s", userS),
+      userSGroups: await person("user-s-groups", userSGroups),
       userSTracking: await person("user-s-tracking", userSTracking),
       userSContract: await person("user-s-contract", userSContract),
       userSContractTracking: await person(
