@@ -76,7 +76,7 @@ may stop the whole setup.
 | check | how | for |
 | --- | --- | --- |
 | macOS or Linux; Linux for a server | `uname -s` | all |
-| Node 26 | `node --version` | running it locally |
+| Homebrew, or else Node 26 | `brew --version`, `node --version` | running it locally |
 | Docker with compose, without root | `docker compose version`, `docker ps` | a server |
 | nothing on ports 80, 443 and 8080 | `ss -ltn`. If something has 80 or 443, ask whether it is a reverse proxy to use | a server |
 | about 1 GB of memory free | `free -m` | with sign-in |

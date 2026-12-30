@@ -194,6 +194,26 @@ over stdio with nothing but MCP on stdout, installed with npm and run with
   finds it by name before it is on npm. The dependencies come from npm,
   so the test needs the network.
 
+## The archive for Homebrew
+
+`pnpm test:archive` runs `test/archive/` (Vitest project `archive`) against the
+archive named by `ARCHIVE`, unpacked. It has to be made first:
+
+```sh
+pnpm build && node scripts/archive.ts archive.tar.gz
+ARCHIVE=archive.tar.gz pnpm test:archive
+```
+
+It tests what only the archive can get wrong: what is in it, and that nothing
+the server loads was left out (`scripts/archive-files.ts` chooses). Like the
+package's test it needs no Docker, and runs Actual from npm.
+
+**The formula isn't tested here,** as that takes Homebrew. After changing
+`scripts/formula.sh`, try it in a container of `ghcr.io/homebrew/brew` (Docker
+Hub's `homebrew/brew` is an old one). Put what it prints in a tap made with `brew
+tap-new`, with a `file://` address and the checksum of an archive made here. Then
+`brew install`, `brew test`, `brew style` and `brew audit --strict` it.
+
 ## Actual runs as in production
 
 Vitest sets `NODE_ENV=test`, and Actual's library branches on it: under

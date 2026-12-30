@@ -4,9 +4,11 @@ A release is a pull request someone merges. Nothing is built, tagged or
 pushed from a laptop. Why it works this way is
 [decision 0013](decisions/0013-releases-and-the-image.md) and, for the npm
 package, [0032](decisions/0032-an-npm-package-staged-by-the-release.md) and
-[0048](decisions/0048-the-release-publishes-the-npm-package.md); the
-workflows are `.github/workflows/release.yml`, `image.yml` for the image
-and `package.yml` for the package. `website.yml` publishes
+[0048](decisions/0048-the-release-publishes-the-npm-package.md), and for
+Homebrew [0049](decisions/0049-homebrew-installs-an-archive-from-the-release.md);
+the workflows are `.github/workflows/release.yml`, `image.yml` for the image
+`package.yml` for the package, and `homebrew.yml` for
+[Homebrew](#homebrew). `website.yml` publishes
 [the website](../website/README.md#publishing), which describes the newest
 full release
 ([0043](decisions/0043-the-website-is-built-from-the-docs-with-hugo.md)).
@@ -37,6 +39,15 @@ flowchart TD
     N -- yes --> PK[pack the npm package, once]
     PK --> PT[smoke test of that file<br/>on Linux amd64]
     PT --> L[publish that file on npm, with provenance]
+    C --> A{does the release<br/>have the archive?}
+    HA([started by hand for a tag]) --> A
+    A -- no --> AB[build the archive, once]
+    AB --> AT[smoke test of that file<br/>on Linux amd64]
+    AT --> AA[attach that file to the release]
+    AA --> AN{is it the newest release,<br/>and no pre-release?}
+    A -- yes --> AN
+    AN -- no --> XA([Homebrew stays as it is])
+    AN -- yes --> AS[start Bump in the tap,<br/>which commits the formula]
 ```
 
 ## Once, before the first release
@@ -48,6 +59,8 @@ flowchart TD
 - **The npm account and its environment:** [below](#the-npm-package-once).
   Without them the last job, `publish on npm`, fails, after the image is
   published.
+- **The key of the tap's app and its environment:** [below](#homebrew). Without
+  them the job `start the tap's Bump` fails, and nothing else does.
 - **GitHub Pages, its environment and the domain:**
   [the website's settings](../website/README.md#the-settings-once). Without
   them the job `publish` of the website fails, and nothing else does.
@@ -78,7 +91,7 @@ flowchart TD
    release-please finds nothing left to release, and the image and the
    package are skipped. If that happened, start the `image` workflow by
    hand (Actions, image, Run workflow, on `main`) with the release's tag,
-   such as `v0.1.0`, and after it `package`, the same way. Anyone who can
+   such as `v0.1.0`, and after it `package` and `homebrew`, the same way. Anyone who can
    write to the repository can. Each refuses a tag that already has what
    it makes, or whose commit isn't on `main` or is of another version, and
    `package` one from before there was a package. A
@@ -205,6 +218,62 @@ npm's own error is in the job's log:
   something this run didn't make, and running it again can't help. Find out what published it, from its page on
   npm, and release the next version.
 
+## Homebrew
+
+`homebrew.yml` builds the archive, attaches it to the GitHub release as
+`actual-budget-mcp-x.y.z.tar.gz`, and starts the Bump workflow of
+[the tap](https://github.com/carlosrberto/homebrew-tap). Bump runs
+`scripts/formula.sh` at the release's tag and commits what it prints. The job
+here only starts it: look at the tap's Actions to see how it ended.
+
+A pre-release, or a patch to an older minor, gets its archive and stops there.
+
+### Its key, once
+
+The tap has a GitHub App of its own, which can only run the tap's workflows.
+**The tap must know this app first:** its Bump has a list.
+
+1. **The environment.** In the repository's Settings, Environments: `homebrew`,
+   and under "Deployment branches and tags", "Selected branches and tags" with
+   `main` only. GitHub makes a missing environment by itself, with no rule.
+2. **The key,** from its file, so that it is never on screen or in the shell's
+   history: `gh secret set TAP_APP_PRIVATE_KEY --env homebrew < the-file.pem`.
+   Not with the tap's `set-app-secrets.sh`, which makes a repository secret, one
+   that any branch's workflow can read.
+3. **The app's ID,** a number on its settings page:
+   `gh variable set TAP_APP_ID --body <the ID>`.
+
+To replace the key, make a new one in that app's settings, set it here and in the
+tap's other apps, and delete the old one. If it leaked, delete it first: what it
+reaches is in
+[decision 0049](decisions/0049-homebrew-installs-an-archive-from-the-release.md#what-a-leaked-key-reaches).
+
+### When Homebrew fails
+
+The image, the npm package and the website don't wait for it. **"Re-run failed
+jobs" is safe,** and so is starting `homebrew` by hand with the release's tag: an
+archive that is attached stays, and Bump commits nothing when nothing changed.
+
+- **`attach to the release` says that the release doesn't have this file:** if
+  GitHub says "no such file", run it again. If it has another file, or an upload
+  that was cut short, look at the release's page. Delete the file only if no
+  formula has it yet, then run the job again. Otherwise release the next version.
+- **`start the tap's Bump` fails to get a token:** the environment has no key, or
+  `TAP_APP_ID` is wrong, or the app isn't on the tap any more.
+- **it fails to start Bump:** the app isn't in the list of the tap's `bump.yml`,
+  or Bump is turned off.
+- **Bump fails, or people can't install it:** the tap's `AGENTS.md` says what to
+  do for each. It uses the script at the tag, so a mistake in the formula takes a
+  new release.
+
+### When Homebrew's `node` moves to 27
+
+About April 2027. Upgrading `node` then takes Node 26 from those who have the
+server, and it stops starting. **Release a version that day,** with any `fix`:
+`brew upgrade` then brings Node 26 back with it. Check first that `brew info
+node@26` shows a formula of its own. Until they upgrade, the server says to run
+`brew reinstall actual-budget-mcp`.
+
 ## The app, and its key
 
 release-please and Renovate act as `actual-budget-mcp-bot`, a GitHub App
@@ -219,6 +288,9 @@ leaked key reaches, is in
 | Environments, `bot`: deployment branches | `main` only |
 | Environments, `github-pages`: deployment branches | `main` only; no secret |
 | Environments, `npm`: deployment branches | `main` only; no secret |
+| Secrets and variables, Actions: variable `TAP_APP_ID` | the ID of [the tap's app](#homebrew); not secret |
+| Environments, `homebrew`: secret `TAP_APP_PRIVATE_KEY` | that app's private key, the whole `.pem` file; never a repository secret |
+| Environments, `homebrew`: deployment branches | `main` only |
 | Rules, Rulesets, `main` | restrict updates, deletions and force pushes, require a linear history; only the admin bypasses |
 
 **To replace the key,** once in a while or when in doubt:

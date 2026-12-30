@@ -83,20 +83,23 @@ all.
 > repository. In Claude Code, don't use `--scope project`, which writes it to
 > `.mcp.json` in the folder, a file meant to be committed.
 
-You need [Node 26](install.md) on the computer the app runs on, and [an API
-key and the Sync ID](actual-key.md). Tell the app this:
+You need [Homebrew or Node 26](install.md) on the computer the app runs on, and
+[an API key and the Sync ID](actual-key.md). Tell the app this:
 
-| what | value |
-| --- | --- |
-| command | `npx`, by the full path of the one beside Node 26 |
-| arguments | `-y` and `@carlosrberto/actual-budget-mcp@latest` ([or another version](install.md#choosing-a-version)) |
-| environment | `PATH`, starting with Node 26's folder; `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`, `ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD` |
+| what | with Homebrew | with npm |
+| --- | --- | --- |
+| command | what `echo "$(brew --prefix actual-budget-mcp)/bin/actual-budget-mcp"` prints | `npx`, by the full path of the one beside Node 26 |
+| arguments | none | `-y` and `@carlosrberto/actual-budget-mcp@latest` ([or another version](install.md#choosing-a-version)) |
+| `PATH`, in the environment | not needed | starting with Node 26's folder |
+
+With either, the environment also has `ACTUAL_SERVER_URL`, `ACTUAL_API_KEY`,
+`ACTUAL_SYNC_ID` and, only for an encrypted budget, `ACTUAL_ENCRYPTION_PASSWORD`.
 
 Write them in the app's configuration file, in an editor. Don't add the key
 with a command such as `claude mcp add -e`, which leaves it in your shell's
 history too.
 
-This prints that folder: `dirname "$(node -p process.execPath)"`.
+This prints Node's folder: `dirname "$(node -p process.execPath)"`.
 
 - **Leave `ACTUAL_ENCRYPTION_PASSWORD` out** if the budget isn't encrypted.
   Set but empty, it is refused.

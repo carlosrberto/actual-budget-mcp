@@ -92,8 +92,8 @@ See [docs/tools.md](docs/tools.md) for the details of each tool.
 
 **[Run it locally](docs/setup/on-your-computer.md),** in three steps. It works
 with Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS
-Code and other apps with MCP support. You need Node 26, and an Actual server of
-version 26.12 or later. You can also [have an AI agent do
+Code and other apps with MCP support. You need Homebrew or Node 26, and an
+Actual server of version 26.12 or later. You can also [have an AI agent do
 it](docs/setup/agent.md).
 
 **Advanced:** ChatGPT on the web, claude.ai and the Claude apps on your phone need

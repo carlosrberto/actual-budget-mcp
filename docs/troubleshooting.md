@@ -124,9 +124,13 @@ Other lines you may see:
 
 The server didn't start at all.
 
-- **Is the path still there?** `claude mcp get actual-budget-mcp` shows it. It
-  goes away when you update or remove that Node: add the server again. For a
+- **Is the path still there?** `claude mcp get actual-budget-mcp` shows it. With
+  npm, it goes away when you update or remove that Node: add the server again.
+  For a
   [build of your own](building.md), check that `dist/index.js` is there.
+- **"needs Homebrew's node@26, which is gone":** an upgrade of Homebrew's
+  `node` to a newer version took Node 26 away. Get it back, then restart your
+  app: `brew reinstall actual-budget-mcp`.
 - **What did npm or Node say?** That is plain text, which the command above
   leaves out. Run it without its `select(…)` to see it. An unsupported Node is
   refused there.
@@ -138,7 +142,7 @@ The server didn't start at all.
 
 `connection timed out after 30000ms` has two usual causes:
 
-- **The first download.** Run this once in a terminal, which only downloads
+- **The first download, with npm.** Run this once in a terminal, which only downloads
   the server, and try again: `npx -y -p @carlosrberto/actual-budget-mcp@latest
   true`.
 - **A start timeout above 12 seconds,** with a budget slow to open. Claude Code

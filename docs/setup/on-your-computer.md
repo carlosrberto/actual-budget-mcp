@@ -17,21 +17,41 @@ program on your computer. For those, see [When to self-host](README.md).
 ## What you need
 
 - **macOS or Linux.** Windows is untested.
-- **Node 26,** from [nodejs.org](https://nodejs.org/en/download). If you need
-  another version too, a version manager can keep both.
+- **[Homebrew](https://brew.sh),** which brings the Node it needs. Without
+  Homebrew, use npm, with **Node 26** from
+  [nodejs.org](https://nodejs.org/en/download). If you need another version too,
+  a version manager can keep both.
 - **An Actual server,** version 26.12 or later, with your budget synced to it.
 
-## 1. Check your Node
+## 1. Install it
 
-Open a terminal, and run:
+Open a terminal, and run the command for Homebrew or the one for npm. Use the
+same one in the rest of this guide.
+
+**Homebrew**
+
+```sh
+brew install carlosrberto/tap/actual-budget-mcp
+```
+
+**npm**
 
 ```sh
 node --version
 ```
 
-You should see a version starting with `v26`. Other versions don't work.
+With npm there is nothing to install now: only check that the version starts
+with `v26`. Other versions don't work.
 
 ## 2. Run the setup
+
+**Homebrew**
+
+```sh
+actual-budget-mcp setup
+```
+
+**npm**
 
 ```sh
 npx -y @carlosrberto/actual-budget-mcp@latest setup
@@ -71,7 +91,7 @@ the balances match Actual.
 
 ## Change it later
 
-Run the same command again. It lists the budgets you connected, and can:
+Run [the setup](#2-run-the-setup) again. It lists the budgets you connected, and can:
 
 - **add a budget,** such as one for a business. Each gets a name, and you use it
   when you ask: "What did the shop spend this month?";
@@ -130,7 +150,22 @@ startup_timeout_sec = 30
 ChatGPT desktop app, restart it and open **Settings**, **MCP servers**.
 
 **No `codex` command?** The setup prints what to add at the end of
-`~/.codex/config.toml`, with the paths of your computer:
+`~/.codex/config.toml`:
+
+**Homebrew**
+
+```toml
+[mcp_servers.actual-budget-mcp]
+command = "/opt/homebrew/opt/actual-budget-mcp/bin/actual-budget-mcp"
+args = []
+startup_timeout_sec = 30
+
+[mcp_servers.actual-budget-mcp.env]
+ACTUAL_PRINCIPALS_FILE = "/Users/user/.config/actual-budget-mcp/principals.json"
+ACTUAL_PRINCIPAL = "user-a"
+```
+
+**npm**
 
 ```toml
 [mcp_servers.actual-budget-mcp]
@@ -140,7 +175,7 @@ startup_timeout_sec = 30
 
 [mcp_servers.actual-budget-mcp.env]
 PATH = "/usr/local/bin:/usr/bin:/bin"
-ACTUAL_PRINCIPALS_FILE = "/home/user/.config/actual-budget-mcp/principals.json"
+ACTUAL_PRINCIPALS_FILE = "/Users/user/.config/actual-budget-mcp/principals.json"
 ACTUAL_PRINCIPAL = "user-a"
 ```
 
@@ -150,6 +185,25 @@ Its docs: [Model Context Protocol](https://learn.chatgpt.com/docs/extend/mcp).
 
 The apps below take the same text, in a file or a form. The setup prints it with
 the paths of your computer, like this:
+
+**Homebrew**
+
+```
+{
+  "mcpServers": {
+    "actual-budget-mcp": {
+      "command": "/opt/homebrew/opt/actual-budget-mcp/bin/actual-budget-mcp",
+      "args": [],
+      "env": {
+        "ACTUAL_PRINCIPALS_FILE": "/Users/user/.config/actual-budget-mcp/principals.json",
+        "ACTUAL_PRINCIPAL": "user-a"
+      }
+    }
+  }
+}
+```
+
+**npm**
 
 ```
 {
@@ -162,7 +216,7 @@ the paths of your computer, like this:
       ],
       "env": {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
-        "ACTUAL_PRINCIPALS_FILE": "/home/user/.config/actual-budget-mcp/principals.json",
+        "ACTUAL_PRINCIPALS_FILE": "/Users/user/.config/actual-budget-mcp/principals.json",
         "ACTUAL_PRINCIPAL": "user-a"
       }
     }
@@ -181,7 +235,7 @@ JSON:
 | --- | --- |
 | is empty, or has only `{}` | replace it with the JSON |
 | has other things, but no `mcpServers` | add the part `"mcpServers": { … }` beside them, with a comma between |
-| has `mcpServers` already | keep what is there. Add only `"actual-budget-mcp": { … }` inside it, with a comma between |
+| has `mcpServers` already | keep what is there. Add only `"actual-budget-mcp": { … }` inside it, with a comma between. If there is one already, replace it |
 
 ### Claude Desktop
 
@@ -244,6 +298,16 @@ seconds. If your app has a startup timeout, set it higher.
 If the setup worked and your app doesn't connect, this starts the server as the
 app does. It opens your budget once, and stops:
 
+**Homebrew**
+
+```sh
+ACTUAL_PRINCIPALS_FILE="$HOME/.config/actual-budget-mcp/principals.json" \
+ACTUAL_PRINCIPAL=user-a \
+actual-budget-mcp < /dev/null
+```
+
+**npm**
+
 ```sh
 ACTUAL_PRINCIPALS_FILE="$HOME/.config/actual-budget-mcp/principals.json" \
 ACTUAL_PRINCIPAL=user-a \
@@ -265,9 +329,10 @@ configuration. If not, look up its `code`:
 | you see | what to do |
 | --- | --- |
 | The app doesn't list the server | Look for a missing comma or brace in its file, and restart the app. |
-| It stopped working after you updated or removed Node | The app still has the path of the old Node. [Run the setup again](#change-it-later), choose **Add it to an AI app**, and replace the old one. |
+| It stopped working after `brew upgrade` | Restart the app: it was still running the old version, which Homebrew removes. If that doesn't help, see [Troubleshooting](../troubleshooting.md#connection-closed-and-nothing-from-the-server). |
+| It stopped working after you updated or removed Node, with npm | The app still has the path of the old Node. [Run the setup again](#change-it-later), choose **Add it to an AI app**, and replace the old one. |
 | `already exists in user config`, in Claude Code | It was added before. The setup asks whether to replace it. |
-| The app gave up waiting | The first start downloads the server. The test above has done that now, so try again. In Codex, check that [the limit is 30 seconds](#codex). |
+| The app gave up waiting | With npm, the first start downloads the server. The test above has done that now, so try again. In Codex, check that [the limit is 30 seconds](#codex). |
 
 [Troubleshooting](../troubleshooting.md) has the others.
 
@@ -279,9 +344,10 @@ configuration. If not, look up its `code`:
 - **Don't put your key in a shared configuration.** In Claude Code, `--scope
   project` writes to `.mcp.json`, a file meant to be committed. The setup
   keeps the key out of the configuration.
-- **Don't use plain `node` or `npx` in your app's configuration.** They may
-  point to a different Node version, and actual-budget-mcp needs Node 26. Use
-  the full path and set `PATH`, as the setup does.
+- **Don't use plain `actual-budget-mcp`, `node` or `npx` in your app's
+  configuration.** An app may not find the first, and the others may be of a
+  different Node version, when actual-budget-mcp needs Node 26. Use the full
+  path, and for `npx` set `PATH`, as the setup does.
 
 ## Next steps
 
@@ -289,14 +355,26 @@ configuration. If not, look up its `code`:
 - [Allow the MCP to change your budget](../writes.md), such as adding
   transactions
 - [Use more than one budget](#change-it-later)
-- [Update it, or choose a version](../install.md#choosing-a-version)
+- [Update it](../install.md), or choose a version
 - [Use it on the web or your phone](README.md), by self-hosting it
 
+### Move from npm to Homebrew
+
+1. Install it with Homebrew, and run `actual-budget-mcp setup`. Your budgets are
+   there already: both use the same files.
+2. Choose **Add it to an AI app**, then your app, and replace the one it has.
+3. Restart the app.
+
 ### Uninstall
+
+First remove it from your app:
 
 - Claude Code: `claude mcp remove actual-budget-mcp --scope user`
 - Codex: `codex mcp remove actual-budget-mcp`
 - Another app: remove the `actual-budget-mcp` part from its file
+
+Then, with Homebrew, `brew uninstall actual-budget-mcp`. With npm there is
+nothing else to remove.
 
 If you stop using it for good, also [revoke the key in
 Actual](../actual-key.md#keeping-the-key-safe), and delete the folder

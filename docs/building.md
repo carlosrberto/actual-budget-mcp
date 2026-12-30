@@ -28,7 +28,7 @@ your app runs the server from it.
 ## Use your build in an AI app
 
 Connect your budget with `node dist/index.js setup`, and choose **None** when it
-asks for the app: it would add the npm package. Then give your app the full path
+asks for the app: it would add the npm package instead. Then give your app the full path
 of Node and that of `dist/index.js`. For Claude Code, in the server's folder:
 
 ```sh

@@ -19,8 +19,9 @@ saved when run again. In `setup/`:
   budgets with one added, changed or removed.
 - `principals-text.ts`: the principals file with one user's budgets replaced, as
   text; `store.ts`: that file and the secrets' files on the disk.
-- `node-dir.ts`: the folder of this Node that an upgrade keeps; `apps.ts`: how an
-  app starts the server, as a command or as text for its file;
+- `homebrew.ts`: whether this is Homebrew's installation, and its command that an
+  upgrade keeps; `node-dir.ts`: the same for the folder of this Node, for `npx`;
+  `apps.ts`: how an app starts the server, as a command or as text for its file;
   `add-to-app.ts`: offers them.
 - `../setup.ts` wires them to the terminal, the home folder and the workers.
 

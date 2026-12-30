@@ -33,6 +33,14 @@ Follow the section for your setup, then [check it](#check-it):
 
 1. Run the setup again:
 
+   **Homebrew**
+
+   ```sh
+   actual-budget-mcp setup
+   ```
+
+   **npm**
+
    ```sh
    npx -y @carlosrberto/actual-budget-mcp@latest setup
    ```

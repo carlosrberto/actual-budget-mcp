@@ -190,8 +190,8 @@ Files hold what is true; GitHub issues hold the work.
   on), `bug`, `idea` (not agreed on yet), `waiting-on-maintainer`.
 - **Releases** are release-please's: the Conventional Commit types since
   the last release pick the version (`feat` a minor, `fix` a patch,
-  before 1.0), and merging its release PR publishes the image and the npm
-  package, with no other approval ([docs/releasing.md](docs/releasing.md)).
+  before 1.0), and merging its release PR publishes the image, the npm package
+  and Homebrew's formula, with no other approval ([docs/releasing.md](docs/releasing.md)).
 
 ## Reviews
 
@@ -241,11 +241,12 @@ src/
 test/             end-to-end tests against a real Actual (from phase 1)
 test/image/       the smoke test of the built container image
 test/package/     the smoke test of the packed npm package
+test/archive/     the smoke test of the archive that Homebrew installs
 website/          the website, built from README.md and docs/ (decision 0043);
                   its README has how to see it, change it and publish it
-scripts/          what a workflow runs that is worth testing, the website's
-                  commands and its check, the docs' pictures, and the rules for a
-                  commit message
+scripts/          what a workflow runs that is worth testing, the archive and
+                  the formula for Homebrew, the website's commands and its check,
+                  the docs' pictures, and the rules for a commit message
 .husky/           the git hooks: lint, and the commit message
 mise.toml         Node and pnpm for mise, as package.json pins them
 commitlint.config.ts
@@ -261,7 +262,7 @@ docs/examples.md, docs/tools.md, docs/writes.md
                   what to ask; what the tools answer, change and refuse;
                   turning changes on
 docs/install.md, docs/container.md
-                  the npm package, for one computer; the image, for a server
+                  Homebrew and npm, for one computer; the image, for a server
 docs/building.md  building it from source
 docs/settings.md, docs/principals.md
                   every variable; the file that lists several people
@@ -280,16 +281,19 @@ docs/releasing.md how a release is made, and the settings it needs
 docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
 .github/workflows/ci.yml        lint, typecheck, test, build, the smoke
-                                tests of the image and the npm package, and
-                                the website's check, on push and PR
+                                tests of the image, the npm package and
+                                Homebrew's archive, and the website's check,
+                                on push and PR
 .github/workflows/commits.yml   the messages of the new commits, on push
                                 and PR
 .github/workflows/release.yml   release-please, then image.yml, then
-                                package.yml and website.yml
+                                package.yml, website.yml and homebrew.yml
 .github/workflows/renovate.yml  dependency updates (decision 0014)
 .github/workflows/image.yml     a release's image: build, test, attest, tag
 .github/workflows/package.yml   a release's npm package: pack, test, publish
                                 (decisions 0032 and 0048)
+.github/workflows/homebrew.yml  a release's archive for Homebrew: build, test,
+                                attach, start the tap's Bump (decision 0049)
 .github/workflows/website.yml   the website: build, check, publish on GitHub
                                 Pages; with a release or by hand, never on a
                                 push (decision 0043)
@@ -319,6 +323,7 @@ pnpm test        Vitest, once: unit and end-to-end; needs Docker
 pnpm test:unit   the unit tests only, no Docker
 pnpm test:image  the smoke test of the image named by IMAGE
 pnpm test:package  the smoke test of the tarball named by PACKAGE; no Docker
+pnpm test:archive  the smoke test of the archive named by ARCHIVE; no Docker
 pnpm exec commitlint --from origin/main --verbose
                  check the messages of this branch's commits
 pnpm website:serve  the website at http://localhost:1313; it and the next
