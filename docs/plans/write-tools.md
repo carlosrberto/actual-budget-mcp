@@ -402,7 +402,7 @@ which says where to change each:
    [0040](../decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md),
    and those of #36, in
    [0039](../decisions/0039-a-statement-is-compared-and-its-missing-lines-added.md).
-   Not confirmed yet: those of #47, in
+   Confirmed on 2026-12-29: those of #47, in
    [0046](../decisions/0046-automations-are-worked-out-by-actual-in-a-copy.md).
 2. **Opt-in:** per person, and per budget for someone with several, on or
    off, set by whoever runs the server; off by default.
