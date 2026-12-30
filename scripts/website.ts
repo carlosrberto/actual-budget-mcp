@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { extname, join, relative, resolve } from "node:path";
 import { parse } from "./release-tag.ts";
 import { problemsOf } from "./website-check.ts";
-import { docsInNoMenu } from "./website-docs.ts";
+import { docsInNoMenu, namesWithoutTabs } from "./website-docs.ts";
 
 const REPO_FOLDER = resolve(import.meta.dirname, "..");
 const WEBSITE = join(REPO_FOLDER, "website");
@@ -84,19 +84,21 @@ function repoFile(path: string): string | undefined {
     : readFileSync(join(REPO_FOLDER, path), "utf8");
 }
 
-function checkMenu(): void {
+function checkDocs(): void {
   const docs = readdirSync(join(REPO_FOLDER, "docs"), { recursive: true })
     .map((file) => `docs/${String(file).replaceAll("\\", "/")}`)
     .sort();
-  const problems = docsInNoMenu(
-    docs,
-    readFileSync(join(WEBSITE, "docs.toml"), "utf8"),
-  );
+  const problems = [
+    ...docsInNoMenu(docs, readFileSync(join(WEBSITE, "docs.toml"), "utf8")),
+    ...docs
+      .filter((doc) => doc.endsWith(".md"))
+      .flatMap((doc) => namesWithoutTabs(doc, repoFile(doc) ?? "")),
+  ];
   if (problems.length > 0) throw new Failure(problems.join("\n"));
 }
 
 function build(folder: string): void {
-  checkMenu();
+  checkDocs();
   const { base, repo } = addresses();
   run("tailwindcss", [...CSS, "--minify"]);
   run("hugo", ["--gc", "--minify", "--cleanDestinationDir", "-d", folder]);

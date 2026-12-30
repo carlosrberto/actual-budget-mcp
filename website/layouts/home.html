@@ -18,12 +18,19 @@ and docs/: when one of those changes, look here too. */}}
   <section class="band" id="start">
     {{ $guide := "docs/setup/on-your-computer.md" }}
     <h2>Running it locally</h2>
-    <p>For Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor and VS Code. You need macOS or Linux, <a href="https://nodejs.org/en/download">Node 26</a>, and an Actual server of version 26.12 or later.</p>
+    <p>For Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor and VS Code. You need macOS or Linux, <a href="https://brew.sh">Homebrew</a> or <a href="https://nodejs.org/en/download">Node 26</a>, and an Actual server of version 26.12 or later.</p>
     <ol class="quick">
       <li>
-        <h3>Run the setup</h3>
+        <h3>Install it and run the setup</h3>
         <p>Paste this in a terminal:</p>
-        <div class="prose">{{ transform.Highlight (partial "func/block.html" (dict "file" $guide "has" "@latest setup")) "sh" }}</div>
+        {{ $install := partial "func/block.html" (dict "file" $guide "has" "brew install") }}
+        {{ $setup := partial "func/block.html" (dict "file" $guide "has" "actual-budget-mcp setup") }}
+        <div class="prose">
+          <p><strong>Homebrew</strong></p>
+          {{ transform.Highlight (print $install $setup) "sh" }}
+          <p><strong>npm</strong></p>
+          {{ transform.Highlight (partial "func/block.html" (dict "file" $guide "has" "@latest setup")) "sh" }}
+        </div>
         <p>It asks for Actual’s address and an API key, then opens your budget to check that they work.</p>
       </li>
       <li>

@@ -1,4 +1,6 @@
-// Which docs the website forgot: every Markdown file of docs/, in any folder,
+// What the docs must be for the website.
+//
+// Which docs it forgot: every Markdown file of docs/, in any folder,
 // is in website/docs.toml, as a page or in `on_github`. Hugo can't tell: it
 // only sees the files it is given, and its `resources.Match` misses folders.
 
@@ -16,5 +18,25 @@ export function docsInNoMenu(docs: Iterable<string>, menu: string): string[] {
     .map(
       (doc) =>
         `${doc} is in no menu: add it to a group of website/docs.toml, or to its on_github`,
+    );
+}
+
+/** Either name alone on its line, as website/assets/js/tabs.js looks for it. */
+const WAY = /^ *\*\*(?:Homebrew|npm)\*\*$/;
+/** Both, in this order, each with one code block under it. */
+const PAIR =
+  /^( *)\*\*Homebrew\*\*\n\n\1```.*\n(?:(?!\1```).*\n)*\1```\n\n\1\*\*npm\*\*\n\n\1```.*\n(?:(?!\1```).*\n)*\1```$/gm;
+
+/** A line for each name in `markdown` that wouldn't become a tab. */
+export function namesWithoutTabs(doc: string, markdown: string): string[] {
+  const left = markdown.replace(PAIR, (pair) => pair.replace(/[^\n]/g, ""));
+  return left
+    .split("\n")
+    .flatMap((line, at) =>
+      WAY.test(line)
+        ? [
+            `${doc}:${at + 1} has ${line.trim()} without its pair: **Homebrew**, a code block, **npm**, a code block`,
+          ]
+        : [],
     );
 }

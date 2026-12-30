@@ -1261,6 +1261,32 @@ to know the theme. */
     }
   }
 
+  /* The ways to install, as tabs (assets/js/tabs.js): the chosen one has the
+  double line of "you are here". */
+  .tab-list {
+    display: flex;
+    gap: 0.25rem;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    padding: 0 0.35rem;
+  }
+  .tab-list button {
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    color: var(--soft);
+    font-weight: 600;
+  }
+  .tab-list button:hover {
+    color: var(--accent);
+  }
+  .tab-list button[aria-selected="true"] {
+    color: var(--text);
+    box-shadow:
+      inset 0 -1px var(--accent),
+      inset 0 -3px var(--bg),
+      inset 0 -4px var(--accent);
+  }
+
   /* A code block's button (assets/js/copy.js). */
   .code-box {
     position: relative;
@@ -1309,6 +1335,11 @@ to know the theme. */
     border-style: double;
     background: transparent;
     color: var(--soft);
+  }
+
+  /* Under tabs it closes their box. */
+  .prose .tabs pre:not(.chroma) {
+    border: 1px solid var(--line);
   }
 
   .prose pre.mermaid {

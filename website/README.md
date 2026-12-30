@@ -40,6 +40,9 @@ A page for whoever works on the server goes in `on_github` instead.
 - **A code block with a language** has a Copy button. One without is shown as
   what someone sees, such as a command's output. For an address or a text to
   copy, the language is `text`.
+- **Homebrew and npm** are tabs where a doc has the two one after the other: the
+  name in bold, alone on its line, then its code block (`assets/js/tabs.js`). A
+  choice is for the whole site, and is kept in the browser. GitHub shows both.
 - **Boxes** are GitHub's five (`> [!NOTE]`), with no title of their own.
 - **Mermaid diagrams** are drawn in the browser. The check doesn't draw them:
   look at a new one, in both themes. A flowchart goes top to bottom (`TD`): left
@@ -69,7 +72,7 @@ another doc pointing to its Markdown.
 
 `/docs/` links to the guide for one computer, then lists every page. The home
 page, `layouts/home.html`, is the only one with words of its own: when a fact it
-repeats changes in the docs, change it too. The two commands it shows are the
+repeats changes in the docs, change it too. The commands it shows are the
 ones of that guide, `docs/setup/on-your-computer.md`, taken from it.
 
 ## The check
@@ -79,6 +82,8 @@ ones of that guide, `docs/setup/on-your-computer.md`, taken from it.
 - an error or a warning from Hugo, or a style Tailwind can't build;
 - a doc that is in neither list of `docs.toml`, one that is listed and isn't
   there, or one without a row in `docs/README.md`;
+- a `**Homebrew**` or an `**npm**` that can't become a tab, as the other isn't
+  beside it;
 - a link to a page, an anchor or a file of the repo that isn't there. Links
   to other sites aren't followed;
 - a link to a development address, such as `localhost`. In a code block it
@@ -96,7 +101,7 @@ ones of that guide, `docs/setup/on-your-computer.md`, taken from it.
 
 The first is Hugo's, and so is a doc that isn't there or has no row. A doc in
 no list is found by `scripts/website-docs.ts`, in any folder of `docs/` but
-`decisions/` and `plans/`. The rest is in `scripts/website-check.ts`. Both have
+`decisions/` and `plans/`, and so is a name without its pair. The rest is in `scripts/website-check.ts`. Both have
 tests.
 
 It says nothing about how the site looks. After changing a template or a
@@ -195,8 +200,8 @@ the margin.
 - **Besley** is for headings, and for what a person says. **Atkinson
   Hyperlegible** is for everything else: it was drawn so that `0` and `O`, or
   `1`, `l` and `I`, can't be taken for each other.
-- **Without scripts** the pages read the same, with no search, switch or Copy
-  buttons, and a diagram shows its source, with no button to enlarge it.
+- **Without scripts** the pages read the same, with no search, switch, tabs or
+  Copy buttons, and a diagram shows its source, with no button to enlarge it.
 - **The social card** is `social-card.html`. After changing it, or the logo, make
   its picture again, in this folder:
 
