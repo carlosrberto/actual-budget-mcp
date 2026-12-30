@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.9.1...v0.10.0) (2026-12-30)
+
+
+### Features
+
+* **setup:** give apps Homebrew's command when it runs from there ([de199a2](https://github.com/carlosrberto/actual-budget-mcp/commit/de199a2e0933ba63c88718f544984f267d47c011))
+* **tools:** refill a category up to an amount ([#51](https://github.com/carlosrberto/actual-budget-mcp/issues/51)) ([a7ef880](https://github.com/carlosrberto/actual-budget-mcp/commit/a7ef88028d4ddc5dbb5b8145d4f254a40626ee24))
+
 ## [0.9.1](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.9.0...v0.9.1) (2026-12-30)
 
 
