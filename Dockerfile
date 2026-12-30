@@ -42,10 +42,12 @@ RUN rm -r /system/usr/local/lib/node_modules /system/usr/local/include \
 FROM scratch
 COPY --from=system /system/ /
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# The licenses: the server is MIT, and Actual's library has HyperFormula inside it,
+# which is GPL (decision 0049).
 LABEL org.opencontainers.image.title="actual-budget-mcp" \
       org.opencontainers.image.description="MCP server for Actual Budget: ask about your money, record payments and plan your month from Claude, ChatGPT and other AI apps." \
       org.opencontainers.image.source="https://github.com/carlosrberto/actual-budget-mcp" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="MIT AND GPL-3.0-only"
 ENV NODE_ENV=production \
     ACTUAL_HTTP_PORT=8080 \
     ACTUAL_HTTP_ADDRESS=0.0.0.0 \
