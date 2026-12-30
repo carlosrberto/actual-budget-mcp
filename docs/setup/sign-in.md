@@ -127,7 +127,7 @@ The server keeps your Actual key encrypted, with a *sealing key*. This makes
 it:
 
 ```sh
-(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.9 \
+(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.10 \
   enrollment new-key > config/secrets/sealing-key)
 wc -c < config/secrets/sealing-key
 ```
@@ -269,7 +269,7 @@ Then `compose.yaml`, with your own values in it:
 ```yaml
 services:
   actual-budget-mcp:
-    image: ghcr.io/carlosrberto/actual-budget-mcp:0.9
+    image: ghcr.io/carlosrberto/actual-budget-mcp:0.10
     # You: what `id -u` and `id -g` print.
     user: "1000:1000"
     environment:
