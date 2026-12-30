@@ -41,6 +41,9 @@ function installInto(folder: string): void {
       // None is needed, and none should run where a release is made.
       "--ignore-scripts",
       "--config.node-linker=hoisted",
+      // Where pnpm can, it links each file to its store: two files that are the
+      // same would then be one, and the archive would have a link.
+      "--config.package-import-method=copy",
     ],
     { cwd: folder, stdio: ["ignore", "inherit", "inherit"] },
   );
