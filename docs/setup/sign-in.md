@@ -494,19 +494,21 @@ sign in.
 
 ## 8. Connect your budget
 
-You paste a key from Actual on the server's own page, which looks like this:
+You paste a key from Actual on the server's own page. After you sign in, it looks
+like this:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/first-budget-dark.png">
-  <img alt="The page Connect your budget, at its second step, API key: a field for the key, and the button Check the key" src="../images/first-budget-light.png">
+  <img alt="The page Connect your budget, at its first step, API key: a field for the key, and the button Check the key" src="../images/first-budget-light.png">
 </picture>
 
 1. **In Actual,** open your budget and make an API key: **Settings**,
    **General**, **Security**, **API keys**, **Add key** ([in
    detail](../actual-key.md#make-an-api-key-as-yourself)). Copy it: Actual
    shows it once.
-2. **Open `https://mcp.example.com/enroll`** and sign in as `user-a`, with the
-   password from step 6. Keycloak then has you choose a new one.
+2. **Open `https://mcp.example.com/enroll`** and choose **Sign in**. At Keycloak,
+   sign in as `user-a`, with the password from step 6. It then has you choose a
+   new one.
 3. **Paste the key** under **API key**, and choose **Check the key**.
 4. **Pick your budget.** If it is end-to-end encrypted, type its encryption
    password first. Choose **Use this budget**. The server opens it once, to

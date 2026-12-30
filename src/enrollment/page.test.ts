@@ -301,6 +301,7 @@ describe("every answer", () => {
       await visitor.get("/enroll"),
       await visitor.get("/enroll/style.css"),
       await visitor.get("/enroll/page.js"),
+      await visitor.get("/enroll/icon.svg"),
       await visitor.get("/enroll/sign-in"),
       await visitor.get("/enroll/callback"),
       await visitor.get("/enroll/none"),
@@ -308,13 +309,13 @@ describe("every answer", () => {
       signedIn,
     ];
     expect(answers.map(({ status }) => status)).toEqual([
-      200, 200, 200, 303, 403, 404, 405, 303,
+      200, 200, 200, 200, 303, 403, 404, 405, 303,
     ]);
     for (const { headers } of answers) {
       expect(headers).toMatchObject({
         "Cache-Control": "no-store",
         "Content-Security-Policy":
-          "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
         "Referrer-Policy": "same-origin",
         "Cross-Origin-Opener-Policy": "same-origin",
         "Cross-Origin-Resource-Policy": "same-origin",
@@ -322,6 +323,19 @@ describe("every answer", () => {
         "X-Frame-Options": "DENY",
       });
     }
+  });
+
+  it("has the logo in the browser's tab, signed in or not", async () => {
+    const { signIn, browser } = setup(key);
+    const { browser: visitor } = await signIn();
+    for (const someone of [browser(), visitor]) {
+      const { body } = await someone.get("/enroll");
+      expect(body).toContain(
+        '<link rel="icon" type="image/svg+xml" href="/enroll/icon.svg">',
+      );
+    }
+    const icon = await browser().get("/enroll/icon.svg");
+    expect(icon.headers["Content-Type"]).toBe("image/svg+xml; charset=utf-8");
   });
 
   it("has one script, a file of its own, and none within the page", async () => {

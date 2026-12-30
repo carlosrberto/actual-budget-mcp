@@ -23,6 +23,7 @@ import { signInRoutes } from "./sign-in-routes.js";
 import { isServed, notToEnroll, pagesFor, standingOf } from "./standing.js";
 import { connectPage } from "./views/connect.js";
 import { homePage } from "./views/home.js";
+import { ICON } from "./views/icon.js";
 import { signedOutPage } from "./views/pages.js";
 import { SCRIPT } from "./views/script.js";
 import { STYLE } from "./views/style.js";
@@ -76,6 +77,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
   const sessions = createSessions(deps);
   const routes = new Map<string, Route>([
     [PATHS.script, { get: { run: () => ({ kind: "script", text: SCRIPT }) } }],
+    [PATHS.icon, { get: { run: () => ({ kind: "icon", text: ICON }) } }],
     [PATHS.style, { get: { run: () => ({ kind: "style", text: STYLE }) } }],
     [
       PATHS.home,

@@ -9,6 +9,7 @@ export const PAGE_PATH = "/enroll";
 const PARTS = {
   home: "",
   style: "/style.css",
+  icon: "/icon.svg",
   script: "/page.js",
   signIn: "/sign-in",
   callback: "/callback",

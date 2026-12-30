@@ -3,21 +3,27 @@
 import type { Html } from "../html.js";
 import { html } from "../html.js";
 import type { Refusal } from "../refusals.js";
-import { type Layout, page } from "./layout.js";
-import { steps } from "./steps.js";
+import { document, type Layout, mark, page, SERVER } from "./layout.js";
 
 export const TITLE = "Connect your budget";
 
-export function signedOutPage(layout: Layout): Html {
-  return page(
-    layout,
-    null,
-    TITLE,
-    steps("sign-in"),
-    html`<p>Here you give this server access to your Actual budget, so your AI app
-can answer questions from it. Sign in, paste an API key you made in Actual,
-and pick the budget.</p>
-<p><a class="button" href="${layout.links.signIn}">Sign in</a></p>`,
+/**
+ * For whoever isn't signed in: someone new, or back to manage what they have.
+ * Which of the two isn't known yet, so it says what suits both. The header is
+ * where the script puts the theme switch.
+ */
+export function signedOutPage({ links }: Pick<Layout, "links">): Html {
+  return document(
+    links,
+    { title: `Sign in: ${SERVER}`, looks: "sign-in" },
+    html`<header></header>
+<main>
+${mark(links)}
+<h1>${SERVER}</h1>
+<p>Sign in to connect a budget, or to manage the ones your AI app can already use.</p>
+<p><a class="button" href="${links.signIn}">Sign in</a></p>
+<p class="hint">First time? You'll need an API key from Actual.</p>
+</main>`,
   );
 }
 

@@ -16,17 +16,8 @@ const drawn = (now: Step) =>
 
 describe("the steps", () => {
   it.each([
-    ["sign-in", ["Sign in (now)", "API key", "Budget", "Connected"]],
-    ["key", ["Sign in, done (done)", "API key (now)", "Budget", "Connected"]],
-    [
-      "budget",
-      [
-        "Sign in, done (done)",
-        "API key, done (done)",
-        "Budget (now)",
-        "Connected",
-      ],
-    ],
+    ["key", ["API key (now)", "Budget", "Connected"]],
+    ["budget", ["API key, done (done)", "Budget (now)", "Connected"]],
   ] as const)("at %s", (now, expected) => {
     expect(drawn(now)).toEqual(expected);
   });

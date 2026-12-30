@@ -5,7 +5,7 @@ import { type Content, type Html, html } from "../html.js";
 import type { Links } from "../links.js";
 
 /** What this server calls itself, on every page. */
-const SERVER = "Actual Budget MCP";
+export const SERVER = "Actual Budget MCP";
 
 /** The pages of the menu, in its order, by the part of the address. */
 const PAGES = {
@@ -39,28 +39,46 @@ export function page(
   ...body: Content[]
 ): Html {
   const { links, signedIn } = layout;
+  return document(
+    links,
+    { title, looks: signedIn === undefined ? "with-bar" : "with-menu" },
+    html`<header>
+<p class="server">${mark(links)}${SERVER}</p>
+${signedIn === undefined ? null : menu(links, signedIn, at)}
+</header>
+<main>
+<h1>${title}</h1>
+${body}
+</main>`,
+  );
+}
+
+/** What is around the page's own parts. `looks`: the style sheet's name for it. */
+export function document(
+  links: Links,
+  { title, looks }: { readonly title: string; readonly looks: string },
+  body: Html,
+): Html {
   return html`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
+<link rel="icon" type="image/svg+xml" href="${links.icon}">
 <link rel="stylesheet" href="${links.style}">
 <script src="${links.script}"></script>
 </head>
-<body${signedIn === undefined ? null : html` class="with-menu"`}>
-<header>
-<p class="server">${SERVER}</p>
-${signedIn === undefined ? null : menu(links, signedIn, at)}
-</header>
-<main>
-<h1>${title}</h1>
+<body class="${looks}">
 ${body}
-</main>
 </body>
 </html>
 `;
 }
+
+/** The logo. The server's name is always beside it, so it is read as nothing. */
+export const mark = (links: Links) =>
+  html`<img class="mark" src="${links.icon}" alt="" width="32" height="32">`;
 
 function menu(links: Links, signedIn: SignedIn, at: MenuPage | null): Html {
   const { label, formToken } = signedIn;

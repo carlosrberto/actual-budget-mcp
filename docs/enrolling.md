@@ -15,6 +15,10 @@ key and pick their budget. Admins manage the users there too.
 - [Add the page to a server you have](#add-the-page-to-a-server-you-have), and
   [the details file](#the-details-file)
 
+**Everyone starts at the same page,** with only **Sign in**. After that, a user
+with no budget yet sees the three steps to connect one: **API key**, **Budget**
+and **Connected**. A user who has one sees their budgets.
+
 The settings and the log call it *enrolling*. The page is optional: without it,
 you list each user in the [principals file](principals.md). The two work side
 by side.

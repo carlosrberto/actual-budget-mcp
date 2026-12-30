@@ -767,14 +767,19 @@ describe("the steps", () => {
     /<li[^>]* aria-current="step">([^<]*)</.exec(body)?.[1] ?? null;
 
   it("follow someone who enrolls", async () => {
-    const { visitor, browser } = await visiting();
+    const { visitor, browser, signIn } = await visiting();
     const at = async () => now((await visitor.get("/enroll")).body);
-    expect(now((await browser().get("/enroll")).body)).toBe("Sign in");
+    expect(now((await browser().get("/enroll")).body)).toBeNull();
     expect(await at()).toBe("API key");
     await paste(visitor, "key-home");
     expect(await at()).toBe("Budget");
     await pick(visitor, HOME.syncId);
     expect(await at()).toBeNull();
+    // Back another day, they are shown what they have.
+    const { browser: back } = await signIn(ALLOWED);
+    const { body } = await back.get("/enroll");
+    expect(now(body)).toBeNull();
+    expect(body).toContain("<h1>Your budget</h1>");
   });
 
   it("aren't there for someone who can't enroll", async () => {

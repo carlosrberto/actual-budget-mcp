@@ -61,7 +61,8 @@ arguments.
   - `links.ts`: the page's paths, as this server and as a browser sees them.
   - `html.ts`, `views/`: the one place text becomes markup, and each page as
     a function from data to it. `views/script.ts` is the one script
-    ([decision 0044](../../docs/decisions/0044-one-script-on-the-page.md)).
+    ([decision 0044](../../docs/decisions/0044-one-script-on-the-page.md)), and
+    `views/icon.ts` the one picture, the website's logo.
 - `config.ts`, `variables.ts`: the settings, and what refuses to start.
   `details.ts` is one of their files: what to type in an AI app, by
   app, with values from files of their own

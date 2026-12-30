@@ -1,5 +1,5 @@
-// The page's style sheet: no font and no picture goes with it, and the
-// page's policy would refuse one. So a mark is a character, or drawn here.
+// The page's style sheet: no font and no picture goes with it, and the page's
+// policy would refuse any but the logo (icon.ts). So a mark is a character.
 //
 // Colors: the website's (website/assets/css/main.css), with one accent for
 // what can be pressed. Text has a contrast of 4.5:1 with what is behind it,
@@ -40,14 +40,7 @@ body {
 /* The menu: beside the page, or over it where there is no room. */
 header { padding: 1.5rem 1rem; background: var(--soft); }
 .server { display: flex; gap: .65rem; align-items: center; margin: 0; padding: 0 .75rem; font-weight: 700; }
-.server::before {
-  content: "";
-  flex: none;
-  width: 1.4rem;
-  height: 1.6rem;
-  border-radius: .2rem;
-  background: linear-gradient(90deg, transparent 22%, var(--on-accent) 22% 29%, transparent 29%) var(--accent);
-}
+.server .mark { flex: none; width: 1.65rem; height: 1.65rem; }
 nav p { margin: 1.5rem 0 .25rem; padding: 0 .75rem; color: var(--muted); font-size: .94rem; font-weight: 600; }
 nav ul { margin: 0; padding: 0; list-style: none; }
 nav a { display: block; padding: .6rem .75rem; border-radius: .4rem; color: inherit; text-decoration: none; }
@@ -57,11 +50,28 @@ nav [aria-current] { background: var(--here); color: var(--accent); font-weight:
 .who span { flex: 1 0 100%; }
 .who strong { display: block; }
 .who button { margin: 0; }
-body:not(.with-menu) header { display: flex; justify-content: space-between; align-items: center; }
+.with-bar header { display: flex; justify-content: space-between; align-items: center; }
 main { width: 100%; max-width: 56rem; padding: clamp(1.5rem, 5vw, 3.5rem) clamp(1rem, 5vw, 4rem) 4rem; }
-body:not(.with-menu) main { max-width: 46rem; margin: 0 auto; }
+.with-bar main { max-width: 46rem; margin: 0 auto; }
 main:has(table) { max-width: 76rem; }
 main > :last-child { margin-bottom: 0; }
+
+/* To sign in: one box, in the middle of the window. */
+.sign-in { display: grid; min-height: 100vh; min-height: 100svh; padding: 1rem; place-items: center; background: var(--soft); }
+.sign-in header { position: absolute; top: 1rem; right: 1rem; padding: 0; background: none; }
+.sign-in main {
+  max-width: 27rem;
+  padding: 2.5rem clamp(1.25rem, 6vw, 2.5rem);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--card);
+  text-align: center;
+}
+.sign-in .mark { width: 3.25rem; height: 3.25rem; margin-bottom: .75rem; }
+.sign-in h1 { font-size: 1.65rem; }
+.sign-in p { text-wrap: balance; }
+.sign-in .button { display: block; }
+
 @media (width >= 52rem) {
   /* As tall as the window whatever else is in the page: a password manager
      adds elements of its own, which would share a height given to the grid. */
@@ -89,7 +99,8 @@ a { color: var(--accent); }
 /* The steps: a mark each, joined by a line. */
 .steps {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 34rem;
   margin: 0 0 2rem;
   padding: 0;
   list-style: none;

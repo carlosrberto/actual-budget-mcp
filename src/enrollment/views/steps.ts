@@ -1,10 +1,10 @@
-// Where someone is on the way to being connected, drawn as a row of steps.
+// Where someone with no budget yet is on the way to being connected, drawn as a
+// row of steps.
 // Which step that is, the view that shows it says.
 
 import { type Html, html } from "../html.js";
 
 const STEPS = [
-  { id: "sign-in", text: "Sign in" },
   { id: "key", text: "API key" },
   { id: "budget", text: "Budget" },
   { id: "connected", text: "Connected" },

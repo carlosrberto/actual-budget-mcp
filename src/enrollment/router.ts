@@ -26,7 +26,7 @@ export type Reply = {
   readonly cookies?: readonly string[];
 } & (
   | { readonly kind: "page"; readonly status?: number; readonly page: Html }
-  | { readonly kind: "style" | "script"; readonly text: string }
+  | { readonly kind: "style" | "script" | "icon"; readonly text: string }
   /** Always a 303, so that what follows is a GET. */
   | { readonly kind: "go"; readonly to: string }
   | { readonly kind: "refused"; readonly code: RefusalCode }
@@ -71,14 +71,14 @@ export interface RouterDeps {
 }
 
 /**
- * No script but the page's own file (decision 0044), no frame around it, and
+ * No script but the page's own file (decision 0044), no picture but its own logo, no frame around it, and
  * nothing kept. `same-origin`, as a browser told `no-referrer` sends a form's
  * `Origin` as `null`.
  */
 const HEADERS = {
   "Cache-Control": "no-store",
   "Content-Security-Policy":
-    "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
   "Referrer-Policy": "same-origin",
@@ -89,6 +89,7 @@ const HEADERS = {
 const HTML_TYPE = "text/html; charset=utf-8";
 const CSS_TYPE = "text/css; charset=utf-8";
 
+const SVG_TYPE = "image/svg+xml; charset=utf-8";
 const SCRIPT_TYPE = "text/javascript; charset=utf-8";
 
 const TOKEN_FIELD = "form_token";
@@ -173,6 +174,8 @@ export function createRouter(
         return answer(303, "", { Location: reply.to });
       case "style":
         return answer(200, reply.text, { "Content-Type": CSS_TYPE });
+      case "icon":
+        return answer(200, reply.text, { "Content-Type": SVG_TYPE });
       case "script":
         return answer(200, reply.text, { "Content-Type": SCRIPT_TYPE });
       case "page":

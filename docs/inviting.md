@@ -62,9 +62,9 @@ I run a server that lets an AI app answer questions about your budget.
 
 1. In Actual, open your own budget. In Settings, General, Security, API keys,
    choose Add key, and copy the key.
-2. Open https://mcp.example.com/enroll and sign in as user-b, with the password
-   I send you separately. Paste the key on that page, and nowhere else. Then
-   pick your budget.
+2. Open https://mcp.example.com/enroll, choose Sign in, and sign in as user-b,
+   with the password I send you separately. Paste the key on that page, and
+   nowhere else. Then pick your budget.
 3. Add the server to your AI app. "Connect an app", on the page, shows the
    address and the client ID to type. The steps for each app:
    Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/setup/sign-in/#claude-code
