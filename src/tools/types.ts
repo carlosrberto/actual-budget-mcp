@@ -61,18 +61,27 @@ export interface ToolHints {
  *   required arguments, and is refused if it isn't so. In another budget
  *   it is refused too, unless that one happens to have all of it (0038).
  *   One that only adds is so when what it adds to is saved whole (0046).
+ * - `own-name`: it adds something that is known by its name, which these
+ *   required arguments say, as a category in its group. A repeat finds it by
+ *   that name. In another budget it is added there too, if that one has what
+ *   it goes in: it is empty, and the answer says which budget (0051).
  */
 export type SafeRepeat<Input> =
   | { readonly by: "request-key"; readonly key: (input: Input) => string }
   | {
       readonly by: "expected-state";
       readonly states: readonly (keyof Input & string)[];
+    }
+  | {
+      readonly by: "own-name";
+      readonly names: readonly (keyof Input & string)[];
     };
 
 /** The same, as the registry holds it: its types erased. */
 export type ErasedRepeat =
   | { readonly by: "request-key"; readonly key: (input: unknown) => string }
-  | { readonly by: "expected-state"; readonly states: readonly string[] };
+  | { readonly by: "expected-state"; readonly states: readonly string[] }
+  | { readonly by: "own-name"; readonly names: readonly string[] };
 
 /** A tool, as it is written: its input and output typed by its schemas. */
 export interface ToolSpec<Input extends z.ZodType, Output extends z.ZodType> {
@@ -111,8 +120,9 @@ export interface Tool {
  * A tool's refusal or failure, as the client may see it: a short code
  * and a fixed message, never text from Actual, from the input or from
  * inside a budget: a model would take it for the server's own words. It may
- * have the budget's numbers, where the person must see them, and someone
- * with several budgets is told what their own are called.
+ * have the budget's numbers, where the person must see them; someone with
+ * several budgets is told what their own are called; and a name that matches
+ * nothing is answered with the close ones, quoted (close-names.ts).
  */
 export class ToolFailure extends Error {
   override readonly name = "ToolFailure";

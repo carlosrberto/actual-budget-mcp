@@ -14,6 +14,7 @@ import { createChanges } from "./changes.js";
 import { ActualError } from "./errors.js";
 import type { AccountRows, MarkedRow } from "./reconcile-rules.js";
 import type {
+  CategoryGroup,
   NewTransaction,
   NewTransfer,
   Payee,
@@ -41,6 +42,20 @@ const { findSchedule, readScheduleOf, whyNotChecked } = vi.hoisted(() => ({
   whyNotChecked: vi.fn(),
   readScheduleOf: vi.fn(),
 }));
+const { lists } = vi.hoisted(() => ({
+  lists: { groups: [] as readonly CategoryGroup[] },
+}));
+const { countPercentagesNamed, readCategoryUse, readBudgetedByMonth } =
+  vi.hoisted(() => ({
+    countPercentagesNamed: vi.fn(),
+    readCategoryUse: vi.fn(),
+    readBudgetedByMonth: vi.fn(),
+  }));
+vi.mock("./category-use.js", () => ({
+  countPercentagesNamed,
+  readCategoryUse,
+  readBudgetedByMonth,
+}));
 const { readBudgetMonth } = vi.hoisted(() => ({ readBudgetMonth: vi.fn() }));
 vi.mock("./budget-months.js", () => ({ readBudgetMonth }));
 const { openRules } = vi.hoisted(() => ({ openRules: vi.fn() }));
@@ -55,7 +70,8 @@ vi.mock("./schedule-link.js", async (original) => ({
 vi.mock("./transactions.js", () => ({ readTransaction, readParts }));
 vi.mock("./reconciliation.js", () => ({ readAccountRows, readSplitParts }));
 vi.mock("./categories.js", () => ({
-  readCategoryGroups: async () => GROUPS,
+  readDeletedCategories: async () => [],
+  readCategoryGroups: async () => lists.groups,
   readPayees: async () => budget.payees,
 }));
 vi.mock("@actual-app/api", () => {
@@ -95,6 +111,8 @@ const NEW: NewTransaction = {
   cleared: true,
 };
 
+const FOOD = { name: "Food", groupId: "daily", hidden: false };
+
 const stored = (change = {}): StoredRow => ({
   transaction: row({ id: ID, ...change }),
 });
@@ -122,6 +140,7 @@ function finding(...rows: (StoredRow | null | Error)[]) {
 
 beforeEach(() => {
   budget.payees = PAYEES;
+  lists.groups = GROUPS;
   finding();
   readParts.mockReset().mockResolvedValue([]);
   findSchedule
@@ -234,6 +253,69 @@ describe("what is asked of Actual's library", () => {
       ],
     ]);
   });
+
+  it("changes a category's fields alone, and moves it before another", async () => {
+    const { changes, sent } = setup();
+    const food = { categoryId: "food", current: FOOD };
+    // The fake library moves nothing: the copy never has it there.
+    await expect(
+      changes.updateCategory({
+        ...food,
+        to: { name: "Meals", groupId: "past", position: "start" },
+      }),
+    ).rejects.toMatchObject({ code: "actual-error" });
+    expect(sent.slice(0, 2)).toEqual([
+      ["category-update", { id: "food", name: "Meals" }],
+      ["category-move", { id: "food", groupId: "past", targetId: "clubs" }],
+    ]);
+  });
+
+  it("creates a category with its group's income flag", async () => {
+    const { changes, sent } = setup();
+    // The fake library makes none, so it isn't there afterwards.
+    await expect(
+      changes.createCategory({
+        name: "Bonus",
+        groupId: "in",
+        hidden: true,
+        position: null,
+      }),
+    ).rejects.toMatchObject({ code: "write-unconfirmed" });
+    expect(sent).toEqual([
+      [
+        "category-create",
+        { name: "Bonus", groupId: "in", hidden: true, isIncome: true },
+      ],
+    ]);
+  });
+
+  it.each([
+    [null, {}],
+    ["clubs", { transferId: "clubs" }],
+  ])(
+    "deletes a category, with what it has going to %s",
+    async (transferToId, transfer) => {
+      readCategoryUse.mockResolvedValue({
+        transactions: 0,
+        budgeted: new Map(),
+        rules: 0,
+        automations: 0,
+        percentagesOfIt: 0,
+        note: null,
+      });
+      readBudgetedByMonth.mockResolvedValue(new Map());
+      const { changes, sent } = setup();
+      await expect(
+        changes.deleteCategory({
+          categoryId: "food",
+          current: FOOD,
+          transferToId,
+          deleteAutomations: false,
+        }),
+      ).rejects.toMatchObject({ code: "write-unconfirmed" });
+      expect(sent).toEqual([["category-delete", { id: "food", ...transfer }]]);
+    },
+  );
 
   it("sends nothing when one of several amounts can't be written", async () => {
     readBudgetMonth.mockReset().mockResolvedValue(month({ food: 100 }));

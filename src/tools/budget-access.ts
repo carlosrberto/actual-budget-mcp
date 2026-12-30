@@ -29,6 +29,7 @@ function viewOf(reader: BudgetReader): BudgetView {
     format: () => reader.format(),
     transactions: (range) => reader.transactions(range),
     categoryGroups: () => reader.categoryGroups(),
+    deletedCategories: () => reader.deletedCategories(),
     payees: () => reader.payees(),
     budgetMonths: () => reader.budgetMonths(),
     budgetMonth: (month) => reader.budgetMonth(month),

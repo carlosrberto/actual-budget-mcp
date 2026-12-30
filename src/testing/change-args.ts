@@ -14,6 +14,8 @@ const CURRENT = {
   notes: null,
 };
 
+const FOOD = { name: "Food", group: "Daily", hidden: false };
+
 const ARGS: Record<string, Record<string, unknown>> = {
   create_transaction: {
     account: "Account checking",
@@ -117,6 +119,13 @@ const ARGS: Record<string, Record<string, unknown>> = {
     month: "2026-12",
     categories: [{ category: "Food", currentAmount: "300", newAmount: "400" }],
   },
+  create_category: { name: "Books", group: "Daily" },
+  update_category: {
+    category: "Food",
+    current: FOOD,
+    changes: { name: "Groceries" },
+  },
+  delete_category: { category: "Food", current: FOOD, transferTo: "Clubs" },
 };
 
 export function changeArgsOf(tool: string): Record<string, unknown> {

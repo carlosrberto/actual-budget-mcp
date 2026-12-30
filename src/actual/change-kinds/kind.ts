@@ -5,6 +5,7 @@
 
 import type { StoredCategory } from "../automation-rules.js";
 import type { StoredAutomation } from "../automation-terms.js";
+import type { CategoryWrite } from "../category-rules.js";
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
 import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
@@ -15,9 +16,14 @@ import type {
   BudgetedMove,
   BudgetFormat,
   BudgetMonth,
+  Category,
+  CategoryGroup,
+  CategoryUse,
+  DeletedCategory,
   FoundSchedule,
   Linked,
   MonthAutomations,
+  NewCategory,
   NewSchedule,
   NewTransaction,
   Payee,
@@ -149,6 +155,23 @@ export interface ChangeWriter {
     list: readonly StoredAutomation[],
     month: string,
   ): Promise<void>;
+  /** Adds a category, first in its group; its id. */
+  createCategory(
+    category: Pick<NewCategory, "name" | "groupId" | "hidden"> & {
+      /** Its group's: Actual doesn't take it from there. */
+      readonly income: boolean;
+    },
+  ): Promise<string>;
+  /** Changes the fields given of a category, checking nothing. */
+  updateCategory(id: string, fields: CategoryWrite["fields"]): Promise<void>;
+  /** Puts it in that group before `targetId`; null for the end. */
+  moveCategory(
+    id: string,
+    groupId: string,
+    targetId: string | null,
+  ): Promise<void>;
+  /** Deletes it, after `transferToId`, if given, took what it has. */
+  deleteCategory(id: string, transferToId: string | null): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */
@@ -164,6 +187,14 @@ export interface ChangeCopy {
   wasDeleted(id: string): Promise<boolean>;
   budget(): Promise<BudgetParts>;
   payees(): Promise<readonly Payee[]>;
+  categoryGroups(): Promise<readonly CategoryGroup[]>;
+  deletedCategories(): Promise<readonly DeletedCategory[]>;
+  /** What that category has, which deleting it moves or loses. */
+  categoryUse(category: Category): Promise<CategoryUse>;
+  /** How many automations take a percentage of income by that name. */
+  percentagesNamed(name: string): Promise<number>;
+  /** What it has budgeted in each month, but for 0. */
+  budgetedByMonth(categoryId: string): Promise<ReadonlyMap<string, number>>;
   format(): Promise<BudgetFormat>;
   /** A month of the budget; `not-found` if it has no such month. */
   budgetMonth(month: string): Promise<BudgetMonth>;

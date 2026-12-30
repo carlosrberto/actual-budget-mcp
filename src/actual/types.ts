@@ -182,6 +182,13 @@ export interface CategoryGroup extends Category {
   readonly categories: readonly Category[];
 }
 
+/** A category that was deleted, for a repeat of that to find. */
+export interface DeletedCategory {
+  readonly id: string;
+  readonly name: string;
+  readonly groupId: string | null;
+}
+
 /** A payee; one with a `transferAccountId` stands for that account. */
 export interface Payee {
   readonly id: string;
@@ -510,6 +517,7 @@ export interface BudgetReader {
   transactions(range: TransactionRange): Promise<readonly Transaction[]>;
   /** Every category not deleted, hidden ones too, in the app's order. */
   categoryGroups(): Promise<readonly CategoryGroup[]>;
+  deletedCategories(): Promise<readonly DeletedCategory[]>;
   payees(): Promise<readonly Payee[]>;
   /** The months that have a budget, `YYYY-MM`, oldest first. */
   budgetMonths(): Promise<readonly string[]>;
@@ -919,4 +927,97 @@ export interface BudgetSource {
    * Synchronous, so nothing runs between it and the exit.
    */
   dispose(): void;
+}
+
+/**
+ * Where something goes in its list: a category among those of its group, by
+ * the id of the one it is next to. Hidden ones count.
+ */
+export type Position =
+  "start" | "end" | { readonly before: string } | { readonly after: string };
+
+/** A category to add to a group. */
+export interface NewCategory {
+  readonly name: string;
+  readonly groupId: string;
+  readonly hidden: boolean;
+  /** Null for where Actual puts it: first. */
+  readonly position: Position | null;
+}
+
+/** What a category is, as whoever asks for a change believes it to be. */
+export interface CategoryState {
+  readonly name: string;
+  readonly groupId: string;
+  /** Itself, or its group. */
+  readonly hidden: boolean;
+}
+
+export interface CategoryUpdate {
+  readonly categoryId: string;
+  readonly current: CategoryState;
+  /** What it should have; what is left out stays. */
+  readonly to: {
+    readonly name?: string;
+    readonly groupId?: string;
+    /** Itself: in a hidden group it is hidden all the same. */
+    readonly hidden?: boolean;
+    /** In its group, or in the one it moves to: there the end, if left out. */
+    readonly position?: Position;
+  };
+}
+
+/** Every group before and after a change of one of them, or of a category. */
+export interface CategoriesChanged {
+  /** False when it was so already, and nothing was sent. */
+  readonly changed: boolean;
+  /** The one that was added or changed. */
+  readonly id: string;
+  readonly before: readonly CategoryGroup[];
+  readonly now: readonly CategoryGroup[];
+}
+
+export interface CategoryRemoval {
+  readonly categoryId: string;
+  readonly current: CategoryState;
+  /** The category that takes what it has. */
+  readonly transferToId: string | null;
+  /** Its automations may go with it. */
+  readonly deleteAutomations: boolean;
+}
+
+/** What a change of a category left, and what it stopped elsewhere. */
+export interface CategoryUpdated extends CategoriesChanged {
+  /**
+   * Automations that take a percentage of this income category by the name it
+   * had: they find it no more. A repeat counts them too.
+   */
+  readonly automationsStopped: number;
+}
+
+/** What a category has, that deleting it moves or loses. */
+export interface CategoryUse {
+  /** Transactions and parts of a split, on whatever day. */
+  readonly transactions: number;
+  /** What it has budgeted in each month that isn't 0, `YYYY-MM`. */
+  readonly budgeted: ReadonlyMap<string, number>;
+  /** Rules that name it, those of schedules included. */
+  readonly rules: number;
+  readonly automations: number;
+  /** Automations of other categories that take a part of its income. */
+  readonly percentagesOfIt: number;
+  readonly note: string | null;
+}
+
+export interface CategoryRemoved {
+  /** False when it had been deleted already, and nothing was sent. */
+  readonly changed: boolean;
+  /** What went with it, or to the other one; null when nothing was sent. */
+  readonly had: {
+    readonly transactions: number;
+    readonly budgetedMonths: number;
+    readonly rules: number;
+    readonly automations: number;
+    readonly note: string | null;
+  } | null;
 }

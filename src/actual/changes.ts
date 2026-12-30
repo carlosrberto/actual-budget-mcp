@@ -55,6 +55,18 @@
 //   `schedule/skip-next-date` moves the next date on by one. Creating or
 //   changing one that posts by itself wakes the schedule service at the next
 //   sync, which deliver-change.ts prevents.
+// - A category is added, changed, moved and deleted by the messages its app
+//   sends (src/server/budget/app.ts), which are no part of the public API's
+//   types but for the first two and the last. `category-create` answers the id
+//   it makes: it takes none. `category-update` writes the fields it is given
+//   alone, and `category-move` the group and the place, and also the places of
+//   the others when there is no room between two (`shoveSortOrders`).
+//   `category-delete` points `category_mapping`, and what an earlier delete
+//   had pointed to this one, to `transferId`, and adds the budgeted amounts
+//   of every month to it. It doesn't await those (`doTransfer`), but each is
+//   in the batch before the first of them ends: `setBudget` reaches
+//   `sendMessages`, which only adds to the batch, without awaiting anything.
+//   So all of it is one database transaction.
 // - A row's id is what a repeat is found by, not `imported_id`: a file
 //   imported later, whose rows have ids of their own, skips rows with an
 //   `imported_id` when it looks for the ones already there
@@ -68,7 +80,16 @@
 import * as api from "@actual-app/api";
 import { readStoredCategories, workOutAutomations } from "./automations.js";
 import { readBudgetMonth } from "./budget-months.js";
-import { readCategoryGroups, readPayees } from "./categories.js";
+import {
+  readCategoryGroups,
+  readDeletedCategories,
+  readPayees,
+} from "./categories.js";
+import {
+  countPercentagesNamed,
+  readBudgetedByMonth,
+  readCategoryUse,
+} from "./category-use.js";
 import {
   type BudgetChanges,
   changeKind,
@@ -323,6 +344,27 @@ function writerOf(
         ] as never,
       });
     },
+    async createCategory({ name, groupId, hidden, income }) {
+      return await library.send("category-create", {
+        name,
+        groupId,
+        hidden,
+        isIncome: income,
+      });
+    },
+    async updateCategory(id, fields) {
+      // Its types ask for the whole category; it writes what it is given.
+      await library.send("category-update", { id, ...fields } as never);
+    },
+    async moveCategory(id, groupId, targetId) {
+      await library.send("category-move", { id, groupId, targetId });
+    },
+    async deleteCategory(id, transferToId) {
+      await library.send("category-delete", {
+        id,
+        ...(transferToId === null ? {} : { transferId: transferToId }),
+      });
+    },
     async remove(id) {
       await library.send("transactions-batch-update", {
         deleted: [{ id }],
@@ -409,6 +451,11 @@ export function createChanges(
     wasDeleted,
     budget: readBudget,
     payees: readPayees,
+    categoryGroups: readCategoryGroups,
+    deletedCategories: readDeletedCategories,
+    categoryUse: readCategoryUse,
+    percentagesNamed: countPercentagesNamed,
+    budgetedByMonth: readBudgetedByMonth,
     format: async () => budgetFormatFromPrefs(await readPrefs()),
     budgetMonth: readBudgetMonth,
     storedAutomations,

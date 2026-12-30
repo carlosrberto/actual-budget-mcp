@@ -15,6 +15,7 @@ export function fakeReader(reads: Partial<BudgetReader> = {}): BudgetReader {
     format: unused,
     transactions: unused,
     categoryGroups: unused,
+    deletedCategories: unused,
     payees: unused,
     budgetMonths: unused,
     budgetMonth: unused,

@@ -37,6 +37,7 @@ vi.mock("./schedules.js", () => ({
     reads.nextDates.length > 1 ? reads.nextDates.shift() : reads.nextDates[0],
 }));
 vi.mock("./categories.js", () => ({
+  readDeletedCategories: async () => [],
   readCategoryGroups: async () => GROUPS,
   readPayees: async () => [...PAYEES, ...reads.made],
 }));

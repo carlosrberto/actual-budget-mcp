@@ -181,6 +181,22 @@ const CALLS = [
       categories: [{ category: "c", currentAmount: "0", newAmount: "1" }],
     },
   },
+  { name: "create_category", arguments: { name: "Books", group: "Usual" } },
+  {
+    name: "update_category",
+    arguments: {
+      category: "Groceries",
+      current: { name: "Groceries", group: "Usual", hidden: false },
+      changes: { hidden: true },
+    },
+  },
+  {
+    name: "delete_category",
+    arguments: {
+      category: "Groceries",
+      current: { name: "Groceries", group: "Usual", hidden: false },
+    },
+  },
 ];
 
 it("offers the tools that change a budget to whoever has writes on, and no one else", async () => {

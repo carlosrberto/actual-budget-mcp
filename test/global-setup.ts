@@ -51,6 +51,12 @@ import {
   USER_R_REFILL,
   USER_R_TRACKING,
 } from "./seed/user-r.js";
+import {
+  USER_S,
+  USER_S_CONTRACT,
+  USER_S_CONTRACT_TRACKING,
+  USER_S_TRACKING,
+} from "./seed/user-s.js";
 
 export interface SeededPerson {
   readonly syncId: string;
@@ -103,6 +109,11 @@ export interface E2eContext {
   readonly userRKinds: SeededPerson;
   readonly userRRefill: SeededPerson;
   readonly userRTracking: SeededPerson;
+  /** Those whose categories the tests change (test/seed/user-s.ts). */
+  readonly userS: SeededPerson;
+  readonly userSTracking: SeededPerson;
+  readonly userSContract: SeededPerson;
+  readonly userSContractTracking: SeededPerson;
 }
 
 export interface SeededBudgets {
@@ -267,6 +278,10 @@ export async function setupWith(
       userRKinds,
       userRRefill,
       userRTracking,
+      userS,
+      userSTracking,
+      userSContract,
+      userSContractTracking,
     ] = await seedBudgets(
       server.url,
       password,
@@ -296,6 +311,10 @@ export async function setupWith(
         USER_R_KINDS,
         USER_R_REFILL,
         USER_R_TRACKING,
+        USER_S,
+        USER_S_TRACKING,
+        USER_S_CONTRACT,
+        USER_S_CONTRACT_TRACKING,
       ],
       {
         [USER_B.name]: userBEncryption,
@@ -328,7 +347,11 @@ export async function setupWith(
       !userR ||
       !userRKinds ||
       !userRRefill ||
-      !userRTracking
+      !userRTracking ||
+      !userS ||
+      !userSTracking ||
+      !userSContract ||
+      !userSContractTracking
     ) {
       throw new Error("The seed did not return every budget");
     }
@@ -401,6 +424,13 @@ export async function setupWith(
       userRKinds: await person("user-r-kinds", userRKinds),
       userRRefill: await person("user-r-refill", userRRefill),
       userRTracking: await person("user-r-tracking", userRTracking),
+      userS: await person("user-s", userS),
+      userSTracking: await person("user-s-tracking", userSTracking),
+      userSContract: await person("user-s-contract", userSContract),
+      userSContractTracking: await person(
+        "user-s-contract-tracking",
+        userSContractTracking,
+      ),
     });
   } catch (error) {
     await forwarder?.close();

@@ -58,11 +58,16 @@ Nothing by default. With [`writes` enabled](writes.md) for a budget:
   to a month, which replaces what is budgeted for the categories named. It can
   create a schedule, change its amount or dates, skip its next day, add its
   payment, and link a transaction to it or unlink it.
-- **It can't change anything else,** including your rules, and your categories'
-  names and groups. (Actual stores each schedule as a rule, so changing a
-  schedule updates that one.)
+- **It can change your categories.** It can create one, rename it, hide it, move
+  it, and delete it. When it deletes one that has anything, the transactions, the
+  budgeted amounts and the place in your rules go to
+  [another category](tools.md#categories) that the call names.
+- **It can't change anything else,** including what your rules say. (Actual
+  stores each schedule as a rule, so changing a schedule updates that one.)
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
+- **A deleted category can't be brought back either.** The answer has what its
+  notes said, so the AI company sees them.
 - **Adding an expected payment marks its schedule as paid.**
 - **Automatic schedules** keep adding payments in Actual after they are
   created. A new schedule is automatic only if you ask for it.
@@ -102,9 +107,9 @@ A line for each event, with:
 - the transaction. Of a transfer it made, both sides; of several marked
   cleared or uncleared, each one that changed; of several added from a
   statement, each one;
-- an account it reconciled, the categories whose budgeted amount or
-  automations it changed, a schedule it changed, paid or made, and the payee if
-  it made one;
+- an account it reconciled, the categories it made, changed or deleted, or whose
+  budgeted amount or automations it changed, a schedule it changed, paid or made,
+  and the payee if it made one;
 - the account, payee, category and schedule that a change took away.
 
 They are random-looking codes that say nothing by themselves, but find the row

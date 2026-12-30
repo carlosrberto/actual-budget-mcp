@@ -86,6 +86,14 @@ to your budget.
 | `delete_budget_automation` | Deletes one automation from a category. |
 | `apply_budget_automations` | Budgets what the automations of up to 100 categories ask for in one month: all of them or none. |
 
+**Categories**
+
+| tool | does |
+| --- | --- |
+| `create_category` | Adds an empty [category](#categories) to a group. |
+| `update_category` | Renames a category, hides or shows it, moves it to another group, or changes its place: any of them in one call. |
+| `delete_category` | Deletes a category. What it has goes to another one you choose. It can't be undone. |
+
 **Schedules**
 
 | tool | does |
@@ -143,6 +151,10 @@ the change, and To Budget in an envelope budget.
 **Transfers** between your accounts don't count as spending, except a
 categorized transfer to an off-budget account. Uncategorized income isn't
 subtracted from spending: the answer shows it separately.
+
+**Names must match exactly,** but for upper and lower case. When one matches
+nothing, the error lists up to five close names, so "Delivery" suggests "🛵
+Delivery". The tool never picks one by itself: your app should ask you.
 
 ## Checking a bank statement
 
@@ -498,6 +510,52 @@ name ask for in one month.
   Actual's goal colors are only updated for the current month, when you create
   or delete an automation.
 
+## Categories
+
+`create_category`, `update_category` and `delete_category` change the list of
+categories itself.
+
+- **A group has one category of each name,** hidden ones included, and upper or
+  lower case is the same. Another is refused, whether by creating, renaming or
+  moving.
+- **Its place is said by its neighbours:** at the start, at the end, or before or
+  after another category. A new category goes first in its group, as in Actual,
+  and one moved to another group goes last, unless you say where.
+- **The call includes what the category is now:** its name, its group, and
+  whether it is hidden. If any is out of date, nothing changes
+  (`changed-since`).
+- **Spending and income don't mix.** A category can't move from one to the
+  other.
+- **Renaming an income category can stop automations.** One that budgets a
+  percentage of it by its name, such as `#template 10% of Bonus`, no longer finds
+  it, and Actual then works out none of the automations of the category it is in.
+  The answer says how many stop (`automationsStopped`): write the new name in
+  them, in Actual. One that has the category's id goes on working.
+- **Hiding keeps everything.** The category leaves Actual's budget page, and in a
+  tracking budget its amounts also leave the month's totals. One in a hidden
+  group stays hidden until the group is shown, and the answer says so
+  (`hiddenByGroup`).
+- **Repeating a call is safe:** it finds the category as the first one left it.
+  So if a name is misspelled in a call that renames, and another category has the
+  new name, the answer may say that it was so already (`changed: false`), about
+  that other one. It then has `foundByNewName`, so that your app can tell that it
+  asked for the first time, and ask you which one you meant. Nothing is saved.
+
+Deleting has more rules, because it can't be undone:
+
+- **A category with anything in it needs another to take it:** transactions, an
+  amount budgeted in any month, or a rule or schedule that names it. Without one
+  (`transferTo`), the call is refused, and says how much there is. Hiding is the
+  other way, and loses nothing.
+- **Past months change too.** The other category gets the transactions and the
+  budgeted amounts of every month. If one of the two rolled its overspending
+  over, To Budget can change.
+- **Its notes and automations are lost.** Automations need your yes, and the
+  answer has what the notes said.
+- **An income category with budgeted amounts,** in a tracking budget, is refused,
+  because Actual would lose them. Set them to 0 first. So is one that another
+  category's automation takes a percentage of.
+
 ## Schedules
 
 Five tools change your scheduled payments or their links. To delete a
@@ -602,6 +660,8 @@ Decisions
 (budgeted amounts),
 [0046](decisions/0046-automations-are-worked-out-by-actual-in-a-copy.md)
 and [0050](decisions/0050-a-refill-is-one-automation.md)
-(budget automations) and
+(budget automations),
 [0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md)
-(changing and paying schedules).
+(changing and paying schedules), and
+[0051](decisions/0051-categories-are-known-by-name-and-deleted-into-another.md)
+(categories, and close names).

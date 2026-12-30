@@ -30,6 +30,9 @@ returns plain data. It knows nothing about MCP, auth or people.
   they answer, is in `budgeted-amounts.ts`.
 - What the tools of budget automations share, how a call says one and how an
   answer shows a category's, is in `automation-line.ts`.
+- What the tools of categories share, how a call says a place and what a
+  category is now, and how an answer says where one stands, is in
+  `category-place.ts`.
 - **Several budgets come by themselves.** A tool is written for one budget, the
   one its context reaches. For someone with several, `several-budgets.ts` adds
   a `budget` argument to every tool of the registry, runs the call with that
@@ -44,7 +47,9 @@ returns plain data. It knows nothing about MCP, auth or people.
     call, however many things it adds, from which all their ids are made;
     `used-keys.ts` refuses that key in another budget. `expected-state`, for
     one that replaces or removes, or adds to a list that is saved whole: the
-    required arguments that say what it expects to find;
+    required arguments that say what it expects to find. `own-name`, for one
+    that adds something known by its name: the required arguments that are that
+    name;
   - have a line in `src/testing/change-args.ts`, with which the tests hold it
     to that.
 
@@ -73,7 +78,8 @@ returns plain data. It knows nothing about MCP, auth or people.
 - What counts as spending is decided in `spending.ts` only; days and
   months as arguments in `periods.ts` and `month-window.ts`; finding an
   account, category or payee by id or name in `named.ts`, which refuses
-  a name that matches nothing or several.
+  a name that matches nothing or several. For nothing, its error lists close
+  ones (`close-names.ts`), and never takes one.
 - Filters by account, category, category group and payee, and their
   exclusions, are `filters.ts`'s: one name and one meaning in every tool
   ([decision 0041](../../docs/decisions/0041-one-set-of-filters-for-every-report.md)).

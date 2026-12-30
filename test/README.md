@@ -68,6 +68,12 @@ looking further.
   fills categories up to an amount, with money left over and without, and takes
   out what is over; `writes-user-r-tracking.test.ts`
   does it in a tracking budget, where income has them too.
+- `seed/user-s.ts` has the budgets for categories, each changed by one file:
+  `e2e/categories-contract.test.ts` holds Actual to what was read of the commands
+  that move, change and delete them; `writes-user-s.test.ts` does it by the tools,
+  with hidden ones, an emoji, and one that has transactions, budgeted amounts and
+  a rule; `writes-user-s-tracking.test.ts` deletes income, which has budgeted
+  amounts there.
 - `seed/user-n.ts` is a November of bank statement lines, each kind a
   statement meets, worked out by hand next to the rows:
   `e2e/statements-user-n.test.ts` alone compares it, adds what is missing,

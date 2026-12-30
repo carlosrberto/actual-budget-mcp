@@ -33,17 +33,17 @@ export interface BudgetParts {
 }
 
 const MAX_NOTES = 500;
-const MAX_NAME = 100;
+export const MAX_NAME = 100;
 /** Ten billion units: past any budget, and far from where numbers get inexact. */
 export const MAX_CENTS = 1_000_000_000_000;
 /** One line of printable text. */
-const ONE_LINE = /^[^\p{Cc}\p{Zl}\p{Zp}]*$/u;
+export const ONE_LINE = /^[^\p{Cc}\p{Zl}\p{Zp}]*$/u;
 
 export function invalid(reason: string): ActualError {
   return new ActualError("invalid-request", { reason });
 }
 
-function notFound(reason: string): ActualError {
+export function notFound(reason: string): ActualError {
   return new ActualError("not-found", { reason });
 }
 

@@ -36,6 +36,10 @@ will change and wait for your yes.
 | "Save 1,200 for the holidays by December." | a [budget automation](tools.md#budget-automations) is created; it budgets nothing until it is applied |
 | "Fill groceries up to 600 every month, counting what's left over." | an automation is created that asks only for what is missing. What is over 600 stays, unless you ask to take it out |
 | "Apply the automations for groceries and the holidays to January." | what they ask for is budgeted, in place of what each had |
+| "Create a category for books, in Leisure." | an empty category is added to the group |
+| "Move Pets to the Home group, after Garden." | the category moves, with everything it has |
+| "I don't use the Gym category any more. Hide it." | it leaves the budget page, and keeps its history |
+| "Delete Takeaway and put it all in Eating Out." | its transactions and budgeted amounts, of every month, go to Eating Out. It can't be undone |
 | "Skip the gym's next payment." | the schedule's next day is skipped |
 | "From January I'll pay 12 a month for music, on the 3rd." | a schedule is created |
 

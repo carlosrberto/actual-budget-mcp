@@ -86,7 +86,7 @@ describe("the guide", () => {
   });
 
   it("stays short, for whoever has every tool", () => {
-    expect(guideFor(SEVERAL).length).toBeLessThan(2750);
+    expect(guideFor(SEVERAL).length).toBeLessThan(2950);
   });
 });
 

@@ -1,12 +1,13 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: in progress. Everything here is built and reviewed. Tried from a real
+Status: in progress. Everything but #54 is built and reviewed. Tried from a real
 client: the first two tools (#11), updating, deleting, splits, transfers and the
 link to a schedule (#17), the cleared state (#28) and reconciling an account
 (#29). Left, for the maintainer: trying the rest from a real client, which is
 what rules fill in (#20), budgeted amounts (#35), a bank statement (#36),
-schedules (#38) and budget automations (#47)
-Updated: 2026-12-29
+schedules (#38) and budget automations (#47). Being built: categories, groups,
+rules and merging payees (#54), of which the categories wait for their review
+Updated: 2026-12-30
 
 ## Why a phase of its own
 
@@ -31,14 +32,14 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Eighteen tools,** each making one change: the two below, those of
+- **Twenty-one tools,** each making one change: the two below, those of
   [#17](#updating-and-deleting-a-transaction), that of
   [#28](#marking-transactions-cleared), that of
   [#29](#reconciling-an-account), which also adds one that reads, the two
   of [#35](#budgeted-amounts), the one of
   [#36](#checking-a-bank-statement), with another that reads, the five of
-  [#38](#schedules), and the three of [#47](#budget-automations), with one that
-  reads.
+  [#38](#schedules), the three of [#47](#budget-automations), with one that
+  reads, and the three of [#54](#categories).
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -335,6 +336,25 @@ Actual calls the feature experimental, so what is relied on is held by tests
 that say what an update changed: `src/actual/automation-engine.test.ts` and
 `test/e2e/automations-contract.test.ts`.
 
+### Categories
+
+Issue #54. The choices, and what Actual does with a category that is deleted,
+are
+[decision 0051](../decisions/0051-categories-are-known-by-name-and-deleted-into-another.md).
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `create_category` | adds an empty category to a group, in a place | not destructive, idempotent |
+| `update_category` | its name, group, place, and whether it is hidden | destructive, idempotent |
+| `delete_category` | removes one; another takes what it has | destructive, idempotent |
+
+Moving and changing use messages of Actual's app that its API doesn't document,
+held by `test/e2e/categories-contract.test.ts`. A name that matches nothing gets
+close ones in the error, in every tool that takes a name.
+
+Still to build, in this order: category groups; the rules, to list, create,
+change and delete; merging payees.
+
 ### Order and done
 
 The order of the work:
@@ -374,13 +394,9 @@ Left out as the smallest useful set, each a module to add when asked for:
 - of automations: changing one in place, the kinds that Actual alone makes, the
   clean-up at the end of a month, and applying by itself every month.
 
-Later, if ever asked for: payees, categories and groups, rules, deleting a
-schedule, closing and reopening accounts. Never: running bank sync, importing or
-exporting budget files, deleting a budget or an account with history.
-
-What a later tool must not get wrong, found while planning: a new category
-doesn't inherit its group's income flag; a budget amount on an income
-category of an envelope budget is a row nobody sees.
+Later, if ever asked for: renaming and deleting payees, deleting a schedule,
+closing and reopening accounts. Never: running bank sync, importing or exporting
+budget files, deleting a budget or an account with history.
 
 ## To confirm
 

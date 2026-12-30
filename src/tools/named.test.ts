@@ -30,6 +30,16 @@ describe("pick", () => {
   });
 });
 
+it("says the names close to one that matches nothing, and takes none", () => {
+  const items = [
+    { id: "1", name: "🛵 Delivery" },
+    { id: "2", name: "Rent" },
+  ];
+  expect(() => pick(items, "Delivery", "category")).toThrow(
+    /no category.*Close names in the budget: "🛵 Delivery"\. Ask the person/,
+  );
+});
+
 it("sharesName compares names as pick does", () => {
   const shares = sharesName([
     { id: "1", name: "Market" },

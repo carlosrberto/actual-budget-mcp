@@ -8,10 +8,19 @@
 // `execCategoryGroupsWithCategories`). `getPayees()` answers the payees
 // not deleted, by name, then one per account for transfers, named as
 // the account (`db.getPayees`). Neither writes.
+//
+// A deleted category stays as a row marked `tombstone`, with its name and its
+// group, until the budget's sync is reset (`resetSync`): a query sees it only
+// `withDead()`.
 
 import * as api from "@actual-app/api";
-import { read } from "./query.js";
-import type { Category, CategoryGroup, Payee } from "./types.js";
+import { idOrNull, read, rowsData } from "./query.js";
+import type {
+  Category,
+  CategoryGroup,
+  DeletedCategory,
+  Payee,
+} from "./types.js";
 
 /** A category as Actual's API gives it, whatever else came with it. */
 export function toCategory(row: {
@@ -33,6 +42,27 @@ export async function readCategoryGroups(): Promise<readonly CategoryGroup[]> {
   return groups.map((group) => ({
     ...toCategory(group),
     categories: (group.categories ?? []).map(toCategory),
+  }));
+}
+
+export async function readDeletedCategories(): Promise<
+  readonly DeletedCategory[]
+> {
+  const rows = rowsData(
+    await read(() =>
+      api.aqlQuery(
+        api
+          .q("categories")
+          .filter({ tombstone: true })
+          .withDead()
+          .select(["id", "name", "group"]),
+      ),
+    ),
+  );
+  return rows.map(({ id, name, group }) => ({
+    id: String(id),
+    name: typeof name === "string" ? name : "",
+    groupId: idOrNull(group),
   }));
 }
 

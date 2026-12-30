@@ -82,7 +82,11 @@ import { tmpdir } from "node:os";
 import * as api from "@actual-app/api";
 import { readAutomations } from "./automations.js";
 import { readBudgetMonth, readBudgetMonths } from "./budget-months.js";
-import { readCategoryGroups, readPayees } from "./categories.js";
+import {
+  readCategoryGroups,
+  readDeletedCategories,
+  readPayees,
+} from "./categories.js";
 import { type BudgetChanges, changesThrough } from "./change-kinds/index.js";
 import { createChanges } from "./changes.js";
 import { connectionProblem, normalizedServerUrl } from "./connection.js";
@@ -112,6 +116,7 @@ import type {
   BudgetMonth,
   BudgetReader,
   CategoryGroup,
+  DeletedCategory,
   MonthAutomations,
   Payee,
   Schedule,
@@ -387,6 +392,11 @@ class LocalBudgetReader implements BudgetReader {
   async categoryGroups(): Promise<readonly CategoryGroup[]> {
     this.checkOpen();
     return readCategoryGroups();
+  }
+
+  async deletedCategories(): Promise<readonly DeletedCategory[]> {
+    this.checkOpen();
+    return readDeletedCategories();
   }
 
   async payees(): Promise<readonly Payee[]> {

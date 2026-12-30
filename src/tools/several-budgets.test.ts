@@ -142,6 +142,13 @@ describe("every tool that changes the budget", () => {
       expect(tool.input.safeParse(rest).success).toBe(false);
       return;
     }
+    if (repeat?.by === "own-name") {
+      expect(tool.hints.destructiveHint).toBe(false);
+      expect(shapeOf(tool.input)).not.toHaveProperty("requestKey");
+      expect(repeat.names.length).toBeGreaterThan(0);
+      expect(required).toEqual(expect.arrayContaining([...repeat.names]));
+      return;
+    }
     // It replaces or removes what the call says is there. One that only adds
     // has nothing to expect, unless what it adds to is saved whole, and has
     // no ids for a key to make (decision 0046).

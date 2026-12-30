@@ -46,6 +46,10 @@ const ALLOWED: Readonly<
       "budget/budget-amount",
       "budget/set-category-automations",
       "budget/transfer-category",
+      "category-create",
+      "category-delete",
+      "category-move",
+      "category-update",
       "payee-create",
       "schedule/create",
       "schedule/skip-next-date",
@@ -56,6 +60,8 @@ const ALLOWED: Readonly<
   // Runs the rules over a row to be added: a change may come of it, so only
   // what makes one uses it.
   "rules-run.ts": { calls: ["getRules"], messages: ["rules-run"] },
+  // Counts the rules that name a category, and runs none.
+  "category-use.ts": { calls: ["getRules"], messages: [] },
   // Works a list of automations out, and writes nothing.
   "automations.ts": {
     calls: [],

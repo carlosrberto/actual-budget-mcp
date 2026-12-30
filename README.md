@@ -81,6 +81,9 @@ budget. Each call makes one change:
 | `create_budget_automation` | adds an automation to a category: a fixed amount, saving by a date, covering a schedule, or refilling up to an amount |
 | `delete_budget_automation` | deletes an automation from a category |
 | `apply_budget_automations` | budgets what the automations of the categories you name ask for in a month |
+| `create_category` | adds a category to a group |
+| `update_category` | renames, hides, shows or moves a category |
+| `delete_category` | deletes a category, giving its transactions and budgeted amounts to another |
 
 If you add a transaction without a category or notes, your own rules in Actual
 [may fill them in](docs/tools.md#your-rules-in-actual). The answer tells you

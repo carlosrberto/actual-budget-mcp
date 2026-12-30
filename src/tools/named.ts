@@ -1,9 +1,10 @@
 // Finding what an argument names, by id or by name, and naming what a
 // row refers to by id. A name that matches nothing, or more than one
 // thing, is a failure, never a guess or an empty answer; the failure
-// doesn't repeat the argument.
+// doesn't repeat the argument, and says the names that are close to it.
 
 import * as z from "zod";
+import { suggestClose } from "./close-names.js";
 import { ToolFailure } from "./types.js";
 
 export interface Named {
@@ -45,21 +46,31 @@ export function severalInput() {
 
 const fold = (name: string) => name.trim().toLocaleLowerCase("en-US");
 
+/** The item with that id or, if none has it, those with that name. */
+export function matching<T extends Named>(
+  items: readonly T[],
+  wanted: string,
+): readonly T[] {
+  const byId = items.find((item) => item.id === wanted);
+  return byId === undefined
+    ? items.filter((item) => fold(item.name) === fold(wanted))
+    : [byId];
+}
+
 /** The one item with that id or, if none has it, that name. */
 export function pick<T extends Named>(
   items: readonly T[],
   wanted: string,
   kind: Kind,
 ): T {
-  const byId = items.find((item) => item.id === wanted);
-  if (byId !== undefined) return byId;
-  const [match, another] = items.filter(
-    (item) => fold(item.name) === fold(wanted),
-  );
+  const [match, another] = matching(items, wanted);
   if (match === undefined) {
     throw new ToolFailure(
       "not-found",
-      `The budget has no ${kind} with that id or name. ${LISTED_BY[kind]} lists them.`,
+      `The budget has no ${kind} with that id or name. ${LISTED_BY[kind]} lists them.${suggestClose(
+        items.map(({ name }) => name),
+        wanted,
+      )}`,
     );
   }
   if (another !== undefined) {

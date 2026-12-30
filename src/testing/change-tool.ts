@@ -12,8 +12,12 @@ import type {
   BudgetedChange,
   BudgetedMove,
   CategoryChange,
+  CategoryGroup,
+  CategoryRemoval,
+  CategoryUpdate,
   ClearedChange,
   NewAutomation,
+  NewCategory,
   NewSchedule,
   NewTransaction,
   NewTransactions,
@@ -40,6 +44,9 @@ export const TODAY = "2026-12-22";
 export const KEY = "a-key-for-this-one";
 export const PAYEE_ID = "0b2d6c1e-6f0a-4c39-9d5e-2f6f2a3b4c5d";
 export const ROW_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+/** The id a category gets when it is made. */
+export const MADE_ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 
 /** Budgets 400.00 every month. */
 export const AUTOMATION = automationFrom(
@@ -75,6 +82,9 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const automated: NewAutomation[] = [];
   const unautomated: AutomationRemoval[] = [];
   const rehearsed: AutomationsApplying[] = [];
+  const newCategories: NewCategory[] = [];
+  const recategorized: CategoryUpdate[] = [];
+  const removedCategories: CategoryRemoval[] = [];
   let opened = 0;
   let read = 0;
   const editor = fakeEditor({
@@ -82,6 +92,7 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     // As the arguments of the tests of applying automations say.
     budgetMonth: async () => month({ food: 30000, clubs: -550 }),
     categoryGroups: async () => GROUPS,
+    deletedCategories: async () => [],
     payees: async () => PAYEES,
     format: async () => USD,
     transactions: async () => [],
@@ -332,6 +343,60 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
         })),
       };
     },
+    createCategory: async (asked) => {
+      newCategories.push(asked);
+      const { name, groupId, hidden } = asked;
+      const made = { id: MADE_ID, name, hidden };
+      const now = GROUPS.map(
+        (group): CategoryGroup =>
+          group.id === groupId
+            ? {
+                ...group,
+                categories: [
+                  { ...made, income: group.income },
+                  ...group.categories,
+                ],
+              }
+            : group,
+      );
+      return { changed: true, id: MADE_ID, before: GROUPS, now };
+    },
+    updateCategory: async (asked) => {
+      recategorized.push(asked);
+      const { categoryId: id, to } = asked;
+      const now = GROUPS.map((group) => ({
+        ...group,
+        categories: group.categories.map((category) =>
+          category.id === id
+            ? {
+                ...category,
+                name: to.name ?? category.name,
+                hidden: to.hidden ?? category.hidden,
+              }
+            : category,
+        ),
+      }));
+      return {
+        changed: true,
+        id,
+        before: GROUPS,
+        now,
+        automationsStopped: 0,
+      };
+    },
+    deleteCategory: async (asked) => {
+      removedCategories.push(asked);
+      return {
+        changed: true,
+        had: {
+          transactions: 3,
+          budgetedMonths: 2,
+          rules: 1,
+          automations: 0,
+          note: null,
+        },
+      };
+    },
     ...given,
   });
   const source = {
@@ -371,6 +436,9 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     automated,
     unautomated,
     rehearsed,
+    newCategories,
+    recategorized,
+    removedCategories,
     opened: () => opened,
     /** How many times it was opened to read, not to change. */
     read: () => read,

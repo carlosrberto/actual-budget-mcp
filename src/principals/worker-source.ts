@@ -351,6 +351,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       format: () => read("format"),
       transactions: (range) => read("transactions", range),
       categoryGroups: () => read("categoryGroups"),
+      deletedCategories: () => read("deletedCategories"),
       payees: () => read("payees"),
       budgetMonths: () => read("budgetMonths"),
       budgetMonth: (month) => read("budgetMonth", month),

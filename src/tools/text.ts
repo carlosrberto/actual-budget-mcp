@@ -1,6 +1,7 @@
 // Comparing text as a person would: case and accents don't matter.
 
-function plain(text: string): string {
+/** The text without case or accents. */
+export function plain(text: string): string {
   return text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
