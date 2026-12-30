@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.9.0...v0.9.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **enrollment:** suit the sign-in page to whoever comes back too ([253fc3b](https://github.com/carlosrberto/actual-budget-mcp/commit/253fc3bdaac27e854927385ccfc6cf47ddb30bed))
+
 ## [0.9.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.8.0...v0.9.0) (2026-12-30)
 
 
