@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.9.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.8.0...v0.9.0) (2026-12-30)
+
+
+### Features
+
+* **actual:** read, change and try out budget automations ([#47](https://github.com/carlosrberto/actual-budget-mcp/issues/47)) ([d214d0c](https://github.com/carlosrberto/actual-budget-mcp/commit/d214d0cc12af954bff157ea1abc97bc97ab16249))
+* **cli:** set up and edit a budget's connection with questions ([#46](https://github.com/carlosrberto/actual-budget-mcp/issues/46)) ([efa142a](https://github.com/carlosrberto/actual-budget-mcp/commit/efa142a652d7bec5117d12c54e2d758aeaa9de2e))
+* **enrollment:** add switches, copy icons and a theme switch ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([ddaa344](https://github.com/carlosrberto/actual-budget-mcp/commit/ddaa3441f6246262f82e71af734dec18167fd295))
+* **enrollment:** give the page a menu and copy buttons ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([b2cf170](https://github.com/carlosrberto/actual-budget-mcp/commit/b2cf1701c04e8a818fe6c3a6d1002ff154cc8583))
+* **tools:** list, create, delete and apply budget automations ([#47](https://github.com/carlosrberto/actual-budget-mcp/issues/47)) ([e020fdc](https://github.com/carlosrberto/actual-budget-mcp/commit/e020fdc51c9b0010a4c6a8dacff6a882b0f6c5dc))
+* **website:** give AI agents the docs as Markdown ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([17f49f2](https://github.com/carlosrberto/actual-budget-mcp/commit/17f49f21b5383daafa59e19acb3141d98f361436))
+* **website:** give every page one width, and let the docs fill it ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([2ebc315](https://github.com/carlosrberto/actual-budget-mcp/commit/2ebc3151647b820fe7b98a79bfdcd4fa8840271f))
+* **website:** open a diagram large ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([3df8ccc](https://github.com/carlosrberto/actual-budget-mcp/commit/3df8ccc12cc30bfeb0948661f8334c26af162edb))
+* **website:** set the docs' tables as ledger pages ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([a8aa83c](https://github.com/carlosrberto/actual-budget-mcp/commit/a8aa83c25f16d8d05c505bcd021b7182147d3b6b))
+
+
+### Bug Fixes
+
+* **enrollment:** keep the page's menu as tall as the window ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([cbdcd1c](https://github.com/carlosrberto/actual-budget-mcp/commit/cbdcd1cb7c9c40b55b3d4fb9a1122c2e1924a369))
+* **tools:** apply only the amounts the person said yes to ([#47](https://github.com/carlosrberto/actual-budget-mcp/issues/47)) ([959a43f](https://github.com/carlosrberto/actual-budget-mcp/commit/959a43fe457a4c7de4e2f7bcf16b9b67050498d2))
+* **website:** copy a diagram whatever its ids and headings ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([8c594c5](https://github.com/carlosrberto/actual-budget-mcp/commit/8c594c5182bc3e94f4491b18da036a5daf91bb91))
+* **website:** find a doc in no menu, whatever its folder ([e42de9e](https://github.com/carlosrberto/actual-budget-mcp/commit/e42de9e070df21efe28b21d6d7acca4c375c6699))
+* **website:** open a diagram clearly larger than on the page ([#42](https://github.com/carlosrberto/actual-budget-mcp/issues/42)) ([4ae87c6](https://github.com/carlosrberto/actual-budget-mcp/commit/4ae87c63ba4a5226f282f0f40b3d09000cd84bbc))
+
 ## [0.8.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.7.0...v0.8.0) (2026-12-29)
 
 
