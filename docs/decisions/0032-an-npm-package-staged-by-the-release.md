@@ -4,6 +4,9 @@ Date: 2026-12-24
 Status: accepted
 Where the smoke test runs superseded by
 [0034](0034-every-check-runs-on-one-linux-machine.md): on Linux amd64 only.
+The staging and the approval superseded by
+[0048](0048-the-release-publishes-the-npm-package.md): the release publishes
+the package.
 
 ## Context
 

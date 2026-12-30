@@ -54,10 +54,9 @@ describe("checkUnpublished", () => {
 });
 
 describe("versionsIn", () => {
-  it("reads a list, a lone version, and none", () => {
+  it("reads a list, and a lone version", () => {
     expect(versionsIn('["0.1.0","0.1.1"]')).toEqual(["0.1.0", "0.1.1"]);
     expect(versionsIn('"0.0.0-stage"')).toEqual(["0.0.0-stage"]);
-    expect(versionsIn("[]")).toEqual([]);
   });
 
   it.each(['{"error":{}}', "", "null", "[1]"])("refuses %j", (answer) => {

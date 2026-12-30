@@ -3,7 +3,8 @@
 A release is a pull request someone merges. Nothing is built, tagged or
 pushed from a laptop. Why it works this way is
 [decision 0013](decisions/0013-releases-and-the-image.md) and, for the npm
-package, [0032](decisions/0032-an-npm-package-staged-by-the-release.md); the
+package, [0032](decisions/0032-an-npm-package-staged-by-the-release.md) and
+[0048](decisions/0048-the-release-publishes-the-npm-package.md); the
 workflows are `.github/workflows/release.yml`, `image.yml` for the image
 and `package.yml` for the package. `website.yml` publishes
 [the website](../website/README.md#publishing), which describes the newest
@@ -35,8 +36,7 @@ flowchart TD
     N -- no --> XP([stop])
     N -- yes --> PK[pack the npm package, once]
     PK --> PT[smoke test of that file<br/>on Linux amd64]
-    PT --> ST[stage it on npm, with provenance]
-    ST -. "a maintainer approves it<br/>on npmjs.com, with 2FA" .-> L([on npm])
+    PT --> L[publish that file on npm, with provenance]
 ```
 
 ## Once, before the first release
@@ -46,7 +46,7 @@ flowchart TD
 - The repository must be public: GitHub attests images of a private one
   only on Enterprise Cloud, and an image that isn't attested isn't tagged.
 - **The npm account and its environment:** [below](#the-npm-package-once).
-  Without them the last job, `stage on npm`, fails, after the image is
+  Without them the last job, `publish on npm`, fails, after the image is
   published.
 - **GitHub Pages, its environment and the domain:**
   [the website's settings](../website/README.md#the-settings-once). Without
@@ -65,9 +65,12 @@ flowchart TD
    the table in `docs/install.md` has it too. The release publishes the website
    with the docs as they are at its tag. Then wait for the PR's CI, which starts
    by itself, as for anyone's PR.
-3. Merge it by squash or rebase (`main` is linear), with CI green:
-   the release workflow tests the image and the package, not the code again. Its diff
-   should touch the version, the manifest and the changelog, nothing else.
+3. Merge it by squash or rebase (`main` is linear), with CI green. **This is
+   the last step a person takes:** the image and the npm package are then
+   published by themselves, and npm never takes the same version twice.
+   The release workflow tests the image and the package, not the code again.
+   The PR's diff should touch the version, the manifest and the changelog,
+   nothing else.
    Before any squash, read the title and the description: they
    [become the commit](committing.md#merging-by-squash).
 4. Watch the `release` run. If a job after `release-please` fails for a
@@ -82,13 +85,17 @@ flowchart TD
    package started by hand needs
    [a way to sign in](#starting-the-package-by-hand). If the code is at
    fault, fix it and release the next version; no tag names the failed
-   image, and what was staged can be rejected. The website's jobs are apart:
+   image. The website's jobs are apart:
    if they fail, the release is still good, and the site stays as it was.
-5. **Approve the npm package,** once the run has staged it. On npmjs.com,
-   under Staged Packages, compare the version, the dist-tag and the SHASUM
-   with the run's summary, then approve it with 2FA. Until then nobody can
-   install it. Reject one that no run of `main` staged. If several wait,
-   approve the oldest first: each takes its dist-tag when approved.
+5. **Look at the run's summary.** It names the version on npm and its
+   dist-tag: `latest`, `next` for a pre-release, or `older` when a newer
+   release is there. When npm hasn't confirmed the dist-tag, the summary says
+   which one was asked for: check it on the package's page. If the job `publish on npm` failed, see
+   [below](#when-publishing-on-npm-fails).
+
+A version on npm can't be replaced. If one is bad, release the next, and mark
+the bad one: `npm deprecate @carlosrberto/actual-budget-mcp@x.y.z "why"`, from
+an account that is signed in, with 2FA.
 
 After the first one:
 
@@ -125,34 +132,21 @@ this repository, or `package.yml` when started by hand.
 
 ## The npm package, once
 
-npm only takes a trusted publisher for a package that exists. So the first
-version is staged with a token that can't publish, and the token goes
-right after. In this order:
+No token of npm is kept anywhere: npm takes the package from this repository's
+release workflow alone. The package exists; a new one would need its first
+version published another way, as npm takes a trusted publisher only for a
+package that is there. It needs:
 
 1. **The account.** On npmjs.com, one named `carlosrberto` (the package's
    scope), with 2FA on.
-2. **The environment.** In the repository's Settings, Environments, make
-   `npm`, and under "Deployment branches and tags" choose "Selected
-   branches and tags" with `main` only. Do it before the first release
-   that has the package: GitHub makes a missing environment by itself, with
-   no rule.
-3. **The token,** just before that release. On npmjs.com, Access Tokens,
-   Generate New Token: "Bypass two-factor authentication" **not** ticked;
-   under Packages and scopes, "Read and write (stage only)", for the scope
-   `@carlosrberto` if it is offered, or else for all packages; no
-   organization; an expiry of a few days.
-4. **The secret.** Put it in the environment, never in the repository's
-   secrets, which every branch can read. This asks for it without showing
-   it: `gh secret set NPM_STAGE_TOKEN --env npm`
-5. **The release:** merge its PR, and wait for the run to stage the package.
-   npm then shows a public, empty `0.0.0-stage`. Approve the staged version.
-6. **Delete the token,** on npmjs.com, and the secret:
-   `gh secret delete NPM_STAGE_TOKEN --env npm`
-7. **Disallow tokens.** In the package's settings, Publishing access: "Require
-   two-factor authentication and disallow tokens".
-8. **The trusted publisher,** just before the *next* release, as a new one
-   expires unless it publishes within 2 days. In the package's settings,
-   Trusted publisher, GitHub Actions:
+2. **The environment.** In the repository's Settings, Environments: `npm`,
+   and under "Deployment branches and tags", "Selected branches and tags" with
+   `main` only. GitHub makes a missing environment by itself, with no rule.
+3. **No tokens.** In the package's settings on npmjs.com, Publishing access:
+   "Require two-factor authentication and disallow tokens". It doesn't stop a
+   trusted publisher, which has no token.
+4. **The trusted publisher.** In the package's settings, Trusted publisher,
+   GitHub Actions:
 
    | field | value |
    | --- | --- |
@@ -160,41 +154,56 @@ right after. In this order:
    | Repository | `actual-budget-mcp` |
    | Workflow filename | `release.yml`, which starts the run, and not `package.yml` |
    | Environment name | `npm` |
-   | Allowed actions | `npm stage publish` only |
+   | Allowed actions | `npm publish`. `npm stage publish` is always allowed; `npm dist-tag` isn't needed |
 
-   Merge that release's PR and approve the package within the 2 days. If it
-   expired, delete it and add it again.
+   **Add it just before a release:** a new one expires unless it publishes
+   within 2 days. npm's docs say that one can't be changed once made. If the
+   page doesn't let you change what you need to, delete it and add it again,
+   and merge a release's PR within the 2 days.
 
 ### Starting the package by hand
 
 **Try "Re-run failed jobs" on the release's own run first:** it signs in as
-`release.yml`, and needs nothing more. For the first version, the token is
-enough for either.
+`release.yml`, and needs nothing more. GitHub allows it for 30 days.
 
 Otherwise, npm knows a run by the workflow that started it, so one of
 `package.yml` needs a trusted publisher with that filename, and the rest
-the same. It expires in the same way: add it only when it is needed. npm's
-website says a package may have up to 10; the `npm trust` page of npm
-11.21.3 says one. If npm refuses a second, delete `release.yml`'s, add
-`package.yml`'s and start the run; just before the next release, put
-`release.yml`'s back.
+the same. It expires in the same way: add it only when it is needed, and
+delete it after. npm's website says a package may have up to 10; the `npm
+trust` page of npm 11.21.3 says one. If npm refuses a second, delete
+`release.yml`'s, add `package.yml`'s and start the run; just before the next
+release, put `release.yml`'s back.
 
-### When it says `ENEEDAUTH`
+### When publishing on npm fails
 
-"This command requires you to be logged in" means that npm didn't take the
-run's identity, and that there was no token to use instead. Nothing was
-staged. npm doesn't say more, but its log does: the step prints those
-lines, which start with a number and `verbose oidc`, below its error. Look
-at the trusted publisher in the package's settings:
+The job fails if npm ended with an error and, asked for over a minute, doesn't
+show the version, or if npm has another file under it. **"Re-run failed jobs" is always safe:** it sends the
+same tested file, and if npm has it by then, the job says so and passes. If
+npm accepted the file and is only slow to show it, the job passes, and its
+summary says that. Don't use "Re-run all jobs", which
+[skips the package](#each-release).
 
-- **there is none:** for the first version, the secret `NPM_STAGE_TOKEN`
-  isn't in the environment `npm`; for a later one, step 8 wasn't done;
-- **it expired:** more than 2 days passed before its first version;
-- **a field differs:** the workflow is the one that *started* the run
-  (`release.yml`, or `package.yml` by hand), and the environment is `npm`.
-  npm doesn't check them when you save.
+npm's own error is in the job's log:
 
-Delete it, add it again, then "Re-run failed jobs".
+- **a 5xx, or no answer in time:** wait, then "Re-run failed jobs".
+- **`ENEEDAUTH`,** "This command requires you to be logged in": npm didn't
+  take the run's identity. npm doesn't say more, but its log does: the job
+  prints those lines, which have `verbose oidc`, below its error. Look at the
+  trusted publisher in the package's settings:
+  - **there is none,** or **it expired:** more than 2 days passed before its
+    first version;
+  - **a field differs:** the workflow is the one that *started* the run
+    (`release.yml`, or `package.yml` by hand), and the environment is `npm`.
+    npm doesn't check them when you save;
+  - **it doesn't allow `npm publish`,** under Allowed actions. npm's docs don't
+    say which error that gives, so look at this whatever the refusal.
+
+  Delete it, add it again, then "Re-run failed jobs".
+- **another refusal:** npm may have taken the identity, and not what it asked
+  to do. Look at the same settings, Allowed actions first.
+- **"npm has another file under" the version:** the number is taken by
+  something this run didn't make, and running it again can't help. Find out what published it, from its page on
+  npm, and release the next version.
 
 ## The app, and its key
 
@@ -209,7 +218,7 @@ leaked key reaches, is in
 | Environments, `bot`: secret `BOT_APP_PRIVATE_KEY` | its private key, the whole `.pem` file; never a repository secret, which any branch's workflow can read |
 | Environments, `bot`: deployment branches | `main` only |
 | Environments, `github-pages`: deployment branches | `main` only; no secret |
-| Environments, `npm`: deployment branches | `main` only; no secret, but for [the first version](#the-npm-package-once) |
+| Environments, `npm`: deployment branches | `main` only; no secret |
 | Rules, Rulesets, `main` | restrict updates, deletions and force pushes, require a linear history; only the admin bypasses |
 
 **To replace the key,** once in a while or when in doubt:

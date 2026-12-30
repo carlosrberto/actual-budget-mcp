@@ -1,21 +1,21 @@
-# Makes a release's npm package from its git tag, and stages it on npm:
+# Makes a release's npm package from its git tag, and publishes it on npm:
 # called by release.yml, or started by hand for a tag whose package is
-# missing. Nobody can install a staged version until a maintainer approves
-# it on npmjs.com, with 2FA (docs/releasing.md, decision 0032).
+# missing. Nobody is asked again: merging the release PR is the approval
+# (docs/releasing.md, decisions 0032 and 0048).
 #
-# What is staged is the file that was tested: packed once, installed by the
+# What is published is the file that was tested: packed once, installed by the
 # smoke test, and compared by its SHA-256 before it goes.
 #
 # No job here uses GitHub's cache, to restore or to save. Any job on main can
 # write it, and some run what no lockfile pins (the smoke test, here and in
 # ci.yml). pnpm trusts what is in its store, so a store changed there would
-# change what is packed, and the tests, the provenance and whoever approves
-# it would all see a good package.
+# change what is packed, and the tests and the provenance would both
+# show a good package.
 #
-# Read on 2026-12-24: npm's docs on staged publishing and trusted
-# publishers, and npm 11.21.3's lib/commands/publish.js (which `npm stage
-# publish` is) and lib/utils/oidc.js. The pinned Node comes with that npm;
-# staging needs 11.15.0.
+# Read on 2026-12-30: npm's docs on trusted publishers, and, in npm 11.21.3,
+# which comes with the pinned Node, lib/commands/publish.js,
+# lib/utils/oidc.js and libnpmpublish's lib/publish.js. Given a tarball,
+# `npm publish` sends that file as it is, and runs none of its scripts.
 name: package
 
 on:
@@ -25,12 +25,6 @@ on:
         description: The release's git tag, such as v0.1.0
         type: string
         required: true
-    secrets:
-      # The environment's, for a first version only. The caller has to name
-      # it, or it is empty here without an error (GitHub's docs, "Reuse
-      # workflows").
-      NPM_STAGE_TOKEN:
-        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -75,16 +69,16 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
-      # E404 is a package that isn't there, before the first version. Any
-      # other failure stops here: it can't tell, so it doesn't go on. A
-      # version that waits for approval isn't seen; npm refuses to stage
-      # its number again.
+      # Any failure stops here. E404 is a package that isn't there, and npm
+      # takes a trusted publisher only for one that is.
       - run: |
           name=$(node -p 'require("./package.json").name')
           if ! published=$(npm view "$name" versions --json 2>"$RUNNER_TEMP/error"); then
             cat "$RUNNER_TEMP/error" >&2
-            grep -q 'code E404' "$RUNNER_TEMP/error"
-            published='[]'
+            if grep -q 'code E404' "$RUNNER_TEMP/error"; then
+              echo "::error::$name isn't on npm, and this workflow can't publish a first version (docs/releasing.md)."
+            fi
+            exit 1
           fi
           node scripts/package-tag.ts check "$TAG" <<< "$published"
       # A commit of main, of the version the tag says. From here on, that
@@ -159,11 +153,13 @@ jobs:
         env:
           PACKAGE: package.tgz
 
-  stage:
-    name: stage on npm
+  publish:
+    name: publish on npm
     needs: [pack, smoke]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # npm waits 5 minutes for an answer, and asks 3 times. The step has to
+    # outlive that, to say what happened.
+    timeout-minutes: 30
     # Only main may use it. npm checks its name too: a trusted publisher
     # names the environment.
     environment: npm
@@ -186,35 +182,26 @@ jobs:
           name: package
           path: ${{ runner.temp }}
       - run: echo "$SHA256  $RUNNER_TEMP/package.tgz" | shasum -a 256 --check
-      # npm asks GitHub for an identity first, and signs in with it if the
-      # package has a trusted publisher for it. If not, it uses the token in
-      # its configuration, which is there only when the environment has one:
-      # for the first version, as a trusted publisher needs a package that
-      # exists. The file has the variable's name, and npm reads its value.
+      # npm asks GitHub for an identity, and signs in with it if the package has
+      # a trusted publisher for it. There is no token to use instead.
       #
-      # Provenance is asked for: npm adds it by itself only when it signed in
-      # with the identity.
+      # Provenance is asked for: without it npm adds one only if it can, and
+      # says nothing when it can't.
+      #
+      # Whether it worked is what npm shows afterwards, not only how its
+      # command ended. So the job can be run again whatever happened: a
+      # version that is there is refused by npm, found, and is a success.
       - run: |
-          if [ -n "$NPM_STAGE_TOKEN" ]; then
-            echo '::warning::The environment npm has the secret NPM_STAGE_TOKEN. Once the package has a trusted publisher, delete it (docs/releasing.md).'
-            # shellcheck disable=SC2016 # npm puts the value in, not the shell
-            echo '//registry.npmjs.org/:_authToken=${NPM_STAGE_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
-          fi
+          name=$(node -p 'require("./package.json").name')
+          package="$RUNNER_TEMP/package.tgz"
           tag=$(git ls-remote --tags origin | node scripts/package-tag.ts choose "$TAG")
-          if ! npm stage publish "$RUNNER_TEMP/package.tgz" --provenance --tag "$tag"; then
+          ended=0
+          npm publish "$package" --provenance --tag "$tag" || ended=$?
+          if ! node scripts/package-on-npm.ts "$name" "$TAG" "$package" "$tag" "$ended" >> "$GITHUB_STEP_SUMMARY"; then
             # Without a sign-in npm says ENEEDAUTH alone. Why the identity
             # wasn't taken is in its log, in lines that hold no token.
-            echo '::error::Not staged. If npm said ENEEDAUTH, the lines below say why it refused the identity (docs/releasing.md).'
             grep -h ' verbose oidc \| silly oidc ' "$NPM_CONFIG_LOGS_DIR"/*.log || true
             exit 1
           fi
-          {
-            echo "**${TAG#v} is staged on npm, not published.** A maintainer approves it on npmjs.com, with 2FA (docs/releasing.md)."
-            echo
-            echo "- dist-tag: \`$tag\`"
-            echo "- SHASUM, as npmjs.com shows it: \`$(shasum "$RUNNER_TEMP/package.tgz" | cut -d ' ' -f 1)\`"
-          } >> "$GITHUB_STEP_SUMMARY"
         env:
-          NPM_STAGE_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
-          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
           NPM_CONFIG_LOGS_DIR: ${{ runner.temp }}/npm-logs

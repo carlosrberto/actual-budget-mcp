@@ -3,14 +3,15 @@
 //
 // - `latest`, what npm installs by default: the newest release;
 // - `next`: a pre-release newer than every other tag;
-// - `older`: what is staged after a newer one, which must not take `latest`
+// - `older`: what is published after a newer one, which must not take `latest`
 //   or `next` back. npm has no way to give a version no tag at all.
 //
 // A pre-release doesn't hold a release back from `latest`. A release does
 // hold back a pre-release from before it: `next` is never behind `latest`.
 //
-// Newest among git's tags, not npm's versions: npm doesn't show one that
-// waits for approval, and the tag can't be changed once it is staged.
+// Newest among git's tags, not npm's versions: a release has its tag before
+// its package, so an older one published in between, by hand, doesn't take
+// `latest` for as long as that lasts.
 //
 // And whether to go on at all: never when npm has that version, which it
 // never replaces.
@@ -30,7 +31,7 @@ export function checkUnpublished(
   const { exact } = parseRelease(tag);
   if (published.includes(exact)) {
     throw new Error(
-      `${exact} is on npm, which never replaces a version: release a new one.`,
+      `${exact} is on npm, so there is nothing to publish. npm never replaces a version: a change needs a new one.`,
     );
   }
 }

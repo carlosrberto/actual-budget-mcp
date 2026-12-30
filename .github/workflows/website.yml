@@ -22,7 +22,7 @@ on:
 
 # Started by hand, one at a time; one that waits gives way to a newer. A
 # release's run has a group of its own: GitHub cancels what waits in a shared
-# one, and doesn't say whether the calling run, which may be staging the npm
+# one, and doesn't say whether the calling run, which may be publishing the npm
 # package, goes with it (its docs on concurrency, read 2026-12-28). In a called
 # workflow, `github` is the caller's.
 concurrency:

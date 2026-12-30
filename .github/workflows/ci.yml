@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/older-node
       - uses: ./.github/actions/setup
-      # Published nowhere: only the release workflow stages it on npm.
+      # Published nowhere: only the release workflow puts it on npm.
       - run: pnpm build && pnpm pack --out package.tgz
       # The packed tarball, installed with npm, against a seeded Actual
       # (test/package/).

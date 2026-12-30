@@ -190,9 +190,8 @@ Files hold what is true; GitHub issues hold the work.
   on), `bug`, `idea` (not agreed on yet), `waiting-on-maintainer`.
 - **Releases** are release-please's: the Conventional Commit types since
   the last release pick the version (`feat` a minor, `fix` a patch,
-  before 1.0), and merging its release PR builds and publishes the
-  image and stages the npm package, which a maintainer approves
-  ([docs/releasing.md](docs/releasing.md)).
+  before 1.0), and merging its release PR publishes the image and the npm
+  package, with no other approval ([docs/releasing.md](docs/releasing.md)).
 
 ## Reviews
 
@@ -289,8 +288,8 @@ docs/decisions/   numbered decision records
                                 package.yml and website.yml
 .github/workflows/renovate.yml  dependency updates (decision 0014)
 .github/workflows/image.yml     a release's image: build, test, attest, tag
-.github/workflows/package.yml   a release's npm package: pack, test, stage
-                                (decision 0032)
+.github/workflows/package.yml   a release's npm package: pack, test, publish
+                                (decisions 0032 and 0048)
 .github/workflows/website.yml   the website: build, check, publish on GitHub
                                 Pages; with a release or by hand, never on a
                                 push (decision 0043)
