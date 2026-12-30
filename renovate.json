@@ -85,7 +85,7 @@
       "rangeStrategy": "replace"
     },
     {
-      "description": "A new Node line is a deliberate move (decision 0008 lists what changes together): only from the dashboard, and only to an LTS line.",
+      "description": "A new Node line is a deliberate move (decision 0008 lists what changes together, and scripts/formula.sh does too): only from the dashboard, and only to an LTS line.",
       "matchDepNames": ["node"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true

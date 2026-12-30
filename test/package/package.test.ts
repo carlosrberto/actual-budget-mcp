@@ -10,16 +10,10 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ENV } from "../../src/config.js";
 import { context } from "../e2e/helpers.js";
-import {
-  envFor,
-  leakedSecrets,
-  logLines,
-  type RunningServer,
-  startServer,
-} from "../e2e/mcp.js";
-import { USER_A_EXPECTED } from "../seed/budgets.js";
+import { envFor, startServer } from "../e2e/mcp.js";
 import { makeNpmPlace, NODE_DIR, type NpmPlace, PATH } from "./npm.js";
 import { type Manifest, type Registry, startRegistry } from "./registry.js";
+import { checkServes } from "./serves.js";
 import { tarball } from "./tarball.js";
 
 const { userA, serverEntry: command } = context();
@@ -97,41 +91,6 @@ describe("the tarball", () => {
   });
 });
 
-/** Every open account's balance: user A's wallet is closed. */
-const expected = USER_A_EXPECTED.accounts
-  .filter(({ closed }) => !closed)
-  .map(({ name, balance }) => ({ name, cents: balance }))
-  .sort((a, b) => a.name.localeCompare(b.name));
-
-/** Asks for the accounts, then ends the server as a client does. */
-async function checkServes(server: RunningServer): Promise<void> {
-  try {
-    const result = await server.client.callTool({
-      name: "list_accounts",
-      arguments: {},
-    });
-    expect(result.isError).toBeFalsy();
-    const { accounts } = result.structuredContent as unknown as {
-      accounts: { name: string; balance: { cents: number } }[];
-    };
-    expect(
-      accounts
-        .map(({ name, balance }) => ({ name, cents: balance.cents }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    ).toEqual(expected);
-    expect(server.client.getServerVersion()?.version).toBe(repository.version);
-  } finally {
-    await server.close();
-  }
-  expect(await server.exited).toBe(0);
-  expect(server.stdoutProblems()).toEqual([]);
-  // Every line is JSON: `logLines` fails on a warning of npm's or Node's.
-  expect(logLines(server.stderr()).some(({ event }) => event === "tool")).toBe(
-    true,
-  );
-  expect(leakedSecrets(server.stderr(), [userA.apiKey])).toEqual([]);
-}
-
 describe("installed with npm", () => {
   it("serves over stdio by its command, with nothing but MCP on stdout", async () => {
     // By itself, not as an argument to Node: its first line finds Node.
@@ -142,6 +101,7 @@ describe("installed with npm", () => {
           run: { command: [command], cwd: tmpdir() },
         },
       ),
+      repository.version,
     );
   });
 
@@ -237,6 +197,7 @@ describe("run with npx, by its name", () => {
         { ...env, ...envFor(userA) },
         { run: { command: [npx, "-y", spec], cwd: place.dir } },
       ),
+      repository.version,
     );
   });
 });

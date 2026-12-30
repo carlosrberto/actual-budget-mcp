@@ -66,6 +66,23 @@ jobs:
         env:
           PACKAGE: package.tgz
 
+  archive:
+    name: archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Published nowhere: only the release workflow attaches it.
+      - run: pnpm build && node scripts/archive.ts archive.tar.gz
+      # What Homebrew installs, unpacked, against a seeded Actual
+      # (test/archive/).
+      - run: pnpm test:archive
+        env:
+          ARCHIVE: archive.tar.gz
+
   website:
     name: website
     runs-on: ubuntu-latest

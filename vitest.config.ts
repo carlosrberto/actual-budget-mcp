@@ -61,6 +61,17 @@ export default defineConfig({
           hookTimeout: 180_000,
         },
       },
+      {
+        // The archive named by ARCHIVE, which Homebrew installs, unpacked
+        // (test/archive/). As the npm package's: made first, and no Docker.
+        test: {
+          name: "archive",
+          include: ["test/archive/**/*.test.ts"],
+          globalSetup: ["test/archive/global-setup.ts"],
+          testTimeout: 180_000,
+          hookTimeout: 180_000,
+        },
+      },
     ],
   },
 });

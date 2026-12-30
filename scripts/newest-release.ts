@@ -1,9 +1,11 @@
-// Whether a release's docs go on the website: only the newest full release's
-// do. A pre-release's describe what npm and the image don't give by default,
-// and a patch to an older minor would put older docs back (decision 0043).
+// Whether a release is the newest full one: the only kind whose docs go on
+// the website, and that Homebrew installs. A pre-release is what npm and the
+// image don't give by default, and a patch to an older minor would put older
+// docs, or an older formula, back (decisions 0043 and 0049).
 //
-// Run by .github/workflows/website.yml, on Node alone; prints true or false:
-//   git ls-remote --tags origin | node scripts/website-release.ts v0.8.0
+// Run by .github/workflows/website.yml and homebrew.yml, on Node alone; prints
+// true or false:
+//   git ls-remote --tags origin | node scripts/newest-release.ts v0.8.0
 // Fails on what isn't a release's tag.
 
 import { readFileSync } from "node:fs";

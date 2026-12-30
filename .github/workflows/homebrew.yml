@@ -1,0 +1,243 @@
+# Makes the archive that Homebrew installs from a release's git tag, attaches it
+# to the GitHub release, and starts the Bump workflow of the maintainer's tap,
+# carlosrberto/homebrew-tap, which writes the formula for it: called by
+# release.yml, or started by hand for a tag that Homebrew doesn't have
+# (docs/releasing.md, decision 0049).
+#
+# What is attached is the file that was tested: made once, unpacked by the
+# smoke test, and compared by its SHA-256 before it goes. One that is attached
+# already is never replaced: the formula has its checksum, and people have
+# installed it. Then only the tap is told.
+#
+# No job here uses GitHub's cache, to restore or to save, for the reason in
+# package.yml.
+name: homebrew
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release's git tag, such as v0.1.0
+        type: string
+        required: true
+    secrets:
+      # The environment's. The caller has to name it, or it is empty here
+      # without an error (GitHub's docs, "Reuse workflows").
+      TAP_APP_PRIVATE_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's git tag, such as v0.1.0
+        type: string
+        required: true
+
+# Not the caller's group, which would wait for itself.
+concurrency:
+  group: homebrew-${{ inputs.tag }}
+  cancel-in-progress: false
+
+# Each job asks for what it needs.
+permissions: {}
+
+env:
+  TAG: ${{ inputs.tag }}
+
+defaults:
+  run:
+    # With pipefail, unlike the default.
+    shell: bash
+
+jobs:
+  check:
+    name: check the tag
+    # Not in a fork, nor from a branch; no other job then runs either.
+    if: github.repository == 'carlosrberto/actual-budget-mcp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # the scripts, main's history, and the release's files
+    outputs:
+      revision: ${{ steps.commit.outputs.revision }}
+      archive: ${{ steps.release.outputs.archive }}
+      attached: ${{ steps.release.outputs.attached }}
+    steps:
+      # Pinned by commit; the comment names the release it was taken from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # This is main, not the tag, which mustn't bring its own checks.
+        with:
+          fetch-depth: 0 # every branch and tag, for the commit's check
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      # A commit of main, of the version the tag says. From here on, that
+      # commit is what is built and tested, wherever the tag moves.
+      - id: commit
+        run: |
+          revision=$(node scripts/release-commit.ts "$TAG")
+          if ! git cat-file -e "$revision:scripts/formula.sh"; then
+            echo "::error::$TAG is from before Homebrew: it can't make an archive or a formula."
+            exit 1
+          fi
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      # Fails if there is no such release.
+      - id: release
+        run: |
+          archive="actual-budget-mcp-${TAG#v}.tar.gz"
+          names=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          attached=false
+          if grep -qxF "$archive" <<< "$names"; then
+            attached=true
+            echo "::notice::$TAG has $archive already, which stays as it is."
+          fi
+          {
+            echo "archive=$archive"
+            echo "attached=$attached"
+          } >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    name: build the archive
+    needs: check
+    if: needs.check.outputs.attached == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # the release's code
+    outputs:
+      sha256: ${{ steps.archive.outputs.sha256 }}
+    env:
+      ARCHIVE: ${{ needs.check.outputs.archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.revision }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache: "false" # see the top of this file
+      - run: pnpm build
+      - id: archive
+        run: |
+          node scripts/archive.ts "$ARCHIVE"
+          sha256=$(shasum -a 256 "$ARCHIVE" | cut -d ' ' -f 1)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
+          overwrite: true # by a job run again
+
+  smoke:
+    name: smoke test
+    needs: [check, build]
+    # One machine: a second would only hold up a release (decision 0034).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # It runs what npm resolves today for Actual's own server, which no
+    # lockfile pins, so it gets nothing to steal.
+    permissions:
+      contents: read # the test, at the commit built
+    env:
+      ARCHIVE: ${{ needs.check.outputs.archive }}
+      SHA256: ${{ needs.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.revision }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache: "false" # see the top of this file
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive
+      - run: echo "$SHA256  $ARCHIVE" | shasum -a 256 --check
+      - run: pnpm test:archive
+
+  attach:
+    name: attach to the release
+    needs: [check, build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Nothing of the repo runs in this job, the only one that can write.
+    permissions:
+      contents: write # the release's files
+    env:
+      ARCHIVE: ${{ needs.check.outputs.archive }}
+      SHA256: ${{ needs.build.outputs.sha256 }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive
+      - run: echo "$SHA256  $ARCHIVE" | shasum -a 256 --check
+      # gh refuses a name that is there, without --clobber. What GitHub has
+      # afterwards decides, and not only how gh ended: so this job can be run
+      # again whatever happened, and another file is never taken for this one.
+      - run: |
+          gh release upload "$TAG" "$ARCHIVE" || true
+          has=$(gh release view "$TAG" --json assets \
+            --jq '.assets[] | select(.name == env.ARCHIVE) | .digest')
+          if [ "$has" != "sha256:$SHA256" ]; then
+            echo "::error::$TAG doesn't have this $ARCHIVE. GitHub says: ${has:-no such file}. If it has another, find out what made it; docs/releasing.md says what to do."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  tap:
+    name: start the tap's Bump
+    needs: [check, attach]
+    # After an archive attached now, or one that was there.
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      (needs.attach.result == 'success' || needs.check.outputs.attached == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Where the key is; only main may use it. It is the key of the app that
+    # starts the tap's workflows, and can do nothing here.
+    environment:
+      name: homebrew
+      deployment: false # it deploys nothing
+    permissions:
+      contents: read # the rule that chooses the release
+    steps:
+      # main's own script, as in `check`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      # Only the newest full release: no pre-release, no patch to an older
+      # minor. Asked here and not in `check`, so that this job run again days
+      # later doesn't put an older version back.
+      - id: choose
+        run: |
+          tags=$(git ls-remote --tags origin)
+          newest=$(node scripts/newest-release.ts "$TAG" <<< "$tags")
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+          if [ "$newest" != true ]; then
+            echo "::notice::$TAG isn't the newest full release: Homebrew stays as it is."
+          fi
+      # From the tap's templates/homebrew.yml. The app is installed on the tap
+      # only, and can only run its workflows. The client-id input takes the
+      # app's ID too.
+      - if: steps.choose.outputs.newest == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: token
+        with:
+          client-id: ${{ vars.TAP_APP_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: carlosrberto
+          repositories: homebrew-tap
+          permission-actions: write
+      - if: steps.choose.outputs.newest == 'true'
+        run: gh workflow run bump.yml --repo carlosrberto/homebrew-tap --raw-field app="$APP" --raw-field tag="$TAG"
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP: ${{ github.event.repository.name }}

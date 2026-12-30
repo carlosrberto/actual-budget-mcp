@@ -4,6 +4,7 @@ dist/
 .e2e-dist-*/
 build/
 *.tgz
+*.tar.gz
 coverage/
 *.tsbuildinfo
 website/public/

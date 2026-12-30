@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNewest } from "./website-release.js";
+import { isNewest } from "./newest-release.js";
 
 describe("isNewest", () => {
   it("is the newest full release, whether or not git lists it yet", () => {

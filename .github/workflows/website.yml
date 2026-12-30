@@ -61,7 +61,7 @@ jobs:
           publish=true
           if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
             tags=$(git ls-remote --tags origin)
-            publish=$(node scripts/website-release.ts "$REF" <<< "$tags")
+            publish=$(node scripts/newest-release.ts "$REF" <<< "$tags")
           fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           if [ "$publish" != true ]; then

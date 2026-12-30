@@ -2,8 +2,8 @@
 # release-please opens or updates the release PR; when the push is that
 # PR's merge, it makes the tag and the GitHub Release, and image.yml then
 # makes the image, and package.yml then publishes the npm package, and
-# website.yml publishes the website, called from here so that one run is one
-# release.
+# website.yml publishes the website, and homebrew.yml gives the release to
+# Homebrew, called from here so that one run is one release.
 #
 # release-please acts as this repository's app (decision 0014), so its
 # pull request's CI starts by itself. The image and the package don't: their
@@ -103,3 +103,20 @@ jobs:
     uses: ./.github/workflows/website.yml
     with:
       ref: ${{ needs.release-please.outputs.tag }}
+
+  # After the image, for the same reason, and beside the others: nothing waits
+  # for Homebrew, and if it fails, npm and the website go on.
+  homebrew:
+    name: homebrew
+    needs: [release-please, image]
+    if: needs.release-please.outputs.created == 'true'
+    # What homebrew.yml's jobs ask for, each for itself.
+    permissions:
+      contents: write # the code at the tag, and the archive on the release
+    uses: ./.github/workflows/homebrew.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+    secrets:
+      # The environment's, which only the job that names it can read: here it
+      # is only passed on.
+      TAP_APP_PRIVATE_KEY: ${{ secrets.TAP_APP_PRIVATE_KEY }}
