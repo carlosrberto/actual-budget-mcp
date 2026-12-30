@@ -14,9 +14,11 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: What to publish, a release's tag, main, or a branch made from the tag with a fix to the docs
+        description: What to publish, main, a release's tag, or a branch made from the tag with a fix to the docs
         type: string
         required: true
+        # By hand is mostly for a fix to the docs, which is on main.
+        default: main
 
 # Started by hand, one at a time; one that waits gives way to a newer. A
 # release's run has a group of its own: GitHub cancels what waits in a shared

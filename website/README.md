@@ -112,8 +112,9 @@ themes, and with the keyboard alone.
   ([docs/releasing.md](../docs/releasing.md)). Not with a pre-release, nor with
   a patch to an older minor: the site stays on the newest full release;
 - **by hand:** Actions, website, Run workflow, on `main`, with what to publish
-  in `ref`: a release's tag, `main`, or a branch. A tag from before there was
-  a website can't be built.
+  in `ref`: `main` unless you change it, a release's tag, or a branch. A tag
+  from before there was a website can't be built. Before publishing `main`,
+  check that its docs describe nothing unreleased ([below](#a-fix-between-releases)).
 
 Don't start one by hand while a release runs: they don't wait for each other,
 and the site is of whichever ends last.
@@ -130,7 +131,7 @@ isn't on it. To publish a fix to the docs before the next release:
 2. See what else changed in the docs since the release:
    `git diff v0.9.0 origin/main -- docs README.md website`.
 3. **If nothing there is about something unreleased,** run the workflow with
-   `main` as `ref`.
+   `ref` as it is, `main`.
 4. **If something is,** make a branch from the tag with the fix alone, push
    it, and run the workflow with the branch as `ref`:
 
