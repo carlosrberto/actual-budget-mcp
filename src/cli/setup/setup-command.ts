@@ -25,8 +25,8 @@ export interface SetupDeps {
   /** Null when there is no terminal to ask in. */
   readonly ask: Questions | null;
   readonly store: Store;
-  /** Whether the Node that runs this has its npx, which the apps will use. */
-  readonly hasNpx: boolean;
+  /** Whether the apps will need npx, and the Node that runs this has none. */
+  readonly lacksNpx: boolean;
   readonly launchFor: (principalId: string) => Launch;
   readonly find: ConnectDeps["find"];
   readonly checksFor: ConnectDeps["checksFor"];
@@ -63,7 +63,7 @@ export async function runSetupCommand(
       "setup asks questions, so it needs a terminal: run it in one yourself, with nothing piped into it or out of it.",
     );
   }
-  if (!deps.hasNpx) {
+  if (deps.lacksNpx) {
     return refused(
       "This Node came without npx, which your AI app will use to start the server. Install Node 26 with npm, and run setup again.",
     );

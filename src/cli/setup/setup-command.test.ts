@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ActualError } from "../../actual/errors.js";
 import type { Ran } from "./add-to-app.js";
-import { launchOf } from "./apps.js";
+import { homebrewLaunch, launchOf, npxLaunch } from "./apps.js";
 import { type Questions, Stopped } from "./questions.js";
 import { runSetupCommand, type SetupDeps, USAGE } from "./setup-command.js";
 import { setupStore } from "./store.js";
@@ -114,10 +114,9 @@ async function setup(
   const code = await runSetupCommand(args, {
     ask,
     store,
-    hasNpx: true,
+    lacksNpx: false,
     launchFor: (principalId) =>
-      launchOf({
-        nodeDir: "/node/bin",
+      launchOf(npxLaunch("/node/bin"), {
         principalsFile: store.principalsFile,
         principalId,
         extraCaCerts: undefined,
@@ -563,6 +562,24 @@ describe("adding it to an app", () => {
     expect(said).toContain("Added to Claude Code");
   });
 
+  it("gives an app Homebrew's command alone, with no npx and no PATH", async () => {
+    const command = "/opt/homebrew/opt/actual-budget-mcp/bin/actual-budget-mcp";
+    const { ran } = await setup(
+      answers(["Which app", "Claude Code"], ["Run it now?", true]),
+      {
+        launchFor: (principalId) =>
+          launchOf(homebrewLaunch(command), {
+            principalsFile: "/file.json",
+            principalId,
+            extraCaCerts: undefined,
+          }),
+      },
+    );
+    expect(ran).toEqual([
+      `claude mcp add --scope user actual-budget-mcp -e ACTUAL_PRINCIPALS_FILE=/file.json -e ACTUAL_PRINCIPAL=user-a -- ${command}`,
+    ]);
+  });
+
   it("runs nothing after a no", async () => {
     const { ran } = await setup(
       answers(["Which app", "Claude Code"], ["Run it now?", false]),
@@ -675,7 +692,7 @@ describe("refuses, asking nothing", () => {
       1,
       expect.stringContaining("needs a terminal"),
     ]);
-    const bare = await setup([], { hasNpx: false });
+    const bare = await setup([], { lacksNpx: true });
     expect([bare.code, bare.err]).toEqual([
       1,
       expect.stringContaining("without npx"),

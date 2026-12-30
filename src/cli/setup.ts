@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { sweepStaleCopies } from "../actual/copies.js";
 import { syncStderr } from "../log/stderr.js";
 import {
@@ -15,7 +16,13 @@ import {
 import { forkWorker } from "../principals/fork.js";
 import type { Ran } from "./setup/add-to-app.js";
 import { findActual } from "./setup/address.js";
-import { type Command, launchOf } from "./setup/apps.js";
+import {
+  type Command,
+  homebrewLaunch,
+  launchOf,
+  npxLaunch,
+} from "./setup/apps.js";
+import { homebrewCommand } from "./setup/homebrew.js";
 import { lastingNodeDir } from "./setup/node-dir.js";
 import { runSetupCommand } from "./setup/setup-command.js";
 import { setupStore } from "./setup/store.js";
@@ -32,6 +39,8 @@ const NO_LOG = { write: () => {} };
 
 export async function setupMain(args: readonly string[]): Promise<number> {
   const nodeDir = lastingNodeDir(process.execPath, realPath);
+  // Node has resolved the links in this module's own path.
+  const homebrew = homebrewCommand(fileURLToPath(import.meta.url), realPath);
   const store = setupStore(homedir());
   const made: BudgetChecks[] = [];
   try {
@@ -41,10 +50,9 @@ export async function setupMain(args: readonly string[]): Promise<number> {
           ? terminalQuestions({ input: process.stdin, output: process.stdout })
           : null,
       store,
-      hasNpx: existsSync(join(nodeDir, "npx")),
+      lacksNpx: homebrew === null && !existsSync(join(nodeDir, "npx")),
       launchFor: (principalId) =>
-        launchOf({
-          nodeDir,
+        launchOf(homebrew ? homebrewLaunch(homebrew) : npxLaunch(nodeDir), {
           principalsFile: store.principalsFile,
           principalId,
           extraCaCerts: process.env.NODE_EXTRA_CA_CERTS,

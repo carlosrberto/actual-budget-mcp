@@ -1,8 +1,9 @@
 // How an AI app starts the server: the command its configuration takes, as
 // the arguments of the app's own command or as JSON. Plain data and text.
 //
-// Every path is a full one, and PATH is set: an app started from the desktop
-// doesn't have the terminal's, and may find no Node or another version.
+// Every path is a full one, and PATH is set for npx, which looks for Node in
+// it: an app started from the desktop doesn't have the terminal's, and may find
+// no Node or another version.
 
 import { ENV } from "../../config.js";
 
@@ -16,19 +17,34 @@ export interface Launch {
   readonly env: Readonly<Record<string, string>>;
 }
 
-export function launchOf(from: {
-  /** The folder of the Node that runs setup, which has its npx. */
-  readonly nodeDir: string;
-  readonly principalsFile: string;
-  readonly principalId: string;
-  /** NODE_EXTRA_CA_CERTS: Actual was found with it, and won't be without. */
-  readonly extraCaCerts: string | undefined;
-}): Launch {
+/** The npm package, by the npx beside the Node that runs setup. */
+export const npxLaunch = (nodeDir: string): Launch => ({
+  command: `${nodeDir}/npx`,
+  args: ["-y", PACKAGE],
+  env: { PATH: `${nodeDir}:/usr/bin:/bin` },
+});
+
+/** Homebrew's command, which knows its own Node: nothing is looked for. */
+export const homebrewLaunch = (command: string): Launch => ({
+  command,
+  args: [],
+  env: {},
+});
+
+/** `program`, for one user of the principals file. */
+export function launchOf(
+  program: Launch,
+  from: {
+    readonly principalsFile: string;
+    readonly principalId: string;
+    /** NODE_EXTRA_CA_CERTS: Actual was found with it, and won't be without. */
+    readonly extraCaCerts: string | undefined;
+  },
+): Launch {
   return {
-    command: `${from.nodeDir}/npx`,
-    args: ["-y", PACKAGE],
+    ...program,
     env: {
-      PATH: `${from.nodeDir}:/usr/bin:/bin`,
+      ...program.env,
       [ENV.principalsFile]: from.principalsFile,
       [ENV.principal]: from.principalId,
       ...(from.extraCaCerts ? { NODE_EXTRA_CA_CERTS: from.extraCaCerts } : {}),
