@@ -229,6 +229,39 @@ describe("covering a schedule", () => {
   });
 });
 
+it("fills up from what was left over only where the category rolls over", async () => {
+  // Both had 15,000 budgeted in October, and spent none of it.
+  await inActual(userRTracking, async () => {
+    for (const key of ["pets", "clothes"]) {
+      const id = userRTracking.categoryIds[key] as string;
+      await api.setBudgetAmount("2026-10", id, 1500000);
+    }
+    const pets = userRTracking.categoryIds.pets as string;
+    await api.setBudgetCarryover("2026-10", pets, true);
+  });
+  const asks = async (category: string, amount: string) => {
+    const automation = { kind: "refill-up-to", amount, keepExcess: false };
+    const { categories } = await r.call<{
+      categories: { wouldBudget: { cents: number } }[];
+    }>(LIST, { month: MONTH, tryNew: { category, automation } });
+    return categories.map((it) => it.wouldBudget.cents);
+  };
+  expect(await asks("Pets", "20000")).toEqual([500000]);
+  expect(await asks("Pets", "10000")).toEqual([-500000]);
+  expect(await asks("Clothes", "20000")).toEqual([2000000]);
+  expect(await asks("Clothes", "10000")).toEqual([1000000]);
+});
+
+it("refuses to fill up income, which has nothing left over", async () => {
+  expect(
+    await r.refused("create_budget_automation", {
+      category: "Side job",
+      automation: { kind: "refill-up-to", amount: "100" },
+      currentAutomations: [],
+    }),
+  ).toMatch(/nothing left over/);
+});
+
 it("says that income's automations in its notes can't be applied here", async () => {
   await inActual(userRTracking, async (library) => {
     await library.send("notes-save", {

@@ -14,13 +14,15 @@ import { money, moneySchema, signedCents, signedInput } from "./money.js";
 import { type Named, namedInput, namedSchema, namer } from "./named.js";
 import { daySchema, monthSchema } from "./periods.js";
 import { pickSchedule } from "./schedule-input.js";
-import type { BudgetView } from "./types.js";
+import { type BudgetView, ToolFailure } from "./types.js";
 
 const amountInput = signedInput(
   'Write the amount as digits, with a point before any decimals: "400.00".',
 ).describe(
   'More than 0, as text in the budget\'s currency, not in cents: "400.00".',
 );
+
+const REFILL_UNITS = ["month", "week"] as const;
 
 /** The ones made here; the others are made in Actual. */
 export const automationInput = z
@@ -54,10 +56,49 @@ export const automationInput = z
           "True to budget it all in the month it is due; otherwise it is saved up month by month. In a tracking budget only true is taken: Actual saves nothing up there.",
         ),
     }),
+    z.strictObject({
+      kind: z.literal("refill-up-to"),
+      amount: amountInput,
+      unit: z
+        .enum(REFILL_UNITS)
+        .default("month")
+        .describe("`week`: the amount is for each week of the month."),
+      starting: daySchema
+        .optional()
+        .describe(
+          "Only for `week`, and needed there: the day its weeks count from. The month has the amount for each such weekday in it, from that day on. In a month before it the amount is 0: the category and its other automations get nothing, and with `keepExcess` false all that was left over is taken out.",
+        ),
+      keepExcess: z
+        .boolean()
+        .default(true)
+        .describe(
+          "What is left over above the amount stays in the category. False takes it out when applied, so the category is budgeted below 0: only if the person asks for that.",
+        ),
+    }),
   ])
   .describe(
-    '`fixed-amount` budgets an amount every so often, `save-by-date` saves up for a month, `cover-schedule` for a scheduled payment: {"kind":"fixed-amount","amount":"400","starting":"2027-01-01"}, {"kind":"save-by-date","amount":"1200","month":"2027-12","repeatsEveryMonths":12}, {"kind":"cover-schedule","schedule":"Rent"}. The other kinds are made in Actual.',
+    '`fixed-amount` budgets an amount every so often, `save-by-date` saves up for a month, `cover-schedule` for a scheduled payment, and `refill-up-to` tops up what was left over to an amount: {"kind":"fixed-amount","amount":"400","starting":"2027-01-01"}, {"kind":"save-by-date","amount":"1200","month":"2027-12","repeatsEveryMonths":12}, {"kind":"cover-schedule","schedule":"Rent"}, {"kind":"refill-up-to","amount":"600"}. The amount of a refill caps the whole category: its other automations add nothing to it, so tell the person if it has any. In a tracking budget only a category that rolls over has a leftover; any other gets the whole amount each month. The other kinds are made in Actual.',
   );
+
+/** The day a refill's weeks count from; null for one by the month. */
+function weeksFromOf({
+  unit,
+  starting,
+}: Extract<z.output<typeof automationInput>, { kind: "refill-up-to" }>) {
+  if (unit === "month" && starting !== undefined) {
+    throw new ToolFailure(
+      "invalid-request",
+      '`starting` is only for an amount by the week: leave it out, or give `unit` "week".',
+    );
+  }
+  if (unit === "week" && starting === undefined) {
+    throw new ToolFailure(
+      "invalid-request",
+      '`unit` "week" needs `starting`: a day, YYYY-MM-DD, on the weekday each week begins. Ask the person which.',
+    );
+  }
+  return starting ?? null;
+}
 
 /** What a call means by it. */
 export function termsAsked(
@@ -83,6 +124,11 @@ export function termsAsked(
       const { id } = pickSchedule(schedules, asked.schedule);
       return { kind: asked.kind, scheduleId: id, whenDue: asked.whenDue };
     }
+    case "refill-up-to": {
+      const { kind, keepExcess } = asked;
+      const amount = signedCents(asked.amount, format);
+      return { kind, amount, weeksFrom: weeksFromOf(asked), keepExcess };
+    }
   }
 }
 
@@ -93,7 +139,7 @@ export const automationSchema = z.strictObject({
   kind: z
     .string()
     .describe(
-      "As Actual's form calls it. `unknown` is one that this server can't read: say so.",
+      "As Actual's form calls it. `refill-up-to` has its amount; `refill-to-cap` is a refill alone, its cap apart or missing. `unknown` is one that this server can't read: say so.",
     ),
   amount: moneySchema.optional(),
   every: z.int().optional(),
@@ -115,6 +161,12 @@ export const automationSchema = z.strictObject({
     .describe(
       "Budgeted all in the month it is due, as always in a tracking budget; false: saved up month by month.",
     ),
+  keepExcess: z
+    .boolean()
+    .optional()
+    .describe(
+      "Of `refill-up-to`: what is left over above `amount` stays; false: applying takes it out.",
+    ),
   scheduleCompleted: z
     .literal(true)
     .optional()
@@ -134,7 +186,9 @@ export const automationSchema = z.strictObject({
   note: z.string().nullable(),
   wouldBudget: moneySchema
     .nullable()
-    .describe("Its part of the category's; null when it can't be worked out."),
+    .describe(
+      "Its part of the category's, below 0 when it takes money out; null when it can't be worked out.",
+    ),
 });
 
 /** One that is there no more, so that it would budget nothing. */
@@ -157,7 +211,7 @@ export const categoryAutomationsSchema = z.strictObject({
   wouldBudget: moneySchema
     .nullable()
     .describe(
-      "What they ask for in the month, for this category alone: applying gives less if the money runs out. What it has budgeted already, if they are all `over`. Null when it can't be worked out: see `problem`.",
+      "What they ask for in the month, for this category alone: applying gives less if the money runs out. Below 0, applying takes money out of the category: tell the person. What it has budgeted already, if they are all `over`. Null when it can't be worked out: see `problem`.",
     ),
   problem: z.string().nullable(),
 });
@@ -201,6 +255,16 @@ function termsLine(
           ? { scheduleCompleted: true as const }
           : {}),
       };
+    case "refill-up-to": {
+      const { weeksFrom, keepExcess } = terms;
+      return {
+        amount: money(terms.amount, format),
+        ...(weeksFrom === null
+          ? { unit: "month" as const }
+          : { unit: "week" as const, starting: weeksFrom }),
+        keepExcess,
+      };
+    }
   }
 }
 

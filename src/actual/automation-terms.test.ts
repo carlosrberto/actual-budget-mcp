@@ -6,6 +6,7 @@ import {
   isOver,
   kindOf,
   mayHoldAutomations,
+  refillTerms,
   type StoredAutomation,
   storedFrom,
   termsOf,
@@ -51,18 +52,88 @@ const TERMS: readonly AutomationTerms[] = [
 ];
 
 it.each(TERMS)("says back what it stores: %j", (terms) => {
-  expect(termsOf(storedFrom(terms, 1, "Rent"))).toEqual(terms);
+  const stored = storedFrom(terms, 1, "Rent");
+  expect(stored).toHaveLength(1);
+  expect(termsOf(stored[0] ?? {})).toEqual(terms);
 });
 
 it("stores a yearly one as Actual's form does", () => {
-  expect(storedFrom(TERMS[3] as AutomationTerms, 2, null)).toEqual({
-    directive: "template",
-    type: "by",
-    amount: 0.05,
-    month: "2027-12",
-    annual: true,
-    repeat: 2,
-    priority: 2,
+  expect(storedFrom(TERMS[3] as AutomationTerms, 2, null)).toEqual([
+    {
+      directive: "template",
+      type: "by",
+      amount: 0.05,
+      month: "2027-12",
+      annual: true,
+      repeat: 2,
+      priority: 2,
+    },
+  ]);
+});
+
+describe("a refill", () => {
+  const [LIMIT = {}, REFILL = {}] = storedFrom(
+    { kind: "refill-up-to", amount: 5, weeksFrom: null, keepExcess: true },
+    3,
+    null,
+  );
+
+  it("is stored in two, as Actual's forms do", () => {
+    expect([LIMIT, REFILL]).toEqual([
+      {
+        directive: "template",
+        type: "limit",
+        amount: 0.05,
+        period: "monthly",
+        hold: true,
+        priority: null,
+      },
+      { directive: "template", type: "refill", priority: 3 },
+    ]);
+  });
+
+  it.each([
+    [null, true],
+    [null, false],
+    ["2027-01-02", true],
+    ["2027-01-02", false],
+  ] as const)("says back what it stores: %s, %s", (weeksFrom, keepExcess) => {
+    const terms = {
+      kind: "refill-up-to",
+      amount: 40050,
+      weeksFrom,
+      keepExcess,
+    } as const;
+    const [limit = {}, refill = {}] = storedFrom(terms, 1, null);
+    expect(refillTerms(limit, refill)).toEqual(terms);
+  });
+
+  it("takes out what is over when Actual stores no `hold`, as Actual does", () => {
+    expect(refillTerms({ ...LIMIT, hold: undefined }, REFILL)).toMatchObject({
+      keepExcess: false,
+    });
+  });
+
+  it("has no use for a day the app left in one by the month", () => {
+    expect(refillTerms({ ...LIMIT, start: "2027-01-02" }, REFILL)).toEqual(
+      refillTerms(LIMIT, REFILL),
+    );
+  });
+
+  it.each<[string, StoredAutomation, StoredAutomation]>([
+    ["a field more in the limit", { more: 1 }, {}],
+    ["a field more in the refill", {}, { more: 1 }],
+    ["an amount by the day", { period: "daily" }, {}],
+    ["weeks from no day", { period: "weekly" }, {}],
+    ["weeks from no real day", { period: "weekly", start: "2027-02-30" }, {}],
+    ["no amount", { amount: undefined }, {}],
+    ["another `hold`", { hold: "yes" }, {}],
+    ["a refill that Actual never runs", {}, { priority: null }],
+    ["a limit of another directive", { directive: "goal" }, {}],
+  ])("isn't one with %s", (_, limit, refill) => {
+    expect(
+      refillTerms({ ...LIMIT, ...limit }, { ...REFILL, ...refill }),
+    ).toBeNull();
   });
 });
 
@@ -102,6 +173,8 @@ describe("termsOf", () => {
     ["a schedule by its name alone", { ...COVER, scheduleId: undefined }],
     ["early spending", { ...BY, type: "spend", from: "2027-01" }],
     ["another type", { type: "average", numMonths: 3 }],
+    ["a limit alone", { type: "limit", amount: 5, period: "monthly" }],
+    ["a refill alone", { type: "refill", priority: 1 }],
     ["a type of Object's", { type: "constructor" }],
   ])("doesn't say what it can't with %s", (_, stored) => {
     expect(termsOf(stored)).toBeNull();
@@ -118,6 +191,10 @@ it("names each type by Actual's form, and one it doesn't know so", () => {
 
 it("gives one an id of all that is stored", () => {
   expect(automationId(FIXED)).toMatch(/^fixed-amount-[0-9a-f]{12}$/);
+  // Worked out apart: a call may say an id that an older version gave.
+  expect(automationId({ type: "refill", priority: 1 })).toBe(
+    "refill-to-cap-4ba5a77eb002",
+  );
   expect(automationId({ ...FIXED })).toBe(automationId(FIXED));
   expect(automationId({ ...FIXED, description: "x" })).not.toBe(
     automationId(FIXED),

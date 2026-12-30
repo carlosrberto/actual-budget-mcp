@@ -93,6 +93,69 @@ it("writes the notes' automations of the whole budget before it applies", () => 
   );
 });
 
+it("takes one limit in a category, wherever it is, and works it out as known here", () => {
+  // Read by src/actual/automation-list.ts and refillTerms, and said to the
+  // person by the tools (decision 0050).
+  const limits = part(
+    "The check of a limit",
+    "\tcheckLimit(templates) {",
+    "\n\t}\n",
+  );
+  for (const [what, said] of [
+    [
+      "is looked for in other types",
+      't.type === "simple" || t.type === "periodic" || t.type === "limit" || t.type === "remainder"',
+    ],
+    ["inside another automation is another field", "template.limit"],
+    ["may be there twice", 'if (this.limitCheck) throw new Error("Only one'],
+    ["by the week needs no `start`", 'limitDef.period === "weekly"'],
+    ["by the week needs no `start`", "if (!limitDef.start) throw"],
+    [
+      "counts its weeks otherwise",
+      "if (week >= this.month) this.limitAmount += baseLimit",
+    ],
+    ["counts its weeks otherwise", "week = addWeeks(week, 1)"],
+    [
+      "by the month is another amount",
+      'limitDef.period === "monthly") this.limitAmount = amountToInteger(limitDef.amount)',
+    ],
+    [
+      "keeps what is over by another field than `hold`",
+      "this.limitHold = limitDef.hold ? true : false",
+    ],
+    [
+      "is met at another leftover",
+      "if (this.fromLastMonth >= this.limitAmount)",
+    ],
+    [
+      "takes out another amount",
+      "this.limitExcess = this.fromLastMonth - this.limitAmount",
+    ],
+    ["takes out another amount", "this.toBudgetAmount = -this.limitExcess"],
+  ] as const) {
+    expect(limits, `A limit now ${what}: ${REVIEW}, and 0050`).toContain(said);
+  }
+});
+
+it("refills to the limit less what was left over", () => {
+  expect(
+    part("The refill", "static runRefill(", "\n\t}\n"),
+    `A refill budgets another amount: ${REVIEW}, and 0050`,
+  ).toContain(
+    "return templateContext.limitAmount - templateContext.fromLastMonth",
+  );
+  expect(
+    part(
+      "What was left over",
+      "static async init(templates, category",
+      "\n\t}\n",
+    ),
+    `Another leftover is counted, or in a tracking budget too: ${REVIEW}, and 0050`,
+  ).toContain(
+    "if (fromLastMonth < 0 && !carryover || category.is_income || isTrackingBudget() && !carryover) fromLastMonth = 0",
+  );
+});
+
 it("looks at no experimental feature's setting, as its app does", () => {
   expect(
     text.includes("goalTemplates"),

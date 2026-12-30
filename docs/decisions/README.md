@@ -89,3 +89,4 @@ revisit it.
 | [0047](0047-the-page-shows-its-own-logo.md) | The page shows one picture, its own logo, and one sign-in page suits everyone |
 | [0048](0048-the-release-publishes-the-npm-package.md) | The release publishes the npm package, and merging its pull request is the only approval (supersedes part of 0032) |
 | [0049](0049-homebrew-installs-an-archive-from-the-release.md) | Homebrew installs an archive attached to the release, from the maintainer's tap |
+| [0050](0050-a-refill-is-one-automation.md) | A category is refilled up to an amount by one automation, which Actual stores as two (refines 0046) |

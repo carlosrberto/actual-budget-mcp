@@ -306,6 +306,8 @@ export type AutomationKind =
   | "fixed-amount"
   | "save-by-date"
   | "cover-schedule"
+  /** A cap and a refill, which Actual stores apart (automation-list.ts). */
+  | "refill-up-to"
   | "percent-of-income"
   | "from-history"
   | "balance-cap"
@@ -340,6 +342,17 @@ export type AutomationTerms =
       readonly scheduleId: string;
       /** All of it in the month it falls, instead of a part each month. */
       readonly whenDue: boolean;
+    }
+  | {
+      readonly kind: "refill-up-to";
+      readonly amount: number;
+      /**
+       * The first day of its first week, when the amount is for each week of
+       * the month; null when it is for the month.
+       */
+      readonly weeksFrom: string | null;
+      /** What is left over above the amount stays, and isn't taken out. */
+      readonly keepExcess: boolean;
     };
 
 /** One of a category's automations (decision 0046). */
@@ -356,9 +369,15 @@ export interface Automation {
   readonly priority: number | null;
   /** What the person wrote about it. */
   readonly note: string | null;
-  /** As Actual stores it, amounts in units of the currency. */
+  /**
+   * As Actual stores it, amounts in units of the currency; of a refill, its
+   * `limit` and its `refill`.
+   */
   readonly stored: Readonly<Record<string, unknown>>;
-  /** Its part of what the category would get; null when it can't be told. */
+  /**
+   * Its part of what the category would get; null when it can't be told. Of a
+   * refill, below 0 when it takes money out.
+   */
   readonly amount: number | null;
 }
 

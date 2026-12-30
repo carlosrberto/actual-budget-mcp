@@ -10,6 +10,10 @@
 // - amounts are in units of the currency, not cents: the engine multiplies
 //   them by 100 (`amountToInteger`), whatever the currency's decimals;
 // - an automation has no id of its own;
+// - a refill is two templates (`checkLimit`, `runRefill`): the limit has the
+//   amount, for a day, a week or the month, and the refill has none. A limit
+//   for a week needs the day its weeks count from, `start`; one for the month
+//   ignores it, and the app may leave it there;
 // - "save by date" repeats every `repeat` years when `annual`, months when
 //   not; with neither it is met once, and past its month it is skipped
 //   (`isTemplateExpired`).
@@ -72,7 +76,19 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
   periodic: [...COMMON, "amount", "period", "starting"],
   by: [...COMMON, "amount", "month", "annual", "repeat"],
   schedule: [...COMMON, "name", "scheduleId", "full"],
+  limit: [...COMMON, "amount", "period", "start", "hold"],
+  refill: COMMON,
 };
+
+/** Whether all that is stored in it is known here, for its type. */
+function isKnown(stored: StoredAutomation): boolean {
+  const { type } = stored;
+  const known =
+    typeof type === "string" && Object.hasOwn(KNOWN, type) ? KNOWN[type] : null;
+  return Object.keys(stored).every(
+    (key) => stored[key] === undefined || known?.includes(key) === true,
+  );
+}
 
 const isCount = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) > 0;
@@ -120,65 +136,125 @@ function scheduleTerms(stored: StoredAutomation): AutomationTerms | null {
     : null;
 }
 
-/** What it says; null unless that is all there is in it. */
+/**
+ * What it says; null unless that is all there is in it. A limit or a refill
+ * alone says nothing that can be made here.
+ */
 export function termsOf(stored: StoredAutomation): AutomationTerms | null {
-  const { type } = stored;
-  const known =
-    typeof type === "string" && Object.hasOwn(KNOWN, type) ? KNOWN[type] : null;
-  const said = Object.keys(stored).filter((key) => stored[key] !== undefined);
-  if (!known || said.some((key) => !known.includes(key))) return null;
-  if (type === "periodic") return periodicTerms(stored);
-  return type === "by" ? byTerms(stored) : scheduleTerms(stored);
+  if (!isKnown(stored)) return null;
+  switch (stored.type) {
+    case "periodic":
+      return periodicTerms(stored);
+    case "by":
+      return byTerms(stored);
+    case "schedule":
+      return scheduleTerms(stored);
+    default:
+      return null;
+  }
 }
 
-/** As the app's form for it stores one. */
+/** What a limit and a refill say together; null unless that is all of it. */
+export function refillTerms(
+  limit: StoredAutomation,
+  refill: StoredAutomation,
+): AutomationTerms | null {
+  const { amount, period, start, hold = false } = limit;
+  const runs = (one: StoredAutomation) => one.directive === "template";
+  if (!isKnown(limit) || !isKnown(refill)) return null;
+  // Without a priority Actual never runs the refill.
+  if (!runs(limit) || !runs(refill) || typeof refill.priority !== "number") {
+    return null;
+  }
+  if (typeof amount !== "number" || typeof hold !== "boolean") return null;
+  const terms = {
+    kind: "refill-up-to",
+    amount: centsOf(amount),
+    keepExcess: hold,
+  } as const;
+  if (period === "monthly") return { ...terms, weeksFrom: null };
+  return period === "weekly" && typeof start === "string" && isDay(start)
+    ? { ...terms, weeksFrom: start }
+    : null;
+}
+
+/**
+ * As the app's forms store one: the templates of one automation, of which a
+ * refill has two.
+ */
 export function storedFrom(
   terms: AutomationTerms,
   priority: number,
   scheduleName: string | null,
-): StoredAutomation {
+): readonly StoredAutomation[] {
   const common = { directive: "template", priority };
   switch (terms.kind) {
     case "fixed-amount":
-      return {
-        ...common,
-        type: "periodic",
-        amount: terms.amount / 100,
-        period: { period: terms.unit, amount: terms.every },
-        starting: terms.starting,
-      };
+      return [
+        {
+          ...common,
+          type: "periodic",
+          amount: terms.amount / 100,
+          period: { period: terms.unit, amount: terms.every },
+          starting: terms.starting,
+        },
+      ];
     case "save-by-date": {
       const { everyMonths } = terms;
       const annual = everyMonths !== null && everyMonths % 12 === 0;
-      return {
-        ...common,
-        type: "by",
-        amount: terms.amount / 100,
-        month: terms.month,
-        ...(everyMonths === null
-          ? {}
-          : { annual, repeat: annual ? everyMonths / 12 : everyMonths }),
-      };
+      return [
+        {
+          ...common,
+          type: "by",
+          amount: terms.amount / 100,
+          month: terms.month,
+          ...(everyMonths === null
+            ? {}
+            : { annual, repeat: annual ? everyMonths / 12 : everyMonths }),
+        },
+      ];
     }
     case "cover-schedule":
-      return {
-        ...common,
-        type: "schedule",
-        scheduleId: terms.scheduleId,
-        name: scheduleName ?? "",
-        full: terms.whenDue,
-      };
+      return [
+        {
+          ...common,
+          type: "schedule",
+          scheduleId: terms.scheduleId,
+          name: scheduleName ?? "",
+          full: terms.whenDue,
+        },
+      ];
+    case "refill-up-to": {
+      const { weeksFrom } = terms;
+      return [
+        {
+          directive: "template",
+          type: "limit",
+          amount: terms.amount / 100,
+          period: weeksFrom === null ? "monthly" : "weekly",
+          ...(weeksFrom === null ? {} : { start: weeksFrom }),
+          hold: terms.keepExcess,
+          priority: null,
+        },
+        { ...common, type: "refill" },
+      ];
+    }
   }
 }
 
-/** Its kind, to be read, and a mark of all that is stored of it. */
-export function automationId(stored: StoredAutomation): string {
+/** A kind, to be read, and a mark of all that is stored. */
+export function markedId(kind: AutomationKind, stored: unknown): string {
   const mark = createHash("sha256")
     .update(JSON.stringify(stored))
     .digest("hex");
-  return `${kindOf(stored)}-${mark.slice(0, 12)}`;
+  return `${kind}-${mark.slice(0, 12)}`;
 }
 
+/** The id of one that is a template alone. */
+export const automationId = (stored: StoredAutomation): string =>
+  markedId(kindOf(stored), stored);
+
+/** One that is a template alone. */
 export function automationFrom(
   stored: StoredAutomation,
   amount: number | null,

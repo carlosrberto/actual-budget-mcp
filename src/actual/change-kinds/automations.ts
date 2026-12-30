@@ -1,7 +1,8 @@
 // What creating and deleting an automation share: the category it is of, and
 // saving its list whole, as Actual does.
 
-import { editableList, idsOf } from "../automation-rules.js";
+import { idsOf } from "../automation-list.js";
+import { editableList } from "../automation-rules.js";
 import type { StoredAutomation } from "../automation-terms.js";
 import { ActualError } from "../errors.js";
 import type { AutomationsChanged } from "../types.js";

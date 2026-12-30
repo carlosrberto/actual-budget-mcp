@@ -6,7 +6,8 @@ the rules a change keeps, were set by the user in issue #47; the choices under
 "To confirm", taken while building, were confirmed by the user on the same
 day. Adds a verb to
 [0018](0018-a-tool-is-named-verb-first.md), and three tools to
-[0019](0019-writes-are-off-and-one-at-a-time.md)
+[0019](0019-writes-are-off-and-one-at-a-time.md). Refined by
+[0050](0050-a-refill-is-one-automation.md), which adds a kind
 
 ## Context
 

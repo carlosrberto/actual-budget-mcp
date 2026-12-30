@@ -40,7 +40,7 @@ const output = z.strictObject({
 export const createBudgetAutomation = defineChange({
   name: "create_budget_automation",
   title: "Create a budget automation",
-  description: `Adds one automation to a category, of three kinds: a fixed amount, saving by a date, or covering a schedule. The others it has stay as they are. ${ON_YES} First call list_budget_automations with \`tryNew\`, and show them what it would budget. This budgets nothing now, and nothing by itself later: someone applies it to each month (apply_budget_automations). Refused for a category whose automations are lines in its notes: the person moves them to automations in Actual first.`,
+  description: `Adds one automation to a category, of four kinds: a fixed amount, saving by a date, covering a schedule, or refilling up to an amount. The others it has stay as they are, but a refill caps them: refused if the category has a cap already, as a \`balance-cap\`, a \`refill-up-to\` or inside another. ${ON_YES} First call list_budget_automations with \`tryNew\`, and show them what it would budget. This budgets nothing now, and nothing by itself later: someone applies it to each month (apply_budget_automations). Refused for a category whose automations are lines in its notes: the person moves them to automations in Actual first.`,
   input,
   output,
   destructive: false,

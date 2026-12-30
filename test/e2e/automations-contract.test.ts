@@ -7,12 +7,12 @@
 
 import * as api from "@actual-app/api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { automationsIn } from "../../src/actual/automation-list.js";
 import {
   automationId,
   KIND_OF_TYPE,
   type StoredAutomation,
   storedFrom,
-  termsOf,
 } from "../../src/actual/automation-terms.js";
 import type {
   AutomationTerms,
@@ -229,7 +229,9 @@ it("lists each kind by its name, with the same amount", async () => {
       wouldBudget: { cents: asks },
     });
     expect(shown?.automations.map(({ kind }) => kind)).toEqual(
-      list.map(({ type }) => KIND_OF_TYPE[String(type)]),
+      key === "refill"
+        ? ["refill-up-to"]
+        : list.map(({ type }) => KIND_OF_TYPE[String(type)]),
     );
   }
   expect(of.get("notes")).toMatchObject({
@@ -248,6 +250,209 @@ it("shows a kind, and a field, that it doesn't know, as they are stored", async 
   expect(odd).not.toHaveProperty("amount");
 });
 
+describe("Actual works a limit and its refill out as this server says", () => {
+  // Copy had 70.00 budgeted in October, and spent none of it.
+  const limit = (amount: number, more: object = {}) =>
+    template(
+      "limit",
+      { amount, period: "monthly", hold: false, ...more },
+      null,
+    );
+  const refill = template("refill", {});
+  const fixed = (amount: number, priority: number, more: object = {}) =>
+    template("simple", { monthly: amount, ...more }, priority);
+  const weekly = (start: string, more: object = {}) =>
+    limit(20, { period: "weekly", start, ...more });
+
+  const CASES: readonly [
+    string,
+    readonly StoredAutomation[],
+    number,
+    readonly number[],
+  ][] = [
+    ["fills up what is missing", [limit(90), refill], 2000, [0, 2000]],
+    ["the same in the other order", [refill, limit(90)], 2000, [2000, 0]],
+    [
+      "takes out what is over, and says so of no template",
+      [limit(50), refill],
+      -2000,
+      [0, 0],
+    ],
+    ["keeps it with `hold`", [limit(50, { hold: true }), refill], 0, [0, 0]],
+    [
+      "takes it out when no `hold` is stored",
+      [limit(50, { hold: undefined }), refill],
+      -2000,
+      [0, 0],
+    ],
+    [
+      "caps the others, a lower priority first",
+      [fixed(15, 0), limit(90), refill],
+      2000,
+      [1500, 0, 500],
+    ],
+    [
+      "shares by what each asks at one priority",
+      [fixed(20, 1), limit(90), refill],
+      2000,
+      [1000, 0, 1000],
+    ],
+    [
+      "runs no other once it is met",
+      [fixed(15, 0), limit(50), refill],
+      -2000,
+      [0, 0, 0],
+    ],
+    // November 2026 has five Mondays, and four Tuesdays.
+    [
+      "counts each week from a day in the past",
+      [weekly("2026-01-05"), refill],
+      3000,
+      [0, 3000],
+    ],
+    ["counts four", [weekly("2026-01-06"), refill], 1000, [0, 1000]],
+    [
+      "counts from the first of the month",
+      [weekly("2026-11-01"), refill],
+      3000,
+      [0, 3000],
+    ],
+    [
+      "counts the last day alone",
+      [weekly("2026-11-30"), refill],
+      -5000,
+      [0, 0],
+    ],
+    [
+      "never runs a refill with a null priority",
+      [limit(90), { ...refill, priority: null }],
+      0,
+      [0, 0],
+    ],
+    [
+      "nor one with none",
+      [limit(90), { ...refill, priority: undefined }],
+      0,
+      [0, 0],
+    ],
+    [
+      "counts only from a day in the month",
+      [weekly("2026-11-09"), refill],
+      1000,
+      [0, 1000],
+    ],
+    [
+      "is 0 before the weeks begin",
+      [weekly("2026-12-07"), refill],
+      -7000,
+      [0, 0],
+    ],
+    [
+      "is 0 before then, and `hold` keeps it",
+      [weekly("2026-12-07", { hold: true }), refill],
+      0,
+      [0, 0],
+    ],
+    [
+      "has 30 days by the day",
+      [limit(3, { period: "daily" }), refill],
+      2000,
+      [0, 2000],
+    ],
+    ["does nothing with a limit alone and room in it", [limit(90)], 0, [0]],
+    ["takes out what is over with a limit alone", [limit(50)], -2000, [0]],
+    [
+      "fills up twice as once",
+      [limit(90), refill, { ...refill }],
+      2000,
+      [0, 1000, 1000],
+    ],
+  ];
+  const run = (list: readonly StoredAutomation[]) =>
+    inActual(person, (library) =>
+      library.send("budget/dry-run-category-template", {
+        month: MONTH,
+        categoryId: idOf("copy"),
+        templates: [...list] as never,
+      }),
+    );
+
+  it.each(CASES)("%s", async (_, list, budgeted, perTemplate) => {
+    expect(await run(list)).toMatchObject({
+      budgeted,
+      perTemplate,
+      errors: [],
+    });
+  });
+
+  it.each<[string, readonly StoredAutomation[], RegExp]>([
+    [
+      "weeks from no day",
+      [limit(20, { period: "weekly" }), refill],
+      /start date/,
+    ],
+    ["two limits", [limit(90), limit(80), refill], /Only one/],
+    [
+      "another inside an automation",
+      [
+        limit(90),
+        refill,
+        fixed(5, 1, { limit: { amount: 80, period: "monthly", hold: true } }),
+      ],
+      /Only one/,
+    ],
+  ])("refuses %s", async (_, list, why) => {
+    const { errors } = await run(list);
+    expect(errors, "Actual takes it now: see decision 0050").toHaveLength(1);
+    expect(errors[0]).toMatch(why);
+  });
+});
+
+it("asks for the debt too where the category rolls it over, and only there", async () => {
+  // Average had nothing budgeted in October, and 60.00 spent.
+  const list = [
+    template("limit", { amount: 90, period: "monthly", hold: false }, null),
+    template("refill", {}),
+  ];
+  const asks = await inActual(person, async (library) => {
+    const id = idOf("average");
+    const ask = async () => {
+      const { budgeted } = await library.send(
+        "budget/dry-run-category-template",
+        { month: MONTH, categoryId: id, templates: list as never },
+      );
+      return budgeted;
+    };
+    const apart = await ask();
+    await api.setBudgetCarryover("2026-10", id, true);
+    const rolled = await ask();
+    await api.setBudgetCarryover("2026-10", id, false);
+    return [apart, rolled, await ask()];
+  });
+  expect(asks).toEqual([9000, 15000, 9000]);
+});
+
+it("rounds what a refill adds when decimals are hidden", async () => {
+  // Copy has 70.00 left over: 20.55 is missing.
+  const list = [
+    template("limit", { amount: 90.55, period: "monthly", hold: false }, null),
+    template("refill", {}),
+  ];
+  const ran = await inActual(person, async (library) => {
+    const hide = (value: string) =>
+      library.send("preferences/save", { id: "hideFraction", value });
+    await hide("true");
+    const answer = await library.send("budget/dry-run-category-template", {
+      month: MONTH,
+      categoryId: idOf("copy"),
+      templates: list as never,
+    });
+    await hide("false");
+    return answer;
+  });
+  expect(ran).toMatchObject({ budgeted: 2100, perTemplate: [0, 2100] });
+});
+
 describe("what is stored here is what Actual's own code reads and writes", () => {
   const fixed = (
     amount: number,
@@ -259,6 +464,12 @@ describe("what is stored here is what Actual's own code reads and writes", () =>
     ({ kind: "save-by-date", amount, month, everyMonths }) as const;
   const cover = (schedule: string, whenDue: boolean) =>
     ({ kind: "cover-schedule", scheduleId: schedule, whenDue }) as const;
+
+  const refill = (
+    amount: number,
+    weeksFrom: string | null,
+    keepExcess: boolean,
+  ) => ({ kind: "refill-up-to", amount, weeksFrom, keepExcess }) as const;
 
   /** Each shape there is, and what it budgets in November, worked by hand. */
   const SHAPES: readonly [string, AutomationTerms, number][] = [
@@ -273,6 +484,13 @@ describe("what is stored here is what Actual's own code reads and writes", () =>
     ["a schedule, month by month", cover("Insurance", false), 10000],
     ["a schedule when due, not yet", cover("Insurance", true), 0],
     ["a schedule when due, that month", cover("Boiler", true), 60000],
+    ["a refill by the month", refill(40050, null, true), 40050],
+    [
+      "a refill that may take out, with nothing left over",
+      refill(40050, null, false),
+      40050,
+    ],
+    ["a refill for five Mondays", refill(1999, "2026-11-02", true), 9995],
   ];
   it.each(SHAPES)("%s", async (_, asked, budgets) => {
     const [terms, wanted, read, ran] = await inActual(
@@ -285,7 +503,7 @@ describe("what is stored here is what Actual's own code reads and writes", () =>
             ? { ...asked, scheduleId: found?.id ?? "" }
             : asked;
         const wanted = storedFrom(terms, 1, name);
-        await store(library, "unknown", [wanted]);
+        await store(library, "unknown", wanted);
         const read = await stored(library, "unknown");
         const ran = await library.send("budget/dry-run-category-template", {
           month: MONTH,
@@ -296,8 +514,10 @@ describe("what is stored here is what Actual's own code reads and writes", () =>
         return [terms, wanted, read, ran] as const;
       },
     );
-    expect(read).toEqual([wanted]);
-    expect(termsOf(read?.[0] ?? {})).toEqual(terms);
+    expect(read).toEqual(wanted);
+    expect(automationsIn(read ?? [], null).map((it) => it.terms)).toEqual([
+      terms,
+    ]);
     expect(ran).toMatchObject({ budgeted: budgets, errors: [] });
   });
 });

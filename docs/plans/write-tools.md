@@ -321,11 +321,13 @@ flowchart TD
 Issue #47. The choices, what Actual does when it applies them, and why that is
 done in a copy that is thrown away, are
 [decision 0046](../decisions/0046-automations-are-worked-out-by-actual-in-a-copy.md).
+Refilling a category up to an amount is issue #51 and
+[decision 0050](../decisions/0050-a-refill-is-one-automation.md).
 
 | tool | what it does | hints |
 | --- | --- | --- |
 | `list_budget_automations` | each category's automations and what they would budget; what applying some, or creating one, would do | reads only |
-| `create_budget_automation` | adds a fixed amount, saving by a date or covering a schedule to a category | not destructive, idempotent |
+| `create_budget_automation` | adds a fixed amount, saving by a date, covering a schedule or refilling up to an amount to a category | not destructive, idempotent |
 | `delete_budget_automation` | removes one automation, of any kind | destructive, idempotent |
 | `apply_budget_automations` | budgets what those of 1 to 100 categories ask for in one month | destructive, idempotent |
 

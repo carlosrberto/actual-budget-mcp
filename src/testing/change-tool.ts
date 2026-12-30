@@ -3,6 +3,7 @@
 // tests import it.
 
 import { expect } from "vitest";
+import { automationsIn } from "../actual/automation-list.js";
 import { automationFrom, storedFrom } from "../actual/automation-terms.js";
 import type {
   AutomationRemoval,
@@ -42,17 +43,14 @@ export const ROW_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
 /** Budgets 400.00 every month. */
 export const AUTOMATION = automationFrom(
-  storedFrom(
-    {
-      kind: "fixed-amount",
-      amount: 40000,
-      every: 1,
-      unit: "month",
-      starting: "2026-12-01",
-    },
-    1,
-    null,
-  ),
+  {
+    directive: "template",
+    priority: 1,
+    type: "periodic",
+    amount: 400,
+    period: { period: "month", amount: 1 },
+    starting: "2026-12-01",
+  },
   40000,
 );
 
@@ -297,7 +295,10 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
         now: {
           categoryId,
           source: "automations",
-          automations: [automationFrom(storedFrom(terms, 1, "Rent"), 40000)],
+          automations: automationsIn(storedFrom(terms, 1, "Rent"), {
+            amount: 40000,
+            parts: [40000],
+          }),
           noteLines: [],
           projected: 40000,
           problem: null,

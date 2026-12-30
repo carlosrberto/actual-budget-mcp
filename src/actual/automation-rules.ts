@@ -11,14 +11,18 @@
 //   category of an envelope budget (`acceptsTemplates`);
 // - a tracking budget saves nothing up for a schedule: whatever `full` says, it
 //   is budgeted whole in the month it is due (`runScheduleForecast`);
-// - the app doesn't let one be saved for a schedule that is over.
+// - the app doesn't let one be saved for a schedule that is over;
+// - a category with two limits is an error (`checkLimit`), and income has no
+//   leftover (`init`);
+// - a limit for each week is 0 in the months before the one it starts in, so
+//   that all that is left over is above it.
 //
 // A refusal says which category by its place in the call, never by its name,
 // as those of budget-rules.ts do.
 
+import { cappedBy, hasIds, idsOf, isRefill } from "./automation-list.js";
 import {
   AUTOMATION_UNITS,
-  automationId,
   mayHoldAutomations,
   NEW_PRIORITY,
   type StoredAutomation,
@@ -123,14 +127,28 @@ function checkTerms(terms: AutomationTerms, today: string): void {
     Number.isInteger(value) && value >= 1 && value <= max;
   const now = monthOf(today);
   const latest = addMonths(now, YEARS_AWAY * 12);
+  const earliest = addMonths(now, -YEARS_AWAY * 12);
+  const checkStarting = (day: string) => {
+    if (!isDay(day) || day < earliest || day > latest) {
+      throw invalid("`starting` must be a real day: check the year.");
+    }
+  };
   if (terms.kind === "fixed-amount") {
     const { every, unit, starting } = terms;
     if (!within(every, MAX_EVERY) || !AUTOMATION_UNITS.includes(unit)) {
       throw invalid(`\`every\` is 1 to ${MAX_EVERY}.`);
     }
-    const earliest = addMonths(now, -YEARS_AWAY * 12);
-    if (!isDay(starting) || starting < earliest || starting > latest) {
-      throw invalid("`starting` must be a real day: check the year.");
+    checkStarting(starting);
+    return;
+  }
+  if (terms.kind === "refill-up-to") {
+    const { weeksFrom, keepExcess } = terms;
+    if (weeksFrom === null) return;
+    checkStarting(weeksFrom);
+    if (!keepExcess && monthOf(weeksFrom) > now) {
+      throw invalid(
+        "With `keepExcess` false, `starting` can't be after this month: applied to a month before it, all that was left over would be taken out. Give the same weekday in this month or earlier.",
+      );
     }
     return;
   }
@@ -169,15 +187,20 @@ function checkSchedule({ schedule, income }: AutomationGround): Schedule {
   return schedule;
 }
 
-/** The automation as it is to be stored, after those there are. */
+/** The templates of the automation as they are to be stored, after those there are. */
 export function newStored(
   terms: AutomationTerms,
   list: readonly StoredAutomation[],
   ground: AutomationGround,
-): StoredAutomation {
+): readonly StoredAutomation[] {
   if (ground.income && !ground.tracking) {
     throw invalid(
       "Income has nothing to budget in this budget: money received goes to To Budget.",
+    );
+  }
+  if (ground.income && terms.kind === "refill-up-to") {
+    throw invalid(
+      "Income has nothing left over from the month before to count: only a spending category is filled up to an amount.",
     );
   }
   checkTerms(terms, ground.today);
@@ -188,8 +211,9 @@ export function newStored(
       "In a tracking budget Actual saves nothing up for a schedule: it budgets it all in the month it is due. Tell the person, and give `whenDue` true if they want that.",
     );
   }
-  const sibling =
-    terms.kind === "fixed-amount" ? undefined : list.find(sharesPriority);
+  const shares =
+    terms.kind === "save-by-date" || terms.kind === "cover-schedule";
+  const sibling = shares ? list.find(sharesPriority) : undefined;
   const { priority } = sibling ?? {};
   return storedFrom(
     terms,
@@ -197,9 +221,6 @@ export function newStored(
     schedule?.name ?? null,
   );
 }
-
-export const idsOf = (list: readonly StoredAutomation[]) =>
-  list.map(automationId);
 
 const same = (one: readonly string[], other: readonly string[]) =>
   one.length === other.length && one.every((id, index) => id === other[index]);
@@ -211,27 +232,54 @@ const changedSince = () =>
   });
 
 /**
+ * Throws if a refill is added where there is a limit or a refill already:
+ * Actual takes one limit in a category, wherever it is.
+ *
+ * Whoever adds what `newStored` gives must call it: `checkAddition` when one is
+ * created, and `withProposed` (automations.ts) when one is tried. `newStored`
+ * can't, as a repeat of a call finds the refill that the first one added.
+ */
+export function checkRoom(
+  list: readonly StoredAutomation[],
+  added: readonly StoredAutomation[],
+): void {
+  if (!added.some(isRefill)) return;
+  const kind = cappedBy(list);
+  if (kind !== null) {
+    throw invalid(
+      `That category is capped already, by its \`${kind}\`, and Actual takes one cap in a category. If the person wants this refill instead, delete that one first (delete_budget_automation). Nothing was added.`,
+    );
+  }
+  if (list.some(isRefill)) {
+    throw invalid(
+      "That category has a `refill-to-cap` already, with no cap to fill up to. If the person wants this refill instead, delete that one first (delete_budget_automation). Nothing was added.",
+    );
+  }
+}
+
+/**
  * The list with it added, or `done`: it is there after the others already, as
  * after a first call whose answer was lost. Throws when neither.
  */
 export function checkAddition(
   list: readonly StoredAutomation[],
   current: readonly string[],
-  added: StoredAutomation,
+  added: readonly StoredAutomation[],
 ): readonly StoredAutomation[] | "done" {
   const now = idsOf(list);
-  const id = automationId(added);
-  if (same(now, [...current, id])) return "done";
+  const ids = idsOf(added);
+  if (same(now, [...current, ...ids])) return "done";
   if (!same(now, current)) throw changedSince();
-  if (now.includes(id)) {
+  if (ids.some((id) => now.includes(id))) {
     throw invalid(
       "The category has that very automation already: nothing was added.",
     );
   }
-  return [...list, added];
+  checkRoom(list, added);
+  return [...list, ...added];
 }
 
-/** The place of the one to remove, or `done`: as `checkAddition`. */
+/** Which of its automations is the one to remove, or `done`: as `checkAddition`. */
 export function checkRemoval(
   list: readonly StoredAutomation[],
   current: readonly string[],
@@ -242,9 +290,8 @@ export function checkRemoval(
   if (place === -1) {
     throw invalid("`automation` must be one of `currentAutomations`.");
   }
-  const now = idsOf(list);
-  if (same(now, current)) return place;
-  if (same(now, current.toSpliced(place, 1))) return "done";
+  if (same(idsOf(list), current)) return place;
+  if (hasIds(list, current.toSpliced(place, 1))) return "done";
   throw changedSince();
 }
 

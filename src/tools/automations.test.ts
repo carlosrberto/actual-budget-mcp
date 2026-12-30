@@ -3,9 +3,11 @@
 // adapter's (src/actual/automation-rules.test.ts).
 
 import { describe, expect, it } from "vitest";
+import { automationsIn } from "../actual/automation-list.js";
 import {
   automationFrom,
   type StoredAutomation,
+  storedFrom,
 } from "../actual/automation-terms.js";
 import type {
   AutomationsAsked,
@@ -208,6 +210,51 @@ describe("list_budget_automations", () => {
     }
   });
 
+  it("shows a refill as one, and money it takes out below 0", async () => {
+    const lineOf = async (weeksFrom: string | null, keepExcess: boolean) => {
+      const terms = { amount: 10000, weeksFrom, keepExcess };
+      const automations = automationsIn(
+        storedFrom({ kind: "refill-up-to", ...terms }, 1, null),
+        { amount: -5000, parts: [0, 0] },
+      );
+      const { list } = listing([
+        having("food", { automations, projected: -5000 }),
+      ]);
+      const { categories } = await list();
+      expect(categories).toMatchObject([{ wouldBudget: { cents: -5000 } }]);
+      return categories.flatMap((it) => it.automations as object[]);
+    };
+    const line = {
+      id: expect.stringMatching(/^refill-up-to-/),
+      kind: "refill-up-to",
+      amount: { cents: 10000, formatted: "$100.00" },
+      priority: 1,
+      note: null,
+      wouldBudget: { cents: -5000, formatted: "-$50.00" },
+    };
+    expect(await lineOf(null, false)).toEqual([
+      { ...line, unit: "month", keepExcess: false },
+    ]);
+    expect(await lineOf("2027-01-02", true)).toEqual([
+      { ...line, unit: "week", starting: "2027-01-02", keepExcess: true },
+    ]);
+  });
+
+  it("gives amounts below 0 to apply just as they are", async () => {
+    const { list } = listing([having("food", { projected: -50 })], {
+      rehearseAutomations: async () => ({
+        before: month({ food: -30 }),
+        categories: [{ categoryId: "food", amount: -50, projected: -50 }],
+      }),
+    });
+    expect((await list({ categories: "Food" })).ifApplied).toMatchObject([
+      {
+        toApply: { currentAmount: "-0.30", newAmount: "-0.50" },
+        short: null,
+      },
+    ]);
+  });
+
   it("takes as many categories as applying them does", async () => {
     const { list } = listing([]);
     const names = (count: number) =>
@@ -295,6 +342,44 @@ describe("create_budget_automation", () => {
     expect(logged).toHaveLength(1);
   });
 
+  const REFILL = { kind: "refill-up-to", amount: "600" };
+  it.each([
+    [{}, { weeksFrom: null, keepExcess: true }],
+    [
+      { unit: "week", starting: "2027-01-02", keepExcess: false },
+      { weeksFrom: "2027-01-02", keepExcess: false },
+    ],
+  ])("asks for a refill: %j", async (more, terms) => {
+    const { call, automated } = setup(createBudgetAutomation);
+    const { now } = (await call({
+      category: "Food",
+      automation: { ...REFILL, ...more },
+      currentAutomations: [],
+    })) as { now: { automations: unknown } };
+    expect(automated).toMatchObject([
+      { terms: { kind: "refill-up-to", amount: 60000, ...terms } },
+    ]);
+    expect(now.automations).toMatchObject([{ kind: "refill-up-to" }]);
+  });
+
+  it.each([
+    ["a day for the month", { starting: "2027-01-02" }, /leave it out/],
+    ["weeks from no day", { unit: "week" }, /needs `starting`/],
+  ])(
+    "refuses a refill with %s, and says what to give",
+    async (_, more, why) => {
+      const { refused, automated } = setup(createBudgetAutomation);
+      const { code, message } = await refused({
+        category: "Food",
+        automation: { ...REFILL, ...more },
+        currentAutomations: [],
+      });
+      expect(code).toBe("invalid-request");
+      expect(message).toMatch(why);
+      expect(automated).toEqual([]);
+    },
+  );
+
   it("takes only the kinds it makes, and must be told what there is", () => {
     const { accepts } = setup(createBudgetAutomation);
     const args = {
@@ -309,6 +394,8 @@ describe("create_budget_automation", () => {
       { ...FIXED, limit: 5 },
       { ...FIXED, amount: "1,000" },
       { ...FIXED, starting: "2026-02-31" },
+      { ...REFILL, unit: "day" },
+      { ...REFILL, every: 2 },
     ]) {
       expect(accepts({ ...args, automation })).toBe(false);
     }

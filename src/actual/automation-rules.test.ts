@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import { USD } from "../testing/budget.js";
 import { month } from "../testing/months.js";
 import { schedule } from "../testing/schedules.js";
+import { idsOf } from "./automation-list.js";
 import {
   type AutomationGround,
   checkAddition,
   checkApplying,
   checkAsPreviewed,
   checkRemoval,
+  checkRoom,
   editableList,
-  idsOf,
   listFrom,
   MAX_APPLYING_REASON,
   newStored,
@@ -41,6 +42,12 @@ const COVER: AutomationTerms = {
   kind: "cover-schedule",
   scheduleId: "s1",
   whenDue: false,
+};
+const REFILL: AutomationTerms = {
+  kind: "refill-up-to",
+  amount: 60000,
+  weeksFrom: null,
+  keepExcess: true,
 };
 const GROUND: AutomationGround = {
   income: false,
@@ -114,30 +121,42 @@ describe("editableList", () => {
 
 describe("newStored", () => {
   it("has the app's priority, or that of those it must share one with", () => {
-    expect(newStored(BY, [], GROUND)).toMatchObject({ priority: 1 });
+    expect(newStored(BY, [], GROUND)).toMatchObject([{ priority: 1 }]);
     const list = [
       { type: "periodic", priority: 5 },
       { type: "by", priority: 3 },
     ];
-    expect(newStored(BY, list, GROUND)).toMatchObject({ priority: 3 });
-    expect(newStored(FIXED, list, GROUND)).toMatchObject({ priority: 1 });
+    expect(newStored(BY, list, GROUND)).toMatchObject([{ priority: 3 }]);
+    expect(newStored(FIXED, list, GROUND)).toMatchObject([{ priority: 1 }]);
+    expect(newStored(REFILL, list, GROUND)).toMatchObject([
+      { type: "limit", priority: null },
+      { type: "refill", priority: 1 },
+    ]);
   });
 
   it("covers a schedule by its id and its name", () => {
     expect(
       newStored(COVER, [], { ...GROUND, schedule: schedule({ id: "s1" }) }),
-    ).toMatchObject({ scheduleId: "s1", name: "Rent", full: false });
+    ).toMatchObject([{ scheduleId: "s1", name: "Rent", full: false }]);
   });
 
   it("takes income in a tracking budget, and a schedule that brings it", () => {
     const income = { ...GROUND, income: true, tracking: true };
-    expect(newStored(FIXED, [], income)).toMatchObject({ amount: 400 });
+    expect(newStored(FIXED, [], income)).toMatchObject([{ amount: 400 }]);
     const paid = schedule({ amount: { kind: "exact", from: 5, to: 5 } });
     const cover = { ...COVER, whenDue: true };
-    expect(newStored(cover, [], { ...income, schedule: paid })).toMatchObject({
-      type: "schedule",
-      full: true,
-    });
+    expect(newStored(cover, [], { ...income, schedule: paid })).toMatchObject([
+      { type: "schedule", full: true },
+    ]);
+  });
+
+  it("takes out what is over with weeks that began by this month", () => {
+    for (const weeksFrom of ["2026-12-31", "1976-12-01", null]) {
+      const terms = { ...REFILL, weeksFrom, keepExcess: false };
+      expect(newStored(terms, [], GROUND)).toMatchObject([{ hold: false }, {}]);
+    }
+    const later = { ...REFILL, weeksFrom: "2076-11-30" };
+    expect(newStored(later, [], GROUND)).toMatchObject([{ hold: true }, {}]);
   });
 
   it.each<[string, AutomationTerms, Partial<AutomationGround>, RegExp]>([
@@ -160,6 +179,32 @@ describe("newStored", () => {
     ],
     ["a month too far", { ...BY, month: "2227-01" }, {}, /check the year/],
     ["a repeat of 0", { ...BY, everyMonths: 0 }, {}, /1 to 600/],
+    ["a refill to nothing", { ...REFILL, amount: 0 }, {}, /more than 0/],
+    [
+      "weeks of another century",
+      { ...REFILL, weeksFrom: "1026-12-01" },
+      {},
+      /check the year/,
+    ],
+    [
+      "weeks too far ahead",
+      { ...REFILL, weeksFrom: "2077-01-01" },
+      {},
+      /check the year/,
+    ],
+    [
+      "taking out all there is before the weeks begin",
+      { ...REFILL, weeksFrom: "2027-01-01", keepExcess: false },
+      {},
+      /can't be after this month/,
+    ],
+    ["a refill of income", REFILL, { income: true }, /To Budget/],
+    [
+      "a refill of income in a tracking budget",
+      REFILL,
+      { income: true, tracking: true },
+      /nothing left over/,
+    ],
     ["no schedule", COVER, {}, /No schedule/],
     [
       "a schedule with no name",
@@ -202,19 +247,20 @@ describe("newStored", () => {
       newStored(terms, [], { ...GROUND, ...ground }),
     );
     expect(reason).toMatch(why);
+    expect(reason?.length).toBeLessThanOrEqual(300);
   });
 });
 
 describe("a category's list", () => {
   const added = newStored(FIXED, [], GROUND);
-  const list = [ODD, newStored(BY, [], GROUND)];
+  const list = [ODD, ...newStored(BY, [], GROUND)];
   const ids = idsOf(list);
   const [odd = "", by = ""] = ids;
-  const [id = ""] = idsOf([added]);
+  const [id = ""] = idsOf(added);
 
   it("has one added last, once", () => {
-    expect(checkAddition(list, ids, added)).toEqual([...list, added]);
-    expect(checkAddition([...list, added], ids, added)).toBe("done");
+    expect(checkAddition(list, ids, added)).toEqual([...list, ...added]);
+    expect(checkAddition([...list, ...added], ids, added)).toBe("done");
   });
 
   it("refuses one added to another list, or there already", () => {
@@ -223,7 +269,7 @@ describe("a category's list", () => {
         "changed-since",
       );
     }
-    const having = [added, ...list];
+    const having = [...added, ...list];
     const { reason } = refusalOf(() =>
       checkAddition(having, [id, ...ids], added),
     );
@@ -236,6 +282,96 @@ describe("a category's list", () => {
     // Of two alike, one stays.
     expect(checkRemoval([ODD, ODD], [odd, odd], odd)).toBe(0);
     expect(checkRemoval([ODD], [odd, odd], odd)).toBe("done");
+  });
+
+  describe("with a refill", () => {
+    const pair = newStored(REFILL, [], GROUND);
+    const [limit = {}, refill = {}] = pair;
+    const [whole = ""] = idsOf(pair);
+
+    it("has it added in one, once", () => {
+      expect(checkAddition(list, ids, pair)).toEqual([...list, ...pair]);
+      expect(checkAddition([...list, ...pair], ids, pair)).toBe("done");
+      // Nobody else's half is taken for it.
+      for (const half of pair) {
+        expect(
+          refusalOf(() => checkAddition([...list, half], ids, pair)).code,
+        ).toBe("changed-since");
+      }
+    });
+
+    it("has it removed in one, once", () => {
+      const having = [limit, ...list, refill];
+      expect(idsOf(having)).toEqual([...ids, whole]);
+      expect(checkRemoval(having, [...ids, whole], whole)).toBe(2);
+      expect(checkRemoval(list, [...ids, whole], whole)).toBe("done");
+      for (const half of pair) {
+        expect(
+          refusalOf(() => checkRemoval([...list, half], [...ids, whole], whole))
+            .code,
+        ).toBe("changed-since");
+      }
+    });
+
+    it("finds a repeat done where taking one out left a pair", () => {
+      const second = { ...refill, priority: 2 };
+      const having = [limit, refill, second];
+      const three = idsOf(having);
+      expect(three).toHaveLength(3);
+      expect(checkRemoval(having, three, three[2] ?? "")).toBe(2);
+      expect(idsOf(pair)).toHaveLength(1);
+      expect(checkRemoval(pair, three, three[2] ?? "")).toBe("done");
+    });
+
+    it("refuses the same again, saying so", () => {
+      expect(
+        refusalOf(() => checkAddition(pair, [whole], pair)).reason,
+      ).toMatch(/very automation already/);
+    });
+
+    const inside = { amount: 5, period: "monthly", hold: true };
+    it.each<[string, StoredAutomation, RegExp]>([
+      ["a limit", limit, /by its `balance-cap`/],
+      ["a limit by the day", { ...limit, period: "daily" }, /`balance-cap`/],
+      [
+        "one inside a simple",
+        { type: "simple", limit: inside },
+        /`fixed-amount`/,
+      ],
+      [
+        "one inside a fixed",
+        { type: "periodic", limit: inside },
+        /`fixed-amount`/,
+      ],
+      [
+        "one inside what is left",
+        { type: "remainder", limit: inside },
+        /`whatever-is-left`/,
+      ],
+      ["a refill with no limit", refill, /a `refill-to-cap` already/],
+    ])("refuses it where there is %s", (_, one, why) => {
+      for (const run of [
+        () => checkRoom([ODD, one], pair),
+        () => checkAddition([ODD, one], idsOf([ODD, one]), pair),
+      ]) {
+        const { code, reason } = refusalOf(run);
+        expect(code).toBe("invalid-request");
+        expect(reason).toMatch(why);
+        expect(reason?.length).toBeLessThanOrEqual(300);
+      }
+      // Any other kind may be added beside one.
+      expect(checkAddition([one], idsOf([one]), added)).toHaveLength(2);
+    });
+
+    it("names another refill, with its cap, by its kind", () => {
+      const other = newStored({ ...REFILL, amount: 5 }, [], GROUND);
+      const { reason } = refusalOf(() => checkRoom(other, pair));
+      expect(reason).toMatch(/by its `refill-up-to`.*delete_budget_automation/);
+    });
+
+    it("takes it beside others that have no limit", () => {
+      checkRoom([ODD, { type: "simple", limit: null }, ...added], pair);
+    });
   });
 
   it("refuses one removed from another list, or not in it", () => {

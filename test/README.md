@@ -60,11 +60,13 @@ looking further.
   counts the payments. `writes-off.test.ts` has
   writes on for one of two people over HTTP. No other test may use these
   budgets, and no other budget may be changed.
-- `seed/user-r.ts` has three budgets for budget automations, each changed by one
+- `seed/user-r.ts` has four budgets for budget automations, each changed by one
   file: `e2e/automations-contract.test.ts` holds Actual to what was read of a
   feature it calls experimental, with a category for each kind and its exact
   amount; `writes-user-r.test.ts` creates, deletes and applies them, with too
-  little money and with lines in a category's notes; `writes-user-r-tracking.test.ts`
+  little money and with lines in a category's notes; `writes-user-r-refill.test.ts`
+  fills categories up to an amount, with money left over and without, and takes
+  out what is over; `writes-user-r-tracking.test.ts`
   does it in a tracking budget, where income has them too.
 - `seed/user-n.ts` is a November of bank statement lines, each kind a
   statement meets, worked out by hand next to the rows:

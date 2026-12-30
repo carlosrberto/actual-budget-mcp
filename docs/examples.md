@@ -34,6 +34,7 @@ will change and wait for your yes.
 | "The cinema on the 20th was fun, not groceries." | its category is changed |
 | "Set 450 for groceries in January." | the budgeted amount is set |
 | "Save 1,200 for the holidays by December." | a [budget automation](tools.md#budget-automations) is created; it budgets nothing until it is applied |
+| "Fill groceries up to 600 every month, counting what's left over." | an automation is created that asks only for what is missing. What is over 600 stays, unless you ask to take it out |
 | "Apply the automations for groceries and the holidays to January." | what they ask for is budgeted, in place of what each had |
 | "Skip the gym's next payment." | the schedule's next day is skipped |
 | "From January I'll pay 12 a month for music, on the 3rd." | a schedule is created |

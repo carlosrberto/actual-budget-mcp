@@ -45,7 +45,12 @@ import { USER_J } from "./seed/user-j.js";
 import { USER_M, USER_M_TRACKING } from "./seed/user-m.js";
 import { USER_N } from "./seed/user-n.js";
 import { USER_Q, USER_Q_POSTING } from "./seed/user-q.js";
-import { USER_R, USER_R_KINDS, USER_R_TRACKING } from "./seed/user-r.js";
+import {
+  USER_R,
+  USER_R_KINDS,
+  USER_R_REFILL,
+  USER_R_TRACKING,
+} from "./seed/user-r.js";
 
 export interface SeededPerson {
   readonly syncId: string;
@@ -96,6 +101,7 @@ export interface E2eContext {
   /** Those with budget automations (test/seed/user-r.ts). */
   readonly userR: SeededPerson;
   readonly userRKinds: SeededPerson;
+  readonly userRRefill: SeededPerson;
   readonly userRTracking: SeededPerson;
 }
 
@@ -259,6 +265,7 @@ export async function setupWith(
       userQPosting,
       userR,
       userRKinds,
+      userRRefill,
       userRTracking,
     ] = await seedBudgets(
       server.url,
@@ -287,6 +294,7 @@ export async function setupWith(
         USER_Q_POSTING,
         USER_R,
         USER_R_KINDS,
+        USER_R_REFILL,
         USER_R_TRACKING,
       ],
       {
@@ -319,6 +327,7 @@ export async function setupWith(
       !userQPosting ||
       !userR ||
       !userRKinds ||
+      !userRRefill ||
       !userRTracking
     ) {
       throw new Error("The seed did not return every budget");
@@ -390,6 +399,7 @@ export async function setupWith(
       userQPosting: await person("user-q-posting", userQPosting),
       userR: await person("user-r", userR),
       userRKinds: await person("user-r-kinds", userRKinds),
+      userRRefill: await person("user-r-refill", userRRefill),
       userRTracking: await person("user-r-tracking", userRTracking),
     });
   } catch (error) {

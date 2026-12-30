@@ -29,14 +29,15 @@
 // says what changed when an upgrade breaks any of this.
 
 import * as api from "@actual-app/api";
+import { automationsIn } from "./automation-list.js";
 import {
+  checkRoom,
   editableList,
   listFrom,
   newStored,
   type StoredCategory,
 } from "./automation-rules.js";
 import {
-  automationFrom,
   automationLines,
   isOver,
   type StoredAutomation,
@@ -173,7 +174,7 @@ async function workOut(
   const common = { categoryId, source: "automations", noteLines: [] } as const;
   const without = (problem: AutomationProblem): CategoryAutomations => ({
     ...common,
-    automations: (stored ?? []).map((one) => automationFrom(one, null)),
+    automations: automationsIn(stored ?? [], null),
     projected: null,
     problem,
   });
@@ -195,9 +196,7 @@ async function workOut(
     : amount;
   return {
     ...common,
-    automations: stored.map((one, index) =>
-      automationFrom(one, parts[index] ?? 0),
-    ),
+    automations: automationsIn(stored, { amount, parts }),
     projected,
     problem: null,
   };
@@ -270,9 +269,10 @@ async function withProposed(
     schedule: await scheduleOf(terms, today),
     today,
   });
+  checkRoom(list, added);
   return categories.map((it) =>
     it.categoryId === categoryId
-      ? { ...it, managed: true, stored: [...list, added] }
+      ? { ...it, managed: true, stored: [...list, ...added] }
       : it,
   );
 }

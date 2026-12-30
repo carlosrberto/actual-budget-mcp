@@ -28,6 +28,13 @@ export function termsFrom(value: unknown): AutomationTerms | typeof MALFORMED {
       ? { kind, amount, every, unit, starting }
       : MALFORMED;
   }
+  if (kind === "refill-up-to") {
+    const { weeksFrom, keepExcess } = value;
+    return (weeksFrom === null || typeof weeksFrom === "string") &&
+      typeof keepExcess === "boolean"
+      ? { kind, amount, weeksFrom, keepExcess }
+      : MALFORMED;
+  }
   return kind === "save-by-date" &&
     typeof month === "string" &&
     (everyMonths === null || typeof everyMonths === "number")

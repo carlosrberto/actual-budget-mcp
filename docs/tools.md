@@ -82,7 +82,7 @@ to your budget.
 | --- | --- |
 | `update_budget_month_amounts` | Sets the budgeted amounts of up to 100 categories in one month: all of them or none. |
 | `move_budgeted_amount` | Moves budgeted money from one category to another within a month, and records the move in the month's notes, as Actual does. |
-| `create_budget_automation` | Adds a [budget automation](#budget-automations) to a category: a fixed amount, saving by a date, or covering a schedule. |
+| `create_budget_automation` | Adds a [budget automation](#budget-automations) to a category: a fixed amount, saving by a date, covering a schedule, or refilling up to an amount. |
 | `delete_budget_automation` | Deletes one automation from a category. |
 | `apply_budget_automations` | Budgets what the automations of up to 100 categories ask for in one month: all of them or none. |
 
@@ -397,7 +397,8 @@ in the notes stays until you remove it in Actual.
 ## Budget automations
 
 An automation says how much a category should get: 400 every month, 1,200 by
-December, or enough for a scheduled payment. **It doesn't run by itself.** Its
+December, enough for a scheduled payment, or whatever is missing to have 600.
+**It doesn't run by itself.** Its
 money is budgeted when someone applies it to a month, in Actual or with
 `apply_budget_automations`.
 
@@ -424,20 +425,21 @@ a month. It changes nothing, so use it to see the result first:
 - **Every kind is shown,** including those only Actual can make. One this server
   doesn't know is marked `unknown` and shown as Actual stores it.
 
-`create_budget_automation` adds one of three kinds:
+`create_budget_automation` adds one of four kinds:
 
 | kind | example |
 | --- | --- |
 | fixed amount | 400 every month, or 50 every 2 weeks |
 | save by a date | 1,200 by December, once or every year |
 | cover a schedule | the insurance, saved up month by month, or all when it is due |
+| refill up to an amount | up to 600 each month, or 100 for each week of it, counting what was left over |
 
 An automation can repeat every 1,000 days, weeks, months or years at most, or
 every 600 months if it saves by a date. Dates can be up to 50 years away.
 
 Make the other kinds in Actual: a share of income, an average of earlier months,
-a balance cap, or whatever is left. `delete_budget_automation` deletes any kind.
-To change one, delete it and create another.
+a balance cap alone, or whatever is left. `delete_budget_automation` deletes any
+kind. To change one, delete it and create another.
 
 - **Nothing is budgeted yet.** Apply it to each month you want.
 - **The category's other automations stay exactly as they are.** The call
@@ -449,8 +451,33 @@ To change one, delete it and create another.
   Actual, and save them. For an income category, do that to apply them too.
 - **In a tracking budget,** a schedule can only be covered all in the month it is
   due. Actual saves nothing up for one there.
+- **A refill counts what was left over** from the month before. With 379.45
+  left, one up to 600 asks for 220.55, or for 221 if your budget hides decimals,
+  as Actual then rounds what it adds.
+  - **An overspent category** gets the whole amount. If it rolls its overspending
+    over, it gets that as well: 60 overspent and up to 90 is 150.
+  - **Its amount caps the whole category.** The category's other automations add
+    nothing on top of it, and budget nothing once the leftover reaches it.
+  - **What is left over above the amount stays,** unless you ask for it to be
+    taken out (`keepExcess` false). With 150 left, one up to 100 then asks for
+    -50: applying it budgets less than 0, and the money is free to budget again.
+  - **By the week, it needs a day to count from** (`starting`). The month gets
+    the amount once for each such weekday in it: up to 400 a week, from Saturday
+    2 January 2027, is 2,000 in that January. The month that day is in counts
+    only the weeks from it on. **In a month before it the amount is 0:** the
+    category and its other automations get nothing and, if what is over is taken
+    out, all that was left over is. That is why such a refill can't start after
+    this month. Applying it to an earlier month still does that, and the preview
+    shows it.
+  - **In a tracking budget,** only a category that rolls over has a leftover. Any
+    other gets the whole amount every month.
+  - **Actual takes one cap per category,** so a refill is refused where there is
+    a cap already, alone or inside another automation, or a refill without one.
+    Actual's app shows a refill as two automations, a balance cap and a refill.
+    Here they are one, shown and deleted together.
 - **Refused:** a schedule that is over, or has no name or amount, a date that
-  has passed, and income categories, except in a tracking budget.
+  has passed, and income categories. In a tracking budget only a refill is
+  refused for income, which has no leftover.
 
 `apply_budget_automations` budgets what the automations of the categories you
 name ask for in one month.
@@ -574,6 +601,7 @@ Decisions
 [0038](decisions/0038-budgeted-amounts-are-set-or-moved-by-what-they-are-now.md)
 (budgeted amounts),
 [0046](decisions/0046-automations-are-worked-out-by-actual-in-a-copy.md)
+and [0050](decisions/0050-a-refill-is-one-automation.md)
 (budget automations) and
 [0040](decisions/0040-schedules-are-changed-paid-and-created-by-five-tools.md)
 (changing and paying schedules).

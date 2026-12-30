@@ -78,7 +78,7 @@ budget. Each call makes one change:
 | `update_schedule` | changes a schedule's amount or dates |
 | `update_schedule_next_date` | skips a schedule's next day |
 | `create_schedule` | creates a scheduled payment, income or transfer |
-| `create_budget_automation` | adds an automation to a category: a fixed amount, saving by a date, or covering a schedule |
+| `create_budget_automation` | adds an automation to a category: a fixed amount, saving by a date, covering a schedule, or refilling up to an amount |
 | `delete_budget_automation` | deletes an automation from a category |
 | `apply_budget_automations` | budgets what the automations of the categories you name ask for in a month |
 

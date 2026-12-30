@@ -2,6 +2,7 @@
 // and makes the automations in it with Actual's own code, or with the tools:
 // - e2e/automations-contract.test.ts has every kind, a category for each;
 // - e2e/writes-user-r.test.ts creates, deletes and applies them;
+// - e2e/writes-user-r-refill.test.ts fills categories up to an amount;
 // - e2e/writes-user-r-tracking.test.ts does it in a tracking budget.
 // Answers worked by hand.
 
@@ -119,6 +120,36 @@ export const USER_R: SeedBudget = {
   budgeted: [
     { month: "2026-11", category: "food", amount: 10000 },
     { month: "2026-11", category: "pets", amount: 1500 },
+  ],
+};
+
+/** What each has left over from October, in January, is in its name's line. */
+export const USER_R_REFILL: SeedBudget = {
+  name: "User R Refill",
+  prefs: { defaultCurrencyCode: "USD" },
+  groups: [
+    {
+      name: "Daily",
+      categories: [
+        { key: "food", name: "Food" }, // 379.45
+        { key: "fun", name: "Fun" }, // 150.00
+        { key: "trip", name: "Holiday" }, // 150.00
+        { key: "pets", name: "Pets" }, // 100.00
+        { key: "fuel", name: "Fuel" }, // none, as those below
+        { key: "clothes", name: "Clothes" },
+        { key: "mixed", name: "Mixed" },
+        { key: "gifts", name: "Gifts" },
+      ],
+    },
+    INCOME,
+  ],
+  accounts: [CHECKING],
+  transactions: [],
+  budgeted: [
+    { month: "2026-10", category: "food", amount: 37945 },
+    { month: "2026-10", category: "fun", amount: 15000 },
+    { month: "2026-10", category: "trip", amount: 15000 },
+    { month: "2026-10", category: "pets", amount: 10000 },
   ],
 };
 

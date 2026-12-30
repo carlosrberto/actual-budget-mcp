@@ -83,6 +83,8 @@ A change is made in three steps, the first plain functions over plain data:
   `schedule-terms.ts` says a schedule's amount and dates from Actual's
   conditions, and back. `automation-rules.ts` is for budget automations, and
   `automation-terms.ts` says one from what Actual stores, and back.
+  `automation-list.ts` says which automations a stored list is: it alone knows
+  that a refill is stored in two.
   `new-rows.ts` says which rows
   a new one becomes.
 - **Its kind makes it** (a module in `change-kinds/`), over the

@@ -52,7 +52,9 @@ export function integerOf(value: unknown, reason: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value)) {
     throw new ActualError("actual-error", { reason });
   }
-  return value;
+  // Not -0, which Actual works out for a refill with nothing to take out, and
+  // which would be written "-$0.00".
+  return value === 0 ? 0 : value;
 }
 
 export function idOrNull(value: unknown): string | null {
