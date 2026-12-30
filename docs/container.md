@@ -14,8 +14,8 @@ Each release is published as `ghcr.io/carlosrberto/actual-budget-mcp`, from
 
 | tag | what you get |
 | --- | --- |
-| `actual-budget-mcp:0.8` | the newest release of that minor version, with its latest fixes |
-| `actual-budget-mcp:0.8.0` | that release, always |
+| `actual-budget-mcp:0.9` | the newest release of that minor version, with its latest fixes |
+| `actual-budget-mcp:0.9.0` | that release, always |
 
 There is no `latest`: before 1.0, a new minor version may need a change to your
 configuration.
@@ -99,7 +99,7 @@ abm() {
     --cap-drop ALL --security-opt no-new-privileges \
     -v "$PWD/config:/config:ro" -v "$PWD/data:/data" "$@"
 }
-image=ghcr.io/carlosrberto/actual-budget-mcp:0.8
+image=ghcr.io/carlosrberto/actual-budget-mcp:0.9
 
 abm --rm "$image" token create user-a --name "User A's laptop"
 abm -d --name actual-budget-mcp --restart unless-stopped \
@@ -114,7 +114,7 @@ Each release carries an attestation that GitHub built it from this
 repository's `main`:
 
 ```sh
-gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.8.0 \
+gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.9.0 \
   --repo carlosrberto/actual-budget-mcp \
   --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
   --source-ref refs/heads/main

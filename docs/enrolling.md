@@ -211,7 +211,7 @@ key per line: the first encrypts, and all of them decrypt.
    ```sh
    (
      umask 077; set -C
-     docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 \
+     docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.9 \
        enrollment new-key > config/secrets/new-sealing-key &&
      cat config/secrets/sealing-key >> config/secrets/new-sealing-key &&
      mv config/secrets/new-sealing-key config/secrets/sealing-key
@@ -339,7 +339,7 @@ Users' Actual keys are encrypted in the database with the sealing key. This
 makes it:
 
 ```sh
-(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.8 enrollment new-key > config/secrets/sealing-key)
+(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.9 enrollment new-key > config/secrets/sealing-key)
 ```
 
 Then [save the page's client

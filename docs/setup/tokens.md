@@ -152,7 +152,7 @@ Save this as `compose.yaml`:
 ```yaml
 services:
   actual-budget-mcp:
-    image: ghcr.io/carlosrberto/actual-budget-mcp:0.8
+    image: ghcr.io/carlosrberto/actual-budget-mcp:0.9
     # You: what `id -u` and `id -g` print.
     user: "1000:1000"
     environment:

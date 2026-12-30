@@ -128,14 +128,14 @@ isn't on it. To publish a fix to the docs before the next release:
 
 1. Merge the fix to `main` as always, so that the next release has it.
 2. See what else changed in the docs since the release:
-   `git diff v0.8.0 origin/main -- docs README.md website`.
+   `git diff v0.9.0 origin/main -- docs README.md website`.
 3. **If nothing there is about something unreleased,** run the workflow with
    `main` as `ref`.
 4. **If something is,** make a branch from the tag with the fix alone, push
    it, and run the workflow with the branch as `ref`:
 
    ```sh
-   git switch -c docs/fix-on-the-site v0.8.0
+   git switch -c docs/fix-on-the-site v0.9.0
    git cherry-pick <the fix's commit>
    ```
 

@@ -60,7 +60,11 @@ flowchart TD
    with the footer `Release-As: x.y.z`. A pre-release (`x.y.z-rc.1`)
    works too; it never moves the image's minor tag, nor changes the
    website.
-2. Its CI starts by itself, as for anyone's PR. Wait for it.
+2. **For a new minor version, first change it in the docs that name it,** and
+   push that to `main`: `rg -l 'actual-budget-mcp[:@]0\.' docs` lists them, and
+   the table in `docs/install.md` has it too. The release publishes the website
+   with the docs as they are at its tag. Then wait for the PR's CI, which starts
+   by itself, as for anyone's PR.
 3. Merge it by squash or rebase (`main` is linear), with CI green:
    the release workflow tests the image and the package, not the code again. Its diff
    should touch the version, the manifest and the changelog, nothing else.
@@ -85,8 +89,6 @@ flowchart TD
    with the run's summary, then approve it with 2FA. Until then nobody can
    install it. Reject one that no run of `main` staged. If several wait,
    approve the oldest first: each takes its dist-tag when approved.
-6. On a new minor version, change it in every page of `docs/` that names it:
-   `rg -l 'actual-budget-mcp[:@]0\.' docs` lists them.
 
 After the first one:
 
@@ -100,7 +102,7 @@ After the first one:
 - **The image:**
 
 ```sh
-gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.8.0 \
+gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.9.0 \
   --repo carlosrberto/actual-budget-mcp \
   --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
   --source-ref refs/heads/main
@@ -114,7 +116,7 @@ to run is best named by the digest that passed.
   the provenance of everything installed:
 
 ```sh
-npm init -y && npm install @carlosrberto/actual-budget-mcp@0.8.0
+npm init -y && npm install @carlosrberto/actual-budget-mcp@0.9.0
 npm audit signatures
 ```
 

@@ -37,8 +37,8 @@ To avoid surprises, name a version instead:
 | version | what you get |
 | --- | --- |
 | `@latest` | the newest release, checked at each start |
-| `@0.8` | the newest 0.8 release: fixes, but no new minor version |
-| `@0.8.0` | exactly that release |
+| `@0.9` | the newest 0.9 release: fixes, but no new minor version |
+| `@0.9.0` | exactly that release |
 
 ### Update it
 
