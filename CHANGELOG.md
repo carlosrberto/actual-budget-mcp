@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.10.0...v0.11.0) (2026-12-31)
+
+
+### Features
+
+* **tools:** create, change and delete categories ([#54](https://github.com/carlosrberto/actual-budget-mcp/issues/54)) ([06fee7d](https://github.com/carlosrberto/actual-budget-mcp/commit/06fee7df1dbd94a5c3e7cfb17497cd2efe1b58b1))
+* **tools:** create, change and delete category groups ([#54](https://github.com/carlosrberto/actual-budget-mcp/issues/54)) ([3a6f629](https://github.com/carlosrberto/actual-budget-mcp/commit/3a6f6297728215aeaed24ee08c267261788b3d8f))
+* **tools:** list, create, change and delete rules ([#54](https://github.com/carlosrberto/actual-budget-mcp/issues/54)) ([44d2264](https://github.com/carlosrberto/actual-budget-mcp/commit/44d22642d98a3875219d428f0f4a245475ef908a))
+* **tools:** merge payees ([#54](https://github.com/carlosrberto/actual-budget-mcp/issues/54)) ([f3afe27](https://github.com/carlosrberto/actual-budget-mcp/commit/f3afe271decc676e4f0a0420c8142936b354f119))
+
+
+### Bug Fixes
+
+* **actual:** keep an id from being read as part of a query ([7b078ff](https://github.com/carlosrberto/actual-budget-mcp/commit/7b078ff6ab43571d8e3587a3fa7bbf0fbf9863b6))
+
 ## [0.10.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.9.1...v0.10.0) (2026-12-30)
 
 
