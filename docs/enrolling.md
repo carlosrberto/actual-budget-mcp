@@ -41,6 +41,9 @@ The first time, **Budgets** asks for your key: [the guide](setup/sign-in.md#8-co
 goes through it. What you change on the page takes effect at your app's next
 question.
 
+**The server's version** is at the bottom of the menu, for admins and anyone
+with a budget here.
+
 **The page signs you out** after 15 minutes without using it, and after an hour
 in any case. Your AI app stays signed in.
 

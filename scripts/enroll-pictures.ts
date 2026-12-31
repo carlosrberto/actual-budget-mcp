@@ -28,6 +28,7 @@ import type {
 } from "../src/enrollment/people.js";
 import { connectPage } from "../src/enrollment/views/connect.js";
 import { homePage } from "../src/enrollment/views/home.js";
+import { ICON } from "../src/enrollment/views/icon.js";
 import { addPage } from "../src/enrollment/views/key.js";
 import type { Layout, MenuPage } from "../src/enrollment/views/layout.js";
 import { type Listed, peoplePage } from "../src/enrollment/views/people.js";
@@ -39,9 +40,14 @@ const ADDRESS = "https://mcp.example.com/mcp";
 const ACTUAL = "https://actual.example.com";
 const { links } = linksOf(ADDRESS);
 const formToken = "invented";
+/** The one in the menu: this version's. */
+const { version } = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"),
+) as { version: string };
 
 const layout = (label: string, menu: readonly MenuPage[]): Layout => ({
   links,
+  version,
   signedIn: { label, formToken, isAdmin: menu.includes("admin"), menu },
 });
 const ADMIN = layout("Alex Moreno", ["home", "key", "connect", "admin"]);
@@ -167,6 +173,7 @@ const PICTURES = {
 async function serve(): Promise<Server> {
   const files = new Map<string, readonly [type: string, text: string]>([
     [links.style, ["text/css", STYLE]],
+    [links.icon, ["image/svg+xml", ICON]],
     [links.script, ["text/javascript", SCRIPT]],
     ...Object.entries(PICTURES).map(
       ([name, { page }]) => [`/${name}`, ["text/html", page.text]] as const,

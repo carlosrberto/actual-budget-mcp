@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { type SigningKey, signingKey } from "../testing/oidc-provider.js";
-import { ALLOWED, pageTests, SERVER } from "../testing/page.js";
+import { ADMIN, ALLOWED, pageTests, SERVER, VERSION } from "../testing/page.js";
 import { SESSION_COOKIE, SIGN_IN_COOKIE } from "./cookies.js";
 import { personId } from "./people.js";
 import { MAX_FORM_BYTES } from "./request-checks.js";
@@ -289,6 +289,29 @@ describe("a form", () => {
     const { browser } = await ready();
     const answer = await browser().post("/enroll/sign-out", "x".repeat(9000));
     expect([answer.status, answer.location]).toEqual([303, "/enroll"]);
+  });
+});
+
+describe("this server's version", () => {
+  it("is in the menu for an admin", async () => {
+    const { signIn } = setup(key);
+    const { browser } = await signIn(ADMIN);
+    expect((await browser.get("/enroll")).body).toContain(
+      `<p class="version">Version ${VERSION}</p>`,
+    );
+  });
+
+  it.each([
+    ["isn't signed in", null],
+    ["isn't let in", {}],
+    ["has no budget here yet", ALLOWED],
+  ])("isn't said to someone who %s", async (_, claims) => {
+    const { browser, signIn } = setup(key);
+    const visitor = browser();
+    if (claims !== null) await signIn(claims, visitor);
+    const { body } = await visitor.get("/enroll");
+    expect(body).toContain("<h1>");
+    expect(body).not.toContain(VERSION);
   });
 });
 

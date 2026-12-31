@@ -17,8 +17,14 @@ const PAGES = {
 
 export type MenuPage = keyof typeof PAGES;
 
-export interface Layout {
+/** What is the same on every page of this server's. */
+export interface Site {
   readonly links: Links;
+  /** This server's version. */
+  readonly version: string;
+}
+
+export interface Layout extends Site {
   /** Who is signed in, when someone is. */
   readonly signedIn?: SignedIn | undefined;
 }
@@ -38,13 +44,18 @@ export function page(
   title: string,
   ...body: Content[]
 ): Html {
-  const { links, signedIn } = layout;
+  const { links, signedIn, version } = layout;
   return document(
     links,
     { title, looks: signedIn === undefined ? "with-bar" : "with-menu" },
     html`<header>
 <p class="server">${mark(links)}${SERVER}</p>
-${signedIn === undefined ? null : menu(links, signedIn, at)}
+${signedIn === undefined ? null : menu(links, signedIn, at)}${
+  knowsVersion(signedIn)
+    ? html`
+<p class="version">Version ${version}</p>`
+    : null
+}
 </header>
 <main>
 <h1>${title}</h1>
@@ -52,6 +63,13 @@ ${body}
 </main>`,
   );
 }
+
+/**
+ * Whoever has more here than the first page: a version says what an old server
+ * is open to, so someone the server doesn't let in isn't told.
+ */
+const knowsVersion = (signedIn: SignedIn | undefined): boolean =>
+  signedIn?.menu.some((part) => part !== "home") === true;
 
 /** What is around the page's own parts. `looks`: the style sheet's name for it. */
 export function document(

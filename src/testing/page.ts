@@ -94,6 +94,9 @@ function fakeChecks(): FakeChecks {
   return checks;
 }
 
+/** This server's, as the page says it. */
+export const VERSION = "1.2.3";
+
 export function pageTests() {
   const newDir = tempDirs("abm-page-");
   const ends: (() => void)[] = [];
@@ -141,6 +144,7 @@ export function pageTests() {
         scopes: ["openid"],
       },
       {
+        version: VERSION,
         people,
         file,
         fileIds: ["user-in-file"],

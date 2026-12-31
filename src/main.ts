@@ -464,7 +464,11 @@ function servingLog(transport: ServerConfig["transport"], startLog: Log) {
 /** The page where people enroll themselves; undefined when it is off. */
 async function pagesOf(
   { enrolled, config, pool }: HttpConfigured,
-  deps: { readonly checks: BudgetChecks; readonly log: Log },
+  deps: {
+    readonly version: string;
+    readonly checks: BudgetChecks;
+    readonly log: Log;
+  },
 ): Promise<Pages | undefined> {
   const { auth, enrollment } = config;
   if (enrolled === null || enrollment === null || auth.mode !== "oidc") {
@@ -633,7 +637,7 @@ export async function main(): Promise<void> {
       pages:
         checks === null
           ? undefined
-          : await pagesOf(configured, { checks, log }),
+          : await pagesOf(configured, { version: common.version, checks, log }),
       serve: serveOverHttp,
     });
   } else {

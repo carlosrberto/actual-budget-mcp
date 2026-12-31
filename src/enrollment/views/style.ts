@@ -50,6 +50,7 @@ nav [aria-current] { background: var(--here); color: var(--accent); font-weight:
 .who span { flex: 1 0 100%; }
 .who strong { display: block; }
 .who button { margin: 0; }
+.version { margin: .75rem 0 0; padding: 0 .75rem; color: var(--muted); font-size: .875rem; }
 .with-bar header { display: flex; justify-content: space-between; align-items: center; }
 main { width: 100%; max-width: 56rem; padding: clamp(1.5rem, 5vw, 3.5rem) clamp(1rem, 5vw, 4rem) 4rem; }
 .with-bar main { max-width: 46rem; margin: 0 auto; }
@@ -85,6 +86,7 @@ main > :last-child { margin-bottom: 0; }
   nav p { display: none; }
   nav ul { display: contents; }
   .who { grid-row: 1; grid-column: 2; }
+  .version { grid-column: 1 / -1; margin: 0; }
   .who span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 

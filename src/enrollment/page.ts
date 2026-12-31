@@ -41,6 +41,8 @@ const PURGE_MS = 60_000;
 export interface PageDeps {
   /** This server's address, ending in MCP's path. */
   readonly publicUrl: string;
+  /** This server's, for whoever may use it to read. */
+  readonly version: string;
   /** Who someone is, as at MCP's path: the `oidc` mode's. */
   readonly identity: { readonly issuer: string; readonly claim: ClaimPath };
   readonly rule: RuleConfig;
@@ -74,6 +76,7 @@ export interface EnrollmentPage extends Pages {
 export function createPage(deps: PageDeps): EnrollmentPage {
   const { publicUrl, identity, rule, people, log } = deps;
   const { links } = linksOf(publicUrl);
+  const site = { links, version: deps.version };
   const sessions = createSessions(deps);
   const routes = new Map<string, Route>([
     [PATHS.script, { get: { run: () => ({ kind: "script", text: SCRIPT }) } }],
@@ -89,11 +92,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
             }
             const { visitor, formToken } = session;
             const standing = standingOf(visitor, deps);
-            const layout = layoutOf(
-              links,
-              session,
-              pagesFor(visitor, standing),
-            );
+            const layout = layoutOf(site, session, pagesFor(visitor, standing));
             const stranger =
               standing.row === null &&
               !visitor.isAdmin &&
@@ -123,7 +122,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
             const standing = standingOf(session.visitor, deps);
             if (!isServed(standing)) return { kind: "go", to: links.home };
             const more = pagesFor(session.visitor, standing);
-            const layout = layoutOf(links, session, more);
+            const layout = layoutOf(site, session, more);
             const page = connectPage(layout, publicUrl, deps.details);
             return { kind: "page", page };
           },
@@ -142,20 +141,20 @@ export function createPage(deps: PageDeps): EnrollmentPage {
     }),
     ...enrollRoutes({
       ...deps,
-      links,
+      site,
       sessions,
       limits: createCheckLimits({
         atOnce: MAX_CHECKS,
         keys: createQuota(MAX_KEYS, KEYS_MS, deps.now),
       }),
     }),
-    ...adminRoutes({ ...deps, links, sessions }),
+    ...adminRoutes({ ...deps, site, sessions }),
   ]);
   const timer = setInterval(sessions.purge, PURGE_MS);
   timer.unref();
   return {
     prefix: PAGE_PATH,
-    answer: createRouter({ publicUrl, links, routes, sessions, log }),
+    answer: createRouter({ publicUrl, site, routes, sessions, log }),
     stop: () => clearInterval(timer),
   };
 }

@@ -13,7 +13,6 @@ import { type Log, withPrincipal } from "../log/index.js";
 import type { BudgetChecks } from "../principals/budget-checks.js";
 import { budgetId, budgetName, nameKey } from "../principals/budget-names.js";
 import type { CheckLimits } from "./limits.js";
-import type { Links } from "./links.js";
 import { PATHS } from "./links.js";
 import {
   budgetOf,
@@ -33,9 +32,10 @@ import {
   standingOf,
 } from "./standing.js";
 import { addPage } from "./views/key.js";
+import type { Site } from "./views/layout.js";
 
 export interface EnrollRoutesDeps extends StandingDeps {
-  readonly links: Links;
+  readonly site: Site;
   readonly people: People;
   readonly sessions: Sessions;
   readonly checks: Pick<BudgetChecks, "list" | "open">;
@@ -107,7 +107,8 @@ function namesFor(
 }
 
 export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
-  const { links, people, sessions, checks, log } = deps;
+  const { site, people, sessions, checks, log } = deps;
+  const { links } = site;
   const home: Reply = { kind: "go", to: links.home };
 
   /** Whoever has a budget goes on where they add another. */
@@ -122,7 +123,7 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     const { visitor, formToken } = session;
     const standing = standingOf(visitor, deps);
     if (!mayAdd(visitor, standing)) return home;
-    const layout = layoutOf(links, session, pagesFor(visitor, standing));
+    const layout = layoutOf(site, session, pagesFor(visitor, standing));
     const page = addPage(layout, {
       formToken,
       budgets: sessions.budgetsOf(session),

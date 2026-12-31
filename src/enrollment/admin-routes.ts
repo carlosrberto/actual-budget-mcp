@@ -8,7 +8,6 @@
 import type { Log } from "../log/index.js";
 import { budgetId } from "../principals/budget-names.js";
 import type { PeopleList } from "../principals/directory.js";
-import type { Links } from "./links.js";
 import { PATHS } from "./links.js";
 import { refusalOf } from "./list.js";
 import type { Changed, EnrolledPerson, NotChanged, People } from "./people.js";
@@ -16,10 +15,11 @@ import type { RefusalCode } from "./refusals.js";
 import { layoutOf, type Reply, type Route } from "./router.js";
 import type { Session, Sessions } from "./sessions.js";
 import { pagesFor, standingOf } from "./standing.js";
+import type { Site } from "./views/layout.js";
 import { type Listed, peoplePage } from "./views/people.js";
 
 export interface AdminRoutesDeps {
-  readonly links: Links;
+  readonly site: Site;
   readonly people: Pick<
     People,
     "all" | "byId" | "find" | "disable" | "enable" | "remove" | "setWrites"
@@ -58,7 +58,8 @@ const adminsOnly = ({ visitor }: Session): RefusalCode | null =>
   visitor.isAdmin ? null : "admins-only";
 
 export function adminRoutes(deps: AdminRoutesDeps): Map<string, Route> {
-  const { links, people, sessions, log } = deps;
+  const { site, people, sessions, log } = deps;
+  const { links } = site;
 
   const listed = (person: EnrolledPerson): Listed => {
     const { issuer, claim, identity } = person;
@@ -156,7 +157,7 @@ export function adminRoutes(deps: AdminRoutesDeps): Map<string, Route> {
             if (code !== null) return { kind: "refused", code };
             const { visitor } = session;
             const more = pagesFor(visitor, standingOf(visitor, deps));
-            const page = peoplePage(layoutOf(links, session, more), {
+            const page = peoplePage(layoutOf(site, session, more), {
               formToken: session.formToken,
               people: people.all().map(listed),
               fileIds: deps.fileIds,

@@ -7,7 +7,6 @@ import type { Log } from "../log/index.js";
 import type { PageAnswer, PageRequest } from "../transport/pages.js";
 import { cookieOf, SESSION_COOKIE } from "./cookies.js";
 import type { Html } from "./html.js";
-import type { Links } from "./links.js";
 import { type RefusalCode, refusalFor } from "./refusals.js";
 import {
   checkHost,
@@ -17,7 +16,7 @@ import {
   MAX_FORM_BYTES,
 } from "./request-checks.js";
 import { isFormTokenOf, type Session, type Sessions } from "./sessions.js";
-import type { Layout, MenuPage } from "./views/layout.js";
+import type { Layout, MenuPage, Site } from "./views/layout.js";
 import { refusalPage } from "./views/pages.js";
 
 /** What a route answers with. */
@@ -63,7 +62,7 @@ export interface Route {
 
 export interface RouterDeps {
   readonly publicUrl: string;
-  readonly links: Links;
+  readonly site: Site;
   /** By the path this server sees. */
   readonly routes: ReadonlyMap<string, Route>;
   readonly sessions: Pick<Sessions, "find" | "isOn">;
@@ -99,11 +98,11 @@ const TOKEN_FIELD = "form_token";
  * shown without them: it may be about the database that says so.
  */
 export function layoutOf(
-  links: Links,
+  site: Site,
   session: Session | null,
   more: readonly MenuPage[] = [],
 ): Layout {
-  if (session === null) return { links };
+  if (session === null) return site;
   const { visitor, formToken } = session;
   const { label, isAdmin } = visitor;
   const menu: readonly MenuPage[] = [
@@ -111,13 +110,14 @@ export function layoutOf(
     ...more,
     ...(isAdmin ? (["admin"] as const) : []),
   ];
-  return { links, signedIn: { label, formToken, isAdmin, menu } };
+  return { ...site, signedIn: { label, formToken, isAdmin, menu } };
 }
 
 export function createRouter(
   deps: RouterDeps,
 ): (request: PageRequest) => Promise<PageAnswer> {
-  const { links, log, routes, sessions } = deps;
+  const { site, log, routes, sessions } = deps;
+  const { links } = site;
   const publicUrl = new URL(deps.publicUrl);
 
   const reply = async (
@@ -192,7 +192,7 @@ export function createRouter(
           code,
           ...(session === null ? {} : { principal: session.personId }),
         });
-        const { text } = refusalPage(layoutOf(links, session), refusal);
+        const { text } = refusalPage(layoutOf(site, session), refusal);
         return answer(refusal.status, text, { "Content-Type": HTML_TYPE });
       }
     }
