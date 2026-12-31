@@ -101,8 +101,8 @@ ones of that guide, `docs/setup/on-your-computer.md`, taken from it.
 
 The first is Hugo's, and so is a doc that isn't there or has no row. A doc in
 no list is found by `scripts/website-docs.ts`, in any folder of `docs/` but
-`decisions/` and `plans/`, and so is a name without its pair. The rest is in `scripts/website-check.ts`. Both have
-tests.
+`decisions/`, and so is a name without its pair. The rest is in
+`scripts/website-check.ts`. Both have tests.
 
 It says nothing about how the site looks. After changing a template or a
 style, look at each kind of page (home, `/docs/`, a doc with a wide table, one

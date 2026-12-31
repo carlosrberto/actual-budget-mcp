@@ -3,7 +3,7 @@
 // below (the sums are written out), not computed by code, so a test
 // that compares against them checks Actual and the adapter, not itself.
 //
-// Cases from "The seed budget" (docs/plans/v1-server.md) covered so far:
+// Cases from "The seed budget" (test/seed/README.md) covered so far:
 //   1. amounts scaled by Actual's own amountToInteger: 8.115 becomes
 //      812 (8.115 * 100 is exactly 811.5 as a double, rounded up), and
 //      1.005 becomes 100, not 101 (1.005 * 100 is 100.49999999999999);

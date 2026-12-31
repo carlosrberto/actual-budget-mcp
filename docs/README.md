@@ -30,7 +30,7 @@ New here? [Run it locally](setup/on-your-computer.md), in three steps.
 | [how-it-works.md](how-it-works.md) | How a question is handled, and where secrets are kept. |
 
 For contributors: [decisions/](decisions/README.md) (what was chosen, and why),
-[plans/](plans/README.md) (what isn't built yet), [building.md](building.md)
-(building it from source), [tool-names.md](tool-names.md) (how a tool is
-named), [committing.md](committing.md) (what is checked in a commit) and
+[building.md](building.md) (building it from source),
+[tool-names.md](tool-names.md) (how a tool is named),
+[committing.md](committing.md) (what is checked in a commit) and
 [releasing.md](releasing.md).

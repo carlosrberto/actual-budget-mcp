@@ -45,12 +45,12 @@ page = ["html", "md"]
 [module.hugoVersion]
 min = "0.170.0"
 
-# The repo's files, under assets/repo/<their path in the repo>. Decisions and
-# plans aren't mounted: links to them go to GitHub.
+# The repo's files, under assets/repo/<their path in the repo>. Decisions
+# aren't mounted: links to them go to GitHub.
 [[module.mounts]]
 source = "../docs"
 target = "assets/repo/docs"
-files  = ["**.md", "images/*.png", "! decisions/**", "! plans/**"]
+files  = ["**.md", "images/*.png", "! decisions/**"]
 [[module.mounts]]
 source = "../README.md"
 target = "assets/repo/README.md"

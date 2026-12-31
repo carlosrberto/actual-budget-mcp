@@ -2,7 +2,7 @@
 // kind of schedule. The schedules are years ahead, so whatever day the
 // tests run none is due, and Actual stores the first date of each as its
 // next; the tests ask as on USER_D_TODAY. Cases 13 (tracking) and 16 of
-// "The seed budget" (docs/plans/v1-server.md). Answers worked by hand.
+// "The seed budget" (test/seed/README.md). Answers worked by hand.
 
 import type { SeedBudget } from "./model.js";
 

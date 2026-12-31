@@ -1,6 +1,6 @@
 // User E's budget: thousands of rows and hundreds of payees, for what
 // only shows at size (case 18 of "The seed budget",
-// docs/plans/v1-server.md): pages, totals over every match, an answer's
+// test/seed/README.md): pages, totals over every match, an answer's
 // size. The rows follow a rule, so the answers are worked out from it.
 
 import type { SeedBudget, SeedTransaction } from "./model.js";

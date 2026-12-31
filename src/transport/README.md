@@ -1,7 +1,7 @@
 # transport
 
 Speaks MCP to the client: stdio, or Streamable HTTP. Every
-request goes the plan's whole path, in order: `auth/` turns it into a
+request goes the whole path, in order: `auth/` turns it into a
 principal or a refusal, `principals/` maps that principal to its
 credential and budgets (or refuses it), and only then does the
 principal's worker run the tool from `tools/`. No shortcut from auth

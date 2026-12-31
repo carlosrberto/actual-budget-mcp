@@ -16,9 +16,9 @@ The repo is public (since 2026-12-21) and before 1.0: the tools, the
 configuration and the files may still change. Start with the [open
 issues](https://github.com/carlosrberto/actual-budget-mcp/issues) (`gh
 issue list`), which are the work to do (see [Tracking
-work](#tracking-work)), and [docs/plans/](docs/plans/README.md), the
-design behind them and what was built in what order. Decisions already
-taken are in [docs/decisions/](docs/decisions/README.md).
+work](#tracking-work)) and have the design of what isn't built yet.
+Decisions already taken are in
+[docs/decisions/](docs/decisions/README.md).
 
 ## The invariants
 
@@ -112,12 +112,12 @@ decision record first:
   real deployment, in code, docs, examples, tests, issues or commits.
   Use invented ones (`auth.example.com`). Don't name other Actual MCP
   projects either.
-- **Plans and decisions.** Work that is designed but not built is a
-  file in `docs/plans/`, with its status kept current while working on
-  it; a finished plan is deleted. A choice that is costly to reverse
-  (a language, a library, an auth design, a storage format) is a
-  numbered record in `docs/decisions/`, in the same commit as the
-  change it explains.
+- **Designs and decisions.** The design of work that isn't built yet is
+  in its issue, kept current while working on it, and never a file in the
+  repo. A choice that is costly to reverse (a language, a library, an auth
+  design, a storage format) is a numbered record in `docs/decisions/`, in
+  the same commit as the change it explains. How the finished work works
+  is in the docs and in the folders' READMEs.
 - **Commit messages follow
   [Conventional Commits](https://www.conventionalcommits.org/):**
   `type(scope): summary`, imperative and lowercase, no final period,
@@ -157,14 +157,14 @@ decision record first:
 
 Files hold what is true; GitHub issues hold the work.
 
-- **In the repo:** the design and the order of work (`docs/plans/`),
-  the choices and their reasons (`docs/decisions/`), the rules (this
-  file). They change in the same commits as the code.
-- **In issues:** one per phase or per task that fits a session. An
-  issue links to its plan section instead of copying it, and has a
-  `## Done means` checklist and, when something waits on the user (an
-  Actual credential, connecting a client), a `## For the user`
-  checklist with the `waiting-on-maintainer` label.
+- **In the repo:** how it works (the docs and the READMEs), the choices
+  and their reasons (`docs/decisions/`), the rules (this file). They
+  change in the same commits as the code.
+- **In issues:** one per task that fits a session, or a few. An issue has
+  the design: what it builds and why, what is out of scope, and the
+  choices to confirm. It has a `## Done means` checklist and, when
+  something waits on the user (an Actual credential, connecting a client),
+  a `## For the user` checklist with the `waiting-on-maintainer` label.
 - **The board,** [actual-budget-mcp](https://github.com/users/carlosrberto/projects/2)
   (public), shows each open issue's state:
   - **Proposals:** an `idea`, not agreed on yet; accepted, it moves to
@@ -182,10 +182,9 @@ Files hold what is true; GitHub issues hold the work.
 - A commit or PR that finishes one ends its subject with `(#N)`.
 - **Agents open issues only when the user asks.** An idea that comes up
   mid-task goes in a comment on the current issue.
-- **Milestones** group the roadmap: "Read-only server" for the phases
-  of `docs/plans/v1-server.md`, "Write tools" for
-  `docs/plans/write-tools.md`.
-  A new phase's issue goes in its plan's milestone.
+- **Milestones** group the roadmap: "Read-only server" for the server and
+  its read-only tools, "Write tools" for the tools that change a budget. A
+  new issue of either goes in its milestone.
 - **Labels** say what kind of issue it is: `enhancement` (work agreed
   on), `bug`, `idea` (not agreed on yet), `waiting-on-maintainer`.
 - **Releases** are release-please's: the Conventional Commit types since
@@ -195,19 +194,19 @@ Files hold what is true; GitHub issues hold the work.
 
 ## Reviews
 
-Each phase is reviewed by **a separate, clean session** before its
-issue closes: one that did not write the code.
+Each issue's work is reviewed by **a separate, clean session** before
+the issue closes: one that did not write the code.
 
 - **The implementing session** finishes the issue's checklist except
   the review, commits, and says on the issue what it built, what it
   checked and what it left out.
-- **The reviewer** reads the issue, the plan section, the decision
-  records and the diff of the phase, and runs the tests. It checks the
-  invariants above first, then correctness against Actual, then
-  whether the code is modular, easy to extend and easy to test (the
-  working rule above), then the rest. It posts its findings as one comment on the issue, each with
-  where, what is wrong, and why it matters, most severe first. It does
-  not change the code.
+- **The reviewer** reads the issue, the decision records and the diff,
+  and runs the tests. It checks the invariants above first, then
+  correctness against Actual, then whether the code is modular, easy to
+  extend and easy to test (the working rule above), then the rest. It
+  posts its findings as one comment on the issue, each with where, what is
+  wrong, and why it matters, most severe first. It does not change the
+  code.
 - **The implementing session** fixes each finding or answers why not,
   on the issue. Then the issue closes.
 
@@ -238,7 +237,8 @@ src/
                   never loads Actual's library (process-boundary.test.ts)
   worker.ts       a person's worker process: the adapter, their credential
   index.ts        the entry point: checks Node, then loads main.ts or cli/
-test/             end-to-end tests against a real Actual (from phase 1)
+test/             end-to-end tests against a real Actual
+test/seed/        the budgets they run on, and the cases these must have
 test/image/       the smoke test of the built container image
 test/package/     the smoke test of the packed npm package
 test/archive/     the smoke test of the archive that Homebrew installs
@@ -278,7 +278,6 @@ docs/actual-key.md, docs/how-it-works.md, docs/privacy.md
 docs/committing.md
                   the git hooks, and what a commit message must be
 docs/releasing.md how a release is made, and the settings it needs
-docs/plans/       what is designed but not built (start here)
 docs/decisions/   numbered decision records
 .github/workflows/ci.yml        lint, typecheck, test, build, the smoke
                                 tests of the image, the npm package and

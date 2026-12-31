@@ -2,7 +2,7 @@
 # them in. `name` is the page's name in the menu; its title and its text are
 # the file's own, and its description is its row in docs/README.md.
 #
-# Every file of docs/, in any folder but decisions/ and plans/, is here or
+# Every file of docs/, in any folder but decisions/, is here or
 # in `on_github`, or the build fails.
 
 # For whoever works on the server: links to them go to GitHub.

@@ -37,7 +37,7 @@ function site(body = "", change: Record<string, string | null> = {}): Site {
     ...change,
   };
   const repo: Record<string, string> = {
-    "docs/plans": "",
+    "docs/decisions": "",
     "AGENTS.md": "# Guide\n\n## Layout\n",
   };
   return {
@@ -62,7 +62,7 @@ describe("problemsOf", () => {
     '<a href="../">All</a>',
     '<h2 id="here">Here</h2><a href=#here>Here</a>',
     "<a href=https://elsewhere.example.org/x#y>Elsewhere</a>",
-    `<a href=${REPO}/tree/v1.2.3/docs/plans>Plans</a>`,
+    `<a href=${REPO}/tree/v1.2.3/docs/decisions>Decisions</a>`,
     `<a href=${REPO}/blob/v1.2.3/AGENTS.md#layout>Layout</a>`,
     `<a href=${REPO}/edit/main/AGENTS.md>Edit</a>`,
     `<a href=${REPO}/issues>Issues</a>`,

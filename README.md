@@ -112,9 +112,9 @@ actual-budget-mcp [self-hosted on a server](docs/setup/README.md).
 
 The docs for the latest release are at
 <https://actual-budget-mcp.carlosroberto.dev>, with search. In this
-repository, [docs/](docs/README.md) lists every page,
-[Settings](docs/settings.md) every setting, and [the
-plans](docs/plans/README.md) cover what's still being built.
+repository, [docs/](docs/README.md) lists every page and
+[Settings](docs/settings.md) every setting. What's still being built is in the
+[issues](https://github.com/carlosrberto/actual-budget-mcp/issues).
 
 ## Who sees your budget
 

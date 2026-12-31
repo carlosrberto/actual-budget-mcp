@@ -5,7 +5,7 @@
 // only sees the files it is given, and its `resources.Match` misses folders.
 
 /** For whoever works on the server, and linked to on GitHub. */
-const NOT_PAGES = /^docs\/(?:decisions|plans)\//;
+const NOT_PAGES = /^docs\/decisions\//;
 /** The table that has the pages' descriptions, shown at /docs/. */
 const INDEX = "docs/README.md";
 

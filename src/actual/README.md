@@ -79,7 +79,9 @@ the budget is open: `transactions.ts`, `categories.ts`,
 library: every throw becomes a fixed message, and an answer of an
 unexpected shape is a failure.
 
-A change is made in three steps, the first plain functions over plain data:
+A change is made in three steps, the first plain functions over plain data.
+[changes.md](changes.md) has what makes one wrong, and draws the path of each
+that has several ways to end.
 
 - **What the budget can't hold is refused:** `write-rules.ts` for a new
   transaction and a category, `transfer-rules.ts` for a new transfer,

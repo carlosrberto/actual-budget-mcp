@@ -15,7 +15,6 @@ describe("docsInNoMenu", () => {
       "docs/releasing.md",
       "docs/setup/single-user.md",
       "docs/decisions/0001-a.md",
-      "docs/plans/README.md",
       "docs/a.png",
     ];
     expect(docsInNoMenu(docs, MENU)).toEqual([]);

@@ -1,7 +1,7 @@
-// A seed budget, described as data. Later phases add cases (see "The
-// seed budget" in docs/plans/v1-server.md) by adding fields here and
-// rows to budgets.ts; the right answers stay hand-written next to the
-// data, never computed by the code that seeds it.
+// A seed budget, described as data. A new case (README.md, here, lists
+// them) adds fields here and rows to a budget's file; the right answers
+// stay hand-written next to the data, never computed by the code that
+// seeds it.
 //
 // Amounts are integer cents. Dates are YYYY-MM-DD: all in the
 // past, or years ahead, so nothing depends on the day the tests run.

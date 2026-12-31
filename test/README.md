@@ -35,9 +35,9 @@ looking further.
   answers written by hand) and the code that writes them through
   Actual's library (`apply.ts`): imported as a file, then changes made
   after the upload, through a normal sync (user B's row, user A's rename),
-  and user A's file uploaded again first with an old `lastUploaded`. New cases from "The
-  seed budget" in `docs/plans/v1-server.md` are added there by the
-  phase that needs them.
+  and user A's file uploaded again first with an old `lastUploaded`. The cases
+  they must have, each a way a report can go wrong, are in
+  [seed/README.md](seed/README.md).
 - `seed/user-c.ts`, `user-d.ts` and `user-e.ts` are the budgets the
   tools' numbers are checked on: an envelope budget with every awkward
   case, a tracking budget with every kind of schedule, and thousands of

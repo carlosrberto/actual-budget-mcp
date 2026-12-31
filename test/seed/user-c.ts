@@ -2,7 +2,7 @@
 // add things up can get wrong. Invented, like budgets.ts, and the right
 // answers are worked out by hand here too, never computed by code.
 //
-// Cases from "The seed budget" (docs/plans/v1-server.md): 2 (a split
+// Cases from "The seed budget" (test/seed/README.md): 2 (a split
 // with an uncategorized part), 3 (a refund, a reimbursement), 5 (a categorized transfer
 // off budget) and one with no category, 8 (a deleted account), 10 (an
 // income category in a spending group), 11 (a hidden category, and a
