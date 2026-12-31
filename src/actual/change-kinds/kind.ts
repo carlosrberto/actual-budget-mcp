@@ -25,6 +25,7 @@ import type {
   CategoryUse,
   DeletedCategory,
   DeletedCategoryGroup,
+  DeletedPayee,
   FoundSchedule,
   Linked,
   MonthAutomations,
@@ -32,6 +33,7 @@ import type {
   NewSchedule,
   NewTransaction,
   Payee,
+  PayeeUse,
   RuleOutcome,
   RulesNotUsed,
   ScheduleDates,
@@ -190,6 +192,8 @@ export interface ChangeWriter {
   /** Replaces the whole of a rule. */
   updateRule(rule: StoredRule): Promise<void>;
   deleteRule(id: string): Promise<void>;
+  /** Gives all that `mergeIds` have to the other, and deletes them. */
+  mergePayees(keepId: string, mergeIds: readonly string[]): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */
@@ -205,6 +209,10 @@ export interface ChangeCopy {
   wasDeleted(id: string): Promise<boolean>;
   budget(): Promise<BudgetParts>;
   payees(): Promise<readonly Payee[]>;
+  /** Those with one of these ids or names. */
+  deletedPayees(wanted: readonly string[]): Promise<readonly DeletedPayee[]>;
+  /** What each of them has, in the order asked. */
+  payeeUse(ids: readonly string[]): Promise<readonly PayeeUse[]>;
   categoryGroups(): Promise<readonly CategoryGroup[]>;
   deletedCategories(): Promise<readonly DeletedCategory[]>;
   deletedCategoryGroups(): Promise<readonly DeletedCategoryGroup[]>;

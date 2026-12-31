@@ -27,8 +27,8 @@ import { readStoredCategories } from "./automations.js";
 import { readBudgetMonths } from "./budget-months.js";
 import { percentagesNamed, percentagesOf } from "./category-rules.js";
 import { ActualError } from "./errors.js";
-import { isRecord } from "./plain-data.js";
 import { integerData, integerOf, read, readPrefs, rowsData } from "./query.js";
+import { ruleHasId } from "./rule-terms.js";
 import type { Category, CategoryUse } from "./types.js";
 
 const isTracking = async () => (await readPrefs()).budgetType === "tracking";
@@ -73,20 +73,10 @@ export async function readBudgetedByMonth(
   return budgeted;
 }
 
-/** Whether one of these conditions or actions has that id as its value. */
-const names = (parts: readonly unknown[], id: string) =>
-  parts.some(
-    (part) =>
-      isRecord(part) &&
-      (Array.isArray(part.value) ? part.value.includes(id) : part.value === id),
-  );
-
 /** How many rules name something by its id, those of schedules included. */
 export async function countRulesNaming(id: string): Promise<number> {
   const rules = await read(() => api.getRules());
-  return rules.filter(({ conditions, actions }) =>
-    names([...conditions, ...actions], id),
-  ).length;
+  return rules.filter((rule) => ruleHasId(rule, id)).length;
 }
 
 function countAutomations({ managed, stored, note }: StoredCategory): number {

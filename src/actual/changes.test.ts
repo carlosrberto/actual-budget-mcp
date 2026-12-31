@@ -68,6 +68,10 @@ vi.mock("./rules.js", () => ({
   readKnownRules,
   ruleWasDeleted: async () => false,
 }));
+vi.mock("./payee-use.js", () => ({
+  readPayeeUse: async (ids: readonly string[]) =>
+    ids.map((id) => ({ id, transactions: 0 })),
+}));
 const { readBudgetMonth } = vi.hoisted(() => ({ readBudgetMonth: vi.fn() }));
 vi.mock("./budget-months.js", () => ({ readBudgetMonth }));
 const { openRules } = vi.hoisted(() => ({ openRules: vi.fn() }));
@@ -84,6 +88,7 @@ vi.mock("./reconciliation.js", () => ({ readAccountRows, readSplitParts }));
 vi.mock("./categories.js", () => ({
   readDeletedCategories: async () => [],
   readDeletedCategoryGroups: async () => [],
+  readDeletedPayees: async () => [],
   readCategoryGroups: async () => lists.groups,
   readPayees: async () => budget.payees,
 }));
@@ -431,6 +436,23 @@ describe("what is asked of Actual's library", () => {
       deleted.changes.deleteRule({ ruleId, current }),
     ).rejects.toMatchObject({ code: "write-unconfirmed" });
     expect(deleted.sent).toEqual([["rule-delete", ruleId]]);
+  });
+
+  it("merges payees in one message, and sends nothing if none moved", async () => {
+    const deliver = vi.fn(async () => undefined);
+    const { changes, sent } = setup(deliver);
+    // The fake library changes nothing, as Actual for an account's payee.
+    await expect(
+      changes.mergePayees({
+        keepId: "p2",
+        mergeIds: ["p1"],
+        transactionCount: 0,
+      }),
+    ).rejects.toMatchObject({ code: "actual-error" });
+    expect(sent).toEqual([
+      ["payees-merge", { targetId: "p2", mergeIds: ["p1"] }],
+    ]);
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it("sends nothing on when Actual takes no such rule, or won't delete it", async () => {

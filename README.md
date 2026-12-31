@@ -91,6 +91,7 @@ budget. Each call makes one change:
 | `create_rule` | adds a rule, which sets the category, payee or notes of new transactions |
 | `update_rule` | changes a rule |
 | `delete_rule` | deletes a rule |
+| `merge_payees` | merges payees into one, for good |
 
 If you add a transaction without a category or notes, your own rules in Actual
 [may fill them in](docs/tools.md#your-rules-in-actual). The answer tells you

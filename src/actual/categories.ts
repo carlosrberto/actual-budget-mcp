@@ -20,6 +20,7 @@ import type {
   CategoryGroup,
   DeletedCategory,
   DeletedCategoryGroup,
+  DeletedPayee,
   Payee,
 } from "./types.js";
 
@@ -47,13 +48,17 @@ export async function readCategoryGroups(): Promise<readonly CategoryGroup[]> {
 }
 
 /** The rows marked as deleted, each with its name and these fields. */
-async function readDeleted(table: string, more: readonly string[] = []) {
+async function readDeleted(
+  table: string,
+  more: readonly string[] = [],
+  only: Record<string, unknown> = {},
+) {
   const rows = rowsData(
     await read(() =>
       api.aqlQuery(
         api
           .q(table)
-          .filter({ tombstone: true })
+          .filter({ tombstone: true, ...only })
           .withDead()
           .select(["id", "name", ...more]),
       ),
@@ -84,6 +89,35 @@ export async function readDeletedCategoryGroups(): Promise<
 > {
   const rows = await readDeleted("category_groups");
   return rows.map(({ id, name }) => ({ id, name }));
+}
+
+/**
+ * What finds the row with this id, or those with this name in any case.
+ *
+ * Read in Actual's query compiler: it escapes a text, but puts an id in the SQL
+ * as it is, so only what can be one is asked for. A text that starts with `$`
+ * is a field unless escaped, and one that starts with `:` a parameter, always:
+ * a name like that isn't looked for, and so isn't found.
+ */
+function namedAs(wanted: string): Record<string, unknown>[] {
+  const names = new Set([wanted, wanted.trim()].map((it) => it.toLowerCase()));
+  return [
+    ...(/^[\w-]+$/.test(wanted) ? [{ id: wanted }] : []),
+    ...[...names]
+      .filter((name) => !name.startsWith(":"))
+      .map((name) => ({
+        name: { $transform: "$lower", $eq: name.replaceAll("$", "\\$") },
+      })),
+  ];
+}
+
+/** The deleted payees with these ids or names: there may be years of others. */
+export async function readDeletedPayees(
+  wanted: readonly string[],
+): Promise<readonly DeletedPayee[]> {
+  const any = wanted.flatMap(namedAs);
+  // Of no condition, Actual would make no filter, and answer them all.
+  return any.length === 0 ? [] : readDeleted("payees", [], { $or: any });
 }
 
 export async function readPayees(): Promise<readonly Payee[]> {

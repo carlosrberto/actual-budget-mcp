@@ -1,8 +1,8 @@
 // The changes there are (decisions 0019, 0028, 0029, 0033, 0035, 0038 to
-// 0040, 0046, 0051 and 0052): the one place a new one is added. Its name here is its
-// method on BudgetChanges and on the wire; the worker, the copy, a tool's access, the
-// log and the fakes are all built from this list. None of it loads Actual's
-// library.
+// 0040, 0046 and 0051 to 0053): the one place a new one is added. Its name here
+// is its method on BudgetChanges and on the wire; the worker, the copy, a tool's
+// access, the log and the fakes are all built from this list. None of it loads
+// Actual's library.
 
 import { createAutomation } from "./create-automation.js";
 import { createCategory } from "./create-category.js";
@@ -18,6 +18,7 @@ import { deleteCategoryGroup } from "./delete-category-group.js";
 import { deleteRule } from "./delete-rule.js";
 import { deleteTransaction } from "./delete-transaction.js";
 import type { ChangeKind } from "./kind.js";
+import { mergePayees } from "./merge-payees.js";
 import { moveBudgeted } from "./move-budgeted.js";
 import { paySchedule } from "./pay-schedule.js";
 import { reconcileAccount } from "./reconcile-account.js";
@@ -59,6 +60,7 @@ const CHANGE_KINDS = {
   createRule,
   updateRule,
   deleteRule,
+  mergePayees,
   // Each one whole: what a kind left out would only fail once the change
   // it is about was saved.
 } satisfies Record<string, ChangeKind<unknown, unknown>>;

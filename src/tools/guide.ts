@@ -33,6 +33,7 @@ export const GUIDE: readonly string[] = [
   "Of automations, `create_budget_automation` and `delete_budget_automation` change what a category has; none runs by itself: `apply_budget_automations` budgets them in a month.",
   "Of a schedule, `update_schedule` changes the amount or the days from now on, `update_schedule_next_date` skips only the next day, `create_schedule` plans a new one, and `update_transaction_schedule` links a payment that is in the account already. None deletes one: that is done in Actual.",
   "Categories are changed by `create_category`, `update_category` and `delete_category`, their groups by `create_category_group`, `update_category_group` and `delete_category_group`. Offer hiding before deleting.",
+  "Payees that are one, by the person's word, are merged by `merge_payees`, for good.",
   "The rules that fill in new transactions are `list_rules`.",
   "`create_rule`, `update_rule` and `delete_rule` change the rules, never the transactions there are.",
 ];

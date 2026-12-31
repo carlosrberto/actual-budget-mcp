@@ -78,6 +78,12 @@
 //   `{ error }` and write nothing. `rule-delete` answers false, and deletes
 //   nothing, for the rule of a schedule. What the library runs follows each at
 //   once (`onApplySync`).
+// - Payees are merged by `payees-merge` (`mergePayees`,
+//   src/server/db/index.ts): in one `batchMessages`, it points each one's row in
+//   `payee_mapping`, and those of what was merged into it before, to the one
+//   kept, and deletes it. No transaction, rule or schedule is written: each is
+//   read through the mapping. What it leaves out in silence is in
+//   merge-rules.ts.
 // - A row's id is what a repeat is found by, not `imported_id`: a file
 //   imported later, whose rows have ids of their own, skips rows with an
 //   `imported_id` when it looks for the ones already there
@@ -95,6 +101,7 @@ import {
   readCategoryGroups,
   readDeletedCategories,
   readDeletedCategoryGroups,
+  readDeletedPayees,
   readPayees,
 } from "./categories.js";
 import {
@@ -118,6 +125,7 @@ import { addDays, dayOf } from "./days.js";
 import { ActualError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
 import { linkedTo, type NewRow, payingRows } from "./new-rows.js";
+import { readPayeeUse } from "./payee-use.js";
 import { read, readPrefs, rowsData } from "./query.js";
 import { readAccountRows, readSplitParts } from "./reconciliation.js";
 import { readKnownRules, ruleWasDeleted } from "./rules.js";
@@ -412,6 +420,12 @@ function writerOf(
         throw new ActualError("actual-error");
       }
     },
+    async mergePayees(keepId, mergeIds) {
+      await library.send("payees-merge", {
+        targetId: keepId,
+        mergeIds: [...mergeIds],
+      });
+    },
     async remove(id) {
       await library.send("transactions-batch-update", {
         deleted: [{ id }],
@@ -498,6 +512,8 @@ export function createChanges(
     wasDeleted,
     budget: readBudget,
     payees: readPayees,
+    deletedPayees: readDeletedPayees,
+    payeeUse: readPayeeUse,
     categoryGroups: readCategoryGroups,
     deletedCategories: readDeletedCategories,
     deletedCategoryGroups: readDeletedCategoryGroups,

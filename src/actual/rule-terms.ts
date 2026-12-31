@@ -113,6 +113,20 @@ export const isRuleOp = (value: unknown): value is RuleOp =>
 export const isRuleDoes = (value: unknown): value is RuleDoes =>
   typeof value === "string" && Object.hasOwn(ACTIONS, value);
 
+/** Whether a rule has that id as the value of a condition or of an action. */
+export const ruleHasId = (
+  {
+    conditions,
+    actions,
+  }: { conditions: readonly unknown[]; actions: readonly unknown[] },
+  id: string,
+): boolean =>
+  [...conditions, ...actions].some(
+    (part) =>
+      isRecord(part) &&
+      (Array.isArray(part.value) ? part.value.includes(id) : part.value === id),
+  );
+
 const isText = (value: unknown): value is string => typeof value === "string";
 const isCents = (value: unknown): value is number =>
   Number.isSafeInteger(value);

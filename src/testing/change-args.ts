@@ -144,6 +144,11 @@ const ARGS: Record<string, Record<string, unknown>> = {
     current: RULE.text,
     changes: { stage: "pre" },
   },
+  merge_payees: {
+    keep: "Café Olé",
+    merge: ["Corner Market"],
+    transactionCount: 2,
+  },
   delete_rule: { rule: RULE.id, current: RULE.text },
   delete_category: { category: "Food", current: FOOD, transferTo: "Clubs" },
 };

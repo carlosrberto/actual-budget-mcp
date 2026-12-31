@@ -55,6 +55,7 @@ const ALLOWED: Readonly<
       "category-move",
       "category-update",
       "payee-create",
+      "payees-merge",
       "rule-add",
       "rule-delete",
       "rule-update",

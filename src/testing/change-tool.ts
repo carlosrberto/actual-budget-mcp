@@ -25,6 +25,7 @@ import type {
   NewTransaction,
   NewTransactions,
   NewTransfer,
+  PayeeMerge,
   ReconcileChange,
   Rule,
   RuleParts,
@@ -116,6 +117,7 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const newRules: RuleParts[] = [];
   const changedRules: RuleUpdate[] = [];
   const removedRules: RuleRemoval[] = [];
+  const mergedPayees: PayeeMerge[] = [];
   let opened = 0;
   let read = 0;
   const editor = fakeEditor({
@@ -126,6 +128,7 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     deletedCategories: async () => [],
     deletedCategoryGroups: async () => [],
     payees: async () => PAYEES,
+    deletedPayees: async () => [],
     rules: async () => [RULE],
     format: async () => USD,
     transactions: async () => [],
@@ -473,6 +476,28 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
       removedRules.push(asked);
       return { changed: true, rule: RULE };
     },
+    mergePayees: async (asked) => {
+      mergedPayees.push(asked);
+      const { keepId, mergeIds, transactionCount } = asked;
+      const use = {
+        splits: 0,
+        favorite: false,
+        learnsCategories: true,
+        locations: 0,
+      };
+      return {
+        changed: true,
+        kept: { ...use, id: keepId, transactions: transactionCount },
+        merged: mergeIds.map((id) => ({
+          ...use,
+          id,
+          transactions: transactionCount / mergeIds.length,
+        })),
+        rules: 1,
+        schedules: 0,
+        disagreeing: [RULE],
+      };
+    },
     deleteCategory: async (asked) => {
       removedCategories.push(asked);
       return {
@@ -534,6 +559,7 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     newRules,
     changedRules,
     removedRules,
+    mergedPayees,
     opened: () => opened,
     /** How many times it was opened to read, not to change. */
     read: () => read,

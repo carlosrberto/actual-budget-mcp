@@ -130,7 +130,7 @@ By the user, on 2026-12-30:
 | 6 | **A rule can't set an account's payee,** though Actual can. | Allowing it, to make transfers of imported payments. |
 | 7 | **Conditions that an account is on or off budget are read-only,** and so are dates and the cleared state. | Writing them too. |
 | 8 | **A read-only rule can be deleted,** if it is no schedule's. It can't be made again from here, and the output says so. | Refusing it. |
-| 9 | **The guide's limit is 3,250 characters,** for the lines about these tools. | Fewer words about others. |
+| 9 | **The guide's limit is 3,250 characters,** for the lines about these tools; [0053](0053-payees-are-merged-by-how-many-transactions-move.md) adds one. | Fewer words about others. |
 
 ## Alternatives
 

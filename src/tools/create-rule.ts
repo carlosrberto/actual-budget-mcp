@@ -11,7 +11,7 @@ import {
   conditionsOf,
   conditionsOpInput,
   describeRule,
-  describeStopped,
+  describeRuleLines,
   mayStopSchema,
   readRuleBudget,
   ruleSchema,
@@ -56,7 +56,7 @@ export const createRule = defineChange({
       return {
         created: changed,
         rule: describeRule(rule),
-        mayStop: describeStopped(mayStop),
+        mayStop: describeRuleLines(mayStop),
       };
     }),
 });

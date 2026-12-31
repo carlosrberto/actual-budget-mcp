@@ -86,7 +86,7 @@ describe("the guide", () => {
   });
 
   it("stays short, for whoever has every tool", () => {
-    expect(guideFor(SEVERAL).length).toBeLessThan(3250);
+    expect(guideFor(SEVERAL).length).toBeLessThan(3350);
   });
 });
 
@@ -96,7 +96,7 @@ it.each(ALL.map((tool) => [tool.name, tool] as const))(
     const known = names(hints.readOnlyHint ? TOOLS : ALL);
     const mentioned =
       description.match(
-        /\b(?:list|search|get|create|update|delete|reconcile|move|apply)(?:_[a-z]+)+/g,
+        /\b(?:list|search|get|create|update|delete|reconcile|move|apply|merge)(?:_[a-z]+)+/g,
       ) ?? [];
     for (const name of mentioned) expect(known).toContain(name);
   },

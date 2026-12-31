@@ -14,8 +14,8 @@ ask](examples.md).
   reconciling](#transfers-changes-and-reconciling),
   [statements](#adding-missing-statement-lines), [budgeted
   amounts](#budgeted-amounts), [budget automations](#budget-automations),
-  [categories](#categories), [rules](#changing-your-rules) and
-  [schedules](#schedules)
+  [categories](#categories), [rules](#changing-your-rules),
+  [payees](#merging-payees) and [schedules](#schedules)
 
 ## Read-only tools
 
@@ -111,6 +111,12 @@ to your budget.
 | `create_rule` | Adds a [rule](#changing-your-rules), which sets the category, the payee or the notes of new transactions. |
 | `update_rule` | Changes a rule's conditions, its actions, or when it runs. |
 | `delete_rule` | Deletes a rule. |
+
+**Payees**
+
+| tool | does |
+| --- | --- |
+| `merge_payees` | [Merges](#merging-payees) up to 50 payees into one, which takes their transactions, rules and schedules. It can't be undone. |
 
 **Schedules**
 
@@ -632,6 +638,33 @@ it's imported from your bank or typed in. `list_rules` shows yours.
 - **A deleted rule can be made again** from the answer, unless it was one of
   those that are read-only here. Actual can also make rules by itself when you
   categorize transactions in its app.
+
+## Merging payees
+
+Banks often write one shop in several ways. `merge_payees` makes them one: you
+say which payee to keep, and the others are deleted.
+
+- **It can't be undone.** Afterwards, nothing says which transactions had which
+  payee.
+- **Everything moves to the one you keep:** all the transactions, past ones and
+  reconciled ones too, and the rules and schedules that name the others.
+- **The call says how many transactions will move,** counting each part of a
+  split, as `search_transactions` does. If the number is wrong, nothing changes,
+  and the error gives the right one (`changed-since`).
+- **Some things are lost:** whether a merged payee was a favorite, whether Actual
+  learned categories from it, and the places saved for it. The answer says what
+  each one had. The payee you keep doesn't change in any of these.
+- **Rules can end up disagreeing.** If two of the payees had a rule each, with
+  different categories, both rules are now for one payee, and only one of them
+  counts. The answer lists them (`disagreeing`): change or delete one. It doesn't
+  look for rules whose conditions only overlap.
+- **An old name can come back.** If your bank sends it again, Actual makes that
+  payee again. To avoid it, ask for a [rule](#changing-your-rules) that sets the
+  payee you kept when `importedPayee` is the old name.
+- **Payees that stand for your accounts,** used for transfers, can't be merged.
+- **Repeating a call is safe.** If the others are already gone, it answers
+  `changed: false`. They may also have been deleted, or merged into another
+  payee: Actual doesn't say which.
 
 ## Schedules
 

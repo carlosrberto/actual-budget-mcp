@@ -59,6 +59,7 @@ import {
   USER_S_TRACKING,
 } from "./seed/user-s.js";
 import { USER_T, USER_T_CONTRACT } from "./seed/user-t.js";
+import { USER_U, USER_U_CONTRACT } from "./seed/user-u.js";
 
 export interface SeededPerson {
   readonly syncId: string;
@@ -120,6 +121,9 @@ export interface E2eContext {
   /** Those whose rules the tests change (test/seed/user-t.ts). */
   readonly userT: SeededPerson;
   readonly userTContract: SeededPerson;
+  /** Those whose payees the tests merge (test/seed/user-u.ts). */
+  readonly userU: SeededPerson;
+  readonly userUContract: SeededPerson;
 }
 
 export interface SeededBudgets {
@@ -291,6 +295,8 @@ export async function setupWith(
       userSContractTracking,
       userT,
       userTContract,
+      userU,
+      userUContract,
     ] = await seedBudgets(
       server.url,
       password,
@@ -327,6 +333,8 @@ export async function setupWith(
         USER_S_CONTRACT_TRACKING,
         USER_T,
         USER_T_CONTRACT,
+        USER_U,
+        USER_U_CONTRACT,
       ],
       {
         [USER_B.name]: userBEncryption,
@@ -366,7 +374,9 @@ export async function setupWith(
       !userSContract ||
       !userSContractTracking ||
       !userT ||
-      !userTContract
+      !userTContract ||
+      !userU ||
+      !userUContract
     ) {
       throw new Error("The seed did not return every budget");
     }
@@ -449,6 +459,8 @@ export async function setupWith(
       ),
       userT: await person("user-t", userT),
       userTContract: await person("user-t-contract", userTContract),
+      userU: await person("user-u", userU),
+      userUContract: await person("user-u-contract", userUContract),
     });
   } catch (error) {
     await forwarder?.close();

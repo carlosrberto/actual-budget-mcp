@@ -222,6 +222,10 @@ const CALLS = [
     arguments: { rule: "r", current: "x", changes: { stage: "pre" } },
   },
   { name: "delete_rule", arguments: { rule: "r", current: "x" } },
+  {
+    name: "merge_payees",
+    arguments: { keep: "a", merge: "b", transactionCount: 0 },
+  },
 ];
 
 it("offers the tools that change a budget to whoever has writes on, and no one else", async () => {

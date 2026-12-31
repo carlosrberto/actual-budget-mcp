@@ -80,6 +80,10 @@ looking further.
   change them and of how it runs them; `writes-user-t.test.ts` does it by the
   tools, with rules that are read-only here, a schedule's, and transactions that
   the rules then fill in.
+- `seed/user-u.ts` has the budgets for merging payees, each changed by one file:
+  `e2e/payees-contract.test.ts` holds Actual to what was read of a merge, and of
+  what it does in silence; `writes-user-u.test.ts` does it by the tool, with a
+  split, rules that then disagree, and a schedule.
 - `seed/user-n.ts` is a November of bank statement lines, each kind a
   statement meets, worked out by hand next to the rows:
   `e2e/statements-user-n.test.ts` alone compares it, adds what is missing,

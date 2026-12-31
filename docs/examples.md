@@ -43,6 +43,7 @@ will change and wait for your yes.
 | "I don't use the Gym category any more. Hide it." | it leaves the budget page, and keeps its history |
 | "Delete Takeaway and put it all in Eating Out." | its transactions and budgeted amounts, of every month, go to Eating Out. It can't be undone |
 | "From now on, put everything from the bakery in Groceries." | a [rule](tools.md#changing-your-rules) is created. It acts on new transactions, not on those you have |
+| "Bakery, BAKERY 01 and BAKERY 02 are the same shop. Keep Bakery." | the three payees [become one](tools.md#merging-payees). It can't be undone |
 | "Skip the gym's next payment." | the schedule's next day is skipped |
 | "From January I'll pay 12 a month for music, on the 3rd." | a schedule is created |
 

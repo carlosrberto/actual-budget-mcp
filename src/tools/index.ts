@@ -32,6 +32,7 @@ import { listCategories } from "./list-categories.js";
 import { listPayees } from "./list-payees.js";
 import { listRules } from "./list-rules.js";
 import { listSchedules } from "./list-schedules.js";
+import { mergePayees } from "./merge-payees.js";
 import { moveBudgetedAmount } from "./move-budgeted-amount.js";
 import { reconcileAccount } from "./reconcile-account.js";
 import { searchTransactions } from "./search-transactions.js";
@@ -93,6 +94,7 @@ export const CHANGE_TOOLS: readonly ChangeTool[] = [
   createRule,
   updateRule,
   deleteRule,
+  mergePayees,
 ];
 
 /**

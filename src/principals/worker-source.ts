@@ -354,6 +354,7 @@ export function createWorkerSource(deps: WorkerSourceDeps): WorkerSource {
       deletedCategories: () => read("deletedCategories"),
       deletedCategoryGroups: () => read("deletedCategoryGroups"),
       payees: () => read("payees"),
+      deletedPayees: (wanted) => read("deletedPayees", wanted),
       rules: () => read("rules"),
       budgetMonths: () => read("budgetMonths"),
       budgetMonth: (month) => read("budgetMonth", month),

@@ -66,6 +66,11 @@ const nothing = (value: unknown) =>
 const text = (value: unknown) =>
   typeof value === "string" ? value : MALFORMED;
 
+const texts = (value: unknown): readonly string[] | typeof MALFORMED =>
+  Array.isArray(value) && value.every((item) => typeof item === "string")
+    ? value
+    : MALFORMED;
+
 /** A read, as the wire needs it. */
 interface ReadKind<M extends ReadMethod> {
   /** Its argument, checked on arrival. */
@@ -86,6 +91,7 @@ const READS: { readonly [M in ReadMethod]: ReadKind<M> } = {
   categoryGroups: { parse: nothing },
   deletedCategories: { parse: nothing },
   deletedCategoryGroups: { parse: nothing },
+  deletedPayees: { parse: texts },
   payees: { parse: nothing },
   rules: { parse: nothing },
   budgetMonths: { parse: nothing },

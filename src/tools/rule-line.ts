@@ -281,25 +281,23 @@ export const ruleSchema = z.strictObject({
     .describe("What each id in it is."),
 });
 
-/** What a rule that replaces a payee may stop. */
-export const mayStopSchema = z
-  .array(
-    z.strictObject({
-      id: z.string(),
-      text: z.string(),
-      schedule: z
-        .string()
-        .nullable()
-        .describe("The schedule whose rule it is."),
-    }),
-  )
-  .describe(
-    "Only when the rule replaces a payee: the other rules for that payee, which may no more act on its new transactions, as they see the new one. If it is a schedule's, its payments may no more be linked to it, and one that posts by itself adds them twice. Tell the person.",
-  );
+/** Rules an answer points at, by the line that says each. */
+export const ruleLinesSchema = z.array(
+  z.strictObject({
+    id: z.string(),
+    text: z.string(),
+    schedule: z.string().nullable().describe("The schedule whose rule it is."),
+  }),
+);
 
-export const describeStopped = (
+/** What a rule that replaces a payee may stop. */
+export const mayStopSchema = ruleLinesSchema.describe(
+  "Only when the rule replaces a payee: the other rules for that payee, which may no more act on its new transactions, as they see the new one. If it is a schedule's, its payments may no more be linked to it, and one that posts by itself adds them twice. Tell the person.",
+);
+
+export const describeRuleLines = (
   rules: readonly Rule[],
-): z.input<typeof mayStopSchema> =>
+): z.input<typeof ruleLinesSchema> =>
   rules.map(({ id, text, schedule }) => ({
     id,
     text,

@@ -1,12 +1,11 @@
 # Phase 10: write tools, off unless turned on per person
 
-Status: in progress. Everything but #54 is built and reviewed. Tried from a real
-client: the first two tools (#11), updating, deleting, splits, transfers and the
-link to a schedule (#17), the cleared state (#28) and reconciling an account
-(#29). Left, for the maintainer: trying the rest from a real client, which is
-what rules fill in (#20), budgeted amounts (#35), a bank statement (#36),
-schedules (#38) and budget automations (#47). Being built: categories, groups,
-rules and merging payees (#54), of which merging payees is left
+Status: in progress. Everything is built and reviewed. Tried from a real client:
+the first two tools (#11), updating, deleting, splits, transfers and the link to
+a schedule (#17), the cleared state (#28) and reconciling an account (#29). Left,
+for the maintainer: trying the rest from a real client, which is what rules fill
+in (#20), budgeted amounts (#35), a bank statement (#36), schedules (#38), budget
+automations (#47), and categories, rules and payees (#54)
 Updated: 2026-12-30
 
 ## Why a phase of its own
@@ -32,15 +31,14 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Twenty-seven tools,** each making one change: the two below, those of
+- **Twenty-eight tools,** each making one change: the two below, those of
   [#17](#updating-and-deleting-a-transaction), that of
   [#28](#marking-transactions-cleared), that of
   [#29](#reconciling-an-account), which also adds one that reads, the two
   of [#35](#budgeted-amounts), the one of
   [#36](#checking-a-bank-statement), with another that reads, the five of
   [#38](#schedules), the three of [#47](#budget-automations), with one that
-  reads, and the nine of [#54](#categories), with one
-  that reads.
+  reads, and the ten of [#54](#categories), with one that reads.
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -366,7 +364,12 @@ The rules are
 | `update_rule` | its conditions, actions, and when it runs | destructive, idempotent |
 | `delete_rule` | removes one that is no schedule's | destructive, idempotent |
 
-Still to build: merging payees.
+Merging payees is
+[decision 0053](../decisions/0053-payees-are-merged-by-how-many-transactions-move.md):
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `merge_payees` | gives all that up to 50 payees have to another, and deletes them | destructive, idempotent |
 
 ### Order and done
 

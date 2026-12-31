@@ -526,6 +526,8 @@ export interface BudgetReader {
   deletedCategories(): Promise<readonly DeletedCategory[]>;
   deletedCategoryGroups(): Promise<readonly DeletedCategoryGroup[]>;
   payees(): Promise<readonly Payee[]>;
+  /** Those with one of these ids or names, in upper or lower case. */
+  deletedPayees(wanted: readonly string[]): Promise<readonly DeletedPayee[]>;
   /** Every rule that Actual can read, in the order it runs them. */
   rules(): Promise<readonly Rule[]>;
   /** The months that have a budget, `YYYY-MM`, oldest first. */
@@ -1161,6 +1163,45 @@ export interface RuleCreated {
 
 export interface RuleUpdated extends RuleCreated {
   readonly previous: Rule;
+}
+
+export interface DeletedPayee {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** What a payee has, and how Actual treats it. */
+export interface PayeeUse {
+  readonly id: string;
+  /** Each part of a split counted, and never its whole. */
+  readonly transactions: number;
+  /** Splits whose whole has this payee, whatever their parts have. */
+  readonly splits: number;
+  readonly favorite: boolean;
+  /** Whether Actual makes rules from how its transactions are categorized. */
+  readonly learnsCategories: boolean;
+  /** The places saved for it. */
+  readonly locations: number;
+}
+
+export interface PayeeMerge {
+  readonly keepId: string;
+  readonly mergeIds: readonly string[];
+  /** How many transactions those to merge have together. */
+  readonly transactionCount: number;
+}
+
+export interface PayeesMerged {
+  readonly changed: boolean;
+  /** The one kept, as it is now. */
+  readonly kept: PayeeUse;
+  /** Those merged, as they were; none when nothing was done. */
+  readonly merged: readonly PayeeUse[];
+  /** How many rules named one of them, those of schedules left out. */
+  readonly rules: number;
+  readonly schedules: number;
+  /** Rules that set one thing to two values since. */
+  readonly disagreeing: readonly Rule[];
 }
 
 export interface RuleRemoved {
