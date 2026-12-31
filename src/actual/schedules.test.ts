@@ -14,6 +14,8 @@ vi.mock("@actual-app/api", () => ({
   q: (table: string) => {
     const query = {
       table,
+      serialize: () => ({ filterExpressions: [] }),
+      unfilter: () => query,
       filter: () => query,
       select: () => query,
       options: () => query,

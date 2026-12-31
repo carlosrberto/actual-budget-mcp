@@ -77,7 +77,18 @@ the budget is open: `transactions.ts`, `categories.ts`,
 `rules.ts`, `budget-months.ts`, `schedules.ts`, `reconciliation.ts`,
 `automations.ts` and `rehearse-automations.ts`. `query.ts` is how they ask the
 library: every throw becomes a fixed message, and an answer of an
-unexpected shape is a failure.
+unexpected shape is a failure. Every query runs through its `runQuery`, as
+Actual puts an id in its SQL as it is: `query-filter.ts` makes each text of a
+filter safe, so an id or a name with anything in it finds itself or nothing.
+What is selected, worked out, grouped or ordered by, and a filter's fields,
+are names written in the code: any other text there is refused.
+`library-calls.test.ts` fails on a query that goes around it.
+
+That is for the queries here. Some of what Actual does with a message puts an
+id in SQL itself, which `runQuery` doesn't see: `ids.ts` says which ids are
+safe for it, and `changes.ts`, `automations.ts` and `rules-run.ts` ask it
+before they send one. A new message with an id in it needs the same reading of
+Actual's handler.
 
 A change is made in three steps, the first plain functions over plain data.
 [changes.md](changes.md) has what makes one wrong, and draws the path of each

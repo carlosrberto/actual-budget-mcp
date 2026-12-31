@@ -46,6 +46,15 @@ beforeEach(() => {
 });
 
 describe("openRules", () => {
+  it("runs none over a row that Actual would look for as another", async () => {
+    const { send, opened } = open({ category: "food" });
+    const rules = await opened;
+    for (const odd of [{ id: "$id" }, { account: "x'" }]) {
+      expect(await rules.run({ ...ROW, ...odd })).toEqual({ notRun: "failed" });
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("answers the row as the rules leave it, and doesn't touch the one given", async () => {
     const { send, opened } = open({ category: "food" });
     const row = { ...ROW };

@@ -59,13 +59,17 @@ it("finds a deleted payee by its name alone, whatever is in it", () =>
       await api.deletePayee(id);
       return { id, name };
     };
-    for (const name of ["Joe's Çafé", "$1 Shop", "A \\$ B", "' OR 1=1 --"]) {
+    for (const name of [
+      "Joe's Çafé",
+      "$1 Shop",
+      ":Colon",
+      "A \\$ B",
+      "' OR 1=1 --",
+    ]) {
       const made = await named(name);
       expect(await readDeletedPayees([name.toUpperCase()])).toEqual([made]);
     }
-    // Actual's query takes it for a parameter: not found, and no failure.
-    await named(":Colon");
-    expect(await readDeletedPayees([":Colon"])).toEqual([]);
+    expect(await readDeletedPayees(["x\0y"])).toEqual([]);
     expect(await readDeletedPayees([])).toEqual([]);
     // One that is there isn't deleted.
     expect(await readDeletedPayees(["Kept", payee("Kept")])).toEqual([]);

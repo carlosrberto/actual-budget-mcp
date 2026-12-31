@@ -98,6 +98,8 @@ vi.mock("@actual-app/api", () => {
       dead.asked = id;
       return query;
     },
+    serialize: () => ({ filterExpressions: [] }),
+    unfilter: () => query,
     withDead: () => query,
     select: () => query,
     options: () => query,

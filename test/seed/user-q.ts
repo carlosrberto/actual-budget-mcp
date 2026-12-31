@@ -2,7 +2,9 @@
 // first is changed by e2e/writes-user-q.test.ts alone; its schedules are
 // years ahead but for one, so the day of the run changes nothing. The
 // second is e2e/writes-user-q-posting.test.ts's, which makes its schedules
-// around the day of the run and lets Actual post them.
+// around the day of the run and lets Actual post them. The third is
+// e2e/writes-user-q-ids.test.ts's, which adds schedules whose ids Actual
+// wouldn't make.
 
 import type { SeedBudget } from "./model.js";
 
@@ -144,4 +146,39 @@ export const USER_Q_POSTING: SeedBudget = {
     { key: "savings", name: "Savings", startingBalance: start(50000) },
   ],
   transactions: [],
+};
+
+export const USER_Q_IDS: SeedBudget = {
+  ...SHARED,
+  name: "User Q Ids",
+  accounts: [
+    { key: "checking", name: "Checking", startingBalance: start(500000) },
+  ],
+  transactions: [
+    {
+      account: "checking",
+      date: "2026-11-05",
+      amount: -88000,
+      payee: "Landlord",
+      category: "home",
+    },
+  ],
+  schedules: [
+    {
+      name: "Rent",
+      account: "checking",
+      payee: "Landlord",
+      amount: -90000,
+      amountOp: "is",
+      date: monthly("2031-01-05"),
+    },
+    {
+      name: "Power",
+      account: "checking",
+      payee: "Power Company",
+      amount: -6000,
+      amountOp: "is",
+      date: monthly("2031-01-20"),
+    },
+  ],
 };

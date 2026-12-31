@@ -27,7 +27,14 @@ import { readStoredCategories } from "./automations.js";
 import { readBudgetMonths } from "./budget-months.js";
 import { percentagesNamed, percentagesOf } from "./category-rules.js";
 import { ActualError } from "./errors.js";
-import { integerData, integerOf, read, readPrefs, rowsData } from "./query.js";
+import {
+  integerData,
+  integerOf,
+  read,
+  readPrefs,
+  rowsData,
+  runQuery,
+} from "./query.js";
 import { ruleHasId } from "./rule-terms.js";
 import type { Category, CategoryUse } from "./types.js";
 
@@ -36,7 +43,7 @@ const isTracking = async () => (await readPrefs()).budgetType === "tracking";
 async function countTransactions(categoryId: string): Promise<number> {
   return integerData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q("transactions")
           .filter({ category: categoryId })
@@ -54,7 +61,7 @@ export async function readBudgetedByMonth(
   const table = (await isTracking()) ? "reflect_budgets" : "zero_budgets";
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q(table)
           .filter({ category: categoryId })

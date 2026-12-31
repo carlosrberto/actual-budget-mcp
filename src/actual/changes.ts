@@ -95,7 +95,11 @@
 //   `payee_mapping`, with an id of its own.
 
 import * as api from "@actual-app/api";
-import { readStoredCategories, workOutAutomations } from "./automations.js";
+import {
+  checkCovered,
+  readStoredCategories,
+  workOutAutomations,
+} from "./automations.js";
 import { readBudgetMonth } from "./budget-months.js";
 import {
   readCategoryGroups,
@@ -124,9 +128,10 @@ import type {
 import { addDays, dayOf } from "./days.js";
 import { ActualError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
+import { checkChangeable, checkFindable } from "./ids.js";
 import { linkedTo, type NewRow, payingRows } from "./new-rows.js";
 import { readPayeeUse } from "./payee-use.js";
-import { read, readPrefs, rowsData } from "./query.js";
+import { read, readPrefs, rowsData, runQuery } from "./query.js";
 import { readAccountRows, readSplitParts } from "./reconciliation.js";
 import { readKnownRules, ruleWasDeleted } from "./rules.js";
 import { openRules, type PersonRules } from "./rules-run.js";
@@ -199,7 +204,7 @@ function inPlace(rows: readonly NewRow[], now: number, place: number) {
 async function wasDeleted(id: string): Promise<boolean> {
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q("transactions")
           .filter({ id })
@@ -278,6 +283,7 @@ function writerOf(
       return notChecked;
     },
     async update(...rows) {
+      checkChangeable(rows.map(({ id }) => id));
       await library.send("transactions-batch-update", {
         // Its types leave null out; it is how none is stored
         // (`convertInputType`), and what the app sends.
@@ -286,6 +292,7 @@ function writerOf(
       });
     },
     async reconcile(accountId, rows) {
+      checkChangeable(rows.map(({ id }) => id));
       await library.send("account-update", {
         id: accountId,
         last_reconciled: String(now()),
@@ -315,6 +322,8 @@ function writerOf(
       });
     },
     async setAutomations(categoryId, list, month) {
+      checkFindable("category", categoryId);
+      await checkCovered(list);
       await library.send("budget/set-category-automations", {
         // Its types have no kind but its own; one it doesn't know stays.
         categoriesWithTemplates: [
@@ -325,6 +334,7 @@ function writerOf(
       });
     },
     async updateSchedule(id, { amount, dates }, approximateDay) {
+      checkFindable("schedule", id);
       wakeSchedules();
       await library.send("schedule/update", {
         schedule: { id },
@@ -338,6 +348,7 @@ function writerOf(
       });
     },
     async skipSchedule(id, day) {
+      checkFindable("schedule", id);
       let next = await readStoredNextDate(id);
       for (let count = 0; next !== null && next <= day; count += 1) {
         if (count === MAX_SKIPS) {
@@ -354,6 +365,7 @@ function writerOf(
       }
     },
     async completeSchedule(id) {
+      checkFindable("schedule", id);
       wakeSchedules();
       await library.send("schedule/update", {
         schedule: { id, completed: true },
@@ -427,6 +439,7 @@ function writerOf(
       });
     },
     async remove(id) {
+      checkChangeable([id]);
       await library.send("transactions-batch-update", {
         deleted: [{ id }],
         runTransfers: false,

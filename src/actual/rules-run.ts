@@ -16,6 +16,7 @@
 
 import * as api from "@actual-app/api";
 import { ActualError } from "./errors.js";
+import { isPlain } from "./ids.js";
 import type { NewRow } from "./new-rows.js";
 import { read } from "./query.js";
 import type { Payee, RuleOutcome } from "./types.js";
@@ -79,6 +80,11 @@ export async function openRules(
   let made = false;
 
   async function runOver(row: NewRow): Promise<RuleOutcome> {
+    // A rule with a balance in it adds up the account's transactions but this
+    // one, both found by their ids as they are (ids.ts).
+    if (![row.id, row.account].every((id) => isPlain(String(id)))) {
+      return { notRun: "failed" };
+    }
     try {
       // Without notes, null, as the app gives it. A new object: the row
       // sent must stay as asked.

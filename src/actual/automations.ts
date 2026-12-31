@@ -46,6 +46,7 @@ import {
 import { readBudgetMonth } from "./budget-months.js";
 import { categoryIn } from "./budget-rules.js";
 import { ActualError } from "./errors.js";
+import { checkFindable, isPlain } from "./ids.js";
 import { isRecord } from "./plain-data.js";
 import {
   idOrNull,
@@ -55,6 +56,7 @@ import {
   read,
   readPrefs,
   rowsData,
+  runQuery,
 } from "./query.js";
 import { readSchedule, readScheduleRefs } from "./schedules.js";
 import type {
@@ -78,7 +80,7 @@ export async function readStoredCategories(): Promise<
 > {
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q("categories")
           .select(["id", "is_income", "goal_def", "template_settings"]),
@@ -86,7 +88,7 @@ export async function readStoredCategories(): Promise<
     ),
   );
   const notes = new Map(
-    rowsData(await read(() => api.aqlQuery(api.q("notes").select("*")))).map(
+    rowsData(await read(() => runQuery(api.q("notes").select("*")))).map(
       ({ id, note }) => [id, idOrNull(note) ?? ""],
     ),
   );
@@ -149,15 +151,60 @@ async function dryRun(
   return dryRunFrom(answer, templates.length);
 }
 
+/** Whether it is a schedule that this automation is for, by id or name. */
+const isFor = (
+  { scheduleId, name }: StoredAutomation,
+  schedule: ScheduleRef,
+): boolean =>
+  typeof scheduleId === "string"
+    ? schedule.id === scheduleId
+    : schedule.name?.trim() === String(name).trim();
+
+/** The schedules that these automations cover, of those there are. */
+async function coveredBy(
+  list: readonly StoredAutomation[],
+): Promise<readonly ScheduleRef[]> {
+  const covering = list.filter(({ type }) => type === "schedule");
+  if (covering.length === 0) return [];
+  return (await readScheduleRefs()).filter((schedule) =>
+    covering.some((one) => isFor(one, schedule)),
+  );
+}
+
+/** Throws if Actual could take another schedule for one these cover. */
+export async function checkCovered(
+  list: readonly StoredAutomation[],
+): Promise<void> {
+  for (const { id } of await coveredBy(list)) checkFindable("schedule", id);
+}
+
+/** Whether Actual finds the category, and each schedule, that it works out. */
+async function isFindable({
+  categoryId,
+  managed,
+  stored,
+  note,
+}: StoredCategory): Promise<boolean> {
+  if (!isPlain(categoryId)) return false;
+  if (managed) {
+    return (await coveredBy(stored ?? [])).every(({ id }) => isPlain(id));
+  }
+  // A line of the notes names its schedule, somewhere in it.
+  const lines = automationLines(note).join("\n");
+  if (!lines.toLowerCase().includes("schedule")) return true;
+  return (await readScheduleRefs()).every(
+    ({ id, name }) =>
+      isPlain(id) || name === null || !lines.includes(name.trim()),
+  );
+}
+
 function problemOf(
   list: readonly StoredAutomation[],
   schedules: readonly ScheduleRef[],
 ): AutomationProblem {
-  const isThere = ({ scheduleId, name }: StoredAutomation) =>
-    schedules.some((schedule) =>
-      typeof scheduleId === "string"
-        ? schedule.id === scheduleId && schedule.name !== null
-        : schedule.name?.trim() === String(name).trim(),
+  const isThere = (one: StoredAutomation) =>
+    schedules.some(
+      (schedule) => schedule.name !== null && isFor(one, schedule),
     );
   const covering = list.filter(({ type }) => type === "schedule");
   if (!covering.every(isThere)) return "schedule-missing";
@@ -168,9 +215,10 @@ function problemOf(
 async function workOut(
   library: Library,
   month: string,
-  { categoryId, income, stored }: StoredCategory,
+  category: StoredCategory,
   tracking: boolean,
 ): Promise<CategoryAutomations> {
+  const { categoryId, income, stored } = category;
   const common = { categoryId, source: "automations", noteLines: [] } as const;
   const without = (problem: AutomationProblem): CategoryAutomations => ({
     ...common,
@@ -183,6 +231,7 @@ async function workOut(
     return { ...common, automations: [], projected: 0, problem: null };
   }
   if (income && !tracking) return without("income");
+  if (!(await isFindable(category))) return without("cannot-work-out");
   const { amount, parts, failed } = await dryRun(
     library,
     month,
@@ -204,9 +253,10 @@ async function workOut(
 
 async function workOutNotes(
   month: string,
-  { categoryId, income, note }: StoredCategory,
+  category: StoredCategory,
   tracking: boolean,
 ): Promise<CategoryAutomations> {
+  const { categoryId, income, note } = category;
   const common = {
     categoryId,
     source: "notes",
@@ -217,9 +267,9 @@ async function workOutNotes(
     const problem = tracking ? "income-in-notes" : "income";
     return { ...common, projected: null, problem };
   }
-  const amount: unknown = await api
-    .getCategoryTemplateAmount(month, categoryId)
-    .catch(() => null);
+  const amount: unknown = (await isFindable(category))
+    ? await api.getCategoryTemplateAmount(month, categoryId).catch(() => null)
+    : null;
   return amount === null
     ? { ...common, projected: null, problem: "cannot-work-out" }
     : {

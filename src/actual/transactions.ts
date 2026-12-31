@@ -28,7 +28,14 @@ import * as api from "@actual-app/api";
 import { readCategoryGroups } from "./categories.js";
 import { isDay } from "./days.js";
 import { ActualError } from "./errors.js";
-import { idOrNull, integerOf, type Row, read, rowsData } from "./query.js";
+import {
+  idOrNull,
+  integerOf,
+  type Row,
+  read,
+  rowsData,
+  runQuery,
+} from "./query.js";
 import { readScheduleRefs } from "./schedules.js";
 import type { ScheduleRef, Transaction, TransactionRange } from "./types.js";
 import type { StoredRow } from "./write-rules.js";
@@ -101,7 +108,7 @@ export async function readTransactions(
     categoryId === undefined ? query : query.filter({ category: categoryId });
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         ofCategory
           // `is_parent` only says something of a whole.
           .select(whole === true ? [...FIELDS, "is_parent"] : FIELDS)
@@ -112,7 +119,7 @@ export async function readTransactions(
   const wholes = new Map<unknown, Row>();
   if (rows.some((row) => idOrNull(row.parent_id) !== null)) {
     const parents = await read(() =>
-      api.aqlQuery(
+      runQuery(
         query
           .filter({ is_parent: true })
           .select(["id", "notes", "amount", "schedule"])
@@ -131,7 +138,7 @@ export async function readTransactions(
 export async function readTransaction(id: string): Promise<StoredRow | null> {
   const byId = async (wanted: string): Promise<Row | undefined> => {
     const answer = await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q("transactions")
           .filter({ id: wanted })
@@ -156,7 +163,7 @@ export async function readParts(id: string): Promise<readonly Transaction[]> {
   // By `sort_order`, highest first (`customizeQuery`): the first part has 0,
   // the next -1 (`makeSplitTransaction`).
   const answer = await read(() =>
-    api.aqlQuery(
+    runQuery(
       api
         .q("transactions")
         .filter({ parent_id: id })

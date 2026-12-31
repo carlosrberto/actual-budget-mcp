@@ -12,13 +12,11 @@
 //   are rows of `payee_locations`.
 
 import * as api from "@actual-app/api";
-import { integerData, read, rowsData } from "./query.js";
+import { integerData, read, rowsData, runQuery } from "./query.js";
 import type { PayeeUse } from "./types.js";
 
 const count = async (query: ReturnType<typeof api.q>): Promise<number> =>
-  integerData(
-    await read(() => api.aqlQuery(query.calculate({ $count: "$id" }))),
-  );
+  integerData(await read(() => runQuery(query.calculate({ $count: "$id" }))));
 
 /** What each of these has; one that isn't there has nothing. */
 export async function readPayeeUse(
@@ -26,9 +24,7 @@ export async function readPayeeUse(
 ): Promise<readonly PayeeUse[]> {
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(
-        api.q("payees").select(["id", "favorite", "learn_categories"]),
-      ),
+      runQuery(api.q("payees").select(["id", "favorite", "learn_categories"])),
     ),
   );
   const found = new Map(rows.map((row) => [row.id, row]));

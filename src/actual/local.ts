@@ -99,7 +99,7 @@ import type { BudgetEditor, EditableSource } from "./editable.js";
 import { ActualError, toOpenError } from "./errors.js";
 import { budgetFormatFromPrefs } from "./format.js";
 import { claimProcess } from "./process-claim.js";
-import { integerData, read, readPrefs } from "./query.js";
+import { integerData, read, readPrefs, runQuery } from "./query.js";
 import { withRateLimit } from "./rate-limit.js";
 import { standingOf } from "./reconcile-rules.js";
 import { readAccountRows } from "./reconciliation.js";
@@ -341,7 +341,7 @@ class LocalBudgetReader implements BudgetReader {
     for (const row of rows) {
       // As the app's `accountBalance`: splits "none", no date filter.
       const balance = await read(() =>
-        api.aqlQuery(
+        runQuery(
           api
             .q("transactions")
             .filter({ account: row.id })
@@ -366,7 +366,7 @@ class LocalBudgetReader implements BudgetReader {
     const sum = async (filter: Record<string, unknown>) =>
       integerData(
         await read(() =>
-          api.aqlQuery(
+          runQuery(
             api.q("transactions").filter(filter).calculate({ $sum: "$amount" }),
           ),
         ),

@@ -57,7 +57,8 @@ looking further.
   schedule service would post a payment after our sync and that it is kept
   asleep, and has the five tools of schedules; `writes-user-q-posting.test.ts`
   pays schedules around the day of the run, then lets Actual run them and
-  counts the payments. `writes-off.test.ts` has
+  counts the payments; `writes-user-q-ids.test.ts` has schedules with ids that
+  Actual takes and wouldn't make, which are refused. `writes-off.test.ts` has
   writes on for one of two people over HTTP. No other test may use these
   budgets, and no other budget may be changed.
 - `seed/user-r.ts` has four budgets for budget automations, each changed by one

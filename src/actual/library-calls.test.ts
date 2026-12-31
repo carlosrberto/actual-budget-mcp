@@ -8,7 +8,6 @@ import { expect, it } from "vitest";
 /** Opening and closing a budget, and signing out of it: local.ts's. */
 const LIFECYCLE = ["init", "downloadBudget"];
 const READS = [
-  "aqlQuery",
   "getCategoryTemplateAmount",
   "getAccounts",
   "getBudgetMonth",
@@ -27,6 +26,9 @@ const READS = [
 const ALLOWED: Readonly<
   Record<string, { calls: readonly string[]; messages: readonly string[] }>
 > = {
+  // Every query goes through `runQuery`, which makes its filters safe: Actual
+  // puts an id in its SQL as it is.
+  "query.ts": { calls: ["aqlQuery"], messages: [] },
   "local.ts": {
     calls: LIFECYCLE,
     messages: ["close-budget", "save-prefs", "subscribe-set-token"],
@@ -152,6 +154,7 @@ it.each([
   "const { createPayee } = api;",
   "await (api as Api).sync();",
   "await api.getAccountsAndMore();",
+  "await api.aqlQuery(query);",
   'const other = await import("@actual-app/api");',
   "const other = await import(library);",
   'const other = createRequire(import.meta.url)("@actual-app/api");',

@@ -14,7 +14,7 @@
 // (`resetSync`): a query sees them only `withDead()`.
 
 import * as api from "@actual-app/api";
-import { idOrNull, read, rowsData } from "./query.js";
+import { idOrNull, read, rowsData, runQuery } from "./query.js";
 import type {
   Category,
   CategoryGroup,
@@ -55,7 +55,7 @@ async function readDeleted(
 ) {
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q(table)
           .filter({ tombstone: true, ...only })
@@ -91,25 +91,13 @@ export async function readDeletedCategoryGroups(): Promise<
   return rows.map(({ id, name }) => ({ id, name }));
 }
 
-/**
- * What finds the row with this id, or those with this name in any case.
- *
- * Read in Actual's query compiler: it escapes a text, but puts an id in the SQL
- * as it is, so only what can be one is asked for. A text that starts with `$`
- * is a field unless escaped, and one that starts with `:` a parameter, always:
- * a name like that isn't looked for, and so isn't found.
- */
-function namedAs(wanted: string): Record<string, unknown>[] {
-  const names = new Set([wanted, wanted.trim()].map((it) => it.toLowerCase()));
-  return [
-    ...(/^[\w-]+$/.test(wanted) ? [{ id: wanted }] : []),
-    ...[...names]
-      .filter((name) => !name.startsWith(":"))
-      .map((name) => ({
-        name: { $transform: "$lower", $eq: name.replaceAll("$", "\\$") },
-      })),
-  ];
-}
+/** What finds the row with this id, or those with this name in any case. */
+const namedAs = (wanted: string) => [
+  { id: wanted },
+  ...[wanted, wanted.trim()].map((name) => ({
+    name: { $transform: "$lower", $eq: name.toLowerCase() },
+  })),
+];
 
 /** The deleted payees with these ids or names: there may be years of others. */
 export async function readDeletedPayees(

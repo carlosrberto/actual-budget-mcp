@@ -24,7 +24,7 @@
 
 import * as api from "@actual-app/api";
 import type { NewRow } from "./new-rows.js";
-import { idOrNull, read, rowsData } from "./query.js";
+import { idOrNull, read, rowsData, runQuery } from "./query.js";
 import { openRules, type PersonRules, type ReadPayees } from "./rules-run.js";
 import type {
   FoundSchedule,
@@ -97,7 +97,7 @@ async function firstSchedule(
 export async function readScheduleOf(id: string): Promise<ScheduleRef | null> {
   const [row] = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q("transactions")
           .filter({ id })

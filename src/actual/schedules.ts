@@ -28,7 +28,14 @@ import * as api from "@actual-app/api";
 import { addDays, isDay } from "./days.js";
 import { ActualError } from "./errors.js";
 import { isRecord } from "./plain-data.js";
-import { idOrNull, type Row, read, readPrefs, rowsData } from "./query.js";
+import {
+  idOrNull,
+  type Row,
+  read,
+  readPrefs,
+  rowsData,
+  runQuery,
+} from "./query.js";
 import type { StoredSchedule } from "./schedule-rules.js";
 import { DAYS_BEFORE } from "./schedule-status.js";
 import {
@@ -56,7 +63,7 @@ export async function readSchedules(
     });
   }
   const rows = rowsData(
-    await read(() => api.aqlQuery(api.q("schedules").select("*"))),
+    await read(() => runQuery(api.q("schedules").select("*"))),
   );
   const { toSchedule } = await scheduleReader(through);
   const schedules: Schedule[] = [];
@@ -74,9 +81,7 @@ export async function readSchedule(
   without: readonly string[] = [],
 ): Promise<StoredSchedule | null> {
   const [row] = rowsData(
-    await read(() =>
-      api.aqlQuery(api.q("schedules").filter({ id }).select("*")),
-    ),
+    await read(() => runQuery(api.q("schedules").filter({ id }).select("*"))),
   );
   if (row === undefined) return null;
   const { toSchedule } = await scheduleReader(through, without);
@@ -91,7 +96,7 @@ export async function readSchedule(
 export async function readStoredNextDate(id: string): Promise<string | null> {
   const [row] = rowsData(
     await read(() =>
-      api.aqlQuery(api.q("schedules").filter({ id }).select("next_date")),
+      runQuery(api.q("schedules").filter({ id }).select("next_date")),
     ),
   );
   return idOrNull(row?.next_date);
@@ -100,7 +105,7 @@ export async function readStoredNextDate(id: string): Promise<string | null> {
 /** Every schedule not deleted, by its id and name. */
 export async function readScheduleRefs(): Promise<readonly ScheduleRef[]> {
   const rows = rowsData(
-    await read(() => api.aqlQuery(api.q("schedules").select(["id", "name"]))),
+    await read(() => runQuery(api.q("schedules").select(["id", "name"]))),
   );
   return rows.map((row) => ({ id: String(row.id), name: idOrNull(row.name) }));
 }
@@ -109,7 +114,7 @@ export async function readScheduleRefs(): Promise<readonly ScheduleRef[]> {
 export async function scheduleWasDeleted(id: string): Promise<boolean> {
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q("schedules")
           .filter({ id })
@@ -183,7 +188,7 @@ async function scheduleReader(
 ) {
   const paid = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q("transactions")
           .filter({ schedule: { $ne: null } })

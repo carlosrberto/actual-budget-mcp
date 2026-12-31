@@ -44,7 +44,7 @@ import { USER_I } from "./seed/user-i.js";
 import { USER_J } from "./seed/user-j.js";
 import { USER_M, USER_M_TRACKING } from "./seed/user-m.js";
 import { USER_N } from "./seed/user-n.js";
-import { USER_Q, USER_Q_POSTING } from "./seed/user-q.js";
+import { USER_Q, USER_Q_IDS, USER_Q_POSTING } from "./seed/user-q.js";
 import {
   USER_R,
   USER_R_KINDS,
@@ -107,6 +107,7 @@ export interface E2eContext {
   /** Those whose schedules the tests change, or let Actual post. */
   readonly userQ: SeededPerson;
   readonly userQPosting: SeededPerson;
+  readonly userQIds: SeededPerson;
   /** Those with budget automations (test/seed/user-r.ts). */
   readonly userR: SeededPerson;
   readonly userRKinds: SeededPerson;
@@ -284,6 +285,7 @@ export async function setupWith(
       shopOfP,
       userQ,
       userQPosting,
+      userQIds,
       userR,
       userRKinds,
       userRRefill,
@@ -322,6 +324,7 @@ export async function setupWith(
         USER_P_SHOP,
         USER_Q,
         USER_Q_POSTING,
+        USER_Q_IDS,
         USER_R,
         USER_R_KINDS,
         USER_R_REFILL,
@@ -364,6 +367,7 @@ export async function setupWith(
       !shopOfP ||
       !userQ ||
       !userQPosting ||
+      !userQIds ||
       !userR ||
       !userRKinds ||
       !userRRefill ||
@@ -445,6 +449,7 @@ export async function setupWith(
       },
       userQ: await person("user-q", userQ),
       userQPosting: await person("user-q-posting", userQPosting),
+      userQIds: await person("user-q-ids", userQIds),
       userR: await person("user-r", userR),
       userRKinds: await person("user-r-kinds", userRKinds),
       userRRefill: await person("user-r-refill", userRRefill),

@@ -14,7 +14,7 @@
 import * as api from "@actual-app/api";
 import { readCategoryGroups, readPayees } from "./categories.js";
 import { budgetFormatFromPrefs } from "./format.js";
-import { read, readPrefs, rowsData } from "./query.js";
+import { read, readPrefs, rowsData, runQuery } from "./query.js";
 import { partsFrom, type StoredRule, scheduleIdOf } from "./rule-terms.js";
 import { namedIn, type RuleNames, ruleText } from "./rule-text.js";
 import type { Rule, ScheduleRef } from "./types.js";
@@ -42,7 +42,7 @@ async function readNames(): Promise<RuleNames> {
 async function readScheduleRules(): Promise<ReadonlyMap<string, ScheduleRef>> {
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(api.q("schedules").select(["id", "name", "rule"])),
+      runQuery(api.q("schedules").select(["id", "name", "rule"])),
     ),
   );
   return new Map(
@@ -89,7 +89,7 @@ export const readRules = async (): Promise<readonly Rule[]> =>
 export async function ruleWasDeleted(id: string): Promise<boolean> {
   const rows = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api.q("rules").filter({ id }).withDead().select(["id", "tombstone"]),
       ),
     ),

@@ -11,7 +11,14 @@
 
 import * as api from "@actual-app/api";
 import { ActualError } from "./errors.js";
-import { idOrNull, integerOf, type Row, read, rowsData } from "./query.js";
+import {
+  idOrNull,
+  integerOf,
+  type Row,
+  read,
+  rowsData,
+  runQuery,
+} from "./query.js";
 import {
   type AccountRows,
   instantOf,
@@ -43,7 +50,7 @@ async function readMarked(
   splits: "none" | "all",
 ): Promise<readonly MarkedRow[]> {
   const answer = await read(() =>
-    api.aqlQuery(
+    runQuery(
       api.q("transactions").filter(filter).select(FIELDS).options({ splits }),
     ),
   );
@@ -54,7 +61,7 @@ async function readMarked(
 export async function readAccountRows(accountId: string): Promise<AccountRows> {
   const [account] = rowsData(
     await read(() =>
-      api.aqlQuery(
+      runQuery(
         api
           .q("accounts")
           .filter({ id: accountId })
