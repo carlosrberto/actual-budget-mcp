@@ -1,6 +1,6 @@
 {
   "name": "@carlosrberto/actual-budget-mcp",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "MCP server for Actual Budget: ask about your money, record payments and plan your month from Claude, ChatGPT and other AI apps.",
   "license": "MIT",
   "homepage": "https://github.com/carlosrberto/actual-budget-mcp#readme",
