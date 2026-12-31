@@ -3,8 +3,9 @@
 For Claude Code on several computers, with a server at your own address.
 
 You create an *access token*, a long random password. Claude Code sends it with
-every question, so the server knows whose budget to open. This guide sets the
-server up just for you. You can [invite others](../inviting.md) once it works.
+every question, as a Bearer token, so the server knows whose budget to open.
+This guide sets the server up just for you. You can [invite
+others](../inviting.md) once it works.
 
 **When you finish,** you can ask Claude Code about your budget from any of your
 computers. Access is read-only.

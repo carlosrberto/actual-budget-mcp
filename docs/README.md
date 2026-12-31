@@ -7,9 +7,9 @@ New here? [Run it locally](setup/on-your-computer.md), in three steps.
 | [setup/on-your-computer.md](setup/on-your-computer.md) | The easiest way to start: an AI app on your computer, with no server to run. |
 | [privacy.md](privacy.md) | Where your data goes, who can read your budget, and what write tools can change. |
 | [setup/](setup/README.md) | Self-hosting, for ChatGPT on the web, claude.ai and the Claude apps: what you need, and which guide to follow. |
-| [setup/tokens.md](setup/tokens.md) | Step by step: Claude Code on any computer, self-hosted. |
-| [setup/sign-in.md](setup/sign-in.md) | Step by step: ChatGPT, claude.ai and the Claude apps, self-hosted. |
-| [setup/own-provider.md](setup/own-provider.md) | With sign-in: using a provider you already have, instead of Keycloak. |
+| [setup/tokens.md](setup/tokens.md) | Step by step: Claude Code on any computer, self-hosted, with access tokens (Bearer). |
+| [setup/sign-in.md](setup/sign-in.md) | Step by step: ChatGPT, claude.ai and the Claude apps, self-hosted, with OAuth and OpenID Connect (OIDC). |
+| [setup/own-provider.md](setup/own-provider.md) | With sign-in: using an OpenID Connect (OIDC) provider you already have, instead of Keycloak. |
 | [setup/agent.md](setup/agent.md) | A prompt for your AI agent, and the instructions it follows. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and checking that it works. |
 | [clients/claude.md](clients/claude.md) | Connecting claude.ai and the Claude apps. |
@@ -24,7 +24,7 @@ New here? [Run it locally](setup/on-your-computer.md), in three steps.
 | [principals.md](principals.md) | The server's users, and several budgets for one user. |
 | [settings.md](settings.md) | Every environment variable the server reads. |
 | [auth/tokens.md](auth/tokens.md) | Making and revoking access tokens, the reverse proxy, and how it works. |
-| [auth/oidc.md](auth/oidc.md) | Provider requirements, every setting, and how it works. |
+| [auth/oidc.md](auth/oidc.md) | OAuth and OpenID Connect (OIDC): provider requirements, every setting, and how it works. |
 | [install.md](install.md) | Updating it on your computer, with Homebrew or npm, and choosing a version. |
 | [container.md](container.md) | Updating the container, what it needs, and running it without compose. |
 | [how-it-works.md](how-it-works.md) | How a question is handled, and where secrets are kept. |

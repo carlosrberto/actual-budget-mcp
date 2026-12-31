@@ -4,7 +4,8 @@ Reference for servers with access tokens (`ACTUAL_AUTH_MODE=tokens`, the
 default). **To set one up, follow [the guide](../setup/tokens.md).**
 
 You make an **access token** for each user, or for each of their devices: a
-long random password. Their app sends it with every request, so the server
+long random password. Their app sends it with every request, as a Bearer token
+in the `Authorization` header, so the server
 knows whose budget to open. Requests without a valid token are refused before
 any budget is opened.
 

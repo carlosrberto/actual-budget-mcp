@@ -1,6 +1,7 @@
 # Sign-in reference
 
-Reference for servers with sign-in (`ACTUAL_AUTH_MODE=oidc`). **To set one up,
+Reference for servers with sign-in, which use OAuth 2.1 and OpenID Connect
+(OIDC): `ACTUAL_AUTH_MODE=oidc`. **To set one up,
 follow [the guide](../setup/sign-in.md),** with Keycloak or [your own
 provider](../setup/own-provider.md).
 
@@ -17,7 +18,7 @@ provider. Otherwise, [access tokens](tokens.md) are simpler.
 
 ## Provider requirements
 
-Any OpenID Connect provider works if it:
+Any OpenID Connect (OIDC) provider works if it:
 
 - **gives JWT access tokens,** signed with RSA, ECDSA or Ed25519. Opaque
   tokens, readable only by the provider, are refused (`malformed-token`);

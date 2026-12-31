@@ -14,12 +14,22 @@ on a server that they reach over the internet.
 - ports 80 and 443 open to the internet;
 - an Actual server, version 26.12 or later.
 
+## How users sign in
+
+A server uses one of two methods, and your AI app decides which:
+
+| method | technical name | works with |
+| --- | --- | --- |
+| [Sign-in](sign-in.md) | OAuth 2.1, with an OpenID Connect (OIDC) provider | ChatGPT, claude.ai, the Claude apps, Claude Code |
+| [Access tokens](tokens.md) | Bearer tokens that you create | Claude Code, and claude.ai and the Claude apps on a personal plan |
+
 ## Set it up
 
 **Follow [On a server, with sign-in](sign-in.md).** It works with all of these
 apps. You sign in with your browser, with an account at a *sign-in provider*,
-and the guide sets one up too. If you already have a provider, [use
-yours](own-provider.md).
+and the guide sets one up too. If you already have one, [use
+yours](own-provider.md): any OpenID Connect provider that [meets the
+requirements](../auth/oidc.md#provider-requirements) works.
 
 Then you can [invite others](../inviting.md). Users reach only their own
 budgets. The server holds their Actual keys, so [tell them](../privacy.md) that

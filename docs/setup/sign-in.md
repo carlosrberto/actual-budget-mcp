@@ -5,7 +5,8 @@ Code works too. The server runs at an address of your own, and you sign in with
 your browser.
 
 This is the longest setup, because it adds a *sign-in provider*, the service
-in charge of user accounts. If you only use Claude Code, [access
+in charge of user accounts. The app signs you in there with OAuth 2.1 and OpenID
+Connect (OIDC). If you only use Claude Code, [access
 tokens](tokens.md) are simpler.
 
 This guide sets the server up just for you. You can [invite
