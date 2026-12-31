@@ -7,6 +7,7 @@ import type * as api from "@actual-app/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fromWire, toWire } from "../principals/protocol.js";
 import { ACCOUNTS, GROUPS, PAYEES } from "../testing/budget.js";
+import { RULE } from "../testing/change-tool.js";
 import { MONTH, month } from "../testing/months.js";
 import { row } from "../testing/rows.js";
 import type { BudgetChanges } from "./change-kinds/index.js";
@@ -61,6 +62,11 @@ vi.mock("./category-use.js", () => ({
   countRulesNaming,
   readCategoryUse,
   readBudgetedByMonth,
+}));
+const { readKnownRules } = vi.hoisted(() => ({ readKnownRules: vi.fn() }));
+vi.mock("./rules.js", () => ({
+  readKnownRules,
+  ruleWasDeleted: async () => false,
 }));
 const { readBudgetMonth } = vi.hoisted(() => ({ readBudgetMonth: vi.fn() }));
 vi.mock("./budget-months.js", () => ({ readBudgetMonth }));
@@ -124,13 +130,16 @@ const stored = (change = {}): StoredRow => ({
   transaction: row({ id: ID, ...change }),
 });
 
-function setup(deliver: () => Promise<void> = async () => undefined) {
+function setup(
+  deliver: () => Promise<void> = async () => undefined,
+  answer: () => unknown = () => undefined,
+) {
   const sent: unknown[] = [];
   const library = {
     on: () => undefined,
     send: async (name: string, args: unknown) => {
       sent.push([name, args]);
-      return name === "payee-create" ? "made-payee" : undefined;
+      return name === "payee-create" ? "made-payee" : answer();
     },
   } as unknown as Library;
   return { changes: createChanges(library, deliver), sent };
@@ -359,6 +368,86 @@ describe("what is asked of Actual's library", () => {
       third.changes.deleteCategoryGroup({ groupId: "past", current: past }),
     ).rejects.toMatchObject({ code: "write-unconfirmed" });
     expect(third.sent).toEqual([["category-group-delete", { id: "past" }]]);
+  });
+
+  it("sends each change of a rule as its own message, whole", async () => {
+    const stored = {
+      id: RULE.id,
+      stage: null,
+      conditionsOp: "and",
+      conditions: [{ field: "payee", op: "is", value: "p1", type: "id" }],
+      actions: [{ field: "category", op: "set", value: "food" }],
+    };
+    readKnownRules.mockResolvedValue([{ stored, rule: RULE }]);
+    const { id: ruleId, text: current } = RULE;
+    const answers: unknown[] = [];
+    const over = () => setup(undefined, () => answers.shift());
+    const added = over();
+    const asked = {
+      stage: "pre",
+      conditionsOp: "or",
+      conditions: [
+        { field: "amount", op: "gt", value: 5, direction: "out" },
+        { field: "notes", op: "contains", value: "tea", direction: null },
+      ],
+      actions: [{ does: "append-notes", value: "!" }],
+    } as const;
+    answers.push({ id: "made" });
+    // The fake library changes nothing, so it isn't there afterwards.
+    await expect(added.changes.createRule(asked)).rejects.toMatchObject({
+      code: "write-unconfirmed",
+    });
+    expect(added.sent).toEqual([
+      [
+        "rule-add",
+        {
+          stage: "pre",
+          conditionsOp: "or",
+          conditions: [
+            {
+              field: "amount",
+              op: "gt",
+              value: 5,
+              options: { outflow: true },
+            },
+            { field: "notes", op: "contains", value: "tea" },
+          ],
+          actions: [{ op: "append-notes", value: "!" }],
+        },
+      ],
+    ]);
+    const changed = over();
+    answers.push({});
+    const to = { stage: "post" } as const;
+    await expect(
+      changed.changes.updateRule({ ruleId, current, to }),
+    ).rejects.toMatchObject({ code: "write-unconfirmed" });
+    expect(changed.sent).toEqual([
+      ["rule-update", { ...stored, stage: "post" }],
+    ]);
+    const deleted = over();
+    answers.push(true);
+    await expect(
+      deleted.changes.deleteRule({ ruleId, current }),
+    ).rejects.toMatchObject({ code: "write-unconfirmed" });
+    expect(deleted.sent).toEqual([["rule-delete", ruleId]]);
+  });
+
+  it("sends nothing on when Actual takes no such rule, or won't delete it", async () => {
+    readKnownRules.mockResolvedValue([{ stored: {}, rule: RULE }]);
+    const { id: ruleId, text: current } = RULE;
+    const deliver = vi.fn(async () => undefined);
+    const refused = { code: "actual-error" };
+    const invalid = setup(deliver, () => ({ error: {} }));
+    const to = { stage: "post" } as const;
+    await expect(
+      invalid.changes.updateRule({ ruleId, current, to }),
+    ).rejects.toMatchObject(refused);
+    const kept = setup(deliver, () => false);
+    await expect(
+      kept.changes.deleteRule({ ruleId, current }),
+    ).rejects.toMatchObject(refused);
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it("sends nothing when one of several amounts can't be written", async () => {

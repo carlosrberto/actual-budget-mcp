@@ -62,8 +62,8 @@ export interface ToolHints {
  *   it is refused too, unless that one happens to have all of it (0038).
  *   One that only adds is so when what it adds to is saved whole (0046).
  * - `own-name`: it adds something that is known by its name, which these
- *   required arguments say, as a category in its group. A repeat finds it by
- *   that name. In another budget it is added there too, unless that one lacks
+ *   required arguments say, as a category in its group; or by all that it says,
+ *   as a rule, which has no name (0052). A repeat finds it by that. In another budget it is added there too, unless that one lacks
  *   what it goes in: it is empty, and the answer says which budget (0051).
  */
 export type SafeRepeat<Input> =

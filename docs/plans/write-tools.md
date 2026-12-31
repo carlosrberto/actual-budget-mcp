@@ -6,7 +6,7 @@ link to a schedule (#17), the cleared state (#28) and reconciling an account
 (#29). Left, for the maintainer: trying the rest from a real client, which is
 what rules fill in (#20), budgeted amounts (#35), a bank statement (#36),
 schedules (#38) and budget automations (#47). Being built: categories, groups,
-rules and merging payees (#54), of which categories and groups wait for their review
+rules and merging payees (#54), of which merging payees is left
 Updated: 2026-12-30
 
 ## Why a phase of its own
@@ -32,14 +32,15 @@ The choices are
   tool, refused before any worker starts. Behind that, the person's source
   refuses to open for a change, and a worker not started for one refuses
   it too. Reads, whoever's, run as before, with no way to write.
-- **Twenty-four tools,** each making one change: the two below, those of
+- **Twenty-seven tools,** each making one change: the two below, those of
   [#17](#updating-and-deleting-a-transaction), that of
   [#28](#marking-transactions-cleared), that of
   [#29](#reconciling-an-account), which also adds one that reads, the two
   of [#35](#budgeted-amounts), the one of
   [#36](#checking-a-bank-statement), with another that reads, the five of
   [#38](#schedules), the three of [#47](#budget-automations), with one that
-  reads, and the six of [#54](#categories).
+  reads, and the nine of [#54](#categories), with one
+  that reads.
 - **Annotations on every tool,** old and new: `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`.
 - **Exactly once.** A create takes a `requestKey`; the transaction's id is
@@ -355,8 +356,17 @@ Moving and changing use messages of Actual's app that its API doesn't document,
 held by `test/e2e/categories-contract.test.ts`. A name that matches nothing gets
 close ones in the error, in every tool that takes a name.
 
-Still to build, in this order: the rules, to list, create, change and delete;
-merging payees.
+The rules are
+[decision 0052](../decisions/0052-a-rule-is-known-by-what-it-says.md):
+
+| tool | what it does | hints |
+| --- | --- | --- |
+| `list_rules` | each rule in words and in parts, in the order they run | reads only |
+| `create_rule` | adds a rule that sets the category, payee or notes | not destructive, idempotent |
+| `update_rule` | its conditions, actions, and when it runs | destructive, idempotent |
+| `delete_rule` | removes one that is no schedule's | destructive, idempotent |
+
+Still to build: merging payees.
 
 ### Order and done
 

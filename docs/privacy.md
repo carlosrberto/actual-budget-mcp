@@ -62,8 +62,11 @@ Nothing by default. With [`writes` enabled](writes.md) for a budget:
   it, hide it, move it, and delete it. When it deletes a category that has
   anything, the transactions, the budgeted amounts and the place in your rules go
   to [another category](tools.md#categories) that the call names.
-- **It can't change anything else,** including what your rules say. (Actual
-  stores each schedule as a rule, so changing a schedule updates that one.)
+- **It can change your rules.** It can create, change and delete the
+  [rules](tools.md#changing-your-rules) that set the category, payee or notes of
+  new transactions, whoever adds them. (Actual stores each schedule as a rule
+  too, and changing a schedule updates that one.)
+- **It can't change anything else.**
 - **A deleted transaction can't be brought back** in Actual, only added
   again. The tool's answer, in your conversation, has what it was.
 - **A deleted category can't be brought back either.** The answer has what its
@@ -109,7 +112,8 @@ A line for each event, with:
   statement, each one;
 - an account it reconciled, the categories and groups it made, changed or
   deleted, the categories whose budgeted amount or automations it changed, a
-  schedule it changed, paid or made, and the payee if it made one;
+  rule it made, changed or deleted, a schedule it changed, paid or made, and the
+  payee if it made one;
 - the account, payee, category and schedule that a change took away.
 
 They are random-looking codes that say nothing by themselves, but find the row

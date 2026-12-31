@@ -21,7 +21,7 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   the budget writes amounts, from its synced prefs),
   `transactions(range)`, `categoryGroups()`, `deletedCategories()` and
   `deletedCategoryGroups()` (for a repeat of a delete to find), `payees()`,
-  `budgetMonths()` and `budgetMonth(month)` (the budget page's own
+  `rules()` (each in words and in parts, in the order they run), `budgetMonths()` and `budgetMonth(month)` (the budget page's own
   cells, for an envelope or a tracking budget), `schedules(through)`,
   `automations(asked)` (each category's, and what they would budget),
   `rehearseAutomations(asked)` (what applying them would leave, tried in the
@@ -43,8 +43,8 @@ main process imports `errors.ts`, `copies.ts`, `connection.ts`,
   `moveBudgeted`, `setSchedule`, `updateSchedule`, `paySchedule`,
   `skipSchedule`, `createSchedule`, `createAutomation`,
   `deleteAutomation`, `createCategory`, `updateCategory`, `deleteCategory`,
-  `createCategoryGroup`, `updateCategoryGroup`, `deleteCategoryGroup`), of which
-  one open takes one
+  `createCategoryGroup`, `updateCategoryGroup`, `deleteCategoryGroup`,
+  `createRule`, `updateRule`, `deleteRule`), of which one open takes one
   ([decision 0019](../../docs/decisions/0019-writes-are-off-and-one-at-a-time.md)).
   A new change is a module and one line there ([below](#adding-a-change)).
 - `BudgetList`: the budgets one API key opens, before any is chosen
@@ -71,7 +71,7 @@ import them directly too.
 
 Each kind of read is its own module, and `local.ts` only checks that
 the budget is open: `transactions.ts`, `categories.ts`,
-`budget-months.ts`, `schedules.ts`, `reconciliation.ts`, `automations.ts` and
+`rules.ts`, `budget-months.ts`, `schedules.ts`, `reconciliation.ts`, `automations.ts` and
 `rehearse-automations.ts`. `query.ts` is how they ask the
 library: every throw becomes a fixed message, and an answer of an
 unexpected shape is a failure.
@@ -90,7 +90,10 @@ A change is made in three steps, the first plain functions over plain data:
   that a refill is stored in two.
   `category-rules.ts` is for categories, over what `category-use.ts` reads that
   one has, `category-group-rules.ts` for their groups, and `positions.ts` says
-  where one goes in Actual's order. `new-rows.ts` says which rows a new one
+  where one goes in Actual's order. `rule-checks.ts` is for the person's rules.
+  `rule-terms.ts` says what one is from what Actual stores, and back, or that it
+  can't be said, and then it is never written; `rule-text.ts` says it in a line,
+  which a call gives back to say which rule it saw. `new-rows.ts` says which rows a new one
   becomes, for a transaction.
 - **Its kind makes it** (a module in `change-kinds/`), over the
   `ChangeCopy` that `changes.ts` gives it: reading the copy, writing one

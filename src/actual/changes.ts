@@ -72,6 +72,12 @@
 //   alone, and `category-group-move` places it among all groups, income's too.
 //   `category-group-delete` also deletes again each category deleted from it
 //   before, which changes nothing.
+// - A rule is added, changed and deleted by the messages its app sends
+//   (src/server/rules/app.ts). `rule-add` answers the id it makes, and
+//   `rule-update` takes the whole rule; one that isn't valid makes both answer
+//   `{ error }` and write nothing. `rule-delete` answers false, and deletes
+//   nothing, for the rule of a schedule. What the library runs follows each at
+//   once (`onApplySync`).
 // - A row's id is what a repeat is found by, not `imported_id`: a file
 //   imported later, whose rows have ids of their own, skips rows with an
 //   `imported_id` when it looks for the ones already there
@@ -114,6 +120,7 @@ import { budgetFormatFromPrefs } from "./format.js";
 import { linkedTo, type NewRow, payingRows } from "./new-rows.js";
 import { read, readPrefs, rowsData } from "./query.js";
 import { readAccountRows, readSplitParts } from "./reconciliation.js";
+import { readKnownRules, ruleWasDeleted } from "./rules.js";
 import { openRules, type PersonRules } from "./rules-run.js";
 import {
   findSchedule,
@@ -205,6 +212,13 @@ function saidOf(rules: PersonRules, outcome: RuleOutcome): RulesSay {
       ? scheduleFrom(outcome)
       : { scheduleId: null, notChecked: null },
   };
+}
+
+/** Throws, before anything is sent, if Actual found the rule invalid. */
+function checkRuleTaken<T extends object>(
+  answer: T,
+): asserts answer is Exclude<T, { error: unknown }> {
+  if ("error" in answer) throw new ActualError("actual-error");
 }
 
 /** What a change may write, and the only messages that do. */
@@ -385,6 +399,19 @@ function writerOf(
     async deleteCategoryGroup(id) {
       await library.send("category-group-delete", { id });
     },
+    async createRule(rule) {
+      const made = await library.send("rule-add", rule as never);
+      checkRuleTaken(made);
+      return made.id;
+    },
+    async updateRule(rule) {
+      checkRuleTaken(await library.send("rule-update", rule as never));
+    },
+    async deleteRule(id) {
+      if (!(await library.send("rule-delete", id))) {
+        throw new ActualError("actual-error");
+      }
+    },
     async remove(id) {
       await library.send("transactions-batch-update", {
         deleted: [{ id }],
@@ -474,6 +501,8 @@ export function createChanges(
     categoryGroups: readCategoryGroups,
     deletedCategories: readDeletedCategories,
     deletedCategoryGroups: readDeletedCategoryGroups,
+    rules: readKnownRules,
+    ruleWasDeleted,
     rulesNaming: countRulesNaming,
     categoryUse: readCategoryUse,
     percentagesNamed: countPercentagesNamed,

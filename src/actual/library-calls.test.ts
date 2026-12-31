@@ -55,6 +55,9 @@ const ALLOWED: Readonly<
       "category-move",
       "category-update",
       "payee-create",
+      "rule-add",
+      "rule-delete",
+      "rule-update",
       "schedule/create",
       "schedule/skip-next-date",
       "schedule/update",
@@ -64,6 +67,8 @@ const ALLOWED: Readonly<
   // Runs the rules over a row to be added: a change may come of it, so only
   // what makes one uses it.
   "rules-run.ts": { calls: ["getRules"], messages: ["rules-run"] },
+  // Reads what each rule says, and runs none.
+  "rules.ts": { calls: ["getRules"], messages: [] },
   // Counts the rules that name a category, and runs none.
   "category-use.ts": { calls: ["getRules"], messages: [] },
   // Works a list of automations out, and writes nothing.

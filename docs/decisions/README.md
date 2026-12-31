@@ -91,3 +91,4 @@ revisit it.
 | [0049](0049-homebrew-installs-an-archive-from-the-release.md) | Homebrew installs an archive attached to the release, from the maintainer's tap |
 | [0050](0050-a-refill-is-one-automation.md) | A category is refilled up to an amount by one automation, which Actual stores as two (refines 0046) |
 | [0051](0051-categories-are-known-by-name-and-deleted-into-another.md) | Categories are known by their name, and deleted into another; an unknown name gets close ones (refines 0038) |
+| [0052](0052-a-rule-is-known-by-what-it-says.md) | A rule is known by what it says, in one line, and one that says more than the tools can write is read-only |

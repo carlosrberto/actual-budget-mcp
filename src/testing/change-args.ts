@@ -2,7 +2,7 @@
 // in turn, over the fake budget of change-tool.ts. A tool added to the
 // registry fails those tests until it has a line here.
 
-import { AUTOMATION, KEY, ROW_ID } from "./change-tool.js";
+import { AUTOMATION, KEY, ROW_ID, RULE } from "./change-tool.js";
 import { SCHEDULE_ID } from "./schedules.js";
 
 const CURRENT = {
@@ -135,6 +135,16 @@ const ARGS: Record<string, Record<string, unknown>> = {
     group: "Daily",
     current: { name: "Daily", hidden: false },
   },
+  create_rule: {
+    conditions: [{ field: "payee", op: "is", value: "Café Olé" }],
+    actions: [{ does: "set-category", value: "Food" }],
+  },
+  update_rule: {
+    rule: RULE.id,
+    current: RULE.text,
+    changes: { stage: "pre" },
+  },
+  delete_rule: { rule: RULE.id, current: RULE.text },
   delete_category: { category: "Food", current: FOOD, transferTo: "Clubs" },
 };
 

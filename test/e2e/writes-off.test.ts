@@ -210,6 +210,18 @@ const CALLS = [
     name: "delete_category_group",
     arguments: { group: "Usual", current: { name: "Usual", hidden: false } },
   },
+  {
+    name: "create_rule",
+    arguments: {
+      conditions: [{ field: "notes", op: "contains", value: "x" }],
+      actions: [{ does: "set-category", value: "Groceries" }],
+    },
+  },
+  {
+    name: "update_rule",
+    arguments: { rule: "r", current: "x", changes: { stage: "pre" } },
+  },
+  { name: "delete_rule", arguments: { rule: "r", current: "x" } },
 ];
 
 it("offers the tools that change a budget to whoever has writes on, and no one else", async () => {

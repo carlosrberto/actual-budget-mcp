@@ -13,7 +13,8 @@ ask](examples.md).
   [transactions](#refused-transactions), [transfers and
   reconciling](#transfers-changes-and-reconciling),
   [statements](#adding-missing-statement-lines), [budgeted
-  amounts](#budgeted-amounts), [budget automations](#budget-automations) and
+  amounts](#budgeted-amounts), [budget automations](#budget-automations),
+  [categories](#categories), [rules](#changing-your-rules) and
   [schedules](#schedules)
 
 ## Read-only tools
@@ -47,6 +48,12 @@ lists what it left out, and why.
 | `list_budget_months` | The budget's months, with their totals. |
 | `list_categories` | Category groups and their categories. |
 | `list_budget_automations` | Each category's [budget automations](#budget-automations), and what they would budget in a month. |
+
+**Rules**
+
+| tool | returns |
+| --- | --- |
+| `list_rules` | Your [rules](#changing-your-rules) in Actual, each in words, in the order Actual runs them: all, or those with a payee, a category or some text. |
 
 **Schedules**
 
@@ -96,6 +103,14 @@ to your budget.
 | `create_category_group` | Adds an empty [category group](#category-groups), for spending. |
 | `update_category_group` | Renames a category group, hides or shows it with its categories, or changes its place: any of them in one call. |
 | `delete_category_group` | Deletes a category group with no category in it. |
+
+**Rules**
+
+| tool | does |
+| --- | --- |
+| `create_rule` | Adds a [rule](#changing-your-rules), which sets the category, the payee or the notes of new transactions. |
+| `update_rule` | Changes a rule's conditions, its actions, or when it runs. |
+| `delete_rule` | Deletes a rule. |
 
 **Schedules**
 
@@ -239,7 +254,7 @@ wrong month. All users of a server share one time zone.
 - **Expected payments are linked to their schedule,** as in Actual, so that an
   automatic schedule doesn't add them again. The answer names the schedule.
 - **Your rules in Actual can fill in a missing category or notes,** [and
-  nothing else](#your-rules-in-actual). No new rules are created.
+  nothing else](#your-rules-in-actual). Changing a transaction creates no rule.
 
 ## Refused transactions
 
@@ -287,7 +302,7 @@ may fill them in, as they do when you type a transaction in Actual.
   While it exists, no transaction gets its category, notes or schedule link
   from your rules. To fix it, edit the rule in Actual and pick an existing
   payee. If the rule uses a fixed name, you can create a payee with exactly
-  that name instead.
+  that name instead. `list_rules` shows it, with `payee_name` in its text.
 - **Categories are left out where they don't apply,** as in an off-budget
   account. For a split, rules can only fill in the notes.
 - **To skip your rules,** say so: the app sends `applyRules: false`. The
@@ -573,6 +588,50 @@ follow the same rules for names, places and what the call includes.
   another group or delete them first, one by one, or hide the group instead.
 - **A group that a rule has in a condition** isn't deleted either, because the
   rule would match nothing. Change the rule in Actual first.
+
+## Changing your rules
+
+A rule sets something on each new transaction that fits its conditions, whether
+it's imported from your bank or typed in. `list_rules` shows yours.
+`create_rule`, `update_rule` and `delete_rule` change them.
+
+- **Existing transactions stay as they are.** Rules only act on new ones. What
+  they do to those your app adds is in [Your rules in
+  Actual](#your-rules-in-actual).
+- **Conditions** can be on the payee, the text your bank gave for it
+  (`importedPayee`), the account, the amount, the category and the notes.
+- **Actions** can set the category, the payee or the notes, or add text before
+  or after the notes. The payee must already exist, and can't be one of your
+  accounts.
+- **Some rules are read-only here** (`readOnly`), and you change them in Actual.
+  Those are rules with a split, a formula, a template, a regular expression, a
+  tag, a date, or anything else not listed above. You can still delete them.
+- **A schedule's rule belongs to its schedule.** It can't be changed or deleted
+  here. Use `update_schedule`, or Actual.
+- **Rules run in order:** those marked `pre` first, then most of them, then
+  those marked `post`. Within each, the more precise ones run last. A later rule
+  sees what an earlier one set, and wins.
+- **Amounts say which way the money goes.** In a rule, money in is above zero and
+  money out is below. So "less than +$50.00" also fits everything you spend, and
+  the rule's text says so.
+- **A second rule with the same conditions is refused** if it sets the same thing
+  as the first, because only one of them would count. Change the existing one.
+  This check only finds conditions that say the same. Two rules can still
+  overlap: one for a payee and one for an account can both fit a transaction, and
+  the one that runs last wins.
+- **An empty text is refused** where a rule asks for that exact text. It would fit
+  every transaction without notes, or every one typed in by hand.
+- **Replacing a payee can stop other rules.** The rules for the old payee may no
+  longer act, because they see the new one. If a schedule is among them, its
+  payments may not be linked to it. The answer lists them (`mayStop`).
+- **The call includes what the rule says now,** as `list_rules` shows it. If it
+  is out of date, nothing changes (`changed-since`).
+- **Repeating a call is safe.** A rule has no name, so a repeat of `create_rule`
+  finds the one that says the same (`created: false`). That may also be one you
+  already had.
+- **A deleted rule can be made again** from the answer, unless it was one of
+  those that are read-only here. Actual can also make rules by itself when you
+  categorize transactions in its app.
 
 ## Schedules
 

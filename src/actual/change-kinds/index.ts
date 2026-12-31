@@ -1,5 +1,5 @@
 // The changes there are (decisions 0019, 0028, 0029, 0033, 0035, 0038 to
-// 0040, 0046 and 0051): the one place a new one is added. Its name here is its
+// 0040, 0046, 0051 and 0052): the one place a new one is added. Its name here is its
 // method on BudgetChanges and on the wire; the worker, the copy, a tool's access, the
 // log and the fakes are all built from this list. None of it loads Actual's
 // library.
@@ -7,6 +7,7 @@
 import { createAutomation } from "./create-automation.js";
 import { createCategory } from "./create-category.js";
 import { createCategoryGroup } from "./create-category-group.js";
+import { createRule } from "./create-rule.js";
 import { createSchedule } from "./create-schedule.js";
 import { createTransaction } from "./create-transaction.js";
 import { createTransactions } from "./create-transactions.js";
@@ -14,6 +15,7 @@ import { createTransfer } from "./create-transfer.js";
 import { deleteAutomation } from "./delete-automation.js";
 import { deleteCategory } from "./delete-category.js";
 import { deleteCategoryGroup } from "./delete-category-group.js";
+import { deleteRule } from "./delete-rule.js";
 import { deleteTransaction } from "./delete-transaction.js";
 import type { ChangeKind } from "./kind.js";
 import { moveBudgeted } from "./move-budgeted.js";
@@ -26,6 +28,7 @@ import { setSchedule } from "./set-schedule.js";
 import { skipSchedule } from "./skip-schedule.js";
 import { updateCategory } from "./update-category.js";
 import { updateCategoryGroup } from "./update-category-group.js";
+import { updateRule } from "./update-rule.js";
 import { updateSchedule } from "./update-schedule.js";
 import { updateTransaction } from "./update-transaction.js";
 
@@ -53,6 +56,9 @@ const CHANGE_KINDS = {
   createCategoryGroup,
   updateCategoryGroup,
   deleteCategoryGroup,
+  createRule,
+  updateRule,
+  deleteRule,
   // Each one whole: what a kind left out would only fail once the change
   // it is about was saved.
 } satisfies Record<string, ChangeKind<unknown, unknown>>;

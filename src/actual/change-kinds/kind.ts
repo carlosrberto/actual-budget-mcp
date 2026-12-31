@@ -10,6 +10,8 @@ import type { CategoryWrite } from "../category-rules.js";
 import type { NewRow } from "../new-rows.js";
 import type { MALFORMED } from "../plain-data.js";
 import type { AccountRows, LockedRow, MarkedRow } from "../reconcile-rules.js";
+import type { StoredRule } from "../rule-terms.js";
+import type { KnownRule } from "../rules.js";
 import type { StoredSchedule } from "../schedule-rules.js";
 import type { LaterDay } from "../schedule-terms.js";
 import type {
@@ -183,6 +185,11 @@ export interface ChangeWriter {
   moveCategoryGroup(id: string, targetId: string | null): Promise<void>;
   /** Deletes it, and any category in it. */
   deleteCategoryGroup(id: string): Promise<void>;
+  /** Adds a rule; its id. */
+  createRule(rule: Omit<StoredRule, "id">): Promise<string>;
+  /** Replaces the whole of a rule. */
+  updateRule(rule: StoredRule): Promise<void>;
+  deleteRule(id: string): Promise<void>;
   /** Deletes a transaction, and the parts of a split. */
   remove(id: string): Promise<void>;
   /** The id of a payee, made first if it is a new one. */
@@ -201,6 +208,10 @@ export interface ChangeCopy {
   categoryGroups(): Promise<readonly CategoryGroup[]>;
   deletedCategories(): Promise<readonly DeletedCategory[]>;
   deletedCategoryGroups(): Promise<readonly DeletedCategoryGroup[]>;
+  /** Every rule, in the order they run. */
+  rules(): Promise<readonly KnownRule[]>;
+  /** Whether a rule with that id was there and was deleted. */
+  ruleWasDeleted(id: string): Promise<boolean>;
   /** How many rules have that id in a condition or an action. */
   rulesNaming(id: string): Promise<number>;
   /** What that category has, which deleting it moves or loses. */

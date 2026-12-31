@@ -13,6 +13,7 @@ Ask in your own words, and your AI app picks the right [tools](tools.md).
 | "Here's my bank statement. Is anything missing in Actual?" | [each line](tools.md#checking-a-bank-statement) matched, missing or doubtful. Attach the file to your message |
 | "How much did we spend on food each month this year, without the holidays?" | a total for each month, and what was left out |
 | "Who did I pay the most since October?" | spending by payee |
+| "What do my rules do with Corner Market?" | the rules that name it, in words |
 | "Do I have more than at the start of the year?" | assets, debts and net worth, month by month |
 | "What would my automations budget in January?" | each category's automations, and how much they ask for |
 | "Did I forget to categorize anything?" | the transactions with no category |
@@ -41,6 +42,7 @@ will change and wait for your yes.
 | "Put a new group, Travel, before Leisure." | an empty category group is added there |
 | "I don't use the Gym category any more. Hide it." | it leaves the budget page, and keeps its history |
 | "Delete Takeaway and put it all in Eating Out." | its transactions and budgeted amounts, of every month, go to Eating Out. It can't be undone |
+| "From now on, put everything from the bakery in Groceries." | a [rule](tools.md#changing-your-rules) is created. It acts on new transactions, not on those you have |
 | "Skip the gym's next payment." | the schedule's next day is skipped |
 | "From January I'll pay 12 a month for music, on the 3rd." | a schedule is created |
 

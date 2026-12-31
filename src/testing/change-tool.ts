@@ -26,6 +26,10 @@ import type {
   NewTransactions,
   NewTransfer,
   ReconcileChange,
+  Rule,
+  RuleParts,
+  RuleRemoval,
+  RuleUpdate,
   ScheduleLink,
   SchedulePayment,
   ScheduleSkip,
@@ -64,6 +68,24 @@ export const AUTOMATION = automationFrom(
   40000,
 );
 
+/** Sets Food on what is paid to Corner Market. */
+export const RULE: Rule = {
+  id: "9b2e8c1a-5d3f-4e7a-8b6c-1f2a3b4c5d6e",
+  text: 'If payee is "Corner Market": set the category to "Food".',
+  parts: {
+    stage: "default",
+    conditionsOp: "and",
+    conditions: [{ field: "payee", op: "is", value: "p1", direction: null }],
+    actions: [{ does: "set-category", value: "food" }],
+  },
+  readOnly: null,
+  schedule: null,
+  named: [
+    { kind: "payee", id: "p1", name: "Corner Market" },
+    { kind: "category", id: "food", name: "Food" },
+  ],
+};
+
 /** A fake budget to change: what was asked of it, and logged. */
 export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const logged: LogEntry[] = [];
@@ -91,6 +113,9 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
   const newGroups: NewCategoryGroup[] = [];
   const regrouped: CategoryGroupUpdate[] = [];
   const removedGroups: CategoryGroupRemoval[] = [];
+  const newRules: RuleParts[] = [];
+  const changedRules: RuleUpdate[] = [];
+  const removedRules: RuleRemoval[] = [];
   let opened = 0;
   let read = 0;
   const editor = fakeEditor({
@@ -101,6 +126,7 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     deletedCategories: async () => [],
     deletedCategoryGroups: async () => [],
     payees: async () => PAYEES,
+    rules: async () => [RULE],
     format: async () => USD,
     transactions: async () => [],
     schedules: async () => [schedule()],
@@ -425,6 +451,28 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
       removedGroups.push(asked);
       return { changed: true };
     },
+    createRule: async (parts) => {
+      newRules.push(parts);
+      return {
+        changed: true,
+        rule: { ...RULE, id: MADE_ID, parts },
+        mayStop: [RULE],
+      };
+    },
+    updateRule: async (asked) => {
+      changedRules.push(asked);
+      const parts = RULE.parts && { ...RULE.parts, ...asked.to };
+      return {
+        changed: true,
+        previous: RULE,
+        rule: { ...RULE, parts },
+        mayStop: [],
+      };
+    },
+    deleteRule: async (asked) => {
+      removedRules.push(asked);
+      return { changed: true, rule: RULE };
+    },
     deleteCategory: async (asked) => {
       removedCategories.push(asked);
       return {
@@ -483,6 +531,9 @@ export function fakeBudgetToChange(given: Partial<BudgetEditor> = {}) {
     newGroups,
     regrouped,
     removedGroups,
+    newRules,
+    changedRules,
+    removedRules,
     opened: () => opened,
     /** How many times it was opened to read, not to change. */
     read: () => read,

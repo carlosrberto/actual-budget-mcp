@@ -87,6 +87,7 @@ const READS: { readonly [M in ReadMethod]: ReadKind<M> } = {
   deletedCategories: { parse: nothing },
   deletedCategoryGroups: { parse: nothing },
   payees: { parse: nothing },
+  rules: { parse: nothing },
   budgetMonths: { parse: nothing },
   budgetMonth: { parse: text },
   schedules: { parse: text },

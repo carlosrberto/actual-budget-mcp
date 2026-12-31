@@ -526,6 +526,8 @@ export interface BudgetReader {
   deletedCategories(): Promise<readonly DeletedCategory[]>;
   deletedCategoryGroups(): Promise<readonly DeletedCategoryGroup[]>;
   payees(): Promise<readonly Payee[]>;
+  /** Every rule that Actual can read, in the order it runs them. */
+  rules(): Promise<readonly Rule[]>;
   /** The months that have a budget, `YYYY-MM`, oldest first. */
   budgetMonths(): Promise<readonly string[]>;
   /** One of them; any other is `not-found`. */
@@ -1062,4 +1064,107 @@ export interface CategoryRemoved {
     readonly automations: number;
     readonly note: string | null;
   } | null;
+}
+
+/** When a rule runs: before the others, among them, or after. */
+export type RuleStage = "pre" | "default" | "post";
+
+export type RuleField =
+  "payee" | "importedPayee" | "account" | "category" | "notes" | "amount";
+
+export type RuleOp =
+  | "is"
+  | "isNot"
+  | "oneOf"
+  | "notOneOf"
+  | "contains"
+  | "doesNotContain"
+  | "isApprox"
+  | "isBetween"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte";
+
+/**
+ * What a transaction must be for a rule to act on it. The value is an id for a
+ * payee, an account and a category, null for none; text; or cents. It is a list
+ * for `oneOf` and `notOneOf`, and two amounts for `isBetween`.
+ */
+export interface RuleCondition {
+  readonly field: RuleField;
+  readonly op: RuleOp;
+  readonly value: string | number | null | readonly (string | number)[];
+  /** For an amount: only money in, or out, compared without its sign. */
+  readonly direction: "in" | "out" | null;
+}
+
+export type RuleDoes =
+  "set-category" | "set-payee" | "set-notes" | "prepend-notes" | "append-notes";
+
+export interface RuleAction {
+  readonly does: RuleDoes;
+  /** An id for a category and a payee, and text for notes. */
+  readonly value: string;
+}
+
+/** All that a rule says, of those that can be written here. */
+export interface RuleParts {
+  readonly stage: RuleStage;
+  /** Whether all of the conditions must hold, or any. */
+  readonly conditionsOp: "and" | "or";
+  readonly conditions: readonly RuleCondition[];
+  readonly actions: readonly RuleAction[];
+}
+
+/** Something that a rule names by its id; no name when it isn't there. */
+export interface RuleNamed {
+  readonly kind: "payee" | "account" | "category" | "category group";
+  readonly id: string;
+  readonly name: string | null;
+}
+
+/** Why a rule isn't changed here: it is a schedule's, or says more than `RuleParts` can. */
+export type RuleReadOnly = "schedule" | "unsupported";
+
+export interface Rule {
+  readonly id: string;
+  /** The whole of it in one line, which no other rule's could be. */
+  readonly text: string;
+  /** Null for one that says more than they can. */
+  readonly parts: RuleParts | null;
+  readonly readOnly: RuleReadOnly | null;
+  /** The schedule whose rule it is. */
+  readonly schedule: ScheduleRef | null;
+  readonly named: readonly RuleNamed[];
+}
+
+/** A rule to change: what it says is replaced part by part, each whole. */
+export interface RuleUpdate {
+  readonly ruleId: string;
+  /** The `text` it has now. */
+  readonly current: string;
+  readonly to: Partial<RuleParts>;
+}
+
+export interface RuleRemoval {
+  readonly ruleId: string;
+  readonly current: string;
+}
+
+export interface RuleCreated {
+  readonly changed: boolean;
+  readonly rule: Rule;
+  /** Rules, those of schedules too, for a payee that this one replaces. */
+  readonly mayStop: readonly Rule[];
+}
+
+export interface RuleUpdated extends RuleCreated {
+  readonly previous: Rule;
+}
+
+export interface RuleRemoved {
+  readonly changed: boolean;
+  /** The one deleted; null when it was already. */
+  readonly rule: Rule | null;
 }

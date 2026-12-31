@@ -33,6 +33,8 @@ returns plain data. It knows nothing about MCP, auth or people.
 - What the tools of categories and of their groups share, how a call says a
   place and what one is now, and how an answer says where it stands, is in
   `category-place.ts`.
+- What the tools of rules share, how a call says a rule's conditions and actions,
+  and how an answer shows a rule, is in `rule-line.ts`.
 - **Several budgets come by themselves.** A tool is written for one budget, the
   one its context reaches. For someone with several, `several-budgets.ts` adds
   a `budget` argument to every tool of the registry, runs the call with that
@@ -48,8 +50,8 @@ returns plain data. It knows nothing about MCP, auth or people.
     `used-keys.ts` refuses that key in another budget. `expected-state`, for
     one that replaces or removes, or adds to a list that is saved whole: the
     required arguments that say what it expects to find. `own-name`, for one
-    that adds something known by its name: the required arguments that are that
-    name;
+    that adds something known by its name, or by what it says, as a rule: the
+    required arguments that are that;
   - have a line in `src/testing/change-args.ts`, with which the tests hold it
     to that.
 

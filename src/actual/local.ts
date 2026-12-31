@@ -103,6 +103,7 @@ import { withRateLimit } from "./rate-limit.js";
 import { standingOf } from "./reconcile-rules.js";
 import { readAccountRows } from "./reconciliation.js";
 import { rehearseAutomations } from "./rehearse-automations.js";
+import { readRules } from "./rules.js";
 import { readSchedules } from "./schedules.js";
 import { readTransactions } from "./transactions.js";
 import type {
@@ -121,6 +122,7 @@ import type {
   DeletedCategoryGroup,
   MonthAutomations,
   Payee,
+  Rule,
   Schedule,
   Transaction,
   TransactionRange,
@@ -404,6 +406,11 @@ class LocalBudgetReader implements BudgetReader {
   async deletedCategoryGroups(): Promise<readonly DeletedCategoryGroup[]> {
     this.checkOpen();
     return readDeletedCategoryGroups();
+  }
+
+  async rules(): Promise<readonly Rule[]> {
+    this.checkOpen();
+    return readRules();
   }
 
   async payees(): Promise<readonly Payee[]> {
