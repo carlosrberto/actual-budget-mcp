@@ -2,18 +2,12 @@
 // only when the page is on, as `open.ts` is.
 
 import type { ProviderConfig } from "../auth/oidc-config.js";
-import { createOidcSignIn } from "../auth/oidc-sign-in.js";
-import { createGate } from "../limits.js";
 import { adminRoutes } from "./admin-routes.js";
 import type { ProviderEnrollConfig } from "./config.js";
-import { linksOf } from "./links.js";
 import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
-import { createPendingSeal } from "./pending-sign-in.js";
 import { providerMethod } from "./provider-method.js";
+import { createProviderTrip } from "./provider-trip.js";
 import { judge } from "./rule.js";
-
-/** How many codes are traded at once; each for 5 seconds at most. */
-const MAX_TRADES = 8;
 
 export interface StartPageDeps
   extends Omit<
@@ -30,27 +24,22 @@ export type PageSettings = Pick<
 >;
 
 export function startPage(
-  { client, scopes, rule, serverUrl, details }: PageSettings,
-  { issuer, claim, publicUrl }: ProviderConfig,
+  settings: PageSettings,
+  provider: ProviderConfig,
   { fetch, ...deps }: StartPageDeps,
 ): EnrollmentPage {
-  const { redirectUri } = linksOf(publicUrl, deps.browserUrl);
+  const { serverUrl } = settings;
   return createPage({
     ...deps,
-    publicUrl,
+    publicUrl: provider.publicUrl,
     serverUrl,
-    details,
+    details: settings.details,
     waysIn: (kit) => ({
       ...providerMethod({
         ...kit,
-        signIn: createOidcSignIn(
-          { issuer, client, redirectUri, scopes },
-          { fetch, now: deps.now },
-        ),
-        pending: createPendingSeal(deps),
-        trades: createGate(MAX_TRADES),
+        trip: createProviderTrip(settings, provider, { ...deps, fetch }),
         // Who someone is, as at MCP's path in the `oidc` mode.
-        judge: (claims) => judge(claims, { issuer, claim }, rule),
+        judge: (claims) => judge(claims, provider, settings.rule),
       }),
       users: adminRoutes({ ...deps, serverUrl, ...kit }),
     }),

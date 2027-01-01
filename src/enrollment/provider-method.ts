@@ -1,19 +1,12 @@
 // Signing in at the provider: a method of the sign-in step (sign-in.ts).
 
-import type { OidcSignIn } from "../auth/oidc-sign-in.js";
-import {
-  clearCookie,
-  cookieOf,
-  SIGN_IN_COOKIE,
-  setCookie,
-} from "../cookies.js";
-import type { Gate } from "../limits.js";
 import { ASK_WHO_FIELD, type Links, PATHS } from "./links.js";
-import { PENDING_MS, type PendingSeal } from "./pending-sign-in.js";
+import type { Claims, ProviderTrip } from "./provider-trip.js";
 import type { Reply, Visit } from "./router.js";
-import type { Judged, Visitor } from "./rule.js";
+import type { Judged } from "./rule.js";
 import {
   HOME,
+  type Next,
   nextIn,
   onTheWay,
   type SignInDone,
@@ -24,72 +17,54 @@ import { signedOutPage } from "./views/pages.js";
 
 export interface ProviderMethodDeps {
   readonly links: Links;
-  readonly signIn: OidcSignIn;
-  readonly pending: PendingSeal;
-  /** How many codes are traded at once. */
-  readonly trades: Gate;
-  readonly judge: (claims: Readonly<Record<string, unknown>>) => Judged;
+  readonly trip: ProviderTrip<Next>;
+  readonly judge: (claims: Claims) => Judged;
   readonly done: SignInDone;
 }
 
-type Refused = Extract<Reply, { kind: "refused" }>;
-
-export function providerMethod(deps: ProviderMethodDeps): SignInMethod {
-  const { links } = deps;
-
-  const start = async (visit: Visit): Promise<Reply> => {
+/** Sends a browser to the provider, to come back signed in. */
+export const startSignIn =
+  (trip: Pick<ProviderTrip<Next>, "leave">) =>
+  async (visit: Visit): Promise<Reply> => {
     const next = nextIn(visit);
-    const started = await deps.signIn.start({
+    const left = await trip.leave(next, {
       askWho: visit.request.query.has(ASK_WHO_FIELD),
     });
-    if (started.kind === "unavailable") {
-      return { kind: "refused", code: started.code, ...onTheWay(next) };
-    }
-    const sealed = deps.pending.seal(started.pending, next);
-    return {
-      kind: "go",
-      to: started.url,
-      cookies: [setCookie(SIGN_IN_COOKIE, sealed, PENDING_MS)],
-      ...onTheWay(next),
-    };
+    return typeof left === "string"
+      ? { kind: "refused", code: left, ...onTheWay(next) }
+      : {
+          kind: "go",
+          to: left.to,
+          cookies: [left.cookie],
+          ...onTheWay(next),
+        };
   };
 
-  /** The code for the claims, the claims for a visitor. */
-  const visitorOf = async (
-    { request }: Visit,
-    pending: Parameters<OidcSignIn["finish"]>[1],
-  ): Promise<Visitor | Refused> => {
-    const trade = deps.trades.run(() =>
-      deps.signIn.finish(request.query, pending),
-    );
-    if (trade === null) return { kind: "refused", code: "too-many-sign-ins" };
-    const signedIn = await trade;
-    if (signedIn.kind !== "signed-in") {
-      return { kind: "refused", code: signedIn.code };
-    }
-    const judged = deps.judge(signedIn.claims);
-    return judged.kind === "refused" ? judged : judged.visitor;
-  };
+export function providerMethod(deps: ProviderMethodDeps): SignInMethod {
+  const { links, trip } = deps;
 
   const finish = async (visit: Visit): Promise<Reply> => {
-    const over = clearCookie(SIGN_IN_COOKIE);
-    const cookie = cookieOf(visit.request.headers, SIGN_IN_COOKIE);
-    const left = cookie === null ? null : deps.pending.take(cookie);
-    if (left === null) {
-      return { kind: "refused", code: "sign-in-not-started", cookies: [over] };
+    const cookies = [trip.over];
+    const back = await trip.back(visit);
+    if (back === null) {
+      return { kind: "refused", code: "sign-in-not-started", cookies };
     }
-    const { pending, next } = left;
-    const visitor = await visitorOf(visit, pending);
-    if ("kind" in visitor) {
-      return { ...visitor, cookies: [over], ...onTheWay(next) };
+    const next = back.goal;
+    if (back.claims === null) {
+      const { code } = back;
+      return { kind: "refused", code, cookies, ...onTheWay(next) };
     }
-    const reply = await deps.done.signedIn(visit, visitor, next);
-    return { ...reply, cookies: [...(reply.cookies ?? []), over] };
+    const judged = deps.judge(back.claims);
+    if (judged.kind === "refused") {
+      return { ...judged, cookies, ...onTheWay(next) };
+    }
+    const reply = await deps.done.signedIn(visit, judged.visitor, next);
+    return { ...reply, cookies: [...(reply.cookies ?? []), ...cookies] };
   };
 
   return {
     routes: new Map([
-      [PATHS.signIn, { get: { run: start } }],
+      [PATHS.signIn, { get: { run: startSignIn(trip) } }],
       [PATHS.callback, { get: { run: finish } }],
     ]),
     firstPage: () => ({

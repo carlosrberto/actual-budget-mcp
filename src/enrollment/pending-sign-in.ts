@@ -12,16 +12,17 @@ export const PENDING_MS = 10 * 60_000;
 /** How many are remembered as used; past it, the oldest is forgotten. */
 const MAX_USED = 10_000;
 
-export interface PendingSeal {
-  seal(pending: Pending, next: Next): string;
+/** `Goal` is what they went for, and go on to: plain data. */
+export interface PendingSeal<Goal = Next> {
+  seal(pending: Pending, next: Goal): string;
   /** Null when it isn't one of this run's, is too old, or was taken before. */
-  take(text: string): { readonly pending: Pending; readonly next: Next } | null;
+  take(text: string): { readonly pending: Pending; readonly next: Goal } | null;
 }
 
-export function createPendingSeal(deps: {
+export function createPendingSeal<Goal = Next>(deps: {
   readonly random: RandomBytes;
   readonly now: () => Date;
-}): PendingSeal {
+}): PendingSeal<Goal> {
   const sealed = createTextSeal(deps.random);
   /** By `state`, when each was taken, the oldest first. */
   const used = new Map<string, number>();
@@ -50,7 +51,7 @@ export function createPendingSeal(deps: {
         string,
         string,
         string,
-        Next,
+        Goal,
       ];
       const now = deps.now().getTime();
       const age = now - at;

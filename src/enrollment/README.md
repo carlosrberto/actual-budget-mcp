@@ -45,9 +45,9 @@ folder uses both, and neither knows it.
     place that begins a session. Where they were going is a kept request's
     id, never an address. Another way to sign in is a module beside
     `provider-method.ts`.
-  - `provider-method.ts`: to the provider and back
-    (`../auth/oidc-sign-in.ts`). `pending-sign-in.ts` seals what is
-    remembered meanwhile in the visitor's cookie; `../cookies.ts` is every
+  - `provider-method.ts`: signing in at the provider. `provider-trip.ts` is the
+    way there and back (`../auth/oidc-sign-in.ts`), and `pending-sign-in.ts`
+    seals what the browser went for, in its cookie; `../cookies.ts` is every
     cookie.
   - Only where people sign in to this server itself, over
     [passkeys](../passkeys/README.md):
