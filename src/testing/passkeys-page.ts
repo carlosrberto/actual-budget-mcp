@@ -190,12 +190,14 @@ export function passkeysPageTests() {
         : startBothPage(
             {
               ...config,
-              client: PAGE_CLIENT,
-              scopes: ["openid"],
-              rule: {
-                claim: ["groups"],
-                allowed: ALLOWED.groups,
-                admins: ADMIN.groups,
+              provider: {
+                client: PAGE_CLIENT,
+                scopes: ["openid"],
+                rule: {
+                  claim: ["groups"],
+                  allowed: ALLOWED.groups,
+                  admins: ADMIN.groups,
+                },
               },
             },
             {

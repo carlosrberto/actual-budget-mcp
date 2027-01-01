@@ -6,10 +6,10 @@ import { createGate, createLine } from "../limits.js";
 import { createAsked } from "../passkeys/asked.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import type { Provider } from "../passkeys/provider-links.js";
-import { createWebauthn } from "../passkeys/webauthn.js";
+import { createWebauthn, type RelyingParty } from "../passkeys/webauthn.js";
 import { accountHolders } from "./account-holders.js";
 import { accountPeople } from "./account-people.js";
-import type { PasskeysEnrollConfig } from "./config.js";
+import type { EnrollConfig } from "./config.js";
 import { confirmRoutes } from "./confirm-routes.js";
 import { howYouSignInRoutes } from "./how-you-sign-in-routes.js";
 import { joinRoutes } from "./join-routes.js";
@@ -59,6 +59,11 @@ export type StartPasskeysPageDeps = Omit<
   "waysIn" | "asNow" | "hasAccounts" | "serverUrl" | "details"
 > & { readonly kept: KeptPasskeys };
 
+export type PasskeysPageSettings = Pick<
+  EnrollConfig,
+  "serverUrl" | "details"
+> & { readonly passkeys: RelyingParty };
+
 /** The provider that people may sign in at too. */
 export interface ProviderToo extends Pick<ProviderRoutesDeps, "judge"> {
   readonly trip: ProviderTrip<Goal>;
@@ -66,7 +71,7 @@ export interface ProviderToo extends Pick<ProviderRoutesDeps, "judge"> {
 }
 
 export function startPasskeysPage(
-  config: Pick<PasskeysEnrollConfig, "passkeys" | "serverUrl" | "details">,
+  config: PasskeysPageSettings,
   { kept, ...deps }: StartPasskeysPageDeps,
   too: ProviderToo | null = null,
 ): EnrollmentPage {

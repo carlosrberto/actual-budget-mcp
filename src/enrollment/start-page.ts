@@ -3,7 +3,7 @@
 
 import type { ProviderConfig } from "../auth/oidc-config.js";
 import { adminRoutes } from "./admin-routes.js";
-import type { ProviderEnrollConfig } from "./config.js";
+import type { EnrollConfig, ProviderSettings } from "./config.js";
 import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
 import { providerMethod } from "./provider-method.js";
 import { createProviderTrip } from "./provider-trip.js";
@@ -18,10 +18,9 @@ export interface StartPageDeps
 }
 
 /** What the page needs of the settings: not what makes a sealer, for one. */
-export type PageSettings = Pick<
-  ProviderEnrollConfig,
-  "client" | "scopes" | "rule" | "serverUrl" | "details"
->;
+export type PageSettings = Pick<EnrollConfig, "serverUrl" | "details"> & {
+  readonly provider: ProviderSettings;
+};
 
 export function startPage(
   settings: PageSettings,
@@ -37,9 +36,12 @@ export function startPage(
     waysIn: (kit) => ({
       ...providerMethod({
         ...kit,
-        trip: createProviderTrip(settings, provider, { ...deps, fetch }),
+        trip: createProviderTrip(settings.provider, provider, {
+          ...deps,
+          fetch,
+        }),
         // Who someone is, as at MCP's path in the `oidc` mode.
-        judge: (claims) => judge(claims, provider, settings.rule),
+        judge: (claims) => judge(claims, provider, settings.provider.rule),
       }),
       users: adminRoutes({ ...deps, serverUrl, ...kit }),
     }),

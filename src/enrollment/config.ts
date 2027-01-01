@@ -36,7 +36,7 @@ export interface RuleConfig {
   readonly admins: readonly string[];
 }
 
-interface CommonEnrollConfig {
+export interface EnrollConfig {
   readonly databasePath: string;
   /** With the keys of the key file, which nothing else here has. */
   readonly sealerWith: (random: RandomBytes) => Sealer;
@@ -45,10 +45,17 @@ interface CommonEnrollConfig {
   /** The Actual server of everyone who enrolls. */
   readonly serverUrl: string;
   readonly details: Details;
+  /** Signing in at a provider; null where nobody does. */
+  readonly provider: ProviderSettings | null;
+  /**
+   * Signing in to this server itself: whom a passkey is made for, which is this
+   * server at the address of its page. Null where nobody does; never both null.
+   */
+  readonly passkeys: RelyingParty | null;
 }
 
 /** What it takes to sign people in at a provider. */
-interface AtProvider {
+export interface ProviderSettings {
   readonly client: {
     readonly id: string;
     /** None for a public client. */
@@ -57,27 +64,6 @@ interface AtProvider {
   readonly scopes: readonly string[];
   readonly rule: RuleConfig;
 }
-
-/** What it takes to sign them in to this server itself. */
-interface WithPasskeys {
-  /** Whom a passkey is made for: this server, at the address of its page. */
-  readonly passkeys: RelyingParty;
-}
-
-type Without<Part> = { readonly [Name in keyof Part]?: never };
-
-/** The page where people sign in at a provider, whatever else they can do. */
-export type ProviderEnrollConfig = CommonEnrollConfig &
-  AtProvider &
-  (WithPasskeys | Without<WithPasskeys>);
-
-/** The page where they sign in to this server itself, whatever else. */
-export type PasskeysEnrollConfig = CommonEnrollConfig &
-  WithPasskeys &
-  (AtProvider | Without<AtProvider>);
-
-/** Each way in by what it needs; never neither. */
-export type EnrollConfig = ProviderEnrollConfig | PasskeysEnrollConfig;
 
 export interface EnrollContext {
   readonly env: Env;
@@ -162,7 +148,6 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
   const { env, provider } = context;
   const databasePath = databasePathFrom(context);
   const clientSecret = clientSecretFrom(context);
-  const secret = clientSecret?.secret;
   const sealing = sealerOf(context, databasePath);
   for (const { name, path } of context.secretFiles) {
     refuseBesideDatabase(context, name, path, databasePath);
@@ -175,37 +160,39 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
     ...context.secretFiles.map(({ path }) => path),
     ...(clientSecret === undefined ? [] : [clientSecret.path]),
   ]);
-  const common = {
+  return {
     databasePath,
     sealerWith: sealing.sealerWith,
     rowSealer: sealing.rowSealer,
     serverUrl: serverUrlFrom(env),
-  };
-  if (provider === null) {
-    return {
-      ...common,
-      passkeys: relyingPartyFrom(context),
-      details: detailsOf(context, own),
-    };
-  }
-  const atProvider = {
-    ...common,
-    client: {
-      id: clientIdFrom(env, provider),
-      ...(secret === undefined ? {} : { secret }),
-    },
-    scopes: scopesFrom(env[ENROLL_ENV.scopes]),
-    rule: {
-      claim: claimFrom(env[ENROLL_ENV.claim]),
-      allowed: valuesFrom(env, ENROLL_ENV.allowed),
-      admins: valuesFrom(env, ENROLL_ENV.admins),
-    },
+    provider:
+      provider === null
+        ? null
+        : providerSettingsFrom(env, provider, clientSecret?.secret),
+    passkeys:
+      provider === null || context.hasPasskeys
+        ? relyingPartyFrom(context)
+        : null,
     details: detailsOf(context, own),
   };
-  return context.hasPasskeys
-    ? { ...atProvider, passkeys: relyingPartyFrom(context) }
-    : atProvider;
 }
+
+const providerSettingsFrom = (
+  env: Env,
+  provider: ProviderConfig,
+  secret: string | undefined,
+): ProviderSettings => ({
+  client: {
+    id: clientIdFrom(env, provider),
+    ...(secret === undefined ? {} : { secret }),
+  },
+  scopes: scopesFrom(env[ENROLL_ENV.scopes]),
+  rule: {
+    claim: claimFrom(env[ENROLL_ENV.claim]),
+    allowed: valuesFrom(env, ENROLL_ENV.allowed),
+    admins: valuesFrom(env, ENROLL_ENV.admins),
+  },
+});
 
 /** As the password manager shows it beside the passkey. */
 const SITE_NAME = "Actual Budget MCP";

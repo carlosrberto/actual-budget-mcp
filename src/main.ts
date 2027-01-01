@@ -509,32 +509,37 @@ async function pagesOf(
     random: randomBytes,
     now: () => new Date(),
   };
-  if (enrollment.passkeys !== undefined) {
-    const { passkeys } = enrolled;
-    // The configuration has no such page in any other mode.
-    if (passkeys === null || config.auth.mode !== "oauth") {
-      throw new Error("the page needs accounts");
-    }
-    const { publicUrl } = config.auth;
-    const withAccounts = { ...common, publicUrl, kept: passkeys };
-    if (provider !== null && enrollment.client !== undefined) {
-      const { startBothPage } = await import("./enrollment/start-both-page.js");
-      return startBothPage(enrollment, provider, {
-        ...withAccounts,
-        fetch: globalThis.fetch,
-      });
-    }
+  const { fetch } = globalThis;
+  const { passkeys, provider: settings } = enrollment;
+  const atProvider =
+    provider === null || settings === null ? null : { provider, settings };
+  if (passkeys === null) {
+    if (atProvider === null) throw new Error("the page needs a provider");
+    const { startPage } = await import("./enrollment/start-page.js");
+    return startPage(
+      { ...enrollment, provider: atProvider.settings },
+      atProvider.provider,
+      { ...common, fetch },
+    );
+  }
+  // The configuration has no such page in any other mode.
+  if (enrolled.passkeys === null || config.auth.mode !== "oauth") {
+    throw new Error("the page needs accounts");
+  }
+  const { publicUrl } = config.auth;
+  const withAccounts = { ...common, publicUrl, kept: enrolled.passkeys };
+  if (atProvider === null) {
     const { startPasskeysPage } = await import(
       "./enrollment/start-passkeys-page.js"
     );
-    return startPasskeysPage(enrollment, withAccounts);
+    return startPasskeysPage({ ...enrollment, passkeys }, withAccounts);
   }
-  if (provider === null) throw new Error("the page needs a provider");
-  const { startPage } = await import("./enrollment/start-page.js");
-  return startPage(enrollment, provider, {
-    ...common,
-    fetch: globalThis.fetch,
-  });
+  const { startBothPage } = await import("./enrollment/start-both-page.js");
+  return startBothPage(
+    { ...enrollment, passkeys, provider: atProvider.settings },
+    atProvider.provider,
+    { ...withAccounts, fetch },
+  );
 }
 
 /** What makes this server's own tokens; null in a mode that has none. */

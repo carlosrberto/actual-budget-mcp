@@ -119,13 +119,16 @@ describe("the page's settings", () => {
       sealerWith: expect.any(Function),
       rowSealer: expect.objectContaining({ seal: expect.any(Function) }),
       serverUrl: "https://actual.example.test",
-      client: { id: "the-page" },
-      scopes: ["openid", "profile", "email"],
-      rule: {
-        claim: ["groups"],
-        allowed: ["budgets", "family"],
-        admins: ["admins"],
+      provider: {
+        client: { id: "the-page" },
+        scopes: ["openid", "profile", "email"],
+        rule: {
+          claim: ["groups"],
+          allowed: ["budgets", "family"],
+          admins: ["admins"],
+        },
       },
+      passkeys: null,
       details: [],
     });
   });
@@ -147,9 +150,11 @@ describe("the page's settings", () => {
       }),
     ).toMatchObject({
       databasePath: "/data/people.sqlite",
-      client: { id: "the-page", secret: "client secret" },
-      scopes: ["groups", "openid"],
-      rule: { claim: ["realm_access", "roles"] },
+      provider: {
+        client: { id: "the-page", secret: "client secret" },
+        scopes: ["groups", "openid"],
+        rule: { claim: ["realm_access", "roles"] },
+      },
       details: [
         {
           client: null,
@@ -399,6 +404,7 @@ describe("where there is no page", () => {
           origin: "https://mcp.example.com",
           name: "Actual Budget MCP",
         },
+        provider: null,
         details: [],
       });
       const { auth } = configOf(PASSKEYS) as { auth?: object };
@@ -421,13 +427,13 @@ describe("where there is no page", () => {
     // The image names a file, which a container can only empty.
     it("takes an empty principals file for none", () => {
       const config = enrollmentOf({ ...PASSKEYS, [ENV.principalsFile]: "" });
-      expect(config).toHaveProperty("passkeys");
+      expect(config?.passkeys).not.toBeNull();
     });
 
     it("is off with provider, as with nothing said", () => {
       const config = enrollmentOf({ [ENROLL_ENV.signIn]: "provider" });
-      expect(config).not.toHaveProperty("passkeys");
-      expect(config).toMatchObject({ client: { id: "the-page" } });
+      expect(config?.passkeys).toBeNull();
+      expect(config?.provider).toMatchObject({ client: { id: "the-page" } });
     });
 
     it.each([
@@ -489,8 +495,10 @@ describe("where there is no page", () => {
     it("has the settings of each", () => {
       expect(enrollmentOf(BOTH)).toMatchObject({
         passkeys: { id: "mcp.example.com", origin: "https://mcp.example.com" },
-        client: { id: "the-page" },
-        rule: { allowed: ["budgets", "family"], admins: ["admins"] },
+        provider: {
+          client: { id: "the-page" },
+          rule: { allowed: ["budgets", "family"], admins: ["admins"] },
+        },
       });
       const { auth } = configOf(BOTH) as { auth?: object };
       expect(auth).toMatchObject({ issuer: "https://id.example.test" });

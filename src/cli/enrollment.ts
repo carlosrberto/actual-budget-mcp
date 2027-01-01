@@ -40,10 +40,16 @@ export function enrollmentMain(args: readonly string[]): Promise<number> {
         return null;
       }
       const { enrollment, auth } = config;
-      if (enrollment?.passkeys === undefined) return null;
+      const passkeys = enrollment?.passkeys ?? null;
+      if (enrollment === null || passkeys === null) return null;
       const { publicUrl, browserUrl } = auth;
       const { makeAdminLink } = await import("../enrollment/admin-link.js");
-      return makeAdminLink({ config: enrollment, publicUrl, browserUrl }, id, {
+      const settings = {
+        config: { ...enrollment, passkeys },
+        publicUrl,
+        browserUrl,
+      };
+      return makeAdminLink(settings, id, {
         random: randomBytes,
         now: () => new Date(),
       });

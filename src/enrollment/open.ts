@@ -118,7 +118,7 @@ export function openEnrolled(
     removeUnknownFirst(rows, log);
     sealAccountsAgain(rows, log);
     const passkeys =
-      config.passkeys === undefined
+      config.passkeys === null
         ? null
         : openKeptPasskeys({
             database,

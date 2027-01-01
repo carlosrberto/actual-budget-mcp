@@ -14,7 +14,7 @@ import {
 } from "../cookies.js";
 import { createGate } from "../limits.js";
 import type { RandomBytes } from "../storage/key-file.js";
-import type { ProviderEnrollConfig } from "./config.js";
+import type { ProviderSettings } from "./config.js";
 import { linksOf } from "./links.js";
 import { createPendingSeal, PENDING_MS } from "./pending-sign-in.js";
 import type { RefusalCode } from "./refusals.js";
@@ -45,7 +45,7 @@ export interface ProviderTrip<Goal> {
 }
 
 export function createProviderTrip<Goal>(
-  { client, scopes }: Pick<ProviderEnrollConfig, "client" | "scopes">,
+  { client, scopes }: Pick<ProviderSettings, "client" | "scopes">,
   { issuer, publicUrl }: Pick<ProviderConfig, "issuer" | "publicUrl">,
   deps: {
     readonly browserUrl: string | null;

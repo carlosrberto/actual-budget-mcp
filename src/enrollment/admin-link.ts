@@ -8,19 +8,20 @@
 
 import { appKeyIds } from "../connections/kept.js";
 import { type KeptPasskeys, openKeptPasskeys } from "../passkeys/kept.js";
+import type { RelyingParty } from "../passkeys/webauthn.js";
 import { type Database, writeBeside } from "../storage/database.js";
 import type { RandomBytes } from "../storage/key-file.js";
 import { accountHolders } from "./account-holders.js";
-import type { PasskeysEnrollConfig } from "./config.js";
+import type { EnrollConfig } from "./config.js";
 import { linksOf } from "./links.js";
 import { MIGRATIONS } from "./migrations.js";
 import { createPeople, type People, personId } from "./people.js";
 
 export interface AdminLinkSettings {
   readonly config: Pick<
-    PasskeysEnrollConfig,
-    "databasePath" | "rowSealer" | "sealerWith" | "passkeys"
-  >;
+    EnrollConfig,
+    "databasePath" | "rowSealer" | "sealerWith"
+  > & { readonly passkeys: RelyingParty };
   readonly publicUrl: string;
   readonly browserUrl: string | null;
 }

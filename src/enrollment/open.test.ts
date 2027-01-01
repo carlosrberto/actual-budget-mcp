@@ -72,7 +72,7 @@ function setup(
   change: Partial<EnrollConfig> = {},
   file: PrincipalMap = { principals: [] },
   // With passkeys alone there is no provider, as the configuration has it.
-  auth: SignedInAuth = change.passkeys === undefined ? AUTH : ALONE,
+  auth: SignedInAuth = (change.passkeys ?? null) === null ? AUTH : ALONE,
 ) {
   const logged: LogEntry[] = [];
   const enrolled = openEnrolled(
@@ -80,9 +80,12 @@ function setup(
       databasePath: path,
       ...sealerWith(1),
       serverUrl: SERVER,
-      client: { id: "the-page" },
-      scopes: ["openid"],
-      rule: { claim: ["groups"], allowed: ["a"], admins: ["b"] },
+      provider: {
+        client: { id: "the-page" },
+        scopes: ["openid"],
+        rule: { claim: ["groups"], allowed: ["a"], admins: ["b"] },
+      },
+      passkeys: null,
       details: [],
       ...change,
     },
