@@ -24,7 +24,7 @@ export const PAGE_SETTINGS: Readonly<Record<string, string>> = {
   // Nobody signs in, so it may be one that isn't there: the server starts
   // without it.
   [OIDC_ENV.oidcIssuer]: "https://id.invalid",
-  [OIDC_ENV.oidcPublicUrl]: `https://${HOST}/mcp`,
+  [OIDC_ENV.publicUrl]: `https://${HOST}/mcp`,
   [ENROLL_ENV.serverUrl]: "https://actual.example.com",
   [ENROLL_ENV.clientId]: "the-page",
   [ENROLL_ENV.allowed]: "budgets",

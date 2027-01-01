@@ -63,7 +63,7 @@ beforeAll(async () => {
   // User A is in the principals file; user B enrolls.
   oidc = await cleanup.add(
     startOidcServer({ "user-a": "subject-a" }, async (publicUrl) => {
-      env = { ...settings(), [OIDC_ENV.oidcPublicUrl]: publicUrl };
+      env = { ...settings(), [OIDC_ENV.publicUrl]: publicUrl };
       return settings();
     }),
   );

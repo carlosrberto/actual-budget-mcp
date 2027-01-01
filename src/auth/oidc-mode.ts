@@ -24,7 +24,7 @@ export const OIDC_ENV = {
 /** The variable of each setting; `people` are in the principals file. */
 const VARIABLE_OF: Record<keyof OidcSettings | "people", string> = {
   issuer: OIDC_ENV.oidcIssuer,
-  publicUrl: OIDC_ENV.oidcPublicUrl,
+  publicUrl: OIDC_ENV.publicUrl,
   audience: OIDC_ENV.oidcAudience,
   claim: OIDC_ENV.oidcClaim,
   scopes: OIDC_ENV.oidcScopes,
@@ -48,7 +48,7 @@ export const OIDC_MODE: AuthMode<OidcAuthConfig> = {
     {
       name: OIDC_ENV.oidcAudience,
       required: false,
-      what: `With the \`oidc\` mode: what the provider puts in a token's \`aud\` for this server, and for nothing else; several are separated by commas. ${OIDC_ENV.oidcPublicUrl} by default.`,
+      what: `With the \`oidc\` mode: what the provider puts in a token's \`aud\` for this server, and for nothing else; several are separated by commas. ${OIDC_ENV.publicUrl} by default.`,
     },
     PROVIDER_VARIABLES.claim,
     {
@@ -62,7 +62,7 @@ export const OIDC_MODE: AuthMode<OidcAuthConfig> = {
       oidcConfigFrom(
         {
           issuer: env[OIDC_ENV.oidcIssuer],
-          publicUrl: env[OIDC_ENV.oidcPublicUrl],
+          publicUrl: env[OIDC_ENV.publicUrl],
           audience: env[OIDC_ENV.oidcAudience],
           claim: env[OIDC_ENV.oidcClaim],
           scopes: env[OIDC_ENV.oidcScopes],

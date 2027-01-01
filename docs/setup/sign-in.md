@@ -285,7 +285,7 @@ services:
       # Users sign in at Keycloak, below.
       ACTUAL_AUTH_MODE: oidc
       ACTUAL_OIDC_ISSUER: https://id.example.com/realms/people
-      ACTUAL_OIDC_PUBLIC_URL: https://mcp.example.com/mcp
+      ACTUAL_PUBLIC_URL: https://mcp.example.com/mcp
       ACTUAL_OIDC_SCOPES: openid offline_access
       # The page where users add their budgets: /enroll.
       ACTUAL_ENROLL_SERVER_URL: https://actual.example.com

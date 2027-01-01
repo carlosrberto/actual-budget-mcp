@@ -249,7 +249,7 @@ For [this server's own tokens](auth/oauth.md). At `/mcp`, the lines have
 | 401 | `expired-token` | normal: the app renews it. If it always says so, a clock is wrong |
 | 401 | `connection-ended` | the app was disconnected, or its user was stopped or removed: they connect it again |
 | 401 | `bad-signature` | signed with another key: normal once for each app after you [change the signing key](auth/oauth.md#the-signing-key) |
-| 401 | `wrong-issuer`, `wrong-audience` | a token made for another address: `ACTUAL_OIDC_PUBLIC_URL` was changed. Users connect their apps again |
+| 401 | `wrong-issuer`, `wrong-audience` | a token made for another address: `ACTUAL_PUBLIC_URL` was changed. Users connect their apps again |
 | 401 | `malformed-token`, `algorithm-not-allowed`, `wrong-token-type` | not a token of this server: often one of the provider's, from before you turned this mode on. Remove the server from the app, and add it again |
 | 403 | `server-changed`, `ambiguous-identity` | as [in `oidc`](#with-oidc) |
 | 403 | `provider-changed` | the app was connected with another `ACTUAL_OIDC_ISSUER` or `ACTUAL_OIDC_CLAIM`. If that was a mistake, put it right and the apps work again. If you moved to another provider, users remove the server from their app and add it again |

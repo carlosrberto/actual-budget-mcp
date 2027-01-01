@@ -107,7 +107,7 @@ export const OAUTH_MODE: AuthMode<OauthAuthConfig> = {
     const provider = namingVariables(
       {
         issuer: PROVIDER_ENV.oidcIssuer,
-        publicUrl: PROVIDER_ENV.oidcPublicUrl,
+        publicUrl: PROVIDER_ENV.publicUrl,
         claim: PROVIDER_ENV.oidcClaim,
         people: ENV.principalsFile,
       },
@@ -116,7 +116,7 @@ export const OAUTH_MODE: AuthMode<OauthAuthConfig> = {
         providerFrom(
           {
             issuer: env[PROVIDER_ENV.oidcIssuer],
-            publicUrl: env[PROVIDER_ENV.oidcPublicUrl],
+            publicUrl: env[PROVIDER_ENV.publicUrl],
             claim: env[PROVIDER_ENV.oidcClaim],
           },
           {

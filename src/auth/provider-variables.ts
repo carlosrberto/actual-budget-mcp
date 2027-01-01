@@ -7,7 +7,7 @@ import { OidcConfigError, type OidcSettings } from "./oidc-config.js";
 
 export const PROVIDER_ENV = {
   oidcIssuer: "ACTUAL_OIDC_ISSUER",
-  oidcPublicUrl: "ACTUAL_OIDC_PUBLIC_URL",
+  publicUrl: "ACTUAL_PUBLIC_URL",
   oidcClaim: "ACTUAL_OIDC_CLAIM",
 } as const;
 
@@ -19,7 +19,7 @@ export const PROVIDER_VARIABLES = {
     what: "The OAuth provider users sign in at: its issuer, exactly as its discovery document has it, with https://.",
   },
   publicUrl: {
-    name: PROVIDER_ENV.oidcPublicUrl,
+    name: PROVIDER_ENV.publicUrl,
     required: true,
     what: `This server's address as users give it to their AI app, such as https://mcp.example.com/mcp. Its name must be in ${ENV.httpAllowedHosts} too.`,
   },

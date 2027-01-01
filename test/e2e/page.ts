@@ -104,7 +104,7 @@ export async function startPageServer(
     [ENV.httpPort]: String(port),
     [ENV.authMode]: "oidc",
     [OIDC_ENV.oidcIssuer]: provider.issuer,
-    [OIDC_ENV.oidcPublicUrl]: at.publicUrl,
+    [OIDC_ENV.publicUrl]: at.publicUrl,
     [ENROLL_ENV.clientId]: PAGE_CLIENT_ID,
     ...files.env,
     [ENV.principalsFile]: await fileWithAdmin(

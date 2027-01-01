@@ -66,7 +66,7 @@ const PAGE: Record<string, string | undefined> = {
   [ENV.httpAllowedHosts]: "mcp.example.com",
   [ENV.authMode]: "oidc",
   [OIDC_ENV.oidcIssuer]: "https://id.example.test",
-  [OIDC_ENV.oidcPublicUrl]: "https://mcp.example.com/mcp",
+  [OIDC_ENV.publicUrl]: "https://mcp.example.com/mcp",
   [OIDC_ENV.oidcAudience]: "mcp-client",
   [ENROLL_ENV.database]: "/data/people.sqlite",
   [ENROLL_ENV.keyFile]: "/keys/sealing",
@@ -381,7 +381,7 @@ describe("where there is no page", () => {
       const message = refusalOf({
         [ENV.authMode]: mode,
         [OIDC_ENV.oidcIssuer]: undefined,
-        [OIDC_ENV.oidcPublicUrl]: undefined,
+        [OIDC_ENV.publicUrl]: undefined,
         [OIDC_ENV.oidcAudience]: undefined,
         [TOKENS_ENV.tokensFile]: "/data/tokens.json",
       });

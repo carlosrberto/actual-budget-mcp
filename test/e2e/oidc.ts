@@ -48,7 +48,7 @@ export async function startOidcServer(
       // The tokens file it names doesn't exist: this mode doesn't read it.
       ...env,
       [ENV.authMode]: "oidc",
-      [OIDC_ENV.oidcPublicUrl]: publicUrl,
+      [OIDC_ENV.publicUrl]: publicUrl,
       ...(await settings(publicUrl)),
     });
     return {

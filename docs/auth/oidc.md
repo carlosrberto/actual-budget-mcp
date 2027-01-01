@@ -67,7 +67,7 @@ proxy must:
 | --- | --- | --- |
 | `ACTUAL_AUTH_MODE` | `oidc` | turns this mode on |
 | `ACTUAL_OIDC_ISSUER` | `https://id.example.com/realms/people` | the provider's address, as it writes it in its tokens. It is the `issuer` of its discovery document, including any final slash |
-| `ACTUAL_OIDC_PUBLIC_URL` | `https://mcp.example.com/mcp` | this server's address, as users give it to their app. It has to be exactly that everywhere: an app compares it with what this server says of itself |
+| `ACTUAL_PUBLIC_URL` | `https://mcp.example.com/mcp` | this server's address, as users give it to their app. It has to be exactly that everywhere: an app compares it with what this server says of itself |
 | `ACTUAL_HTTP_ALLOWED_HOSTS` | `mcp.example.com` | the name in that address |
 | `ACTUAL_OIDC_AUDIENCE` | `the-client-id` | only if the provider can't put this server's address in `aud` |
 | `ACTUAL_OIDC_CLAIM` | `sub`, the default | which part of the token says who the user is |

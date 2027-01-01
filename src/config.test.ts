@@ -564,7 +564,7 @@ describe("serverConfigFromEnv over HTTP", () => {
     ENV.authMode,
     TOKENS_ENV.tokensFile,
     OIDC_ENV.oidcIssuer,
-    OIDC_ENV.oidcPublicUrl,
+    OIDC_ENV.publicUrl,
     OIDC_ENV.oidcAudience,
     OIDC_ENV.oidcClaim,
     OIDC_ENV.oidcScopes,
@@ -594,7 +594,7 @@ describe("serverConfigFromEnv over HTTP", () => {
       [ENV.httpAllowedHosts]: "mcp.example.com",
       [ENV.authMode]: "oidc",
       [OIDC_ENV.oidcIssuer]: "https://id.example.test",
-      [OIDC_ENV.oidcPublicUrl]: "https://mcp.example.com/mcp",
+      [OIDC_ENV.publicUrl]: "https://mcp.example.com/mcp",
     };
     const configOf = (
       env: Record<string, string | undefined>,
@@ -629,7 +629,7 @@ describe("serverConfigFromEnv over HTTP", () => {
       for (const name of ["localhost", "127.0.0.1", "[::1]"]) {
         const env = {
           ...SIGNED_IN,
-          [OIDC_ENV.oidcPublicUrl]: `http://${name}:8080/mcp`,
+          [OIDC_ENV.publicUrl]: `http://${name}:8080/mcp`,
         };
         expect(configOf(env)).toMatchObject({ transport: "http" });
       }
@@ -638,9 +638,9 @@ describe("serverConfigFromEnv over HTTP", () => {
     it.each([
       [OIDC_ENV.oidcIssuer, undefined, /is not set\. The OAuth provider/],
       [OIDC_ENV.oidcIssuer, "http://id.example.test", /is wrong/],
-      [OIDC_ENV.oidcPublicUrl, undefined, /is not set/],
-      [OIDC_ENV.oidcPublicUrl, "https://other.example.com/mcp", /names a host/],
-      [OIDC_ENV.oidcPublicUrl, "https://mcp.example.com/", /must end in \/mcp/],
+      [OIDC_ENV.publicUrl, undefined, /is not set/],
+      [OIDC_ENV.publicUrl, "https://other.example.com/mcp", /names a host/],
+      [OIDC_ENV.publicUrl, "https://mcp.example.com/", /must end in \/mcp/],
       [OIDC_ENV.oidcAudience, "", /is wrong/],
       [OIDC_ENV.oidcClaim, "", /is wrong/],
       [OIDC_ENV.oidcScopes, "", /is wrong/],
