@@ -30,6 +30,8 @@ folder uses both, and neither knows it.
   whose id isn't made from who it is of is nobody's.
 - `open.ts`: all of it as the server starts: what refuses to start, what is
   sealed again, and what is only warned of.
+- `admin-link.ts`: the link that the `enrollment admin-link` command makes
+  beside a running server.
 - The page, from the outside in
   ([decision 0022](../../docs/decisions/0022-the-pages-sessions-and-requests.md)):
   - `start-page.ts`, `page.ts`: put it together; the second from what it is

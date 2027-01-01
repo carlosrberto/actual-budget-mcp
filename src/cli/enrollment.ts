@@ -6,6 +6,8 @@ import { randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { OAUTH_ENV } from "../auth/oauth-mode.js";
+import { serverConfigFromEnv } from "../config.js";
+import { CONFIG_FILES } from "../config-files.js";
 import { newSigningKey } from "../connections/signing-key.js";
 import { isBesideKey } from "../enrollment/place.js";
 import { ENROLL_ENV } from "../enrollment/variables.js";
@@ -31,6 +33,20 @@ export function enrollmentMain(args: readonly string[]): Promise<number> {
       // Only now: it loads node:sqlite, which warns that it is new.
       const { backupDatabase } = await import("../storage/database.js");
       await backupDatabase(from, to);
+    },
+    adminLink: async (id) => {
+      const config = serverConfigFromEnv(process.env, CONFIG_FILES);
+      if (config.transport !== "http" || config.auth.mode !== "oauth") {
+        return null;
+      }
+      const { enrollment, auth } = config;
+      if (enrollment?.passkeys === undefined) return null;
+      const { publicUrl, browserUrl } = auth;
+      const { makeAdminLink } = await import("../enrollment/admin-link.js");
+      return makeAdminLink({ config: enrollment, publicUrl, browserUrl }, id, {
+        random: randomBytes,
+        now: () => new Date(),
+      });
     },
     out: (text) => process.stdout.write(text),
     err: (text) => syncStderr.write(text),

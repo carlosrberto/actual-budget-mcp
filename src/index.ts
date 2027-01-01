@@ -38,7 +38,7 @@ if (command === undefined) {
   process.exitCode = await healthMain();
 } else {
   syncStderr.write(
-    "Unknown command. Run it with no argument to serve, with `setup` to connect a budget to an AI app on this computer, with `token` to administer tokens, with `enrollment` to make a sealing key or a backup of the enrolled people, or with `health` to ask a running server whether it answers.\n",
+    "Unknown command. Run it with no argument to serve, with `setup` to connect a budget to an AI app on this computer, with `token` to administer tokens, with `enrollment` to make a sealing key, an admin's link or a backup of the enrolled people, or with `health` to ask a running server whether it answers.\n",
   );
   process.exitCode = 1;
 }

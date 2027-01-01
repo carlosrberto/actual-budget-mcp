@@ -3,7 +3,12 @@
 
 import { describe, expect, it } from "vitest";
 import { ENROLL_ENV } from "../enrollment/variables.js";
-import { BackupDamagedError, BackupExistsError } from "../storage/problems.js";
+import {
+  BackupDamagedError,
+  BackupExistsError,
+  BesideError,
+} from "../storage/problems.js";
+import { ConfigError } from "../variables.js";
 import {
   type EnrollmentCommandDeps,
   runEnrollmentCommand,
@@ -19,6 +24,7 @@ async function run(args: string[], more: Partial<EnrollmentCommandDeps> = {}) {
     newSigningKey: () => "a-pem\n",
     databasePath: "/data/people.sqlite",
     isBesideKey: (path) => path.startsWith("/keys/"),
+    adminLink: async () => null,
     backup: async (from, to) => {
       backups.push([from, to]);
     },
@@ -48,6 +54,67 @@ describe("enrollment new-signing-key", () => {
     expect(answer).toMatchObject({ code: 0, out: "a-pem\n", backups: [] });
     expect(answer.err).not.toContain("a-pem");
     expect(answer.err).toContain("apart from the database");
+  });
+});
+
+describe("enrollment admin-link", () => {
+  const admin = { id: "u-0123456789abcdef", name: "Alex" };
+  const address = "https://mcp.example.com/enroll/join#a-secret";
+  const made = (given: typeof admin | null) => ({
+    adminLink: async () => ({ kind: "made", address, admin: given }) as const,
+  });
+
+  it("prints the link alone on stdout, and who it is for on stderr", async () => {
+    const first = await run(["admin-link"], made(null));
+    expect(first).toMatchObject({ code: 0, out: `${address}\n` });
+    expect(first.err).toContain("becomes the admin");
+    const again = await run(["admin-link", admin.id], made(admin));
+    expect(again).toMatchObject({ code: 0, out: `${address}\n` });
+    expect(again.err).toContain("Alex (u-0123456789abcdef)");
+    for (const { err } of [first, again]) expect(err).not.toContain("secret");
+  });
+
+  it("gives the id it was given, and takes no more", async () => {
+    const asked: (string | undefined)[] = [];
+    const adminLink = async (id: string | undefined) => {
+      asked.push(id);
+      return null;
+    };
+    await run(["admin-link", "u-1"], { adminLink });
+    await run(["admin-link"], { adminLink });
+    for (const args of [["u-1", "u-2"], ["--help"]]) {
+      const { code, err } = await run(["admin-link", ...args], { adminLink });
+      expect({ code, err }).toEqual({ code: 1, err: USAGE });
+    }
+    expect(asked).toEqual(["u-1", undefined]);
+  });
+
+  it.each([
+    [{ kind: "which", admins: [admin] }, "u-0123456789abcdef  Alex"],
+    [{ kind: "no-such-admin", admins: [admin] }, "No admin has that id"],
+    [{ kind: "no-such-admin", admins: [] }, "there is none yet"],
+    [{ kind: "other-key" }, ENROLL_ENV.keyFile],
+    [null, `${ENROLL_ENV.signIn}=passkeys`],
+  ] as const)("says why there is none: %j", async (link, why) => {
+    const { code, out, err } = await run(["admin-link"], {
+      adminLink: async () => link,
+    });
+    expect({ code, out }).toEqual({ code: 1, out: "" });
+    expect(err).toContain(why);
+  });
+
+  it.each([
+    [new BesideError("missing"), "Start the server once"],
+    [new BesideError("other-version"), "another version"],
+    [new ConfigError("A_NAME is not set."), "A_NAME is not set."],
+    [new Error("/a/path"), "could not be made"],
+  ])("says what stopped it: %s", async (thrown, why) => {
+    const { code, err } = await run(["admin-link"], {
+      adminLink: () => Promise.reject(thrown),
+    });
+    expect(code).toBe(1);
+    expect(err).toContain(why);
+    expect(err).not.toContain("/a/path");
   });
 });
 
