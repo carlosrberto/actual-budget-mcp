@@ -7,7 +7,6 @@ import type { BudgetChecks } from "../principals/budget-checks.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { RandomBytes } from "../storage/key-file.js";
 import type { Pages } from "../transport/pages.js";
-import { adminRoutes } from "./admin-routes.js";
 import { appsRoutes } from "./apps-routes.js";
 import { createCheckLimits } from "./check-limits.js";
 import { connectAppRoutes, waitingApp } from "./connect-app-routes.js";
@@ -60,8 +59,8 @@ export interface PageKit {
 
 /** How people sign in, and the pages that come with it. */
 export interface WaysIn extends SignInMethod {
-  /** In place of the admin's view of who enrolled. */
-  readonly users?: ReadonlyMap<string, Route>;
+  /** The admin's view of who may use the server. */
+  readonly users: ReadonlyMap<string, Route>;
 }
 
 export interface PageDeps {
@@ -231,7 +230,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
         keys: createQuota(MAX_KEYS, KEYS_MS, deps.now),
       }),
     }),
-    ...(waysIn.users ?? adminRoutes({ ...deps, site, sessions })),
+    ...waysIn.users,
   ]);
   const timer = setInterval(sessions.purge, PURGE_MS);
   timer.unref();

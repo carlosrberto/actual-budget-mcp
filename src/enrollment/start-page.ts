@@ -4,6 +4,7 @@
 import type { ProviderConfig } from "../auth/oidc-config.js";
 import { createOidcSignIn } from "../auth/oidc-sign-in.js";
 import { createGate } from "../limits.js";
+import { adminRoutes } from "./admin-routes.js";
 import type { ProviderEnrollConfig } from "./config.js";
 import { linksOf } from "./links.js";
 import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
@@ -39,10 +40,9 @@ export function startPage(
     publicUrl,
     serverUrl,
     details,
-    waysIn: ({ links, done }) =>
-      providerMethod({
-        links,
-        done,
+    waysIn: (kit) => ({
+      ...providerMethod({
+        ...kit,
         signIn: createOidcSignIn(
           { issuer, client, redirectUri, scopes },
           { fetch, now: deps.now },
@@ -52,5 +52,7 @@ export function startPage(
         // Who someone is, as at MCP's path in the `oidc` mode.
         judge: (claims) => judge(claims, { issuer, claim }, rule),
       }),
+      users: adminRoutes({ ...deps, serverUrl, ...kit }),
+    }),
   });
 }
