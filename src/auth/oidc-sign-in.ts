@@ -96,9 +96,14 @@ export interface OidcSignIn {
   /**
    * With `askWho`, the provider is asked to have them sign in though it
    * remembers them, so that they can be another user there. It may not
-   * listen, and nothing here relies on it.
+   * listen, and nothing here relies on it. With `maxAgeSeconds`, it is asked to
+   * when they signed in longer ago, and to say when they did, which is for
+   * whoever asks to check (signed-in-at.ts).
    */
-  start(how?: { readonly askWho: boolean }): Promise<SignInStart>;
+  start(how?: {
+    readonly askWho: boolean;
+    readonly maxAgeSeconds?: number;
+  }): Promise<SignInStart>;
   /** `answer` is what the browser was sent back with. */
   finish(answer: URLSearchParams, pending: Pending): Promise<SignInEnd>;
 }
@@ -172,7 +177,7 @@ export function createOidcSignIn(
   };
 
   return {
-    async start({ askWho } = { askWho: false }) {
+    async start({ askWho, maxAgeSeconds } = { askWho: false }) {
       try {
         const server = await metadata();
         const pending = {
@@ -195,6 +200,9 @@ export function createOidcSignIn(
           // `login` and not `select_account` (OpenID Connect Core 3.1.2.1): a
           // provider that keeps one account at a time has none to choose from.
           ...(askWho ? { prompt: "login" } : {}),
+          ...(maxAgeSeconds === undefined
+            ? {}
+            : { max_age: String(maxAgeSeconds) }),
         };
         for (const [name, value] of Object.entries(asked)) {
           url.searchParams.set(name, value);
