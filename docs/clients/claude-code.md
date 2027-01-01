@@ -131,9 +131,10 @@ claude mcp remove actual-budget-mcp --scope user
 
 To change anything, remove it and add it again. When you remove it for good,
 also [revoke the key](../actual-key.md#keeping-the-key-safe), or [revoke
-the token](../auth/tokens.md#make-list-and-revoke-tokens). If you signed in at a
-provider, the token expires by itself. With [this server's own
-tokens](../auth/oauth.md), disconnect it in **Connected apps**.
+the token](../auth/tokens.md#make-list-and-revoke-tokens). If you signed in,
+disconnect it in [**Connected apps**](../enrolling.md#connected-apps), on the
+server's page. In the [`oidc` mode](../auth/oidc.md) there is no such page: the
+token expires by itself.
 
 ## Connection problems
 

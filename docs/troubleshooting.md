@@ -35,9 +35,9 @@ fail.
 | `code` | what it means | what to do |
 | --- | --- | --- |
 | `budget-not-found` | the key can't reach a budget with that Sync ID | copy the **Sync ID**, not the Budget ID above it; make the key with this budget open |
-| `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted when the server's password changed, or the server is older than 26.12 | [make a new key](actual-key.md), and put it where the old one was: in its file or, with sign-in, [on the page](enrolling.md#rename-replace-the-key-or-remove) |
+| `auth-failed` | Actual refused the key: mistyped, revoked, made on another server, deleted when the server's password changed, or the server is older than 26.12 | [make a new key](actual-key.md), and put it where the old one was: in its file or, with passkeys or sign-in, [on the page](enrolling.md#rename-replace-the-key-or-remove) |
 | `invalid-connection` | the key's file doesn't contain a valid Actual API key: a character is missing, or it is a password | save the key's file again: `actual_` and 43 more characters |
-| `encryption-failed` | the budget is encrypted, and its encryption password is missing or wrong | give the right one: `encryptionPasswordFile` in the principals file, or `ACTUAL_ENCRYPTION_PASSWORD`. With sign-in, give the budget its key again on the page, which asks for the password |
+| `encryption-failed` | the budget is encrypted, and its encryption password is missing or wrong | give the right one: `encryptionPasswordFile` in the principals file, or `ACTUAL_ENCRYPTION_PASSWORD`. With passkeys or sign-in, give the budget its key again on the page, which asks for the password |
 | `network-failure` | nothing answered at that address | open it from the machine the server runs on. In a container, `localhost` is the container itself. Look for a typo, a VPN, or a certificate that Node doesn't trust (for a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its certificate file) |
 | `timeout` | the budget took too long | as `network-failure`. For a large budget on a slow link, raise `ACTUAL_READ_TIMEOUT_SECONDS` or, at a start on your computer, [`ACTUAL_START_TIMEOUT_SECONDS`](#claude-code-gives-up-waiting) |
 | `rate-limited` | Actual refuses requests from this address for now. It allows 500 a minute, and each start or question takes a few | wait, then try again. The message says how long when the Actual server does. The address and the key are fine |
@@ -182,8 +182,10 @@ in [the server's log](#find-the-log) whether the request arrived:
 - **A line with a `code`:** look it up in the next table.
 - **One `no-token` and nothing after it,** when you sign in: that line is how
   each sign-in starts, and the app got no further. It couldn't read the
-  server's metadata or the provider's discovery document, or it isn't
-  registered at the provider.
+  server's metadata: does the proxy pass [every public
+  path](auth/oauth.md#which-addresses-have-to-be-public)? In the [`oidc`
+  mode](auth/oidc.md), it may also be that it couldn't read the provider's
+  discovery document, or isn't registered there.
 
 Anthropic has a list of its own, [Troubleshoot your
 connector](https://claude.com/docs/connectors/building/troubleshooting.md).

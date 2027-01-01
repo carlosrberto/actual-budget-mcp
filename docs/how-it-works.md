@@ -288,7 +288,7 @@ sequenceDiagram
   the schedules that are due, unless its copy says that they ran today. The
   worker says so before it sends each change. That is kept in the copy, and
   never sent.
-- **Applying budget automations takes two workers,** one after the other. In the
+- **Applying budget automations takes two workers,** one after the other. The
   first is started to read: Actual applies them in its copy, which is never sent.
   If that gives the amounts the user saw, the second saves them, and nothing
   else.

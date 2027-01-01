@@ -13,7 +13,7 @@ any budget is opened.
 server's machine: Claude Code anywhere, or [claude.ai and the Claude
 apps](../clients/claude.md) on a personal plan. For yourself on one computer,
 [no server is needed](../setup/on-your-computer.md). ChatGPT, and Claude on a
-Team or Enterprise plan, need users to [sign in](oidc.md).
+Team or Enterprise plan, need users to [sign in](../setup/README.md#how-users-sign-in).
 
 ## Make, list and revoke tokens
 

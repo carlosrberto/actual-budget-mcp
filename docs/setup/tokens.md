@@ -13,7 +13,8 @@ computers. Access is read-only.
 **Another app?** claude.ai on a personal plan [can send an access token
 too](../clients/claude.md#with-a-token-on-a-personal-plan), according to
 Anthropic's docs. ChatGPT, and Claude on a Team or Enterprise plan, can't use
-one: they need [the server with sign-in](sign-in.md).
+one: they need a server [with passkeys](passkeys.md) or [with
+sign-in](sign-in.md).
 
 ```mermaid
 flowchart TD

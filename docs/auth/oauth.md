@@ -5,8 +5,8 @@ their tokens.** How users sign in to it is what `ACTUAL_ENROLL_SIGN_IN` chooses:
 
 - **`passkeys`:** to this server itself, with a passkey and no provider. [The
   guide](../setup/passkeys.md) sets it up.
-- **`provider`,** the default: at a sign-in provider of your choice, as in the
-  [`oidc` mode](oidc.md).
+- **`provider`,** the default: at a sign-in provider of your choice. [The
+  guide](../setup/sign-in.md) sets it up.
 - **`both`:** either way, [as each user prefers](#have-both).
 
 With a provider, this is how the mode differs from `oidc`:
@@ -373,7 +373,7 @@ by itself, at its next request, and nobody has to sign in.
 If someone may have had the database **and** the sealing key, that is another
 matter: see [changing the sealing key](../enrolling.md#changing-the-sealing-key).
 
-## People of the principals file
+## Users of the principals file
 
 They can use this mode if their entry has an
 [`oidcIdentity`](oidc.md#linking-users-to-budgets). Their apps reach the budgets
@@ -381,7 +381,7 @@ of the file. The enrollment page's database is needed even if everyone is in the
 file, as their connections are there.
 
 **An entry for a group can't use it.** With a claim that is a list, such as
-`groups`, nobody can sign in to the page, which has to tell one person from
+`groups`, nobody can sign in to the page, which has to tell one user from
 another. Use the `oidc` mode for that.
 
 ## How a connection works

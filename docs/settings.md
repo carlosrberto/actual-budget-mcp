@@ -26,7 +26,7 @@ removed from the server's environment; `TZ` is Node's own.
 | --- | --- |
 | *one user* | for [a single user with no files](#a-single-user-with-no-files) |
 | *principals file* | with [the principals file](principals.md), as on your computer and with access tokens |
-| *the page* | with [the enrollment page](enrolling.md), as in the guide with sign-in |
+| *the page* | with [the enrollment page](enrolling.md), as in the guides with passkeys and with sign-in |
 
 With `ACTUAL_ENROLL_SIGN_IN` set to `passkeys` there is no provider, so those
 marked "Not with passkeys alone" aren't needed, and must not be set. With `both`,

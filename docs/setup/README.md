@@ -9,7 +9,7 @@ on a server that they reach over the internet.
 
 ## What you need
 
-- an always-on Linux machine with Docker, and about 1 GB of free memory;
+- an always-on Linux machine with Docker;
 - a domain name you own;
 - ports 80 and 443 open to the internet;
 - an Actual server, version 26.12 or later.
@@ -43,8 +43,8 @@ you could read and change those budgets.
 
 ## With access tokens, for Claude Code
 
-If you only use Claude Code, you don't need a sign-in provider: see [On a
-server, with access tokens](tokens.md). You create a long random password on
+If you only use Claude Code, nobody has to sign in: see [On a server, with
+access tokens](tokens.md). You create a long random password on
 the server, and the app sends it with every question.
 
 claude.ai and the Claude apps can use [an access token
