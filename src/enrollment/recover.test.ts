@@ -45,7 +45,7 @@ describe("a recovery code", () => {
     const answer = await answerWith(browser, shown, device, { remove: "on" });
     expect(answer).toMatchObject({
       status: 303,
-      location: "/enroll/how-you-sign-in",
+      location: "/enroll/sign-in-options",
     });
     expect((await browser.get(answer.location ?? "")).body).toContain(
       "You have 7 of 8 codes left.",

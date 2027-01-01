@@ -13,7 +13,7 @@ import {
 
 const setup = passkeysPageTests();
 const MINUTE_MS = 60_000;
-const HOME = "/enroll/how-you-sign-in";
+const HOME = "/enroll/sign-in-options";
 
 type Setup = ReturnType<typeof setup>;
 
@@ -28,12 +28,12 @@ async function add(t: Setup, browser: PageBrowser) {
   return { device, answer };
 }
 
-describe("how you sign in", () => {
+describe("sign-in options", () => {
   it("lists the passkeys and how many codes are left", async () => {
     const t = setup();
     const { browser } = await t.firstAdmin();
     const { body } = await browser.get(HOME);
-    expect(body).toContain("<h1>How you sign in</h1>");
+    expect(body).toContain("<h1>Sign-in options</h1>");
     expect(body).toContain("Added today.");
     expect(body).toContain("You have 8 of 8 codes left.");
     // The only one can't be removed.

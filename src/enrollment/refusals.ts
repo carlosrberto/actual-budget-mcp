@@ -201,7 +201,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "account-unlinked": {
     status: 403,
     title: "Sign in with your passkey",
-    text: "That account isn't linked any more. Sign in with your passkey, then link it again in How you sign in. If you didn't create a new passkey, ask an admin to reset your sign-in again.",
+    text: "That account isn't linked any more. Sign in with your passkey, then link it again in Sign-in options. If you didn't create a new passkey, ask an admin to reset your sign-in again.",
   },
   "link-damaged": {
     status: 403,
@@ -216,7 +216,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "already-linked": {
     status: 409,
     title: CANNOT_LINK,
-    text: "Your account is linked already. To link another one, unlink that one first, in How you sign in.",
+    text: "Your account is linked already. To link another one, unlink that one first, in Sign-in options.",
   },
   "link-in-the-file": {
     status: 409,
@@ -250,7 +250,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "not-linked": {
     status: 409,
     title: "That account isn't linked",
-    text: "It was unlinked after the page was opened. Go back to How you sign in.",
+    text: "It was unlinked after the page was opened. Go back to Sign-in options.",
   },
   "last-way-in": {
     status: 409,
@@ -290,7 +290,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "not-to-yourself": {
     status: 409,
     title: "You can't do that to your own account",
-    text: "Ask another admin. Your own passkeys and recovery codes are in How you sign in.",
+    text: "Ask another admin. Your own passkeys and recovery codes are in Sign-in options.",
   },
   "no-such-role": {
     status: 400,

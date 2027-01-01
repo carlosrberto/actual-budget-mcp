@@ -68,7 +68,7 @@ folder uses both, and neither knows it.
       they answered with is loaded again.
     - `account-log.ts`: the log's line for a change to an account.
     - `account-holders.ts`: what an account says of its person at each request.
-    - `how-you-sign-in-routes.ts`: their own passkeys and recovery codes, and the
+    - `sign-in-options-routes.ts`: their own passkeys and recovery codes, and the
       account at the provider, where there is one.
     - Where they also sign in at a provider
       ([decision

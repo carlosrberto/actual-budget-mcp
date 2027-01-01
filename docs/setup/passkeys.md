@@ -353,7 +353,7 @@ public](../auth/oauth.md#which-addresses-have-to-be-public).
 ## Next steps
 
 - [What you can ask](../examples.md), and [the tools](../tools.md)
-- **Add a second passkey,** on another device, in **How you sign in**
+- **Add a second passkey,** on another device, in **Sign-in options**
 - **Allow changes to your budget:** read [what to know
   first](../writes.md), then [turn on its write
   tools](../writes.md#on-a-server-with-passkeys-or-sign-in)

@@ -59,7 +59,7 @@ let alexApp: PlayedApp;
 const secrets: string[] = [userA.apiKey, userB.apiKey, PAGE_CLIENT_SECRET];
 
 const page = (path = "") => `${front.origin}/enroll${path}`;
-const how = (by: PasskeyBrowser) => by.open(page("/how-you-sign-in"));
+const how = (by: PasskeyBrowser) => by.open(page("/sign-in-options"));
 
 /** Types what the provider asks for, and is sent back. */
 const signInThere = async (by: PasskeyBrowser, name: PersonName) => {
@@ -267,7 +267,7 @@ it("who lost their passkey replaces it, with the provider alone", async () => {
   await kim.open(page("/confirm?to=passkeys"));
   await kim.press("Can't use your passkey? Sign in again instead");
   await signInThereAgain(kim, "user-a");
-  await kim.isAt(page("/how-you-sign-in"));
+  await kim.isAt(page("/sign-in-options"));
   await kim.press("Remove");
   await kim.sees("It's your only passkey");
   await kim.press("Remove this passkey");

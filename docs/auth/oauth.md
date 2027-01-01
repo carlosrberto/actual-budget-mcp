@@ -104,7 +104,7 @@ If you have no provider yet, choose `passkeys`: there is nothing else to run.
 With `ACTUAL_ENROLL_SIGN_IN=both`, the sign-in page has **Sign in with a passkey**
 and **Sign in another way**, which goes to the provider. Someone who uses both has
 one account, with the same budgets and apps: they [link
-them](../enrolling.md#link-your-account-at-the-provider) in **How you sign in**.
+them](../enrolling.md#link-your-account-at-the-provider) in **Sign-in options**.
 
 It has the settings of each, and [the principals file](../principals.md) works
 beside it. Who may enroll is whoever `ACTUAL_ENROLL_ALLOWED` lets in, and whoever an
@@ -129,7 +129,7 @@ was made for.
    other settings stay as they are.
 3. Run `docker compose up -d`. Everyone stays enrolled, with their budgets, their
    apps, and whether you disabled them.
-4. Tell your users that they can add a passkey, in **How you sign in**. Those in the
+4. Tell your users that they can add a passkey, in **Sign-in options**. Those in the
    principals file can't: it says what they have.
 
 **If you go back to `provider`,** they keep all that too. Two kinds of users don't
@@ -152,7 +152,7 @@ sign in as before:
    provider may need.
 3. Run `docker compose up -d`. Passkeys work as before.
 4. Tell your users to sign in with their passkey, and to choose **Link my account**
-   in **How you sign in**. If they start with **Sign in another way**, they get a
+   in **Sign-in options**. If they start with **Sign in another way**, they get a
    second account.
 
 #### Go from a provider to passkeys alone

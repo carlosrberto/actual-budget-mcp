@@ -117,7 +117,7 @@ export function recoverRoutes(deps: RecoverRoutesDeps): Map<string, Route> {
     const session = await deps.done.begin(visit, holders.visitorOf(account));
     return {
       kind: "go",
-      to: links.howYouSignIn,
+      to: links.signInOptions,
       cookies: [setCookie(SESSION_COOKIE, session), asking.over],
     };
   };

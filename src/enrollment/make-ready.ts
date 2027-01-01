@@ -227,7 +227,7 @@ function warnOfEnrolledAndLinked(
     code: "enrolled-and-linked",
     count,
     message:
-      "These people have budgets or apps from when they signed in at the provider alone, and their account there is linked to another user's account here, so signing in doesn't open them. Nothing was joined. Have them sign in, add a passkey and unlink that account in How you sign in, then start the server again.",
+      "These people have budgets or apps from when they signed in at the provider alone, and their account there is linked to another user's account here, so signing in doesn't open them. Nothing was joined. Have them sign in, add a passkey and unlink that account in Sign-in options, then start the server again.",
   });
 }
 

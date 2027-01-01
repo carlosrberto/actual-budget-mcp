@@ -72,7 +72,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
   const offers = new WeakMap<Session, Offer>();
 
   const home: Reply = { kind: "go", to: links.home };
-  const back: Reply = { kind: "go", to: links.howYouSignIn };
+  const back: Reply = { kind: "go", to: links.signInOptions };
   const refused = (code: RefusalCode): Reply => ({ kind: "refused", code });
 
   /** Nothing came of it: says so, and leads back to what it was for. */
@@ -287,7 +287,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
             }
             return {
               kind: "go",
-              to: `${links.howYouSignIn}?${ACCOUNTS_LINKED}`,
+              to: `${links.signInOptions}?${ACCOUNTS_LINKED}`,
             };
           },
         },

@@ -14,7 +14,7 @@ const PAGES = {
   key: "Add a budget",
   connect: "Connect an app",
   apps: "Connected apps",
-  howYouSignIn: "How you sign in",
+  signInOptions: "Sign-in options",
   admin: "Users",
   adminApps: "Added apps",
 } as const;
@@ -83,7 +83,7 @@ ${body}
  * is open to, so someone the server doesn't let in isn't told.
  */
 const knowsVersion = (signedIn: SignedIn | undefined): boolean =>
-  signedIn?.menu.some((part) => part !== "home" && part !== "howYouSignIn") ===
+  signedIn?.menu.some((part) => part !== "home" && part !== "signInOptions") ===
   true;
 
 /** What is around the page's own parts. `looks`: the style sheet's name for it. */

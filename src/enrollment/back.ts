@@ -5,7 +5,7 @@
 import type { Links } from "./links.js";
 
 const PLACES = {
-  passkeys: "howYouSignIn",
+  passkeys: "signInOptions",
   add: "addPasskey",
   link: "linkAccount",
   users: "admin",

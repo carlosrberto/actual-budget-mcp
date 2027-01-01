@@ -17,7 +17,7 @@ import {
 const setup = passkeysPageTests();
 const MINUTE_MS = 60_000;
 const USERS = "/enroll/admin";
-const HOW = "/enroll/how-you-sign-in";
+const HOW = "/enroll/sign-in-options";
 const TOO_LATE =
   "That took too long, or was started in another window. Try again.";
 
@@ -180,7 +180,7 @@ describe("a page loaded again", () => {
     const again = await create();
     expect(again.status).toBe(303);
     const how = await browser.get(again.location ?? "");
-    expect(how.body).toContain("<h1>How you sign in</h1>");
+    expect(how.body).toContain("<h1>Sign-in options</h1>");
     expect(how.body).toContain("Your passkey was created.");
     expect(t.accounts.all()).toHaveLength(1);
     expect(t.accounts.passkeysOf(t.accounts.all()[0]?.personId ?? "")).toEqual([

@@ -20,13 +20,13 @@ import { appsPage } from "../src/enrollment/views/apps.js";
 import { connectPage } from "../src/enrollment/views/connect.js";
 import { askPage } from "../src/enrollment/views/connect-app.js";
 import { homePage } from "../src/enrollment/views/home.js";
-import { howYouSignInPage } from "../src/enrollment/views/how-you-sign-in.js";
 import { ICON } from "../src/enrollment/views/icon.js";
 import { addPage } from "../src/enrollment/views/key.js";
 import type { Layout, MenuPage } from "../src/enrollment/views/layout.js";
 import { createPasskeyPage } from "../src/enrollment/views/passkeys.js";
 import { type Listed, peoplePage } from "../src/enrollment/views/people.js";
 import { SCRIPT } from "../src/enrollment/views/script.js";
+import { signInOptionsPage } from "../src/enrollment/views/sign-in-options.js";
 import { STYLE } from "../src/enrollment/views/style.js";
 import type { Passkey } from "../src/passkeys/accounts.js";
 import { type Chrome, type Send, startChrome } from "../test/harness/chrome.js";
@@ -149,7 +149,7 @@ const PASSKEYS_ADMIN: Layout = {
     "key",
     "connect",
     "apps",
-    "howYouSignIn",
+    "signInOptions",
     "admin",
     "adminApps",
   ]),
@@ -270,9 +270,9 @@ const PICTURES = {
       signedInAs: null,
     }),
   },
-  "how-you-sign-in": {
+  "sign-in-options": {
     width: 1040,
-    page: howYouSignInPage(PASSKEYS_ADMIN, {
+    page: signInOptionsPage(PASSKEYS_ADMIN, {
       formToken,
       passkeys: [
         passkey("Safari on Mac", "iCloud Keychain", "2026-12-01", "2026-12-31"),

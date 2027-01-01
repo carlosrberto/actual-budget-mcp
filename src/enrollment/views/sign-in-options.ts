@@ -11,9 +11,9 @@ import { form, type Layout, onceField, page } from "./layout.js";
 import { passkeyForm, problemNote } from "./passkeys.js";
 import { dayOf } from "./times.js";
 
-const TITLE = "How you sign in";
+const TITLE = "Sign-in options";
 
-export interface HowYouSignIn {
+export interface SignInOptions {
   readonly formToken: string;
   /** For the form that makes new codes. */
   readonly once: string;
@@ -38,7 +38,7 @@ const DONE = {
   link: "Your accounts are linked. You can now sign in either way.",
 } as const;
 
-export function howYouSignInPage(
+export function signInOptionsPage(
   layout: Layout,
   {
     formToken,
@@ -48,13 +48,13 @@ export function howYouSignInPage(
     provider,
     codesLeft,
     now,
-  }: HowYouSignIn,
+  }: SignInOptions,
 ): Html {
   const { links } = layout;
   const isLinked = provider !== null && provider.label !== null;
   return page(
     layout,
-    "howYouSignIn",
+    "signInOptions",
     TITLE,
     justDone === null ? null : html`<p class="note good">${DONE[justDone]}</p>`,
     passkeys.length === 0
@@ -121,7 +121,7 @@ export function noAccountPage(
     : html`<p>Ask the server admin to let you in.</p>`;
   return page(
     layout,
-    "howYouSignIn",
+    "signInOptions",
     TITLE,
     html`<p>You sign in with the sign-in service. ${
       isInFile
@@ -202,7 +202,7 @@ export function addPasskeyPage(
   const { links } = layout;
   return page(
     layout,
-    "howYouSignIn",
+    "signInOptions",
     "Add a passkey",
     html`<p>Do this on the device you want to sign in with. A passkey saved in a password manager works on every device that has it.</p>`,
     problemNote(problem),
@@ -212,6 +212,6 @@ export function addPasskeyPage(
       "Create a passkey",
       html`<input type="hidden" name="form_token" value="${formToken}">`,
     ),
-    html`<p><a href="${links.howYouSignIn}">Cancel</a></p>`,
+    html`<p><a href="${links.signInOptions}">Cancel</a></p>`,
   );
 }

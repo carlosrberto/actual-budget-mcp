@@ -30,7 +30,7 @@ beforeAll(async () => {
 
 const MINUTE_MS = 60_000;
 const SERVICE = "/enroll/sign-in/service";
-const HOW = "/enroll/how-you-sign-in";
+const HOW = "/enroll/sign-in-options";
 const LINK = `${HOW}/link`;
 const KIM = { sub: "kim", email: "kim@example.com", name: "Kim Duarte" };
 const whoOf = (sub: string) => ({
@@ -388,7 +388,7 @@ describe("a passkey added to a provider's account", () => {
     const { answer } = await t.signInThere(kim());
     expect(answer.status).toBe(403);
     expect(answer.body).toContain(
-      "Sign in with your passkey, then link it again in How you sign in.",
+      "Sign in with your passkey, then link it again in Sign-in options.",
     );
     expect(t.accounts.all()).toHaveLength(1);
     const [passkey] = t.accounts.passkeysOf(KIM_ID);

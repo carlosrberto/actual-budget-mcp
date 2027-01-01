@@ -10,7 +10,7 @@ guide sets the page up. This page covers the details:
 
 - [The menu](#the-menu): **Budgets**, **Add a budget**, **Connect an app** and,
   for admins, **Users**. With [this server's own tokens](auth/oauth.md), also
-  **Connected apps** and **Added apps**, and with passkeys, **How you sign in**.
+  **Connected apps** and **Added apps**, and with passkeys, **Sign-in options**.
   To add a user, see [Invite and remove users](inviting.md)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
@@ -41,7 +41,7 @@ connect an app.
 | [Add a budget](#add-a-budget) | paste a key, for another budget or to replace one | anyone with a budget here |
 | [Connect an app](#connect-an-app) | copy what to type in your AI app | anyone connected |
 | [Connected apps](#connected-apps) | see the apps you connected, or disconnect one | anyone connected, with [this server's own tokens](auth/oauth.md) |
-| [How you sign in](#how-you-sign-in) | add or remove a passkey, make new recovery codes and, with [both](auth/oauth.md#have-both), link your account at the provider | everyone who signs in, with [passkeys](setup/passkeys.md) |
+| [Sign-in options](#sign-in-options) | add or remove a passkey, make new recovery codes and, with [both](auth/oauth.md#have-both), link your account at the provider | everyone who signs in, with [passkeys](setup/passkeys.md) |
 | [Users](#users) | stop a user, or allow changes to a budget; with passkeys, also invite one | admins |
 | [Added apps](#added-apps) | add an app that asks for a client ID | admins, with this server's own tokens |
 
@@ -145,11 +145,11 @@ tokens, which an app in use does about once an hour.
 **Disconnect** stops an app at once. To use it again, connect it again from the
 app. If you don't know one of them, disconnect it.
 
-## How you sign in
+## Sign-in options
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/how-you-sign-in-dark.png">
-  <img alt="The page How you sign in: two passkeys, each with Rename and Remove, the button Add a passkey, and how many recovery codes are left" src="images/how-you-sign-in-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/sign-in-options-dark.png">
+  <img alt="The page Sign-in options: two passkeys, each with Rename and Remove, the button Add a passkey, and how many recovery codes are left" src="images/sign-in-options-light.png">
 </picture>
 
 Only with [passkeys](setup/passkeys.md).

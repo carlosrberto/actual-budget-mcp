@@ -35,7 +35,7 @@ export const linkPage = (
       links.linkAccount,
       formToken,
       html`<input type="hidden" name="id" value="${id}">
-<div class="answers"><button>Link the account</button><a class="button quiet" href="${links.howYouSignIn}">Cancel</a></div>`,
+<div class="answers"><button>Link the account</button><a class="button quiet" href="${links.signInOptions}">Cancel</a></div>`,
     ),
   );
 
@@ -62,7 +62,7 @@ export const cannotLinkPage = (
     links,
     "These accounts can't be linked",
     WHY[why](label),
-    html`<div class="answers"><a class="button" href="${links.howYouSignIn}">Back</a></div>`,
+    html`<div class="answers"><a class="button" href="${links.signInOptions}">Back</a></div>`,
   );
 
 /** What these say is of this very sign-in, and not of the service. */
@@ -91,7 +91,7 @@ export function unfinishedPage(
     isOfThis ? title : "That didn't finish",
     isOfThis
       ? html`<p>${text}</p>`
-      : html`<p>${status === 503 ? "The sign-in service didn't answer properly. " : null}Nothing was changed. Go back${back === null ? " to How you sign in" : null} and try again.</p>`,
-    html`<div class="answers"><a class="button" href="${back ?? links.howYouSignIn}">${back === null ? "How you sign in" : "Go back"}</a></div>`,
+      : html`<p>${status === 503 ? "The sign-in service didn't answer properly. " : null}Nothing was changed. Go back${back === null ? " to Sign-in options" : null} and try again.</p>`,
+    html`<div class="answers"><a class="button" href="${back ?? links.signInOptions}">${back === null ? "Sign-in options" : "Go back"}</a></div>`,
   );
 }

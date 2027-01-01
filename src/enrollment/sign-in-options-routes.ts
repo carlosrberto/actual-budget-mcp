@@ -1,4 +1,4 @@
-// "How you sign in": someone's own passkeys, to add, rename and remove, and how
+// "Sign-in options": someone's own passkeys, to add, rename and remove, and how
 // many recovery codes they have left. All but a name takes their passkey again
 // (confirm-routes.ts). So does unlinking the account they have at the provider,
 // where they can sign in there too. The last way in stays, be it a passkey or
@@ -25,15 +25,15 @@ import { shownName } from "./rule.js";
 import { ONCE_FIELD, type SentForms } from "./sent-forms.js";
 import { LIFE_MS, type Session, type Sessions } from "./sessions.js";
 import { pagesFor, type StandingDeps, standingOf } from "./standing.js";
-import {
-  addPasskeyPage,
-  howYouSignInPage,
-  noAccountPage,
-} from "./views/how-you-sign-in.js";
 import type { Site } from "./views/layout.js";
 import { codesPage } from "./views/passkeys.js";
+import {
+  addPasskeyPage,
+  noAccountPage,
+  signInOptionsPage,
+} from "./views/sign-in-options.js";
 
-export interface HowYouSignInDeps extends StandingDeps {
+export interface SignInOptionsDeps extends StandingDeps {
   readonly site: Site;
   readonly kept: KeptPasskeys;
   readonly asking: Asking;
@@ -51,11 +51,13 @@ export interface HowYouSignInDeps extends StandingDeps {
   readonly log: Log;
 }
 
-export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
+export function signInOptionsRoutes(
+  deps: SignInOptionsDeps,
+): Map<string, Route> {
   const { site, asking, providerAccounts, confirm, sentForms, linkOf } = deps;
   const { accounts, codes, database } = deps.kept;
   const { links } = site;
-  const back: Reply = { kind: "go", to: links.howYouSignIn };
+  const back: Reply = { kind: "go", to: links.signInOptions };
   const refused = (code: RefusalCode): Reply => ({ kind: "refused", code });
 
   const layout = (session: Session) => {
@@ -117,7 +119,7 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
 
   return new Map<string, Route>([
     [
-      PATHS.howYouSignIn,
+      PATHS.signInOptions,
       {
         get: {
           run({ request, session }) {
@@ -132,7 +134,7 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
             }
             return {
               kind: "page",
-              page: howYouSignInPage(layout(session), {
+              page: signInOptionsPage(layout(session), {
                 formToken,
                 once: sentForms.fresh(),
                 justDone: justDone(request.query, personId),
@@ -207,7 +209,7 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
               kind: "page",
               page: codesPage(links, {
                 codes: codesToShow.codes,
-                next: links.howYouSignIn,
+                next: links.signInOptions,
               }),
               cookies,
             };
@@ -306,7 +308,7 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
               kind: "page",
               page: codesPage(links, {
                 codes: fresh.codes,
-                next: links.howYouSignIn,
+                next: links.signInOptions,
               }),
             };
           },

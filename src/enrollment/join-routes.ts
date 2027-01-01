@@ -195,7 +195,7 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
       sentForms.wasSent(sent, visit.session.personId)
     ) {
       // The page with their codes, loaded again: they aren't kept to be shown.
-      return { kind: "go", to: `${deps.links.howYouSignIn}?${PASSKEY_MADE}` };
+      return { kind: "go", to: `${deps.links.signInOptions}?${PASSKEY_MADE}` };
     }
     const answered = asking.answered(visit, form, "create");
     if (answered === null) {

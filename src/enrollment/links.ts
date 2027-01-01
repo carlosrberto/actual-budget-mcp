@@ -17,14 +17,14 @@ const PARTS = {
   signOut: "/sign-out",
   join: "/join",
   createPasskey: "/create-passkey",
-  howYouSignIn: "/how-you-sign-in",
-  addPasskey: "/how-you-sign-in/add",
-  renamePasskey: "/how-you-sign-in/rename",
-  removePasskey: "/how-you-sign-in/remove",
-  newCodes: "/how-you-sign-in/new-codes",
-  linkAtProvider: "/how-you-sign-in/service",
-  linkAccount: "/how-you-sign-in/link",
-  unlinkAccount: "/how-you-sign-in/unlink",
+  signInOptions: "/sign-in-options",
+  addPasskey: "/sign-in-options/add",
+  renamePasskey: "/sign-in-options/rename",
+  removePasskey: "/sign-in-options/remove",
+  newCodes: "/sign-in-options/new-codes",
+  linkAtProvider: "/sign-in-options/service",
+  linkAccount: "/sign-in-options/link",
+  unlinkAccount: "/sign-in-options/unlink",
   confirm: "/confirm",
   confirmAtProvider: "/confirm/service",
   recover: "/recover",
@@ -84,7 +84,7 @@ export function linksOf(
   return { links, page, redirectUri: `${page.origin}${links.callback}` };
 }
 
-/** What says, in the address of How you sign in, where someone comes from. */
+/** What says, in the address of Sign-in options, where someone comes from. */
 export const PASSKEY_MADE = "made=passkey";
 export const ACCOUNTS_LINKED = "made=link";
 

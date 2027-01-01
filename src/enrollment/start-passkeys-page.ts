@@ -11,7 +11,6 @@ import { accountHolders } from "./account-holders.js";
 import { accountPeople } from "./account-people.js";
 import type { EnrollConfig } from "./config.js";
 import { confirmRoutes } from "./confirm-routes.js";
-import { howYouSignInRoutes } from "./how-you-sign-in-routes.js";
 import { joinRoutes } from "./join-routes.js";
 import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
 import { createAsking, type Purpose } from "./passkey-asking.js";
@@ -31,6 +30,7 @@ import { recoverRoutes } from "./recover-routes.js";
 import { createSentForms } from "./sent-forms.js";
 import type { Session } from "./sessions.js";
 import { signInAddress } from "./sign-in.js";
+import { signInOptionsRoutes } from "./sign-in-options-routes.js";
 import { usersRoutes } from "./users-routes.js";
 
 /**
@@ -145,7 +145,7 @@ export function startPasskeysPage(
           ...joinRoutes(common),
           ...recoverRoutes({ ...common, codesLine: createLine(CODES_LINE) }),
           ...confirm.routes,
-          ...howYouSignInRoutes({ ...common, confirm }),
+          ...signInOptionsRoutes({ ...common, confirm }),
           ...(too === null || providerAccounts === null
             ? []
             : providerRoutes({
