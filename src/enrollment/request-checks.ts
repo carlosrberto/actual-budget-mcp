@@ -27,9 +27,9 @@ const only = (headers: RequestHeaders, name: string): string | null => {
  */
 export function checkHost(
   headers: RequestHeaders,
-  publicUrl: URL,
+  page: URL,
 ): CheckCode | null {
-  return only(headers, "host")?.toLowerCase() === publicUrl.host
+  return only(headers, "host")?.toLowerCase() === page.host
     ? null
     : "host-not-public";
 }
@@ -40,13 +40,13 @@ export function checkHost(
  */
 export function checkOwnForm(
   headers: RequestHeaders,
-  publicUrl: URL,
+  page: URL,
 ): CheckCode | null {
   const site = headers["sec-fetch-site"];
   if (site !== undefined && only(headers, "sec-fetch-site") !== "same-origin") {
     return "cross-site";
   }
-  if (only(headers, "origin") !== publicUrl.origin) return "origin-not-ours";
+  if (only(headers, "origin") !== page.origin) return "origin-not-ours";
   const type = only(headers, "content-type")?.split(";")[0]?.trim();
   return type?.toLowerCase() === "application/x-www-form-urlencoded"
     ? null

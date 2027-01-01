@@ -10,10 +10,21 @@ import { type Layout, page } from "./layout.js";
 export const connectPage = (
   layout: Layout,
   address: string,
-  details: Details,
-): Html => page(layout, "connect", "Connect an app", connect(address, details));
+  what: ToType,
+): Html => page(layout, "connect", "Connect an app", connect(address, what));
 
-export function connect(address: string, details: Details): Html {
+/** What an app may ask for, besides the address. */
+export interface ToType {
+  readonly details: Details;
+  /** The apps an admin added, each with an ID that this server made. */
+  readonly added: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly secretHash: string | null;
+  }[];
+}
+
+export function connect(address: string, { details, added }: ToType): Html {
   // The list's details that name no client go with the address; the file
   // never mixes both kinds, but neither is dropped if it did.
   const shared = details.filter(({ client }) => client === null);
@@ -26,6 +37,11 @@ ${shared.map(({ details }) => details.map(item))}</dl>${
       ? html`
 <p>What else to type depends on your AI app.</p>${named.map(client)}`
       : null
+  }${
+    added.length > 0
+      ? html`
+<p>Most AI apps need nothing else. These ask for a client ID:</p>${added.map(addedApp)}`
+      : null
   }`;
 }
 
@@ -37,6 +53,23 @@ function client({ client, details }: ClientDetails, index: number): Html {
 <h2 id="${id}">${client ?? ""}</h2>
 <dl class="copy">
 ${details.map(item)}</dl>
+</section>`;
+}
+
+function addedApp(
+  { id, name, secretHash }: ToType["added"][number],
+  index: number,
+) {
+  return html`
+<section class="client" aria-labelledby="added-${index + 1}">
+<h2 id="added-${index + 1}">${name}</h2>
+<dl class="copy">
+<dt>Client ID</dt><dd><code>${id}</code></dd>
+${
+  secretHash === null
+    ? null
+    : html`<dt>Client secret</dt><dd>It needs one: ask an admin of this server.</dd>\n`
+}</dl>
 </section>`;
 }
 

@@ -12,7 +12,13 @@ export const TITLE = "Connect your budget";
  * Which of the two isn't known yet, so it says what suits both. The header is
  * where the script puts the theme switch.
  */
-export function signedOutPage({ links }: Pick<Layout, "links">): Html {
+export function signedOutPage({
+  links,
+  signIn,
+}: Pick<Layout, "links"> & {
+  /** Where signing in starts. */
+  readonly signIn: string;
+}): Html {
   return document(
     links,
     { title: `Sign in: ${SERVER}`, looks: "sign-in" },
@@ -21,7 +27,7 @@ export function signedOutPage({ links }: Pick<Layout, "links">): Html {
 ${mark(links)}
 <h1>${SERVER}</h1>
 <p>Sign in to connect a budget, or to manage the ones your AI app can already use.</p>
-<p><a class="button" href="${links.signIn}">Sign in</a></p>
+<p><a class="button" href="${signIn}">Sign in</a></p>
 <p class="hint">First time? You'll need an API key from Actual.</p>
 </main>`,
   );

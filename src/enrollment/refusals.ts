@@ -4,6 +4,7 @@
 
 import type { SignInRefusal } from "../auth/oidc-sign-in.js";
 import type { ProviderProblem } from "../auth/provider-keys.js";
+import type { PageRefusal } from "../connections/authorization-server.js";
 import { NAME_RULE } from "../principals/budget-names.js";
 import type { LimitCode } from "./limits.js";
 import type { CheckCode } from "./request-checks.js";
@@ -42,6 +43,11 @@ export type RefusalCode =
   | "sign-in-not-started"
   | "too-many-sign-ins"
   | "enrollment-unreadable"
+  | PageRefusal
+  | "no-such-connection"
+  | "no-such-app"
+  | "bad-app-name"
+  | "bad-return-address"
   | "page-failed";
 
 export interface Refusal {
@@ -267,6 +273,62 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     status: 503,
     title: "The check didn't work",
     text: `Something failed while checking with Actual. Nothing was changed. Try again; if it keeps happening, ${ASK.toLowerCase()}`,
+  },
+
+  "app-unknown": {
+    status: 400,
+    title: "This server doesn't know that app",
+    text: "The client ID it gave is neither the address of its own description nor one from this server. If you typed it in the app, check it on the page Connect an app.",
+  },
+  "app-unreadable": {
+    status: 503,
+    title: "That app can't be checked now",
+    text: "This server couldn't read the app's own description, at the address the app gave. Nothing was allowed. Try again from the app in a while.",
+  },
+  "app-not-allowed": {
+    status: 403,
+    title: "This server doesn't take that app",
+    text: `Only some apps can be connected here, and this isn't one of them. ${ASK}`,
+  },
+  "return-address-refused": {
+    status: 400,
+    title: "That app was stopped",
+    text: "It asked to send you on to an address that isn't one of its own, so nothing was allowed. If an admin of this server added the app, the return address they typed may be wrong.",
+  },
+  "request-malformed": {
+    status: 400,
+    title: "The app's request can't be used",
+    text: "Something in it is missing, or isn't what this server takes. Nothing was allowed. Update the app, then try again from there.",
+  },
+  "request-over": {
+    status: 400,
+    title: "Start again from your app",
+    text: "This request was already answered, took too long, or was started in another browser. Nothing more was allowed. Go back to your AI app and connect again.",
+  },
+  unavailable: {
+    status: 503,
+    title: "Connecting isn't possible now",
+    text: `Something this server needs didn't work. Nothing was allowed. Try again from the app in a while; if it keeps happening, ${ASK.toLowerCase()}`,
+  },
+  "no-such-connection": {
+    status: 409,
+    title: "That app isn't connected",
+    text: "It was disconnected after the page was opened. Reload the page.",
+  },
+  "no-such-app": {
+    status: 409,
+    title: "That app isn't here any more",
+    text: "It was removed after the page was opened. Reload the page.",
+  },
+  "bad-app-name": {
+    status: 422,
+    title: "The app needs a name",
+    text: "Go back and type one: it's what users see when they are asked to let the app in.",
+  },
+  "bad-return-address": {
+    status: 422,
+    title: "That return address can't be used",
+    text: "It must be the whole address, as the app's own documentation has it: with https://, or http:// for localhost or 127.0.0.1, or a scheme of the app's own, such as app://. Go back and check it.",
   },
 
   "enrollment-unreadable": {

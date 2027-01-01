@@ -1,0 +1,122 @@
+// The step between "who is this browser?" and what asks it: the page, or an
+// app that someone is connecting (decision 0054). A method knows how someone
+// proves who they are, and nothing of apps. What it has to say it says to
+// `signedIn`, the one place that begins a session. Where they were going, it
+// carries with the rest of what it remembers, and never as an address.
+
+import type { Connections } from "../connections/connections.js";
+import type { Log } from "../log/index.js";
+import { clearCookie, SESSION_COOKIE, setCookie } from "./cookies.js";
+import { askAt, type Links, PATHS } from "./links.js";
+import type { People, Who } from "./people.js";
+import type { Reply, Route, Visit } from "./router.js";
+import type { Visitor } from "./rule.js";
+import type { Sessions } from "./sessions.js";
+
+/** Where someone goes on to. Never an address, which could be anyone's. */
+export type Next =
+  | { readonly kind: "home" }
+  /** A request of an app that waits, by its id. */
+  | { readonly kind: "connect"; readonly id: string };
+
+export const HOME: Next = { kind: "home" };
+
+export interface SignInMethod {
+  /** Its own pages, by the path this server sees. */
+  readonly routes: ReadonlyMap<string, Route>;
+  /** Where to send a browser that has to sign in. */
+  start(next: Next): string;
+}
+
+/** The only way a method ends well. */
+export interface SignInDone {
+  signedIn(visit: Visit, visitor: Visitor, next: Next): Promise<Reply>;
+}
+
+/** The one place that says which person an identity is. */
+export interface PersonLookup {
+  personOf(who: Who): string;
+}
+
+/** Whether an answer is on the way to an app: see `Reply.keepsOpener`. */
+export const onTheWay = (next: Next): { readonly keepsOpener?: true } =>
+  next.kind === "connect" ? { keepsOpener: true } : {};
+
+export function createSignInDone(deps: {
+  readonly links: Links;
+  readonly lookup: PersonLookup;
+  readonly sessions: Pick<Sessions, "begin" | "end">;
+  readonly people: Pick<People, "byId" | "relabel">;
+  /** The apps people connected; null in a mode that has none. */
+  readonly connections: Pick<Connections, "endAllOf"> | null;
+  /** Stops what a person has running, and waits for it. */
+  readonly drop: (id: string) => Promise<void>;
+  readonly log: Log;
+}): SignInDone {
+  const { links, sessions, people, log } = deps;
+  const done = (code: string, principal: string) =>
+    log.write({
+      level: "info",
+      event: "enroll",
+      outcome: "ok",
+      code,
+      principal,
+    });
+
+  /**
+   * Someone who enrolled, and whom the server's rule no longer lets in: no
+   * provider says so at a renewal, so here is where it shows.
+   */
+  const endApps = async (id: string) => {
+    if (deps.connections === null || deps.connections.endAllOf(id) === 0) {
+      return;
+    }
+    done("apps-ended-not-allowed", id);
+    await deps.drop(id);
+  };
+
+  return {
+    async signedIn(visit, visitor, next) {
+      const id = deps.lookup.personOf(visitor.who);
+      // First, as these may throw: nobody is then signed in, or out.
+      const row = people.byId(id);
+      if (row !== null && row.label !== visitor.label) {
+        people.relabel(id, visitor.label);
+      }
+      if (!visitor.mayEnroll) await endApps(id);
+      // Whoever this browser was before.
+      if (visit.session !== null) sessions.end(visit.session);
+      const cookie = sessions.begin(visitor);
+      done("signed-in", id);
+      return {
+        kind: "go",
+        to: next.kind === "home" ? links.home : askAt(links, next.id),
+        cookies: [setCookie(SESSION_COOKIE, cookie)],
+        ...onTheWay(next),
+      };
+    },
+  };
+}
+
+export const signOutRoutes = (deps: {
+  readonly links: Links;
+  readonly sessions: Pick<Sessions, "end">;
+}): Map<string, Route> =>
+  new Map([
+    [
+      PATHS.signOut,
+      {
+        post: {
+          fields: [],
+          run({ session }) {
+            deps.sessions.end(session);
+            return {
+              kind: "go",
+              to: deps.links.home,
+              cookies: [clearCookie(SESSION_COOKIE)],
+            };
+          },
+        },
+      },
+    ],
+  ]);

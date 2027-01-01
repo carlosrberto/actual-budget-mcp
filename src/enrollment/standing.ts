@@ -61,6 +61,22 @@ export const isServed = (standing: Standing): boolean =>
     standing.file === "person" &&
     standing.row === null);
 
+/**
+ * Whether someone may let an app in: null if so. `see-home`: not as they stand,
+ * which the first page says, with what to do about it. Someone who enrolled and
+ * isn't let in any more has what they have until they are removed, and no more
+ * than that.
+ */
+export function notToConnect(
+  visitor: Visitor,
+  standing: Standing,
+): "see-home" | "not-allowed" | null {
+  if (!isServed(standing)) return "see-home";
+  return standing.kind === "in-file" || visitor.mayEnroll
+    ? null
+    : "not-allowed";
+}
+
 /** Whether they have budgets here and may add to them. */
 export const mayAdd = (visitor: Visitor, standing: Standing): boolean =>
   standing.kind === "enrolled" && notToEnroll(visitor, standing) === null;
@@ -69,9 +85,13 @@ export const mayAdd = (visitor: Visitor, standing: Standing): boolean =>
 export const pagesFor = (
   visitor: Visitor,
   standing: Standing,
-): readonly ("key" | "connect")[] => [
+): readonly ("key" | "connect" | "apps")[] => [
   ...(mayAdd(visitor, standing) ? (["key"] as const) : []),
   ...(isServed(standing) ? (["connect"] as const) : []),
+  // Those they connected are still theirs to disconnect.
+  ...(isServed(standing) || standing.kind === "server-changed"
+    ? (["apps"] as const)
+    : []),
 ];
 
 /** Why someone may not give a key here, or null when they may. */

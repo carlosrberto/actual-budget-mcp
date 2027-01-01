@@ -10,6 +10,7 @@ import {
   createApp,
   createBrowser,
   DOCUMENTS,
+  holdersIn,
   LOCAL_APP,
   LOCAL_BACK,
   PUBLIC_URL,
@@ -141,7 +142,7 @@ describe("connecting an app", () => {
     const back = new URL(response.headers.get("location") ?? "");
     expect(back.searchParams.get("error")).toBe("access_denied");
     expect(back.searchParams.get("iss")).toBe("https://mcp.example.com");
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
   });
 
   it("shows what is asked, with the app's own address and where it goes", async () => {
@@ -185,9 +186,9 @@ describe("connecting an app", () => {
     const t = await start();
     const app = createApp(t);
     const back = await app.allowed();
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
     await app.redeem(back.searchParams.get("code") ?? "");
-    expect(t.connections.people()).toEqual(["person-a"]);
+    expect(holdersIn(t.connections)).toEqual(["person-a"]);
   });
 
   it("goes by the public address, whatever the request says of itself", async () => {
@@ -370,7 +371,7 @@ describe("a code", () => {
       status: 400,
       body: { error: "invalid_grant" },
     });
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
     expect((await app.renew(refresh)).body.error).toBe("invalid_grant");
     expect(codes(t)).toContain("code-used-twice");
     expect(codes(t)).toContain("ended");
@@ -387,7 +388,7 @@ describe("a code", () => {
     expect(
       answers.every(({ status }) => status === 200 || status === 400),
     ).toBe(true);
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
   });
 
   it("is no good without what the app alone knows, nor to another app", async () => {
@@ -414,7 +415,7 @@ describe("a code", () => {
     const other = { resource: "https://other.example.com/mcp" };
     expect((await app.redeem(code, other)).body.error).toBe("invalid_target");
     expect((await app.redeem(code)).body.error).toBe("invalid_grant");
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
   });
 
   it("is over after a minute", async () => {
@@ -436,7 +437,7 @@ describe("a code", () => {
     t.outage.afterWrites = 1;
     expect((await app.redeem(code)).status).toBe(503);
     delete t.outage.afterWrites;
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
     expect((await app.redeem(code)).status).toBe(200);
   });
 });
@@ -493,7 +494,7 @@ describe("renewing", () => {
       body: { error: "invalid_grant" },
     });
     expect((await app.renew(mine)).body.error).toBe("invalid_grant");
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
     expect(codes(t)).toContain("replaced-token-used");
     expect(t.logged.filter(({ code }) => code === "ended")).toEqual([
       expect.objectContaining({ event: "connect", principal: "person-a" }),
@@ -518,7 +519,7 @@ describe("renewing", () => {
     expect((await app.renew(token)).body.error).toBe("invalid_grant");
     expect(t.connections.listOf("person-a")).toEqual([]);
     t.connections.sweep();
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
   });
 
   it("isn't for another app, nor for more than it was given", async () => {
@@ -624,9 +625,9 @@ describe("an app that leaves", () => {
     const other = await createApp(t, LOCAL_APP, LOCAL_BACK).connect("person-b");
     // Another app can't: it is answered as if there were no such token.
     expect((await app.revoke(other.refresh)).status).toBe(200);
-    expect(t.connections.people()).toEqual(["person-a", "person-b"]);
+    expect(holdersIn(t.connections)).toEqual(["person-a", "person-b"]);
     expect((await app.revoke(refresh)).status).toBe(200);
-    expect(t.connections.people()).toEqual(["person-b"]);
+    expect(holdersIn(t.connections)).toEqual(["person-b"]);
   });
 
   it("is told to try again when that can't be written", async () => {
@@ -636,7 +637,7 @@ describe("an app that leaves", () => {
     t.outage.afterWrites = 0;
     expect((await app.revoke(refresh)).status).toBe(503);
     delete t.outage.afterWrites;
-    expect(t.connections.people()).toEqual(["person-a"]);
+    expect(holdersIn(t.connections)).toEqual(["person-a"]);
   });
 });
 
@@ -691,7 +692,7 @@ describe("an app an admin added", () => {
     const app = createApp(t, "app-1", BACK);
     await app.connect();
     expect(t.appRows.remove("app-1")).toBe(true);
-    expect(t.connections.people()).toEqual([]);
+    expect(holdersIn(t.connections)).toEqual([]);
     expect(t.appRows.remove("app-1")).toBe(false);
   });
 });

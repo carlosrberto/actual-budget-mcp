@@ -23,8 +23,19 @@ import { refusalPage } from "./views/pages.js";
 export type Reply = {
   /** `Set-Cookie`, one each. */
   readonly cookies?: readonly string[];
+  /**
+   * For an answer on the way to an app: one that opened a window for it and
+   * waits would otherwise lose hold of the window, and wait for ever.
+   */
+  readonly keepsOpener?: true;
 } & (
-  | { readonly kind: "page"; readonly status?: number; readonly page: Html }
+  | {
+      readonly kind: "page";
+      readonly status?: number;
+      readonly page: Html;
+      /** Where its form may end up besides here, as the policy says it. */
+      readonly formGoesTo?: string;
+    }
   | { readonly kind: "style" | "script" | "icon"; readonly text: string }
   /** Always a 303, so that what follows is a GET. */
   | { readonly kind: "go"; readonly to: string }
@@ -61,11 +72,12 @@ export interface Route {
 }
 
 export interface RouterDeps {
-  readonly publicUrl: string;
+  /** Where a browser has the page: it is served at no other name. */
+  readonly page: URL;
   readonly site: Site;
   /** By the path this server sees. */
   readonly routes: ReadonlyMap<string, Route>;
-  readonly sessions: Pick<Sessions, "find" | "isOn">;
+  readonly sessions: Pick<Sessions, "find" | "isOn" | "waitingFor">;
   readonly log: Log;
 }
 
@@ -74,10 +86,13 @@ export interface RouterDeps {
  * nothing kept. `same-origin`, as a browser told `no-referrer` sends a form's
  * `Origin` as `null`.
  */
+const policy = (formGoesTo: string | null = null) =>
+  `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'${
+    formGoesTo === null ? "" : ` ${formGoesTo}`
+  }; base-uri 'none'; frame-ancestors 'none'`;
 const HEADERS = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy":
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": policy(),
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
   "Referrer-Policy": "same-origin",
@@ -85,6 +100,7 @@ const HEADERS = {
   // For a browser that doesn't know `frame-ancestors`.
   "X-Frame-Options": "DENY",
 };
+const OPENER_STAYS = { "Cross-Origin-Opener-Policy": "unsafe-none" };
 const HTML_TYPE = "text/html; charset=utf-8";
 const CSS_TYPE = "text/css; charset=utf-8";
 
@@ -105,12 +121,35 @@ export function layoutOf(
   if (session === null) return site;
   const { visitor, formToken } = session;
   const { label, isAdmin } = visitor;
-  const menu: readonly MenuPage[] = [
+  const all: readonly MenuPage[] = [
     "home",
     ...more,
-    ...(isAdmin ? (["admin"] as const) : []),
+    ...(isAdmin ? (["admin", "adminApps"] as const) : []),
   ];
+  const menu = site.hasApps
+    ? all
+    : all.filter((page) => page !== "apps" && page !== "adminApps");
   return { ...site, signedIn: { label, formToken, isAdmin, menu } };
+}
+
+/**
+ * A refusal on the way to an app, for what answers there before the page does:
+ * the maker of tokens, which writes the log's line itself.
+ */
+export function refusalOnTheWay(
+  site: Site,
+  code: RefusalCode,
+): {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+} {
+  const refusal = refusalFor(code);
+  return {
+    status: refusal.status,
+    headers: { ...HEADERS, ...OPENER_STAYS, "Content-Type": HTML_TYPE },
+    body: refusalPage(site, refusal).text,
+  };
 }
 
 export function createRouter(
@@ -118,7 +157,6 @@ export function createRouter(
 ): (request: PageRequest) => Promise<PageAnswer> {
   const { site, log, routes, sessions } = deps;
   const { links } = site;
-  const publicUrl = new URL(deps.publicUrl);
 
   const reply = async (
     request: PageRequest,
@@ -132,7 +170,7 @@ export function createRouter(
       return { kind: "refused", code: "method-not-allowed" };
     }
     const { fields, notFor, run } = route.post;
-    const foreign = checkOwnForm(request.headers, publicUrl);
+    const foreign = checkOwnForm(request.headers, deps.page);
     if (foreign !== null) return { kind: "refused", code: foreign };
     if (session === null) return { kind: "go", to: links.home };
     // First of all, so that nobody has the server wait for a form that
@@ -156,6 +194,10 @@ export function createRouter(
 
   const answerOf = (reply: Reply, session: Session | null): PageAnswer => {
     const cookies = reply.cookies ?? [];
+    // Someone who has to enroll first is on the way to an app too.
+    const keepsOpener =
+      reply.keepsOpener === true ||
+      (session !== null && sessions.waitingFor(session) !== null);
     const answer = (
       status: number,
       body: string,
@@ -165,6 +207,7 @@ export function createRouter(
       body,
       headers: {
         ...HEADERS,
+        ...(keepsOpener ? OPENER_STAYS : {}),
         ...more,
         ...(cookies.length === 0 ? {} : { "Set-Cookie": cookies }),
       },
@@ -181,6 +224,9 @@ export function createRouter(
       case "page":
         return answer(reply.status ?? 200, reply.page.text, {
           "Content-Type": HTML_TYPE,
+          ...(reply.formGoesTo === undefined
+            ? {}
+            : { "Content-Security-Policy": policy(reply.formGoesTo) }),
         });
       case "refused": {
         const { code } = reply;
@@ -201,7 +247,7 @@ export function createRouter(
   return async (request) => {
     let session: Session | null = null;
     try {
-      const elsewhere = checkHost(request.headers, publicUrl);
+      const elsewhere = checkHost(request.headers, deps.page);
       if (elsewhere !== null) {
         return answerOf({ kind: "refused", code: elsewhere }, null);
       }

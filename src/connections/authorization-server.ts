@@ -34,7 +34,7 @@ import {
   interactionPolicy,
   Provider,
 } from "oidc-provider";
-import { cookieOf, setCookie } from "../enrollment/cookies.js";
+import { BROWSER_COOKIE, cookieOf, setCookie } from "../enrollment/cookies.js";
 import type { RandomBytes } from "../enrollment/key-file.js";
 import type { Log } from "../log/index.js";
 import {
@@ -146,14 +146,6 @@ export interface AuthorizationServerDeps {
   readonly now: () => Date;
   readonly random: RandomBytes;
 }
-
-/**
- * Tells one browser from another, so that a request is only ever allowed in
- * the one that brought it: someone who started a request of their own could
- * otherwise send its link to another person, whose "Allow" would then give
- * the sender's app that person's budgets.
- */
-export const BROWSER_COOKIE = "__Host-abm-connect";
 
 const LIBRARY_COOKIES = {
   session: "abm-oauth-session",

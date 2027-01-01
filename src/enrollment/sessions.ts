@@ -6,8 +6,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { ListedBudget } from "../actual/types.js";
 import { budgetId } from "../principals/budget-names.js";
 import type { RandomBytes } from "./key-file.js";
-import { personId } from "./people.js";
 import type { Visitor } from "./rule.js";
+import type { PersonLookup } from "./sign-in.js";
 
 export const IDLE_MS = 15 * 60_000;
 export const LIFE_MS = 60 * 60_000;
@@ -42,6 +42,9 @@ export interface Session {
 export interface Sessions {
   /** Makes one; its cookie's value, which is kept nowhere. */
   begin(visitor: Visitor): string;
+  /** They go on to this request of an app once they can; null for none. */
+  waitFor(session: Session, requestId: string | null): void;
+  waitingFor(session: Session): string | null;
   /** The session of a cookie, which this counts as used; null when over. */
   find(cookie: string): Session | null;
   /** Whether it hasn't ended, for whoever waited meanwhile. */
@@ -71,6 +74,7 @@ interface Kept {
   readonly session: Session;
   readonly begunAt: number;
   usedAt: number;
+  waitsFor: string | null;
   key?: { readonly pasted: PastedKey; readonly at: number; tries: number };
 }
 
@@ -80,6 +84,7 @@ const hashOf = (cookie: string) =>
 export function createSessions(deps: {
   readonly random: RandomBytes;
   readonly now: () => Date;
+  readonly personOf: PersonLookup["personOf"];
 }): Sessions {
   /** By the cookie's hash, the oldest first. */
   const kept = new Map<string, Kept>();
@@ -110,7 +115,7 @@ export function createSessions(deps: {
   return {
     begin(visitor) {
       purge();
-      const id = personId(visitor.who);
+      const id = deps.personOf(visitor.who);
       const theirs = [...kept].filter(
         ([, { session }]) => session.personId === id,
       );
@@ -123,6 +128,7 @@ export function createSessions(deps: {
         session: { visitor, personId: id, formToken: token() },
         begunAt: now,
         usedAt: now,
+        waitsFor: null,
       });
       return cookie;
     },
@@ -133,6 +139,11 @@ export function createSessions(deps: {
       found.usedAt = deps.now().getTime();
       return found.session;
     },
+    waitFor(session, requestId) {
+      const one = keptOf(session);
+      if (one !== undefined) one.waitsFor = requestId;
+    },
+    waitingFor: (session) => keptOf(session)?.waitsFor ?? null,
     isOn: (session) => keptOf(session) !== undefined,
     keepKey(session, pasted) {
       const one = keptOf(session);

@@ -7,9 +7,16 @@ import { openDatabase } from "../enrollment/database.js";
 import { sealingKeysFrom } from "../enrollment/key-file.js";
 import { createPeople } from "../enrollment/people.js";
 import { createSealer } from "../enrollment/seal.js";
-import { personAs, rowSealerOf } from "../testing/connected-app.js";
+import {
+  holdersIn,
+  identityOf,
+  PROVIDER,
+  personAs,
+  rowSealerOf,
+} from "../testing/connected-app.js";
 import { tempDirs } from "../testing/temp-dir.js";
 import type { App } from "./apps.js";
+import { type HolderDeps, identityKey } from "./holder.js";
 import { type Kept, keepTidy, openKept, tidy } from "./kept.js";
 import { connectionFor } from "./storage.js";
 import { IDLE_S, lifetimesOf } from "./terms.js";
@@ -44,7 +51,10 @@ function setup() {
     kept.connections.begin(
       connectionFor({
         id,
-        person: { id: personId, identity: "x" },
+        person: {
+          id: personId,
+          identity: identityKey(identityOf(`${personId}-at-provider`)),
+        },
         app: APP,
         returnAddress: APP.returnAddresses[0] ?? "",
         resource: RESOURCE,
@@ -65,7 +75,15 @@ function setup() {
   };
 }
 
-const everyone = { byId: (id: string) => personAs(id) };
+/** Of people by id, each with an identity of their own. */
+const holding = (byId: HolderDeps["people"]["byId"]): HolderDeps => ({
+  provider: PROVIDER,
+  people: {
+    byId,
+    find: ({ value }) => byId(String(value).replace("-at-provider", "")),
+  },
+});
+const everyone = holding((id) => personAs(id));
 
 describe("tidying", () => {
   it("removes what is over, its tokens with it, and a copy nobody needs", () => {
@@ -78,7 +96,7 @@ describe("tidying", () => {
     expect([t.count("connections"), t.count("app_documents")]).toEqual([2, 1]);
     t.pass(1);
     tidy(t, everyone);
-    expect(t.connections.people()).toEqual(["person-b"]);
+    expect(holdersIn(t.connections)).toEqual(["person-b"]);
     expect([t.count("refresh_tokens"), t.count("app_documents")]).toEqual([
       1, 1,
     ]);
@@ -91,27 +109,30 @@ describe("tidying", () => {
 
   it("ends those of who isn't here, and no one's who can't be told", () => {
     const t = setup();
-    for (const id of ["gone", "away", "two", "refused"]) t.connect(id, id);
-    tidy(t, {
-      byId: (id) => {
+    for (const id of ["gone", "away", "two", "refused", "renamed"]) {
+      t.connect(id, id);
+    }
+    tidy(
+      t,
+      holding((id) => {
         if (id === "gone") return { kind: "none" };
         if (id === "two") return { kind: "several" };
+        // The id is someone else's now.
+        if (id === "renamed") return personAs(id, "another-at-provider");
         return id === "away"
           ? { kind: "unavailable", code: "x" }
           : { kind: "refused", code: "x" };
-      },
-    });
-    expect(t.connections.people()).toEqual(["away", "refused", "two"]);
+      }),
+    );
+    expect(holdersIn(t.connections)).toEqual(["away", "refused", "two"]);
   });
 
   it("says so in the log when it can't, and stops nothing", () => {
     const t = setup();
     const logged: unknown[] = [];
-    const people = {
-      byId: () => {
-        throw new Error("a secret");
-      },
-    };
+    const people = holding(() => {
+      throw new Error("a secret");
+    });
     t.connect("one", "person-a");
     keepTidy(t, people, { write: (entry) => logged.push(entry) });
     expect(logged).toEqual([
@@ -156,7 +177,7 @@ describe("the person who connected an app", () => {
     (how) => {
       const t = enrolled();
       expect(t.enrolledPeople[how](t.id)).toBe("ok");
-      expect(t.connections.people()).toEqual(["person-b"]);
+      expect(holdersIn(t.connections)).toEqual(["person-b"]);
       expect(t.connections.findToken("token of theirs")).toBeNull();
     },
   );

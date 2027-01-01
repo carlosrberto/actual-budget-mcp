@@ -26,7 +26,10 @@ import type {
   EnrolledBudget,
   EnrolledPerson,
 } from "../src/enrollment/people.js";
+import { adminAppsPage } from "../src/enrollment/views/admin-apps.js";
+import { appsPage } from "../src/enrollment/views/apps.js";
 import { connectPage } from "../src/enrollment/views/connect.js";
+import { askPage } from "../src/enrollment/views/connect-app.js";
 import { homePage } from "../src/enrollment/views/home.js";
 import { ICON } from "../src/enrollment/views/icon.js";
 import { addPage } from "../src/enrollment/views/key.js";
@@ -48,6 +51,7 @@ const { version } = JSON.parse(
 const layout = (label: string, menu: readonly MenuPage[]): Layout => ({
   links,
   version,
+  hasApps: false,
   signedIn: { label, formToken, isAdmin: menu.includes("admin"), menu },
 });
 const ADMIN = layout("Alex Moreno", ["home", "key", "connect", "admin"]);
@@ -131,7 +135,38 @@ const DETAILS: Details = [
   { client: "ChatGPT", details: [toCopy("Client ID", "chatgpt")] },
 ];
 
-const home = { formToken, mayEnroll: true, isAllowed: true, serverUrl: ACTUAL };
+const home = {
+  formToken,
+  mayEnroll: true,
+  isAllowed: true,
+  serverUrl: ACTUAL,
+  onward: null,
+};
+
+/** As in the mode where this server gives apps their tokens. */
+const APPS_ADMIN: Layout = {
+  ...layout("Alex Moreno", [
+    "home",
+    "key",
+    "connect",
+    "apps",
+    "admin",
+    "adminApps",
+  ]),
+  hasApps: true,
+};
+const connected = (
+  appName: string,
+  returnHost: string,
+  since: string,
+  lastUsed: string,
+) => ({
+  id: appName,
+  appName,
+  returnHost,
+  since: new Date(since),
+  lastUsed: new Date(lastUsed),
+});
 
 /** By the file's name; `width` is the window's. */
 const PICTURES = {
@@ -162,7 +197,49 @@ const PICTURES = {
   },
   "connect-an-app": {
     width: 1040,
-    page: connectPage(ADMIN, ADDRESS, DETAILS),
+    page: connectPage(ADMIN, ADDRESS, { details: DETAILS, added: [] }),
+  },
+  "allow-an-app": {
+    width: 720,
+    page: askPage(links, {
+      app: {
+        id: "invented",
+        appName: "Claude",
+        documentHost: "claude.ai",
+        isKnown: true,
+        returnAddress: "https://claude.ai/api/mcp/auth_callback",
+        returnHost: "claude.ai",
+      },
+      label: ALEX.label,
+      formToken,
+      budgets: ALEX.budgets,
+      days: 180,
+      signInAgain: links.signIn,
+    }),
+  },
+  "connected-apps": {
+    width: 1040,
+    page: appsPage(APPS_ADMIN, {
+      formToken,
+      apps: [
+        connected("Claude", "claude.ai", "2026-12-14", "2026-12-31"),
+        connected("Claude Code", "localhost", "2026-12-20", "2026-12-30"),
+      ],
+    }),
+  },
+  "add-an-app": {
+    width: 1040,
+    page: adminAppsPage(APPS_ADMIN, {
+      formToken,
+      apps: [
+        {
+          id: "5b0e7c1f9a3d4286b7e1c05f8d92a364",
+          name: "Another app",
+          returnAddresses: ["https://app.example.com/callback"],
+          secretHash: null,
+        },
+      ],
+    }),
   },
   users: {
     width: 1280,

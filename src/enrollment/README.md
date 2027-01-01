@@ -42,10 +42,21 @@ arguments.
   - `router.ts`: a request through its checks to a route, and every answer
     with the same headers. `request-checks.ts` is the checks, as plain
     functions; `refusals.ts` what each refusal is answered with.
-  - `sign-in-routes.ts`: to the provider and back
-    (`../auth/oidc-sign-in.ts`), and out. `pending-sign-in.ts` seals what is
-    remembered meanwhile in the visitor's cookie; `cookies.ts` is both
-    cookies.
+  - `sign-in.ts`: the step between "who is this browser?" and what asks it,
+    the page or an app that is being connected. A method knows how someone
+    proves who they are, and nothing of apps; it ends in `signedIn`, the one
+    place that begins a session. Where they were going is a kept request's
+    id, never an address. Another way to sign in is a module beside
+    `provider-method.ts`.
+  - `provider-method.ts`: to the provider and back
+    (`../auth/oidc-sign-in.ts`). `pending-sign-in.ts` seals what is
+    remembered meanwhile in the visitor's cookie; `cookies.ts` is every
+    cookie.
+  - Only in the `oauth` mode
+    ([decision 0054](../../docs/decisions/0054-the-server-gives-apps-its-own-tokens.md)):
+    `connect-app-routes.ts` asks whether to let an app in, and
+    `apps-routes.ts` lists the apps someone connected, and those an admin
+    added. `page-apps.ts` is all that they use of `../connections/`.
   - `enroll-routes.ts`: a pasted key is checked, one of its budgets picked and
     opened, and only then is anything stored: added to the person's budgets,
     or given to one of them as its new key. Renaming and removing one, and

@@ -13,7 +13,7 @@ import { type Log, withPrincipal } from "../log/index.js";
 import type { BudgetChecks } from "../principals/budget-checks.js";
 import { budgetId, budgetName, nameKey } from "../principals/budget-names.js";
 import type { CheckLimits } from "./limits.js";
-import { PATHS } from "./links.js";
+import { askAt, PATHS } from "./links.js";
 import {
   budgetOf,
   type Changed,
@@ -110,6 +110,12 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
   const { site, people, sessions, checks, log } = deps;
   const { links } = site;
   const home: Reply = { kind: "go", to: links.home };
+
+  /** Enrolled: on to the app they were connecting, if there was one. */
+  const onward = (session: Session): Reply => {
+    const waits = sessions.waitingFor(session);
+    return waits === null ? home : { kind: "go", to: askAt(links, waits) };
+  };
 
   /** Whoever has a budget goes on where they add another. */
   const afterKey = ({ visitor }: Session): Reply => {
@@ -272,7 +278,7 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
             : "budget-added";
     done(code, personId, syncId);
     await deps.refresh(personId);
-    return home;
+    return onward(session);
   };
 
   /** Their own row, found by who they are: an id is a digest of it. */

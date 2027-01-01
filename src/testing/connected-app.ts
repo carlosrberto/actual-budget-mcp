@@ -8,10 +8,7 @@ import type { AddressInfo } from "node:net";
 import { type Addresses, addressesOf } from "../connections/addresses.js";
 import { type AppRows, createAppRows } from "../connections/app-rows.js";
 import { AppUnreadableError } from "../connections/apps.js";
-import {
-  type AuthorizationServer,
-  BROWSER_COOKIE,
-} from "../connections/authorization-server.js";
+import type { AuthorizationServer } from "../connections/authorization-server.js";
 import {
   type Connections,
   createConnections,
@@ -20,6 +17,7 @@ import { identityKey } from "../connections/holder.js";
 import { newSigningKey, signingKeyFrom } from "../connections/signing-key.js";
 import { startAuthorizationServer } from "../connections/start.js";
 import { lifetimesOf } from "../connections/terms.js";
+import { BROWSER_COOKIE } from "../enrollment/cookies.js";
 import { type Database, openDatabase } from "../enrollment/database.js";
 import { sealingKeysFrom } from "../enrollment/key-file.js";
 import { createRowSealer, type RowSealer } from "../enrollment/row-seal.js";
@@ -55,6 +53,10 @@ export const identityOf = (value: string): PersonIdentity => ({
   ...PROVIDER,
   value,
 });
+
+/** Everyone with an app connected, once each, in order. */
+export const holdersIn = (connections: Connections): readonly string[] =>
+  [...new Set(connections.all().map(({ personId }) => personId))].sort();
 
 /** Someone as the directory has them, `value` at the provider. */
 export const personAs = (id: string, value = `${id}-at-provider`): Found => {

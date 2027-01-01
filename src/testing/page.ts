@@ -7,9 +7,16 @@ import type { JWTPayload } from "jose";
 import { afterEach } from "vitest";
 import { ActualError } from "../actual/errors.js";
 import type { ListedBudget } from "../actual/types.js";
+import type {
+  Allower,
+  ConnectRequest,
+} from "../connections/authorization-server.js";
+import { openKept } from "../connections/kept.js";
+import { lifetimesOf } from "../connections/terms.js";
 import { openDatabase } from "../enrollment/database.js";
 import { sealingKeysFrom } from "../enrollment/key-file.js";
 import { createPeople } from "../enrollment/people.js";
+import { createRowSealer } from "../enrollment/row-seal.js";
 import { createSealer } from "../enrollment/seal.js";
 import {
   type PageSettings,
@@ -48,6 +55,47 @@ export const SHOP: ListedBudget = {
 };
 
 /** Actual, as far as the page asks it: what each key opens. */
+/** A request of an app that waits for an answer, in one browser. */
+export const ASKED: ConnectRequest = {
+  id: "a-request",
+  appName: "An app",
+  documentHost: "app.example.com",
+  isKnown: false,
+  returnAddress: "https://app.example.com/callback",
+  returnHost: "app.example.com",
+};
+export const BROWSER = "the-browser-that-asked";
+
+/** The maker of tokens, as far as the page asks it. */
+export function fakeTokenMaker() {
+  const waiting = new Map<string, ConnectRequest>([[ASKED.id, ASKED]]);
+  const allowed: (Allower & { readonly request: string })[] = [];
+  const refused: string[] = [];
+  const take = (id: string, browser: string | null) =>
+    browser === BROWSER && waiting.delete(id);
+  return {
+    waiting,
+    allowed,
+    refused,
+    /** Set, and the app can't be looked up. */
+    failure: undefined as Error | undefined,
+    async requestOf(id: string, browser: string | null) {
+      if (this.failure !== undefined) throw this.failure;
+      return browser === BROWSER ? (waiting.get(id) ?? null) : null;
+    },
+    async allow(id: string, browser: string | null, person: Allower) {
+      if (!take(id, browser)) return null;
+      allowed.push({ ...person, request: id });
+      return `https://mcp.example.com/authorize/${id}`;
+    },
+    async refuse(id: string, browser: string | null) {
+      if (!take(id, browser)) return null;
+      refused.push(id);
+      return `https://mcp.example.com/authorize/${id}`;
+    },
+  };
+}
+
 export interface FakeChecks extends Pick<BudgetChecks, "list" | "open"> {
   readonly keys: Map<string, readonly ListedBudget[]>;
   readonly listed: string[];
@@ -107,15 +155,25 @@ export function pageTests() {
   return function setup(
     key: SigningKey,
     change: Partial<StartPageDeps> = {},
-    settings: Partial<PageSettings> & { publicUrl?: string } = {},
+    settings: Partial<PageSettings> & {
+      publicUrl?: string;
+      /** As in the `oauth` mode. */
+      withApps?: boolean;
+    } = {},
   ) {
-    const { publicUrl = PUBLIC_URL, ...config } = settings;
+    const { publicUrl = PUBLIC_URL, withApps = false, ...config } = settings;
     const provider = signInProvider(key);
-    const sealer = createSealer(
-      sealingKeysFrom(Buffer.alloc(32, 1).toString("base64url")),
-      randomBytes,
-    );
+    const keys = sealingKeysFrom(Buffer.alloc(32, 1).toString("base64url"));
+    const sealer = createSealer(keys, randomBytes);
     const database = openDatabase(join(newDir(), "people.sqlite"));
+    const kept = openKept({
+      database,
+      sealer: createRowSealer(keys),
+      resource: publicUrl,
+      lifetimes: lifetimesOf({ tokenMinutes: 60, connectionDays: 180 }),
+      now: provider.now,
+    });
+    const tokenMaker = fakeTokenMaker();
     const people = createPeople({ database, sealer, now: provider.now });
     const logged: LogEntry[] = [];
     const file = fakeList();
@@ -143,6 +201,15 @@ export function pageTests() {
       },
       {
         version: VERSION,
+        browserUrl: null,
+        apps: withApps
+          ? {
+              server: tokenMaker,
+              connections: kept.connections,
+              rows: kept.appRows,
+              connectionDays: 180,
+            }
+          : null,
         people,
         file,
         fileIds: ["user-in-file"],
@@ -164,7 +231,7 @@ export function pageTests() {
       page.stop();
       database.close();
     });
-    const { origin } = new URL(publicUrl);
+    const { origin } = new URL(change.browserUrl ?? publicUrl);
     /** A new browser, on this machine's side of any proxy. */
     const browser = () => pageBrowser(page.answer, origin);
     const signIn = async (claims: JWTPayload = {}, using = browser()) => {
@@ -178,7 +245,8 @@ export function pageTests() {
       provider,
       people,
       sealer,
-      database,
+      ...kept,
+      tokenMaker,
       logged,
       file,
       dropped,

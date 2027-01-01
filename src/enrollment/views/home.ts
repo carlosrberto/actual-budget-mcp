@@ -5,7 +5,7 @@ import { budgetId } from "../../principals/budget-names.js";
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
 import type { EnrolledBudget, EnrolledPerson } from "../people.js";
-import type { InFile, Standing } from "../standing.js";
+import { type InFile, isServed, type Standing } from "../standing.js";
 import { keyStep } from "./key.js";
 import { access, form, type Layout, page } from "./layout.js";
 import { TITLE } from "./pages.js";
@@ -22,12 +22,21 @@ export interface Home {
   readonly budgets: readonly ListedBudget[] | null;
   /** The Actual server keys are given for now. */
   readonly serverUrl: string;
+  /** The app they were connecting, which still waits. */
+  readonly onward: Onward | null;
+}
+
+export interface Onward {
+  readonly name: string;
+  /** To the page that asks whether to let it in. */
+  readonly link: string;
 }
 
 export function homePage(layout: Layout, home: Home): Html {
   const { links } = layout;
   const { standing, mayEnroll, isAllowed, budgets, formToken, serverUrl } =
     home;
+  const { onward } = home;
   const isAdmin = layout.signedIn?.isAdmin === true;
   const { kind, row } = standing;
   const isEnrolled = kind === "enrolled";
@@ -41,6 +50,9 @@ export function homePage(layout: Layout, home: Home): Html {
     person === null && mayEnroll
       ? steps(budgets === null ? "key" : "budget")
       : null,
+    onward === null || !(isServed(standing) || mayEnroll)
+      ? null
+      : goOn(onward, isServed(standing)),
     how(standing, mayEnroll, isAdmin && isAllowed, serverUrl),
     isEnrolled && mayEnroll && budgets !== null
       ? html`<p class="note">The key you pasted opens another budget. <a href="${links.key}">See what it opens</a></p>`
@@ -63,6 +75,11 @@ export function homePage(layout: Layout, home: Home): Html {
       : leave(links, formToken, standing),
   );
 }
+
+const goOn = ({ name, link }: Onward, isReady: boolean) =>
+  isReady
+    ? html`<p class="note"><strong>${name}</strong> is waiting for your answer. <a href="${link}">Go on connecting it</a></p>`
+    : html`<p class="note">You were connecting <strong>${name}</strong>. Add your budget first; then you go on to it from here.</p>`;
 
 const problem = (text: string) => html`<p class="note problem">${text}</p>`;
 

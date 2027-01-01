@@ -54,6 +54,8 @@ export interface KnownToken {
 /** One of a person's connections, as the page lists them. */
 export interface ListedConnection {
   readonly id: string;
+  /** As `Connection.identity`: the same id may have been someone else's. */
+  readonly identity: string;
   readonly appId: string;
   readonly appName: string;
   readonly returnHost: string;
@@ -85,8 +87,8 @@ export interface Connections {
   /** How many. */
   endAllOf(personId: string): number;
   listOf(personId: string): readonly ListedConnection[];
-  /** Everyone who has one. */
-  people(): readonly string[];
+  /** Everyone's that are there, whole and not over. */
+  all(): readonly Connection[];
   /** Removes what is over. */
   sweep(): void;
   /**
@@ -318,10 +320,12 @@ export function createConnections(deps: ConnectionsDeps): Connections {
           ) {
             return [];
           }
-          const { id, appId, appName, returnHost, beganAt } = connection;
+          const { id, identity, appId, appName, returnHost, beganAt } =
+            connection;
           return [
             {
               id,
+              identity,
               appId,
               appName,
               returnHost,
@@ -331,10 +335,11 @@ export function createConnections(deps: ConnectionsDeps): Connections {
           ];
         }),
 
-    people: () =>
+    all: () =>
       database
-        .all("SELECT DISTINCT person_id FROM connections ORDER BY person_id")
-        .map((row) => String(row.person_id)),
+        .all("SELECT id FROM connections ORDER BY began_at, rowid")
+        .map(({ id }) => find(String(id)))
+        .filter((one) => one !== null),
 
     sweep() {
       const at = nowS();

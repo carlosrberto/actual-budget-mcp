@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { expect, it } from "vitest";
 import { createPendingSeal, PENDING_MS } from "./pending-sign-in.js";
 
+const NEXT = { kind: "connect", id: "a-request" } as const;
+
 function setup() {
   let now = Date.parse("2026-12-22T10:00:00Z");
   const pending = createPendingSeal({
@@ -12,7 +14,7 @@ function setup() {
     now: () => new Date(now),
   });
   const sealed = (state: string) =>
-    pending.seal({ state, nonce: "n", verifier: "v" });
+    pending.seal({ state, nonce: "n", verifier: "v" }, NEXT);
   return {
     pending,
     sealed,
@@ -26,9 +28,8 @@ it("is taken once, whatever else is taken", () => {
   const { pending, sealed, pass } = setup();
   const [one, two] = [sealed("one"), sealed("two")];
   expect(pending.take(one)).toEqual({
-    state: "one",
-    nonce: "n",
-    verifier: "v",
+    pending: { state: "one", nonce: "n", verifier: "v" },
+    next: NEXT,
   });
   expect(pending.take(two)).not.toBeNull();
   pass(PENDING_MS - 1);

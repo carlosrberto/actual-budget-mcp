@@ -18,6 +18,8 @@ const PARTS = {
   budget: "/budget",
   connect: "/connect",
   connectApp: "/connect-app",
+  apps: "/apps",
+  disconnect: "/apps/disconnect",
   rename: "/rename",
   removeBudget: "/remove-budget",
   remove: "/remove",
@@ -27,6 +29,8 @@ const PARTS = {
   adminRemove: "/admin/remove",
   writesOn: "/admin/writes-on",
   writesOff: "/admin/writes-off",
+  adminApps: "/admin/apps",
+  removeApp: "/admin/apps/remove",
 } as const;
 
 export type Part = keyof typeof PARTS;
@@ -43,12 +47,31 @@ const under = (base: string) =>
 /** The paths as this server is asked for them. */
 export const PATHS = under("");
 
-/** The same as a browser is, and the address the provider sends it back to. */
-export function linksOf(publicUrl: string): {
+/**
+ * The same as a browser is, whose address may be one of its own
+ * (`browserUrl`, decision 0054); where the page is, for what has to be asked
+ * there; and the address the provider sends it back to.
+ */
+export function linksOf(
+  publicUrl: string,
+  browserUrl: string | null = null,
+): {
   readonly links: Links;
+  readonly page: URL;
   readonly redirectUri: string;
 } {
-  const { origin, pathname } = new URL(publicUrl);
-  const links = under(pathname.slice(0, -MCP_PATH.length));
-  return { links, redirectUri: `${origin}${links.callback}` };
+  const page = new URL(browserUrl ?? publicUrl.slice(0, -MCP_PATH.length));
+  const links = under(page.pathname === "/" ? "" : page.pathname);
+  return { links, page, redirectUri: `${page.origin}${links.callback}` };
 }
+
+/** What names the request of an app that waits, in an address or a form. */
+export const REQUEST_FIELD = "request";
+
+/** As the maker of tokens makes them: nothing that an address would read. */
+export const isRequestId = (text: string): boolean =>
+  /^[\w-]{1,100}$/.test(text);
+
+/** The page that asks whether to let an app in, for its request. */
+export const askAt = (links: Links, requestId: string): string =>
+  `${links.connectApp}?${REQUEST_FIELD}=${encodeURIComponent(requestId)}`;

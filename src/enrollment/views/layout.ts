@@ -12,16 +12,22 @@ const PAGES = {
   home: "Budgets",
   key: "Add a budget",
   connect: "Connect an app",
+  apps: "Connected apps",
   admin: "Users",
+  adminApps: "Apps",
 } as const;
 
 export type MenuPage = keyof typeof PAGES;
+
+const isOfServer = (page: MenuPage) => page === "admin" || page === "adminApps";
 
 /** What is the same on every page of this server's. */
 export interface Site {
   readonly links: Links;
   /** This server's version. */
   readonly version: string;
+  /** Whether it gives apps tokens of its own, and so knows which there are. */
+  readonly hasApps: boolean;
 }
 
 export interface Layout extends Site {
@@ -100,7 +106,8 @@ export const mark = (links: Links) =>
 
 function menu(links: Links, signedIn: SignedIn, at: MenuPage | null): Html {
   const { label, formToken } = signedIn;
-  const own = signedIn.menu.filter((part) => part !== "admin");
+  const ofServer = signedIn.menu.filter(isOfServer);
+  const own = signedIn.menu.filter((part) => !isOfServer(part));
   const item = (part: MenuPage) =>
     html`<li><a href="${links[part]}"${
       part === at ? html` aria-current="page"` : null
@@ -109,11 +116,11 @@ function menu(links: Links, signedIn: SignedIn, at: MenuPage | null): Html {
 <p id="menu-own">Your access</p>
 <ul role="list" aria-labelledby="menu-own">
 ${own.map(item)}</ul>${
-    signedIn.menu.includes("admin")
+    ofServer.length > 0
       ? html`
 <p id="menu-server">Manage the server</p>
 <ul role="list" aria-labelledby="menu-server">
-${item("admin")}</ul>`
+${ofServer.map(item)}</ul>`
       : null
   }
 </nav>

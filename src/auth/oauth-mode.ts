@@ -26,12 +26,14 @@ import {
   PROVIDER_ENV,
   PROVIDER_VARIABLES,
 } from "./provider-variables.js";
+import { secureUrl } from "./secure-url.js";
 
 export const OAUTH_ENV = {
   signingKeyFile: "ACTUAL_OAUTH_SIGNING_KEY_FILE",
   apps: "ACTUAL_OAUTH_APPS",
   maxDays: "ACTUAL_OAUTH_MAX_DAYS",
   tokenMinutes: "ACTUAL_OAUTH_TOKEN_MINUTES",
+  browserUrl: "ACTUAL_OAUTH_BROWSER_URL",
 } as const;
 
 export interface OauthAuthConfig extends ProviderConfig {
@@ -87,6 +89,11 @@ export const OAUTH_MODE: AuthMode<OauthAuthConfig> = {
       required: false,
       what: `With the \`oauth\` mode: how many minutes an access token works before the app renews it, which it does by itself: a whole number from 1 to ${MAX_TOKEN_MINUTES}, ${DEFAULT_TOKEN_MINUTES} by default. Disconnecting an app doesn't wait for it.`,
     },
+    {
+      name: OAUTH_ENV.browserUrl,
+      required: false,
+      what: "With the `oauth` mode: another address of this server, for the pages that only your users' browsers open, such as `https://budgets.example.com`, with no `/` at its end. It may be one that only your network reaches. The public address by default. Its host must be in `ACTUAL_HTTP_ALLOWED_HOSTS` too.",
+    },
   ],
   configure({
     env,
@@ -139,7 +146,7 @@ export const OAUTH_MODE: AuthMode<OauthAuthConfig> = {
           byDefault: DEFAULT_CONNECTION_DAYS,
         }),
       }),
-      browserUrl: null,
+      browserUrl: browserUrlFrom(env[OAUTH_ENV.browserUrl], hostAllowed),
     };
   },
   create(config, { connections, people, fetch, now }) {
@@ -180,6 +187,35 @@ function appsFrom(value: string | undefined): readonly string[] | null {
     );
   }
   return apps;
+}
+
+/** As it goes before a path: no `/` at its end, and nothing after one. */
+function browserUrlFrom(
+  value: string | undefined,
+  hostAllowed: (hostname: string) => boolean,
+): string | null {
+  if (value === undefined) return null;
+  const text = value.trim();
+  const url = secureUrl(text);
+  const asItIs = url?.pathname === "/" ? `${text}/` : text;
+  if (
+    url === null ||
+    text.endsWith("/") ||
+    text.includes("?") ||
+    url.href !== asItIs
+  ) {
+    throw wrong(
+      OAUTH_ENV.browserUrl,
+      "It must be an address with https:// (http:// only for this machine), the name in lowercase, no query, and no / at its end.",
+    );
+  }
+  if (!hostAllowed(url.hostname)) {
+    throw wrong(
+      OAUTH_ENV.browserUrl,
+      `Its host isn't in ${ENV.httpAllowedHosts}, so every request would be refused; add it there.`,
+    );
+  }
+  return text;
 }
 
 function wholeNumber(

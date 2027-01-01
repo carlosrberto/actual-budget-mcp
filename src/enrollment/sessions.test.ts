@@ -2,6 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { personId } from "./people.js";
 import type { Visitor } from "./rule.js";
 import {
   createSessions,
@@ -23,6 +24,7 @@ function setup() {
   const sessions = createSessions({
     random: randomBytes,
     now: () => new Date(time),
+    personOf: personId,
   });
   return {
     sessions,

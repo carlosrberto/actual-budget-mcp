@@ -52,5 +52,8 @@ export const lifetimesOf = (settings: {
   connectionS: settings.connectionDays * DAY,
 });
 
+export const connectionDaysOf = ({ connectionS }: Lifetimes): number =>
+  connectionS / DAY;
+
 export const secondsOf = (date: Date): number =>
   Math.floor(date.getTime() / 1000);

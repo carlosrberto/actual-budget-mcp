@@ -334,7 +334,9 @@ describe("where there is no page", () => {
           "https://a.example.com/c.json, https://b.example.com/c",
         [OAUTH_ENV.maxDays]: "30",
         [OAUTH_ENV.tokenMinutes]: "1",
+        [OAUTH_ENV.browserUrl]: "https://mcp.example.com/budgets",
       });
+      expect(auth.browserUrl).toBe("https://mcp.example.com/budgets");
       expect(auth).toMatchObject({
         allowedApps: [
           "https://a.example.com/c.json",
@@ -357,6 +359,12 @@ describe("where there is no page", () => {
       [OAUTH_ENV.maxDays, "", "from 1 to 365"],
       [OAUTH_ENV.tokenMinutes, "61", "from 1 to 60"],
       [OAUTH_ENV.tokenMinutes, "1.5", "from 1 to 60"],
+      [OAUTH_ENV.browserUrl, "", "no / at its end"],
+      [OAUTH_ENV.browserUrl, "https://mcp.example.com/", "no / at its end"],
+      [OAUTH_ENV.browserUrl, "http://mcp.example.com", "https://"],
+      [OAUTH_ENV.browserUrl, "https://mcp.example.com?a", "no query"],
+      [OAUTH_ENV.browserUrl, "https://MCP.example.com", "lowercase"],
+      [OAUTH_ENV.browserUrl, "https://x.example.com", "every request"],
       [OIDC_ENV.oidcAudience, "mcp-client", "only with oidc"],
       [OIDC_ENV.oidcScopes, "openid", "only with oidc"],
       [OIDC_ENV.oidcIssuer, undefined, "is not set"],

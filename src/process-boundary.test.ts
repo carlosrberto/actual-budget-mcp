@@ -81,6 +81,9 @@ describe("the process boundary", () => {
     const loaded = reachable("main.ts", { dynamic: false });
     expect(loaded.has("oidc-provider")).toBe(false);
     expect(loaded.has("node:sqlite")).toBe(false);
+    // The page is of other modes too.
+    const page = reachable("enrollment/start-page.ts");
+    expect(page.has("oidc-provider")).toBe(false);
     const later = reachable("main.ts");
     expect(later.has("oidc-provider")).toBe(true);
     expect(later.has("node:sqlite")).toBe(true);

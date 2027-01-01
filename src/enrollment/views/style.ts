@@ -73,6 +73,17 @@ main > :last-child { margin-bottom: 0; }
 .sign-in p { text-wrap: balance; }
 .sign-in .button { display: block; }
 
+/* To let an app in: the same box, with more to read in it. */
+.ask main { max-width: 34rem; text-align: left; }
+.ask .mark { width: 2.25rem; height: 2.25rem; margin-bottom: .5rem; }
+.ask p { text-wrap: wrap; }
+.ask .note { margin: 1.25rem 0; }
+/* What an app can't choose stands out more than its name. */
+.host { font-size: 1.25rem; }
+.reach { margin: 0; padding: 0; list-style: none; }
+.reach li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; margin-top: .25rem; }
+.answers { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
+
 @media (width >= 52rem) {
   /* As tall as the window whatever else is in the page: a password manager
      adds elements of its own, which would share a height given to the grid. */
@@ -184,7 +195,7 @@ a { color: var(--accent); }
 /* Forms. */
 form { max-width: 34rem; }
 label { display: block; font-weight: 600; margin: 1.25rem 0 .4rem; }
-input[type="password"], input[type="text"] {
+input[type="password"], input[type="text"], select {
   width: 100%;
   min-height: 2.75rem;
   padding: .5rem .75rem;

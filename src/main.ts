@@ -38,9 +38,11 @@ import {
 } from "./config.js";
 import { CONFIG_FILES } from "./config-files.js";
 import { addressesOf, takes } from "./connections/addresses.js";
+import { connectionDaysOf } from "./connections/terms.js";
 import type { EnrollConfig } from "./enrollment/config.js";
-import { linksOf } from "./enrollment/links.js";
+import { askAt, linksOf } from "./enrollment/links.js";
 import type { Enrolled, SignedInAuth } from "./enrollment/open.js";
+import type { PageApps } from "./enrollment/page-apps.js";
 import { createAccess } from "./http-access.js";
 import { createDeferredSink } from "./log/deferred.js";
 import {
@@ -482,6 +484,7 @@ async function pagesOf(
   deps: {
     readonly version: string;
     readonly checks: BudgetChecks;
+    readonly apps: PageApps | null;
     readonly log: Log;
   },
 ): Promise<Pages | undefined> {
@@ -493,6 +496,7 @@ async function pagesOf(
   const { startPage } = await import("./enrollment/start-page.js");
   return startPage(enrollment, provider, {
     ...deps,
+    browserUrl: config.auth.mode === "oauth" ? config.auth.browserUrl : null,
     people: enrolled.people,
     file: fileList(config.map, identityIn(config)),
     fileIds: config.map.principals.map(({ id }) => id),
@@ -507,8 +511,11 @@ async function pagesOf(
 /** What makes this server's own tokens; null in a mode that has none. */
 async function tokenMakerOf(
   { enrolled, config, people }: HttpConfigured,
-  log: Log,
-) {
+  { version, log }: { readonly version: string; readonly log: Log },
+): Promise<{
+  readonly handedOver: HandedOver;
+  readonly apps: PageApps;
+} | null> {
   const { auth } = config;
   if (auth.mode !== "oauth") return null;
   const kept = enrolled?.kept ?? null;
@@ -517,26 +524,35 @@ async function tokenMakerOf(
   // Only now: it loads oidc-provider.
   const { startAuthorizationServer } = await import("./connections/start.js");
   const { keepTidy } = await import("./connections/kept.js");
-  const { links } = linksOf(auth.publicUrl);
+  const { refusalOnTheWay } = await import("./enrollment/router.js");
+  const { publicUrl, browserUrl } = auth;
+  const { links } = linksOf(publicUrl, browserUrl);
   const { issuer, claim, signingKey: key, lifetimes, allowedApps } = auth;
-  keepTidy(kept, people, log);
-  return startAuthorizationServer({
+  const holders = { people, provider: { issuer, claim: claimName(claim) } };
+  keepTidy(kept, holders, log);
+  const server = startAuthorizationServer({
     ...kept,
-    addresses: addressesOf(auth.publicUrl, auth.browserUrl),
+    addresses: addressesOf(publicUrl, browserUrl),
     key,
     lifetimes,
     allowedApps,
-    holders: { people, provider: { issuer, claim: claimName(claim) } },
-    askAt: (id) => `${links.connectApp}?request=${encodeURIComponent(id)}`,
-    refusalPage: (code) => ({
-      status: 400,
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-      body: `The app can't be connected: ${code}.\n`,
-    }),
+    holders,
+    askAt: (id) => askAt(links, id),
+    refusalPage: (code) =>
+      refusalOnTheWay({ links, version, hasApps: true }, code),
     log,
     now: () => new Date(),
     random: randomBytes,
   });
+  return {
+    handedOver: { takes, handle: server.handle },
+    apps: {
+      server,
+      connections: kept.connections,
+      rows: kept.appRows,
+      connectionDays: connectionDaysOf(lifetimes),
+    },
+  };
 }
 
 /**
@@ -676,12 +692,12 @@ export async function main(): Promise<void> {
     now: () => new Date(),
   };
   if (configured.transport === "http") {
-    const tokenMaker = await tokenMakerOf(configured, log);
+    const { version } = common;
+    const tokenMaker = await tokenMakerOf(configured, { version, log });
     started = await launchHttp(configured, {
       ...common,
       log,
-      handedOver:
-        tokenMaker === null ? undefined : { takes, handle: tokenMaker.handle },
+      handedOver: tokenMaker?.handedOver,
       auth: createAuth(configured.config.auth, {
         readFile: (path) => readFile(path, "utf8"),
         fetch: globalThis.fetch,
@@ -692,7 +708,12 @@ export async function main(): Promise<void> {
       pages:
         checks === null
           ? undefined
-          : await pagesOf(configured, { version: common.version, checks, log }),
+          : await pagesOf(configured, {
+              version,
+              checks,
+              apps: tokenMaker?.apps ?? null,
+              log,
+            }),
       serve: serveOverHttp,
     });
   } else {

@@ -7,6 +7,7 @@
 import { createCipheriv, createDecipheriv } from "node:crypto";
 import type { Pending } from "../auth/oidc-sign-in.js";
 import type { RandomBytes } from "./key-file.js";
+import type { Next } from "./sign-in.js";
 
 export const PENDING_MS = 10 * 60_000;
 
@@ -14,9 +15,9 @@ export const PENDING_MS = 10 * 60_000;
 const MAX_USED = 10_000;
 
 export interface PendingSeal {
-  seal(pending: Pending): string;
+  seal(pending: Pending, next: Next): string;
   /** Null when it isn't one of this run's, is too old, or was taken before. */
-  take(text: string): Pending | null;
+  take(text: string): { readonly pending: Pending; readonly next: Next } | null;
 }
 
 const ALGORITHM = "aes-256-gcm";
@@ -43,11 +44,11 @@ export function createPendingSeal(deps: {
   };
 
   return {
-    seal({ state, nonce, verifier }) {
+    seal({ state, nonce, verifier }, next) {
       const iv = deps.random(NONCE_BYTES);
       const cipher = createCipheriv(ALGORITHM, key, iv, options);
       const at = deps.now().getTime();
-      const text = JSON.stringify([at, state, nonce, verifier]);
+      const text = JSON.stringify([at, state, nonce, verifier, next]);
       return Buffer.concat([
         iv,
         cipher.update(text, "utf8"),
@@ -72,16 +73,17 @@ export function createPendingSeal(deps: {
         return null;
       }
       // Only this process seals with this key.
-      const [at, state, nonce, verifier] = JSON.parse(opened) as [
+      const [at, state, nonce, verifier, next] = JSON.parse(opened) as [
         number,
         string,
         string,
         string,
+        Next,
       ];
       const now = deps.now().getTime();
       const age = now - at;
       if (age < 0 || age >= PENDING_MS || !useOnce(state, now)) return null;
-      return { state, nonce, verifier };
+      return { pending: { state, nonce, verifier }, next };
     },
   };
 }

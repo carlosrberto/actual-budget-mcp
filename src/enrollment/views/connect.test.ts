@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Detail } from "../details.js";
-import { connect } from "./connect.js";
+import { connect, type ToType } from "./connect.js";
 
 const ADDRESS = "https://mcp.example.com/mcp";
+const shown = (details: ToType["details"], added: ToType["added"] = []) =>
+  connect(ADDRESS, { details, added });
 
 const detail = (label: string, value: string, more: Partial<Detail> = {}) => ({
   label,
@@ -22,7 +24,7 @@ const boxes = (text: string) =>
 
 describe("what to type in an AI app", () => {
   it("is the address, then the list, with no box, when it names no client", () => {
-    const { text } = connect(ADDRESS, [
+    const { text } = shown([
       {
         client: null,
         details: [
@@ -42,13 +44,13 @@ describe("what to type in an AI app", () => {
   });
 
   it("is only the address with no list", () => {
-    const { text } = connect(ADDRESS, []);
+    const { text } = shown([]);
     expect(text).toContain(`<dd><code>${ADDRESS}</code></dd>\n</dl>`);
     expect(text).not.toContain("<section");
   });
 
   it("has a box per client, in order, under the address", () => {
-    const { text } = connect(ADDRESS, [
+    const { text } = shown([
       { client: "Claude <web>", details: [detail("Client ID", "id-1")] },
       {
         client: "ChatGPT",
@@ -75,7 +77,7 @@ describe("what to type in an AI app", () => {
   });
 
   it("drops nothing given both shared and named details", () => {
-    const { text } = connect(ADDRESS, [
+    const { text } = shown([
       { client: null, details: [detail("Shared", "for-all")] },
       { client: "Claude", details: [detail("Client ID", "id-1")] },
     ]);
@@ -86,7 +88,7 @@ describe("what to type in an AI app", () => {
   });
 
   it("shows a note as text to read, not to copy", () => {
-    const { text } = connect(ADDRESS, [
+    const { text } = shown([
       {
         client: "Claude",
         details: [

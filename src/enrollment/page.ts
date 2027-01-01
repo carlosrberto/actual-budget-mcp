@@ -8,21 +8,35 @@ import type { BudgetChecks } from "../principals/budget-checks.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { Pages } from "../transport/pages.js";
 import { adminRoutes } from "./admin-routes.js";
+import { appsRoutes } from "./apps-routes.js";
 import type { RuleConfig } from "./config.js";
+import { connectAppRoutes, waitingApp } from "./connect-app-routes.js";
 import type { Details } from "./details.js";
 import { enrollRoutes } from "./enroll-routes.js";
 import type { RandomBytes } from "./key-file.js";
 import { createCheckLimits, createGate, createQuota } from "./limits.js";
-import { linksOf, PAGE_PATH, PATHS } from "./links.js";
+import { askAt, linksOf, PAGE_PATH, PATHS } from "./links.js";
+import type { PageApps } from "./page-apps.js";
 import { createPendingSeal } from "./pending-sign-in.js";
-import type { People } from "./people.js";
-import { createRouter, layoutOf, type Route } from "./router.js";
+import { type People, personId } from "./people.js";
+import { providerMethod } from "./provider-method.js";
+import {
+  createRouter,
+  layoutOf,
+  type Route,
+  type SignedInVisit,
+} from "./router.js";
 import { judge } from "./rule.js";
 import { createSessions } from "./sessions.js";
-import { signInRoutes } from "./sign-in-routes.js";
+import {
+  createSignInDone,
+  HOME,
+  type PersonLookup,
+  signOutRoutes,
+} from "./sign-in.js";
 import { isServed, notToEnroll, pagesFor, standingOf } from "./standing.js";
 import { connectPage } from "./views/connect.js";
-import { homePage } from "./views/home.js";
+import { homePage, type Onward } from "./views/home.js";
 import { ICON } from "./views/icon.js";
 import { signedOutPage } from "./views/pages.js";
 import { SCRIPT } from "./views/script.js";
@@ -41,6 +55,10 @@ const PURGE_MS = 60_000;
 export interface PageDeps {
   /** This server's address, ending in MCP's path. */
   readonly publicUrl: string;
+  /** An address of the browser's own; null when it is the public one. */
+  readonly browserUrl: string | null;
+  /** The apps, in the mode where they get this server's tokens; or null. */
+  readonly apps: PageApps | null;
   /** This server's, for whoever may use it to read. */
   readonly version: string;
   /** Who someone is, as at MCP's path: the `oidc` mode's. */
@@ -74,10 +92,40 @@ export interface EnrollmentPage extends Pages {
 }
 
 export function createPage(deps: PageDeps): EnrollmentPage {
-  const { publicUrl, identity, rule, people, log } = deps;
-  const { links } = linksOf(publicUrl);
-  const site = { links, version: deps.version };
-  const sessions = createSessions(deps);
+  const { publicUrl, identity, rule, people, apps, log } = deps;
+  const { links, page } = linksOf(publicUrl, deps.browserUrl);
+  const site = { links, version: deps.version, hasApps: apps !== null };
+  const lookup: PersonLookup = { personOf: personId };
+  const sessions = createSessions({ ...deps, ...lookup });
+  const signIn = providerMethod({
+    links,
+    signIn: deps.signIn,
+    pending: createPendingSeal(deps),
+    trades: createGate(MAX_TRADES),
+    judge: (claims) => judge(claims, identity, rule),
+    done: createSignInDone({
+      links,
+      lookup,
+      sessions,
+      people,
+      connections: apps?.connections ?? null,
+      drop: deps.drop,
+      log,
+    }),
+  });
+
+  /** What the app is called that someone goes on to, if it still waits. */
+  const goesOnTo = async (visit: SignedInVisit): Promise<Onward | null> => {
+    const id = sessions.waitingFor(visit.session);
+    if (apps === null || id === null) return null;
+    const app = await waitingApp(apps, visit, id);
+    if (typeof app !== "string") {
+      return { name: app.appName, link: askAt(links, id) };
+    }
+    sessions.waitFor(visit.session, null);
+    return null;
+  };
+
   const routes = new Map<string, Route>([
     [PATHS.script, { get: { run: () => ({ kind: "script", text: SCRIPT }) } }],
     [PATHS.icon, { get: { run: () => ({ kind: "icon", text: ICON }) } }],
@@ -86,10 +134,14 @@ export function createPage(deps: PageDeps): EnrollmentPage {
       PATHS.home,
       {
         get: {
-          run: ({ session }) => {
+          run: async ({ request, session }) => {
             if (session === null) {
-              return { kind: "page", page: signedOutPage({ links }) };
+              return {
+                kind: "page",
+                page: signedOutPage({ links, signIn: signIn.start(HOME) }),
+              };
             }
+            const onward = await goesOnTo({ request, session });
             const { visitor, formToken } = session;
             const standing = standingOf(visitor, deps);
             const layout = layoutOf(site, session, pagesFor(visitor, standing));
@@ -107,6 +159,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
                 isAllowed: visitor.mayEnroll,
                 budgets: sessions.budgetsOf(session),
                 serverUrl: deps.serverUrl,
+                onward,
               }),
             };
           },
@@ -123,22 +176,30 @@ export function createPage(deps: PageDeps): EnrollmentPage {
             if (!isServed(standing)) return { kind: "go", to: links.home };
             const more = pagesFor(session.visitor, standing);
             const layout = layoutOf(site, session, more);
-            const page = connectPage(layout, publicUrl, deps.details);
+            const page = connectPage(layout, publicUrl, {
+              details: deps.details,
+              added: apps?.rows.allAdded() ?? [],
+            });
             return { kind: "page", page };
           },
         },
       },
     ],
-    ...signInRoutes({
-      links,
-      signIn: deps.signIn,
-      pending: createPendingSeal(deps),
-      trades: createGate(MAX_TRADES),
-      judge: (claims) => judge(claims, identity, rule),
-      sessions,
-      people,
-      log,
-    }),
+    ...signIn.routes,
+    ...signOutRoutes({ links, sessions }),
+    ...(apps === null
+      ? []
+      : [
+          ...connectAppRoutes({
+            ...deps,
+            links,
+            apps,
+            lookup,
+            sessions,
+            signIn,
+          }),
+          ...appsRoutes({ ...deps, site, apps, lookup }),
+        ]),
     ...enrollRoutes({
       ...deps,
       site,
@@ -154,7 +215,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
   timer.unref();
   return {
     prefix: PAGE_PATH,
-    answer: createRouter({ publicUrl, site, routes, sessions, log }),
+    answer: createRouter({ page, site, routes, sessions, log }),
     stop: () => clearInterval(timer),
   };
 }

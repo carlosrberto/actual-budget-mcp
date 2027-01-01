@@ -26,7 +26,7 @@ export function startPage(
   { issuer, claim, publicUrl }: ProviderConfig,
   { fetch, ...deps }: StartPageDeps,
 ): EnrollmentPage {
-  const { redirectUri } = linksOf(publicUrl);
+  const { redirectUri } = linksOf(publicUrl, deps.browserUrl);
   return createPage({
     ...deps,
     publicUrl,
