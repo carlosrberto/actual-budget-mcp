@@ -13,6 +13,8 @@ import {
   lifetimesOf,
 } from "../connections/terms.js";
 import type { Log } from "../log/index.js";
+import { LOCAL_ISSUER } from "../passkeys/accounts.js";
+import { type KeptPasskeys, openKeptPasskeys } from "../passkeys/kept.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
 import {
@@ -22,11 +24,12 @@ import {
 } from "../storage/database.js";
 import type { RandomBytes } from "../storage/key-file.js";
 import { DatabaseError, type DatabaseProblem } from "../storage/problems.js";
+import type { RowSealer } from "../storage/row-seal.js";
 import { ConfigError } from "../variables.js";
 import type { EnrollConfig } from "./config.js";
 import { enrolledList } from "./list.js";
 import { MIGRATIONS } from "./migrations.js";
-import { createPeople, type People } from "./people.js";
+import { createPeople, type People, personId } from "./people.js";
 import type { Sealer } from "./seal.js";
 import { ENROLL_ENV } from "./variables.js";
 
@@ -36,14 +39,17 @@ export interface Enrolled {
   readonly list: PeopleList;
   /** The apps people connected; null in a mode with no tokens of our own. */
   readonly kept: Kept | null;
+  /** Those who sign in with a passkey; null where nobody does. */
+  readonly passkeys: KeptPasskeys | null;
   /** Closes the database, and lets another server have it. */
   close(): void;
 }
 
 /** The mode people sign in with; its tokens' lives, if they are our own. */
-export interface SignedInAuth extends ProviderConfig {
+export type SignedInAuth = {
+  readonly publicUrl: string;
   readonly lifetimes?: Lifetimes;
-}
+} & (ProviderConfig | { readonly issuer?: never });
 
 /** Only so that the rows can be read: they say nothing of when one is over. */
 const DEFAULT_LIFETIMES = lifetimesOf({
@@ -98,14 +104,31 @@ export function openEnrolled(
       now,
     });
     sealRowsAgain(kept, log);
+    const passkeys = openKeptPasskeys({
+      database,
+      sealer: config.rowSealer,
+      rpId: config.passkeys?.id ?? new URL(auth.publicUrl).hostname,
+      personIdOf: personId,
+      random,
+      now,
+    });
+    // Whatever people sign in with now: else a key's line, taken out
+    // meanwhile, would take the accounts with it.
+    refuseUnknownRowKeys(passkeys, config.rowSealer);
+    sealAccountsAgain(passkeys, log);
+    if (config.passkeys !== undefined) {
+      refuseLockedOut(people, passkeys);
+      warnOfElsewhere(passkeys, log);
+    }
     warnOfOtherServers(people, config.serverUrl, log);
-    warnOfBoth(people, auth, file, log);
+    if (auth.issuer !== undefined) warnOfBoth(people, auth, file, log);
     const { serverUrl } = config;
     const list = enrolledList({ people, sealer, serverUrl, log });
     return {
       people,
       list,
       kept: auth.lifetimes === undefined ? null : kept,
+      passkeys: config.passkeys === undefined ? null : passkeys,
       close: () => database.close(),
     };
   } catch (thrown) {
@@ -181,6 +204,58 @@ function sealRowsAgain({ connections, appRows }: Kept, log: Log): void {
     count,
     message:
       "These rows of connected apps aren't as this server wrote them, or their sealing key's line was taken out of the file too early. They let no one in: whose apps they were can connect them again.",
+  });
+}
+
+/** As with the people's keys: without it, nobody could sign in. */
+function refuseUnknownRowKeys(passkeys: KeptPasskeys, sealer: RowSealer): void {
+  if (passkeys.keyIds().every((id) => sealer.knows(id))) return;
+  throw new ConfigError(
+    `${ENROLL_ENV.keyFile} is wrong. It doesn't have the key that sealed the accounts of users with a passkey; put back the line that was taken out, or the right file.`,
+  );
+}
+
+function sealAccountsAgain(passkeys: KeptPasskeys, log: Log): void {
+  const count = passkeys.resealAll();
+  if (count === 0) return;
+  log.write({
+    level: "warn",
+    event: "start",
+    code: "account-seal-broken",
+    count,
+    message:
+      "These rows of accounts, passkeys, recovery codes or links aren't as this server wrote them, and let no one in: make a new link for whoever can't sign in. Keep the old key's line in the file.",
+  });
+}
+
+/**
+ * Someone who signed up at a provider, and has no account here, would have no
+ * way in, and their apps would stop. So it refuses, and says what to do: a
+ * warning would be read once they ask why, and nothing is lost by refusing.
+ */
+function refuseLockedOut(people: People, { accounts }: KeptPasskeys): void {
+  const count = people
+    .all()
+    .filter(
+      ({ id, issuer }) => issuer !== LOCAL_ISSUER && accounts.byId(id) === null,
+    ).length;
+  if (count === 0) return;
+  throw new ConfigError(
+    `${ENROLL_ENV.signIn} can't be passkeys yet: ${count} of the people in the database signed up at a provider and would have no way in. Unset it and put the provider's settings back; to go on without them, remove them on the Users page first.`,
+  );
+}
+
+/** A passkey works only at the name it was made for. */
+function warnOfElsewhere({ accounts }: KeptPasskeys, log: Log): void {
+  const count = accounts.countElsewhere();
+  if (count === 0) return;
+  log.write({
+    level: "warn",
+    event: "start",
+    code: "passkeys-of-another-address",
+    count,
+    message:
+      "These passkeys were made for another address of this server, and don't work at the one it has now. Go back to that address, or make a new link for each person.",
   });
 }
 

@@ -21,7 +21,7 @@ export const AUTH_MODES: readonly Omit<AuthMode<AuthConfig>, "create">[] =
 
 /** The provider people sign in at, in a mode that has one. */
 export const providerOf = (auth: AuthConfig): ProviderConfig | null =>
-  "issuer" in auth ? auth : null;
+  "issuer" in auth && auth.issuer !== undefined ? auth : null;
 
 export function createAuth(config: AuthConfig, deps: AuthDeps): HttpAuth {
   // Each mode's `create` takes its own configuration, which `mode` says

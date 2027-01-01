@@ -30,6 +30,8 @@ export interface ModeContext {
   readonly map: PrincipalMap;
   /** Whether people may enroll themselves too: the map may then be empty. */
   readonly peopleMayEnroll: boolean;
+  /** Whether they sign in to this server itself, and there is no provider. */
+  readonly passkeysAlone: boolean;
   /** The path this server answers MCP at. */
   readonly mcpPath: string;
   /** Whether a request for this name is let in at all. */
@@ -54,6 +56,8 @@ export interface AuthDeps {
   readonly people: Pick<PeopleList, "find" | "byId">;
   /** The apps people connected; there only with a mode that needs the page. */
   readonly connections?: Pick<Connections, "find"> | undefined;
+  /** Whether a person has an account here; left out where nobody has. */
+  readonly hasAccount?: ((personId: string) => boolean) | undefined;
 }
 
 /**

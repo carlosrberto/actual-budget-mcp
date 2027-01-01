@@ -3,7 +3,7 @@
 
 import type { ProviderConfig } from "../auth/oidc-config.js";
 import { createOidcSignIn } from "../auth/oidc-sign-in.js";
-import type { EnrollConfig } from "./config.js";
+import type { ProviderEnrollConfig } from "./config.js";
 import { linksOf } from "./links.js";
 import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
 
@@ -17,7 +17,7 @@ export interface StartPageDeps
 
 /** What the page needs of the settings: not what makes a sealer, for one. */
 export type PageSettings = Pick<
-  EnrollConfig,
+  ProviderEnrollConfig,
   "client" | "scopes" | "rule" | "serverUrl" | "details"
 >;
 

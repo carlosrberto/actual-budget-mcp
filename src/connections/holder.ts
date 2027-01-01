@@ -2,6 +2,10 @@
 // provider when they allowed it. Both have to be as they were. An enrolled
 // person's id is made from who they are, but one of the principals file is a
 // name that whoever runs the server chose, and may give to someone else.
+//
+// Someone may be known here by an account of this server's own (`hasAccount`),
+// and not by a provider: what they connected is theirs whichever provider
+// there is, or with none.
 
 import { createHash } from "node:crypto";
 import type {
@@ -42,8 +46,13 @@ export type Holder =
 
 export interface HolderDeps {
   readonly people: Pick<PeopleList, "byId" | "find">;
-  /** The provider people sign in with now, and the claim that says who. */
-  readonly provider: Provider;
+  /**
+   * The provider people sign in with now, and the claim that says who; null
+   * when there is none.
+   */
+  readonly provider: Provider | null;
+  /** Whether this person has an account here; left out where nobody has. */
+  readonly hasAccount?: ((personId: string) => boolean) | undefined;
 }
 
 /**
@@ -56,10 +65,13 @@ export interface HolderDeps {
  */
 export function holderOf(
   connection: Pick<Connection, "personId" | "identity">,
-  { people, provider }: HolderDeps,
+  { people, provider, hasAccount }: HolderDeps,
 ): Holder {
   const byId = people.byId(connection.personId);
-  if (byId.kind !== "none" && !isOfProvider(connection.identity, provider)) {
+  const isOfNow =
+    (provider !== null && isOfProvider(connection.identity, provider)) ||
+    hasAccount?.(connection.personId) === true;
+  if (byId.kind !== "none" && !isOfNow) {
     return { kind: "refused", code: "provider-changed" };
   }
   const identity = byId.kind === "person" ? byId.person.identity : undefined;

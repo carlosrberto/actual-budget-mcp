@@ -376,6 +376,102 @@ describe("where there is no page", () => {
     });
   });
 
+  describe("with passkeys", () => {
+    const PASSKEYS = {
+      [ENV.authMode]: "oauth",
+      [ENROLL_ENV.signIn]: "passkeys",
+      [OAUTH_ENV.signingKeyFile]: "/keys/signing",
+      [OIDC_ENV.oidcIssuer]: undefined,
+      [OIDC_ENV.oidcAudience]: undefined,
+      [ENROLL_ENV.clientId]: undefined,
+      [ENROLL_ENV.allowed]: undefined,
+      [ENROLL_ENV.admins]: undefined,
+    };
+
+    it("needs nothing of a provider, and is for the page's own host", () => {
+      expect(enrollmentOf(PASSKEYS)).toEqual({
+        databasePath: "/data/people.sqlite",
+        sealerWith: expect.any(Function),
+        rowSealer: expect.objectContaining({ seal: expect.any(Function) }),
+        serverUrl: "https://actual.example.test",
+        passkeys: {
+          id: "mcp.example.com",
+          origin: "https://mcp.example.com",
+          name: "Actual Budget MCP",
+        },
+        details: [],
+      });
+      const { auth } = configOf(PASSKEYS) as { auth?: object };
+      expect(auth).toMatchObject({ publicUrl: "https://mcp.example.com/mcp" });
+      expect(auth).not.toHaveProperty("issuer");
+    });
+
+    it("is for the browser's address, where that is another", () => {
+      const config = enrollmentOf({
+        ...PASSKEYS,
+        [ENV.httpAllowedHosts]: "mcp.example.com,budgets.example.com",
+        [OAUTH_ENV.browserUrl]: "https://budgets.example.com/home",
+      });
+      expect(config?.passkeys).toMatchObject({
+        id: "budgets.example.com",
+        origin: "https://budgets.example.com",
+      });
+    });
+
+    it("is off with provider, as with nothing said", () => {
+      const config = enrollmentOf({ [ENROLL_ENV.signIn]: "provider" });
+      expect(config).not.toHaveProperty("passkeys");
+      expect(config).toMatchObject({ client: { id: "the-page" } });
+    });
+
+    it.each([
+      [OIDC_ENV.oidcIssuer, "https://id.example.test"],
+      [OIDC_ENV.oidcClaim, "sub"],
+      [ENROLL_ENV.clientId, "the-page"],
+      [ENROLL_ENV.clientSecretFile, "/keys/client-secret"],
+      [ENROLL_ENV.scopes, "openid"],
+      [ENROLL_ENV.claim, "groups"],
+      [ENROLL_ENV.allowed, "family"],
+      [ENROLL_ENV.admins, "admins"],
+      [ENV.principalsFile, "/etc/principals.json"],
+    ])("refuses to start with %s set", (name, value) => {
+      expect(refusalOf({ ...PASSKEYS, [name]: value })).toMatch(
+        `${name} can't be used with ${ENROLL_ENV.signIn}=passkeys`,
+      );
+    });
+
+    it.each([
+      [ENROLL_ENV.signIn, "both", "must be provider or passkeys"],
+      [ENROLL_ENV.signIn, "", "must be provider or passkeys"],
+      [OIDC_ENV.publicUrl, undefined, "is not set"],
+      [OIDC_ENV.publicUrl, "https://mcp.example.com/", "must end in /mcp"],
+      [OAUTH_ENV.signingKeyFile, undefined, "is not set"],
+      [ENROLL_ENV.keyFile, undefined, "is not set"],
+    ])("refuses to start with %s as %j", (name, value, why) => {
+      const message = refusalOf({ ...PASSKEYS, [name]: value });
+      expect(message).toMatch(new RegExp(`^${name} `));
+      expect(message).toContain(why);
+    });
+
+    it.each(["https://192.0.2.7/mcp", "http://127.0.0.1/mcp"])(
+      "refuses an address that is no name: %s",
+      (address) => {
+        const message = refusalOf({
+          ...PASSKEYS,
+          [ENV.httpAllowedHosts]: "192.0.2.7",
+          [OIDC_ENV.publicUrl]: address,
+        });
+        expect(message).toMatch(new RegExp(`^${ENROLL_ENV.signIn} is wrong`));
+        expect(message).toContain("needs a name");
+      },
+    );
+
+    it("refuses the oidc mode, where apps sign in at the provider", () => {
+      const message = refusalOf({ [ENROLL_ENV.signIn]: "passkeys" });
+      expect(message).toContain("with the oidc mode");
+    });
+  });
+
   it("refuses the tokens mode, naming the one the page needs", () => {
     for (const mode of [undefined, "tokens"]) {
       const message = refusalOf({

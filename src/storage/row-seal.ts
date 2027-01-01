@@ -27,6 +27,8 @@ export interface RowSeal {
 export interface RowSealer {
   /** The key new rows are sealed with. */
   readonly currentKeyId: string;
+  /** Whether it has this key: a row sealed with another can't be told whole. */
+  knows(keyId: string): boolean;
   /** `values` are the row's columns, always all of them and in one order. */
   seal(table: string, values: readonly Sealable[]): RowSeal;
   /** Whether the row is as this server wrote it. */
@@ -56,6 +58,7 @@ export function createRowSealer(
     createHmac("sha256", key).update(textOf(table, values), "utf8").digest();
   return {
     currentKeyId: current.id,
+    knows: (keyId) => byId.has(keyId),
     seal(table, values) {
       const key = byId.get(current.id);
       if (key === undefined) throw new Error("no current key");

@@ -17,9 +17,9 @@
 // A variable of the transport or the auth mode not chosen is refused, not
 // ignored, but for one the container image sets (`mayBeLeftSet`).
 //
-// With a provider, people may also enroll themselves on a page, which
-// ACTUAL_ENROLL_DATABASE turns on (enrollment/config.ts). The principals
-// file is then optional.
+// People may also enroll themselves on a page, which ACTUAL_ENROLL_DATABASE
+// turns on (enrollment/config.ts): signed in at a provider, and the principals
+// file is then optional; or with a passkey, and there is then neither.
 //
 // `VARIABLES` is the one list of what is read, each auth mode's own
 // included; the table in docs/settings.md follows it, and a test
@@ -49,6 +49,8 @@ import {
   type EnrollConfig,
   enrollConfigFrom,
   enrollmentAsked,
+  PROVIDER_ONLY,
+  passkeysAsked,
   strayVariables,
 } from "./enrollment/config.js";
 import { ENROLL_ENV, ENROLL_VARIABLES } from "./enrollment/variables.js";
@@ -616,6 +618,30 @@ function refuseOtherModes(env: Env, chosen: Mode): void {
   }
 }
 
+/**
+ * Whether people sign in to this server itself, with no provider; then no
+ * setting of one may be there, nor a file of people known by one.
+ */
+function passkeysAloneFrom(env: Env, { name }: Mode): boolean {
+  if (!enrollmentAsked(env) || !passkeysAsked(env)) return false;
+  if (name !== "oauth") {
+    throw new ConfigError(
+      `${ENROLL_ENV.signIn} can't be passkeys with the ${name} mode, where AI apps sign in at the provider themselves. Set ${ENV.authMode} to oauth, or unset ${ENROLL_ENV.signIn}.`,
+    );
+  }
+  refuseSet(
+    env,
+    PROVIDER_ONLY,
+    `can't be used with ${ENROLL_ENV.signIn}=passkeys, which needs no provider. Unset them, or ${ENROLL_ENV.signIn}.`,
+  );
+  refuseSet(
+    env,
+    [ENV.principalsFile],
+    `can't be used with ${ENROLL_ENV.signIn}=passkeys: no one in it could sign in. Unset it, and invite each of them on the page.`,
+  );
+  return true;
+}
+
 /** The people of the file; none when they may enroll, and none is named. */
 function httpPrincipals(env: Env, files: ConfigFiles): PrincipalMap {
   if (!enrollmentAsked(env) || isSet(env[ENV.principalsFile])) {
@@ -658,8 +684,7 @@ function enrollmentFromEnv(
     );
     return null;
   }
-  const provider = providerOf(auth);
-  if (provider === null) throw new Error("the page needs a provider");
+  if (auth.mode === "tokens") throw new Error("the page needs a sign-in");
   if (auth.mode === "oauth") {
     refuseSet(
       env,
@@ -669,7 +694,9 @@ function enrollmentFromEnv(
   }
   return enrollConfigFrom({
     env,
-    auth: provider,
+    provider: providerOf(auth),
+    publicUrl: auth.publicUrl,
+    browserUrl: auth.mode === "oauth" ? auth.browserUrl : null,
     secretFiles:
       auth.mode === "oauth"
         ? [{ name: OAUTH_ENV.signingKeyFile, path: auth.signingKeyPath }]
@@ -696,11 +723,13 @@ function httpConfig(
   const mode = authModeFromEnv(env[ENV.authMode]);
   refuseOtherModes(env, mode);
   checkPageUse(env, mode);
+  const passkeysAlone = passkeysAloneFrom(env, mode);
   const map = httpPrincipals(env, files);
   const auth = mode.configure({
     env,
     map,
     peopleMayEnroll: enrollmentAsked(env),
+    passkeysAlone,
     mcpPath: MCP_PATH,
     hostAllowed: (name) =>
       LOCAL_NAMES.includes(name) || allowedHosts.includes(name),

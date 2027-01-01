@@ -13,6 +13,7 @@ import type { PrincipalMap } from "../principals/map.js";
 import { openDatabase } from "../storage/database.js";
 import { type RandomBytes, sealingKeysFrom } from "../storage/key-file.js";
 import { createRowSealer } from "../storage/row-seal.js";
+import { somePasskey } from "../testing/kept-passkeys.js";
 import { tempDirs } from "../testing/temp-dir.js";
 import { ConfigError } from "../variables.js";
 import type { EnrollConfig } from "./config.js";
@@ -289,6 +290,84 @@ describe("the start", () => {
       expect.objectContaining({ code: "seal-broken", principal: ID_A }),
     ]);
     expect(budgetIn(list.find(asking(B))).workerSpec().syncId).toBe("sync-a");
+  });
+
+  describe("with passkeys", () => {
+    const PASSKEYS = {
+      passkeys: {
+        id: "mcp.example.com",
+        origin: "https://mcp.example.com",
+        name: "This server",
+      },
+    };
+    /** One account with a passkey, and the database closed. */
+    const withAccount = () => {
+      const { path, passkeys, close } = setup(undefined, PASSKEYS);
+      const account = passkeys?.accounts.addLocal("Alex", true);
+      if (account === undefined) throw new Error("no accounts");
+      passkeys?.accounts.addPasskey(somePasskey(account.personId));
+      close();
+      return { path, id: account.personId };
+    };
+
+    it("has accounts, and none where people sign in at a provider", () => {
+      const { path, id } = withAccount();
+      const off = setup(path);
+      expect(off.passkeys).toBeNull();
+      expect(off.logged).toEqual([]);
+      off.close();
+      const { passkeys, logged } = setup(path, PASSKEYS);
+      expect(passkeys?.accounts.byId(id)?.name).toBe("Alex");
+      expect(logged).toEqual([]);
+    });
+
+    it("refuses while someone of a provider's would have no way in", () => {
+      const path = withUserA();
+      const message = refusal(path, PASSKEYS);
+      expect(message).toMatch(
+        new RegExp(`^${ENROLL_ENV.signIn} can't be passkeys yet: 1 of`),
+      );
+      // Nothing is lost by it: the provider's settings back, they are there.
+      const { list, people, close } = setup(path);
+      expect(personIn(list.byId(ID_A)).id).toBe(ID_A);
+      people.remove(ID_A);
+      close();
+      expect(setup(path, PASSKEYS).logged).toEqual([]);
+    });
+
+    it("seals the accounts again whatever people sign in with", () => {
+      const { path, id } = withAccount();
+      // The provider's settings are back while the key changes.
+      setup(path, sealerWith(2, 1)).close();
+      const after = setup(path, { ...PASSKEYS, ...sealerWith(2) });
+      expect(after.passkeys?.accounts.passkeysOf(id)).toHaveLength(1);
+      expect(after.logged).toEqual([]);
+    });
+
+    it("refuses a key file without the accounts' key", () => {
+      const { path } = withAccount();
+      expect(refusal(path, { ...PASSKEYS, ...sealerWith(2) })).toMatch(
+        new RegExp(`^${ENROLL_ENV.keyFile} is wrong. .*accounts of users`),
+      );
+    });
+
+    it("warns of passkeys made for another address, and of changed rows", () => {
+      const { path } = withAccount();
+      const moved = { ...PASSKEYS.passkeys, id: "new.example.com" };
+      const first = setup(path, { passkeys: moved });
+      expect(first.logged).toEqual([
+        expect.objectContaining({
+          code: "passkeys-of-another-address",
+          count: 1,
+        }),
+      ]);
+      first.close();
+      tamper(path, "UPDATE accounts SET is_admin = 0");
+      const { logged } = setup(path, { ...PASSKEYS, ...sealerWith(2, 1) });
+      expect(logged).toEqual([
+        expect.objectContaining({ code: "account-seal-broken", count: 1 }),
+      ]);
+    });
   });
 
   it("refuses, and says how many, whose key was for another Actual server", () => {

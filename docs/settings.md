@@ -28,6 +28,9 @@ removed from the server's environment; `TZ` is Node's own.
 | *principals file* | with [the principals file](principals.md), as on your computer and with access tokens |
 | *the page* | with [the enrollment page](enrolling.md), as in the guide with sign-in |
 
+With `ACTUAL_ENROLL_SIGN_IN` set to `passkeys` there is no provider, so those
+marked "Not with passkeys" aren't needed, and must not be set.
+
 Those for HTTP are required only with `ACTUAL_HTTP_PORT` set.
 
 | variable | required | what |
@@ -42,9 +45,9 @@ Those for HTTP are required only with `ACTUAL_HTTP_PORT` set.
 | `ACTUAL_START_TIMEOUT_SECONDS` | no | Over stdio: how many seconds the check at start waits for the budget to open: a whole number from 1 to 600, 12 by default. Above 12, raise Claude Code's MCP_TIMEOUT to more than twice it, in milliseconds. |
 | `ACTUAL_READ_TIMEOUT_SECONDS` | no | How many seconds one question may take to read the budget, its download included, before the read is stopped: a whole number from 1 to 600, 60 by default. |
 | `ACTUAL_HTTP_PORT` | HTTP | Serves over HTTP on this port instead of over stdio, to the users in ACTUAL_PRINCIPALS_FILE: a whole number from 1 to 65535. |
-| `ACTUAL_AUTH_MODE` | no | Over HTTP: how the server knows who is asking: `tokens`, the default, by a token you made for them; `oidc`, by their signing in at your OAuth provider; `oauth`, by tokens this server gives an app once its user signs in at your OAuth provider and allows it. |
+| `ACTUAL_AUTH_MODE` | no | Over HTTP: how the server knows who is asking: `tokens`, the default, by a token you made for them; `oidc`, by their signing in at your OAuth provider; `oauth`, by tokens this server gives an app once its user signs in, at your OAuth provider or with a passkey, and allows it. |
 | `ACTUAL_TOKENS_FILE` | HTTP, `tokens` | The path of the tokens file, which says whose each token is; made and changed with the `token` command. It holds hashes, never a token. No other mode reads it. |
-| `ACTUAL_OIDC_ISSUER` | HTTP, `oidc` or `oauth` | The OAuth provider users sign in at: its issuer, exactly as its discovery document has it, with https://. |
+| `ACTUAL_OIDC_ISSUER` | HTTP, `oidc` or `oauth` | The OAuth provider users sign in at: its issuer, exactly as its discovery document has it, with https://. Not with passkeys. |
 | `ACTUAL_PUBLIC_URL` | HTTP, `oidc` or `oauth` | This server's address as users give it to their AI app, such as https://mcp.example.com/mcp. Its name must be in ACTUAL_HTTP_ALLOWED_HOSTS too. |
 | `ACTUAL_OIDC_AUDIENCE` | no | With the `oidc` mode: what the provider puts in a token's `aud` for this server, and for nothing else; several are separated by commas. ACTUAL_PUBLIC_URL by default. |
 | `ACTUAL_OIDC_CLAIM` | no | With the `oidc` and `oauth` modes: the provider's claim that says who someone is, compared with each user's `oidcIdentity` in the principals file. `sub` by default; a JSON Pointer, such as /federated_claims/user_id, for one inside another. |
@@ -60,12 +63,13 @@ Those for HTTP are required only with `ACTUAL_HTTP_PORT` set.
 | `ACTUAL_ENROLL_DATABASE` | no | Turns on the page where users enroll themselves, with the `oidc` or `oauth` mode: the path of the database it keeps them in, made if it isn't there, in a folder that is. ACTUAL_PRINCIPALS_FILE may then be left out. |
 | `ACTUAL_ENROLL_KEY_FILE` | the page | The path of the file with the key that seals users' Actual keys in the database, as `enrollment new-key` prints one. Not in the database's folder. |
 | `ACTUAL_ENROLL_SERVER_URL` | the page | The Actual server of everyone who enrolls, as this server reaches it, with http:// or https://. Changing it asks everyone for a key again. |
-| `ACTUAL_ENROLL_CLIENT_ID` | the page | The page's own client at the OAuth provider, not the one users' AI apps use, nor one of ACTUAL_OIDC_AUDIENCE. |
+| `ACTUAL_ENROLL_SIGN_IN` | no | How users sign in to the page: `provider`, the default, at your OAuth provider; or `passkeys`, to this server itself, with no provider, only with the `oauth` mode. With `passkeys`, the settings about a provider can't be set, nor ACTUAL_PRINCIPALS_FILE. |
+| `ACTUAL_ENROLL_CLIENT_ID` | the page | The page's own client at the OAuth provider, not the one users' AI apps use, nor one of ACTUAL_OIDC_AUDIENCE. Not with passkeys. |
 | `ACTUAL_ENROLL_CLIENT_SECRET_FILE` | no | The path of a file with that client's secret; left out for a public client. |
 | `ACTUAL_ENROLL_SCOPES` | no | The scopes the page asks the provider for, separated by spaces: `openid profile email` by default. `openid` must be one; add what the claims below need. |
 | `ACTUAL_ENROLL_CLAIM` | no | The claim of a sign-in that the two lists below are about: `groups` by default, or a JSON Pointer to one inside another. `email` counts only when the provider says it is verified. |
-| `ACTUAL_ENROLL_ALLOWED` | the page | Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone. |
-| `ACTUAL_ENROLL_ADMINS` | the page | Who may see the users enrolled, stop them, and turn their writes on: values of the same claim, separated by commas. |
+| `ACTUAL_ENROLL_ALLOWED` | the page | Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone. Not with passkeys, where an admin invites each user. |
+| `ACTUAL_ENROLL_ADMINS` | the page | Who may see the users enrolled, stop them, and turn their writes on: values of the same claim, separated by commas. Not with passkeys. |
 | `ACTUAL_ENROLL_DETAILS_FILE` | no | Only with the `oidc` mode: the path of a file with what users must type in their AI app, such as a client ID, which the page shows to whoever is enrolled, in a box per app if it names them (see docs/enrolling.md). |
 | `TZ` | no | The time zone whose day is "today" in the answers, such as Europe/Lisbon. The machine's by default, which in a container is UTC; a name it doesn't know is read as UTC. |
 

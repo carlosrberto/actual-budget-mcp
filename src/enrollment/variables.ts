@@ -8,6 +8,7 @@ export const ENROLL_ENV = {
   database: "ACTUAL_ENROLL_DATABASE",
   keyFile: "ACTUAL_ENROLL_KEY_FILE",
   serverUrl: "ACTUAL_ENROLL_SERVER_URL",
+  signIn: "ACTUAL_ENROLL_SIGN_IN",
   clientId: "ACTUAL_ENROLL_CLIENT_ID",
   clientSecretFile: "ACTUAL_ENROLL_CLIENT_SECRET_FILE",
   scopes: "ACTUAL_ENROLL_SCOPES",
@@ -35,9 +36,14 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
     what: "The Actual server of everyone who enrolls, as this server reaches it, with http:// or https://. Changing it asks everyone for a key again.",
   },
   {
+    name: ENROLL_ENV.signIn,
+    required: false,
+    what: "How users sign in to the page: `provider`, the default, at your OAuth provider; or `passkeys`, to this server itself, with no provider, only with the `oauth` mode. With `passkeys`, the settings about a provider can't be set, nor ACTUAL_PRINCIPALS_FILE.",
+  },
+  {
     name: ENROLL_ENV.clientId,
     required: true,
-    what: "The page's own client at the OAuth provider, not the one users' AI apps use, nor one of ACTUAL_OIDC_AUDIENCE.",
+    what: "The page's own client at the OAuth provider, not the one users' AI apps use, nor one of ACTUAL_OIDC_AUDIENCE. Not with passkeys.",
   },
   {
     name: ENROLL_ENV.clientSecretFile,
@@ -57,12 +63,12 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.allowed,
     required: true,
-    what: "Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone.",
+    what: "Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone. Not with passkeys, where an admin invites each user.",
   },
   {
     name: ENROLL_ENV.admins,
     required: true,
-    what: "Who may see the users enrolled, stop them, and turn their writes on: values of the same claim, separated by commas.",
+    what: "Who may see the users enrolled, stop them, and turn their writes on: values of the same claim, separated by commas. Not with passkeys.",
   },
   {
     name: ENROLL_ENV.detailsFile,

@@ -4,10 +4,13 @@
 // the claim that says who someone is, and this server's address (decision
 // 0026).
 
+import { isIP } from "node:net";
 import { dirname, resolve } from "node:path";
 import { serverUrlProblem } from "../actual/connection.js";
 import { type ClaimPath, claimPath } from "../auth/claim.js";
 import { isScope, type ProviderConfig } from "../auth/oidc-config.js";
+import { PROVIDER_ENV } from "../auth/provider-variables.js";
+import type { RelyingParty } from "../passkeys/webauthn.js";
 import {
   KeyFileError,
   type RandomBytes,
@@ -21,6 +24,7 @@ import {
   detailsFrom,
   valuesRead,
 } from "./details.js";
+import { linksOf } from "./links.js";
 import { inRealFolder, isInside, namesOf, type RealPath } from "./place.js";
 import { createSealer, type Sealer } from "./seal.js";
 import { ENROLL_ENV, ENROLL_VARIABLES } from "./variables.js";
@@ -32,7 +36,7 @@ export interface RuleConfig {
   readonly admins: readonly string[];
 }
 
-export interface EnrollConfig {
+interface CommonEnrollConfig {
   readonly databasePath: string;
   /** With the keys of the key file, which nothing else here has. */
   readonly sealerWith: (random: RandomBytes) => Sealer;
@@ -40,6 +44,12 @@ export interface EnrollConfig {
   readonly rowSealer: RowSealer;
   /** The Actual server of everyone who enrolls. */
   readonly serverUrl: string;
+  readonly details: Details;
+}
+
+/** The page where people sign in at a provider. */
+export interface ProviderEnrollConfig extends CommonEnrollConfig {
+  readonly passkeys?: never;
   readonly client: {
     readonly id: string;
     /** None for a public client. */
@@ -47,13 +57,23 @@ export interface EnrollConfig {
   };
   readonly scopes: readonly string[];
   readonly rule: RuleConfig;
-  readonly details: Details;
 }
+
+/** The page where they sign in to this server itself. */
+export interface PasskeysEnrollConfig extends CommonEnrollConfig {
+  /** Whom a passkey is made for: this server, at the address of its page. */
+  readonly passkeys: RelyingParty;
+}
+
+export type EnrollConfig = ProviderEnrollConfig | PasskeysEnrollConfig;
 
 export interface EnrollContext {
   readonly env: Env;
-  /** The provider the page signs people in at, as the mode has it. */
-  readonly auth: ProviderConfig;
+  /** The provider the page signs people in at; null for passkeys alone. */
+  readonly provider: ProviderConfig | null;
+  /** This server's address, and the one its page has if it is another. */
+  readonly publicUrl: string;
+  readonly browserUrl: string | null;
   /** The mode's own files with a secret, each by the variable that names it. */
   readonly secretFiles: readonly {
     readonly name: string;
@@ -83,6 +103,29 @@ export function enrollmentAsked(env: Env): boolean {
   return env[ENROLL_ENV.database] !== undefined;
 }
 
+/** Whether people sign in to this server itself, with no provider. */
+export function passkeysAsked(env: Env): boolean {
+  const value = env[ENROLL_ENV.signIn]?.trim();
+  if (value === undefined || value === "provider") return false;
+  if (value === "passkeys") return true;
+  throw wrong(
+    ENROLL_ENV.signIn,
+    "It must be provider or passkeys; unset it for provider.",
+  );
+}
+
+/** What says where a provider is, and whom of its people to let in. */
+export const PROVIDER_ONLY: readonly string[] = [
+  PROVIDER_ENV.oidcIssuer,
+  PROVIDER_ENV.oidcClaim,
+  ENROLL_ENV.clientId,
+  ENROLL_ENV.clientSecretFile,
+  ENROLL_ENV.scopes,
+  ENROLL_ENV.claim,
+  ENROLL_ENV.allowed,
+  ENROLL_ENV.admins,
+];
+
 /** The variables that are set although the page's own isn't. */
 export function strayVariables(env: Env): readonly string[] {
   return Object.values(ENROLL_ENV).filter(
@@ -91,7 +134,7 @@ export function strayVariables(env: Env): readonly string[] {
 }
 
 export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
-  const { env, auth } = context;
+  const { env, provider } = context;
   const databasePath = databasePathFrom(context);
   const clientSecret = clientSecretFrom(context);
   const secret = clientSecret?.secret;
@@ -107,13 +150,23 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
     ...context.secretFiles.map(({ path }) => path),
     ...(clientSecret === undefined ? [] : [clientSecret.path]),
   ]);
-  return {
+  const common = {
     databasePath,
     sealerWith: sealing.sealerWith,
     rowSealer: sealing.rowSealer,
     serverUrl: serverUrlFrom(env),
+  };
+  if (provider === null) {
+    return {
+      ...common,
+      passkeys: relyingPartyFrom(context),
+      details: detailsOf(context, own),
+    };
+  }
+  return {
+    ...common,
     client: {
-      id: clientIdFrom(env, auth),
+      id: clientIdFrom(env, provider),
       ...(secret === undefined ? {} : { secret }),
     },
     scopes: scopesFrom(env[ENROLL_ENV.scopes]),
@@ -124,6 +177,28 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
     },
     details: detailsOf(context, own),
   };
+}
+
+/** As the password manager shows it beside the passkey. */
+const SITE_NAME = "Actual Budget MCP";
+
+/**
+ * A passkey is made for a host's name, and works at no other. An IP address
+ * isn't one: a browser refuses it (WebAuthn Level 3, 5.1.3, step 8).
+ */
+function relyingPartyFrom({
+  publicUrl,
+  browserUrl,
+}: EnrollContext): RelyingParty {
+  const { page } = linksOf(publicUrl, browserUrl);
+  const { hostname, origin } = page;
+  if (isIP(hostname.replace(/^\[|\]$/g, "")) !== 0) {
+    throw wrong(
+      ENROLL_ENV.signIn,
+      `A passkey needs a name, and the page's address has an IP address: give this server a name in ${PROVIDER_ENV.publicUrl}, or unset this for a provider.`,
+    );
+  }
+  return { id: hostname, origin, name: SITE_NAME };
 }
 
 function required(env: Env, name: string): string {

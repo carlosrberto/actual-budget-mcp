@@ -103,9 +103,9 @@ function issuerFrom(value: string | undefined): string {
   return issuer;
 }
 
-function publicUrlFrom(
+export function publicUrlFrom(
   value: string | undefined,
-  { mcpPath, hostAllowed }: OidcConfigDeps,
+  { mcpPath, hostAllowed }: Pick<OidcConfigDeps, "mcpPath" | "hostAllowed">,
 ): string {
   const text = required("publicUrl", value);
   const url = secureUrl(text);

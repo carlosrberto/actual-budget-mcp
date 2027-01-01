@@ -228,11 +228,18 @@ async function openPage(
 ): Promise<Enrolled | null> {
   if (config.transport !== "http" || config.enrollment === null) return null;
   const { auth, enrollment, map } = config;
-  const provider = providerOf(auth);
-  // The configuration refuses the page with any other mode.
-  if (provider === null) throw new Error("the page needs a provider");
-  return openEnrolled(enrollment, provider, map);
+  // The configuration refuses the page with it.
+  if (auth.mode === "tokens") throw new Error("the page needs a sign-in");
+  return openEnrolled(enrollment, auth, map);
 }
+
+/** Whether someone signs in to this server itself; undefined if nobody does. */
+const hasAccountIn = (enrolled: Enrolled | null) => {
+  const passkeys = enrolled?.passkeys ?? null;
+  return passkeys === null
+    ? undefined
+    : (id: string) => passkeys.accounts.byId(id) !== null;
+};
 
 export interface LaunchDeps {
   readonly log: Log;
@@ -490,9 +497,8 @@ async function pagesOf(
 ): Promise<Pages | undefined> {
   const { enrollment } = config;
   const provider = providerOf(config.auth);
-  if (enrolled === null || enrollment === null || provider === null) {
-    return undefined;
-  }
+  if (enrolled === null || enrollment === null) return undefined;
+  if (enrollment.passkeys !== undefined || provider === null) return undefined;
   const { startPage } = await import("./enrollment/start-page.js");
   return startPage(enrollment, provider, {
     ...deps,
@@ -527,8 +533,12 @@ async function tokenMakerOf(
   const { refusalOnTheWay } = await import("./enrollment/router.js");
   const { publicUrl, browserUrl } = auth;
   const { links } = linksOf(publicUrl, browserUrl);
-  const { issuer, claim, signingKey: key, lifetimes, allowedApps } = auth;
-  const holders = { people, provider: { issuer, claim: claimName(claim) } };
+  const { signingKey: key, lifetimes, allowedApps } = auth;
+  const holders = {
+    people,
+    provider: identityIn(config) ?? null,
+    hasAccount: hasAccountIn(enrolled),
+  };
   keepTidy(kept, holders, log);
   const server = startAuthorizationServer({
     ...kept,
@@ -704,6 +714,7 @@ export async function main(): Promise<void> {
         now: common.now,
         people: configured.people,
         connections: configured.enrolled?.kept?.connections,
+        hasAccount: hasAccountIn(configured.enrolled),
       }),
       pages:
         checks === null

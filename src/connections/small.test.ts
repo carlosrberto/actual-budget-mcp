@@ -179,6 +179,28 @@ describe("whose a connection is", () => {
     }
   });
 
+  it("is an account's of this server's own, whichever provider there is", () => {
+    const other = { ...PROVIDER, issuer: "https://new.example.com" };
+    for (const provider of [other, null]) {
+      const of = (found: Found, hasAccount: boolean) =>
+        holderOf(connection, {
+          provider,
+          hasAccount: () => hasAccount,
+          people: { byId: () => found, find: () => found },
+        });
+      expect(of(A, true)).toEqual(A);
+      expect(of(A, false)).toEqual({
+        kind: "refused",
+        code: "provider-changed",
+      });
+      // An account doesn't make it anyone else's.
+      expect(of(personAs("person-a", "someone-else"), true).kind).toBe("gone");
+      expect(of({ kind: "none" }, true).kind).toBe("gone");
+      const disabled = { kind: "refused", code: "person-disabled" } as const;
+      expect(of(disabled, true)).toEqual(disabled);
+    }
+  });
+
   it("is refused for someone who is two people here, or isn't served", () => {
     expect(holder(A, { kind: "several" }).kind).toBe("refused");
     expect(holder({ kind: "refused", code: "server-changed" })).toEqual({

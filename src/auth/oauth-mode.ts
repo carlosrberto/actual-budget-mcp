@@ -2,6 +2,7 @@
 // nothing of what makes the tokens, only what checks them.
 
 import { isDocumentAddress } from "../connections/document.js";
+import type { HolderDeps } from "../connections/holder.js";
 import {
   type SigningKey,
   SigningKeyError,
@@ -19,7 +20,11 @@ import { ConfigError, ENV, type Env } from "../variables.js";
 import { claimName } from "./claim.js";
 import type { AuthMode } from "./mode.js";
 import { createOauthAuth } from "./oauth.js";
-import { type ProviderConfig, providerFrom } from "./oidc-config.js";
+import {
+  type ProviderConfig,
+  providerFrom,
+  publicUrlFrom,
+} from "./oidc-config.js";
 import { createProviderKeys, type ProviderProblem } from "./provider-keys.js";
 import {
   namingVariables,
@@ -36,8 +41,10 @@ export const OAUTH_ENV = {
   browserUrl: "ACTUAL_OAUTH_BROWSER_URL",
 } as const;
 
-export interface OauthAuthConfig extends ProviderConfig {
+interface OauthSettings {
   readonly mode: "oauth";
+  /** This server's address as users give it to their AI app. */
+  readonly publicUrl: string;
   readonly signingKey: SigningKey;
   /** Where that key was read: it may not be beside the database. */
   readonly signingKeyPath: string;
@@ -47,6 +54,11 @@ export interface OauthAuthConfig extends ProviderConfig {
   /** An address of the browser's own; null when it is the public one. */
   readonly browserUrl: string | null;
 }
+
+/** With a provider's settings, or with none where users have passkeys alone. */
+export type OauthAuthConfig =
+  | (OauthSettings & ProviderConfig)
+  | (OauthSettings & { readonly issuer?: never });
 
 /** What doesn't work without the provider, unlike in the `oidc` mode. */
 const NO_SIGN_IN =
@@ -63,7 +75,7 @@ const wrong = (name: string, why: string) =>
 
 export const OAUTH_MODE: AuthMode<OauthAuthConfig> = {
   name: "oauth",
-  how: "by tokens this server gives an app once its user signs in at your OAuth provider and allows it",
+  how: "by tokens this server gives an app once its user signs in, at your OAuth provider or with a passkey, and allows it",
   page: "required",
   variables: [
     PROVIDER_VARIABLES.issuer,
@@ -99,12 +111,13 @@ export const OAUTH_MODE: AuthMode<OauthAuthConfig> = {
     env,
     map,
     peopleMayEnroll,
+    passkeysAlone,
     mcpPath,
     hostAllowed,
     readFileOf,
     whatOf,
   }) {
-    const provider = namingVariables(
+    const who = namingVariables(
       {
         issuer: PROVIDER_ENV.oidcIssuer,
         publicUrl: PROVIDER_ENV.publicUrl,
@@ -113,26 +126,35 @@ export const OAUTH_MODE: AuthMode<OauthAuthConfig> = {
       },
       whatOf,
       () =>
-        providerFrom(
-          {
-            issuer: env[PROVIDER_ENV.oidcIssuer],
-            publicUrl: env[PROVIDER_ENV.publicUrl],
-            claim: env[PROVIDER_ENV.oidcClaim],
-          },
-          {
-            principals: map.principals,
-            peopleMayEnroll,
-            mcpPath,
-            hostAllowed,
-          },
-        ),
+        passkeysAlone
+          ? {
+              publicUrl: publicUrlFrom(env[PROVIDER_ENV.publicUrl], {
+                mcpPath,
+                hostAllowed,
+              }),
+            }
+          : {
+              ...providerFrom(
+                {
+                  issuer: env[PROVIDER_ENV.oidcIssuer],
+                  publicUrl: env[PROVIDER_ENV.publicUrl],
+                  claim: env[PROVIDER_ENV.oidcClaim],
+                },
+                {
+                  principals: map.principals,
+                  peopleMayEnroll,
+                  mcpPath,
+                  hostAllowed,
+                },
+              ),
+              // None of the provider's tokens is one here.
+              audiences: [],
+            },
     );
     const { path, text } = readFileOf(OAUTH_ENV.signingKeyFile);
     return {
       mode: "oauth",
-      ...provider,
-      // None of the provider's tokens is one here.
-      audiences: [],
+      ...who,
       signingKey: keyFrom(text),
       signingKeyPath: path,
       allowedApps: appsFrom(env[OAUTH_ENV.apps]),
@@ -149,17 +171,21 @@ export const OAUTH_MODE: AuthMode<OauthAuthConfig> = {
       browserUrl: browserUrlFrom(env[OAUTH_ENV.browserUrl], hostAllowed),
     };
   },
-  create(config, { connections, people, fetch, now }) {
-    const { issuer, claim, publicUrl, browserUrl, signingKey } = config;
+  create(config, { connections, people, hasAccount, fetch, now }) {
+    const { publicUrl, browserUrl, signingKey } = config;
     // The configuration refuses the mode without the page's database.
     if (connections === undefined) throw new Error("no connections to check");
-    return {
-      ...createOauthAuth(publicUrl, browserUrl, {
+    const authOver = (provider: HolderDeps["provider"]) =>
+      createOauthAuth(publicUrl, browserUrl, {
         key: signingKey,
         connections,
-        holders: { people, provider: { issuer, claim: claimName(claim) } },
+        holders: { people, provider, hasAccount },
         now,
-      }),
+      });
+    if (config.issuer === undefined) return authOver(null);
+    const { issuer, claim } = config;
+    return {
+      ...authOver({ issuer, claim: claimName(claim) }),
       async warnAtStart() {
         const code = await createProviderKeys(issuer, { fetch, now }).check();
         return code === null ? null : { code, message: PROVIDER_HINT[code] };
