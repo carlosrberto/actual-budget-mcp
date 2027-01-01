@@ -1,6 +1,6 @@
 // What an app is here, and where it may be sent back to. An app says who it
-// is by a document at an address of its maker (documents.ts), or an admin
-// added it (added-apps.ts); the rest of this layer doesn't mind which.
+// is by a document at an address of its maker (document.ts), or an admin
+// added it (app-rows.ts); the rest of this layer doesn't mind which.
 
 /** An app that may ask someone for their budgets. */
 export interface App {
@@ -29,6 +29,19 @@ export class AppNotAllowedError extends Error {
 /** Hosts whose apps the page asks about without a warning. */
 const KNOWN_HOSTS: ReadonlySet<string> = new Set(["claude.ai", "chatgpt.com"]);
 
+/**
+ * The documents of the apps people use the most (docs/clients/). That they
+ * can be read is never up to how many others a stranger has this server read.
+ */
+const KNOWN_DOCUMENTS: ReadonlySet<string> = new Set([
+  "https://claude.ai/oauth/mcp-oauth-client-metadata",
+  "https://claude.ai/oauth/claude-code-client-metadata",
+  "https://chatgpt.com/oauth/client.json",
+]);
+
+export const isKnownDocument = (address: string): boolean =>
+  KNOWN_DOCUMENTS.has(address);
+
 /** The host of an app's document; null for one that an admin added. */
 export function documentHost(appId: string): string | null {
   const url = URL.parse(appId);
@@ -44,6 +57,14 @@ export const isKnownHost = (host: string): boolean => KNOWN_HOSTS.has(host);
  * (oidc-provider 9.16.4, lib/models/client.js, `stripLoopbackPort`).
  */
 const THIS_COMPUTER: ReadonlySet<string> = new Set(["localhost", "127.0.0.1"]);
+
+/**
+ * This computer's by another name, which no app here may use. The library
+ * refuses a whole app for one `https` address with it (oidc-provider 9.16.4,
+ * lib/helpers/client_schema.js, `redirectUris`), and a page's policy has no
+ * way to say it, so that no form could lead there.
+ */
+const NOT_A_HOST_HERE = "[::1]";
 
 /** Whether an app's answer stays on the computer of whoever allowed it. */
 export const isThisComputer = (host: string): boolean =>
@@ -82,7 +103,8 @@ export function isReturnAddress(
     text.length > MAX_ADDRESS ||
     /[\s\p{C}#\\]/u.test(text) ||
     url.username !== "" ||
-    url.password !== ""
+    url.password !== "" ||
+    url.hostname === NOT_A_HOST_HERE
   ) {
     return false;
   }

@@ -2,7 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { openDatabase } from "../enrollment/database.js";
 import { sealingKeysFrom } from "../enrollment/key-file.js";
 import { createPeople } from "../enrollment/people.js";
@@ -61,7 +61,7 @@ function setup() {
         at: now(),
       }),
     );
-    kept.connections.addToken(`token of ${id}`, id);
+    kept.connections.addToken(`token of ${id}`, id, null);
   };
   return {
     ...kept,
@@ -125,6 +125,33 @@ describe("tidying", () => {
       }),
     );
     expect(holdersIn(t.connections)).toEqual(["away", "refused", "two"]);
+  });
+
+  it("removes nothing for its age as it starts, when a clock may be wrong", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const t = setup();
+      t.connect("gone", "gone");
+      t.connect("here", "here");
+      const people = holding((id) =>
+        id === "gone" ? { kind: "none" } : personAs(id),
+      );
+      const tenYears = 3650 * 24 * 3600;
+      keepTidy(t, people, { write: () => undefined });
+      expect(holdersIn(t.connections)).toEqual(["here"]);
+      t.pass(tenYears);
+      keepTidy(t, people, { write: () => undefined });
+      expect(t.count("connections")).toBe(1);
+      // The network sets it.
+      t.pass(-tenYears);
+      vi.advanceTimersByTime(3_600_000);
+      expect(holdersIn(t.connections)).toEqual(["here"]);
+      t.pass(IDLE_S);
+      vi.advanceTimersByTime(3_600_000);
+      expect(t.count("connections")).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says so in the log when it can't, and stops nothing", () => {

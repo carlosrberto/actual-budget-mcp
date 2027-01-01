@@ -12,7 +12,8 @@ flowchart LR
     R["/authorize, /token, /revoke"] --> S["authorization-server.ts"]
     S <--> L["oidc-provider"]
     L --> A["storage.ts:<br/>its adapter"]
-    A --> M["expiring.ts:<br/>requests, codes"]
+    A --> M["expiring.ts:<br/>codes"]
+    S --> W["waiting-requests.ts:<br/>in the browser's cookie"]
     A --> F["app-finder.ts"]
     A --> H["held-writes.ts"]
     H --> C["connections.ts"]
@@ -27,10 +28,13 @@ flowchart LR
 - What is kept:
   - `connections.ts`: connections and their refresh tokens, by hash. Each row
     is checked against its seal (`../enrollment/row-seal.ts`) as it is read, and
-    one that isn't whole isn't there.
+    one that isn't whole isn't there. Which of the tokens that replaced one goes
+    on is decided here, and `stolen-tokens.test.ts` has each way it can go.
   - `app-rows.ts`: the apps an admin added, and the copies of apps' documents.
   - `kept.ts`: both, over one database, and what is removed as time goes by.
   - `expiring.ts`: what is only in memory, for a while and up to a number.
+  - `waiting-requests.ts`: the requests that wait for their person, in the
+    person's browser: nothing a stranger asks for is kept here.
 - `holder.ts`: whose a connection is now: the same person, by id and by who
   they are at the provider.
 - Apps:
@@ -38,9 +42,10 @@ flowchart LR
     back to.
   - `document.ts`: what may be the address of an app's document, and what one
     says.
-  - `careful-fetch.ts`, `public-address.ts`: reads a document at an address
-    that a stranger gave.
-  - `app-finder.ts`: a client ID to its app, by the copy or by reading it.
+  - `careful-fetch.ts`, `name-lookup.ts`, `public-address.ts`: reads a document
+    at an address that a stranger gave.
+  - `app-finder.ts`: a client ID to its app, by the copy or, only for someone
+    who connects it, by reading it.
 - Making tokens:
   - `authorization-server.ts`: oidc-provider, and all that is around it. **The
     only module that imports it,** which a lint rule keeps so. Its interface is

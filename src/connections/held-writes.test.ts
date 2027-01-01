@@ -97,7 +97,7 @@ describe("held writes", () => {
 
   it("are made at once outside any request", () => {
     const t = setup();
-    expect(t.held.isHolding()).toBe(false);
+    expect(t.held.current()).toBeNull();
     t.write("a");
     expect(t.done).toEqual(["begin", "a", "commit", "a kept"]);
   });

@@ -1,6 +1,7 @@
-// Things kept in memory for a while: an app's request that waits for its
-// person, and a code that waits for its app. So many at most, as anyone can
-// cause one: the oldest goes first. A restart forgets them, as it does the
+// Things kept in memory for a while, such as a code that waits for its app.
+// So many at most: the oldest goes first. What a stranger can cause without
+// signing in isn't kept so, unless losing one costs nothing
+// (waiting-requests.ts). A restart forgets them, as it does the
 // page's sessions (decision 0022), and the person starts again from the app.
 
 import { secondsOf } from "./terms.js";
@@ -10,6 +11,8 @@ export interface Expiring<T> {
   /** Kept from now; one there by that id is replaced. */
   set(id: string, value: T): void;
   delete(id: string): void;
+  /** All there are now. */
+  all(): readonly (readonly [string, T])[];
 }
 
 export function createExpiring<T>(options: {
@@ -42,5 +45,9 @@ export function createExpiring<T>(options: {
     delete(id) {
       kept.delete(id);
     },
+    all: () =>
+      [...kept]
+        .filter(([, { until }]) => until > nowS())
+        .map(([id, { value }]) => [id, value] as const),
   };
 }

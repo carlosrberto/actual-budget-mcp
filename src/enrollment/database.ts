@@ -140,7 +140,9 @@ export const MIGRATIONS: readonly string[] = [
     hash TEXT NOT NULL PRIMARY KEY,
     connection_id TEXT NOT NULL REFERENCES connections (id) ON DELETE CASCADE,
     issued_at INTEGER NOT NULL,
+    replaces TEXT,
     replaced_at INTEGER,
+    spent INTEGER NOT NULL CHECK (spent IN (0, 1)),
     key_id TEXT NOT NULL,
     mac BLOB NOT NULL
   ) STRICT;

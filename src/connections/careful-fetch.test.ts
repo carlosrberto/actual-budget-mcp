@@ -152,7 +152,10 @@ describe("reading a document", () => {
     expect(await codeOf(slow(ADDRESS))).toBe("document-unreachable");
     const lost = fetchWith({
       timeoutMs: 50,
-      lookup: () => new Promise(() => undefined),
+      lookup: (_host, signal) =>
+        new Promise((_found, stopped) => {
+          signal.addEventListener("abort", () => stopped(signal.reason));
+        }),
     });
     expect(await codeOf(lost(ADDRESS))).toBe("document-host-unknown");
   });

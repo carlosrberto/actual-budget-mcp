@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createApp,
   createBrowser,
-  DOCUMENTS,
   holdersIn,
   LOCAL_APP,
   LOCAL_BACK,
@@ -23,6 +22,8 @@ import {
   WEB_BACK,
 } from "../testing/connected-app.js";
 import { tempDirs } from "../testing/temp-dir.js";
+import { takes } from "./addresses.js";
+import { isReturnAddress } from "./apps.js";
 import { hashOf } from "./connections.js";
 
 const newDir = tempDirs("abm-tokens-");
@@ -123,7 +124,7 @@ describe("connecting an app", () => {
   });
 
   it("says no to an app that wants no page, without asking anyone", async () => {
-    const t = await start();
+    const t = await start({ allowedApps: [WEB_APP] });
     const app = createApp(t);
     const response = await createBrowser(t).go(
       app.authorizeUrl({ prompt: "none" }),
@@ -132,6 +133,24 @@ describe("connecting an app", () => {
     expect(back.searchParams.get("error")).toBe("consent_required");
     expect(back.searchParams.get("iss")).toBe("https://mcp.example.com");
   });
+
+  it.each([
+    ["no page", { prompt: "none" }],
+    ["no PKCE", { code_challenge: undefined }],
+    ["another server's address", { resource: "https://other.example.com/mcp" }],
+    ["more than a cookie holds", { state: "s".repeat(4000) }],
+  ])(
+    "sends nobody on to an app nobody stands for, when it asks for %s",
+    async (_what, more) => {
+      const t = await start();
+      const response = await createBrowser(t).go(
+        createApp(t).authorizeUrl(more),
+      );
+      expect(response.status).toBe(400);
+      expect(response.headers.get("location")).toBeNull();
+      expect(await response.text()).toBe("<p>request-malformed</p>");
+    },
+  );
 
   it("tells it when the person says no", async () => {
     const t = await start();
@@ -265,6 +284,17 @@ describe("a request someone else could send", () => {
     }
   });
 
+  it("waits in its own browser, whatever number of others come", async () => {
+    const t = await start();
+    const app = createApp(t);
+    const browser = createBrowser(t);
+    const request = await app.ask(browser);
+    for (let count = 0; count < 1100; count += 1) {
+      await createBrowser(t).go(app.authorizeUrl());
+    }
+    expect(await t.server.requestOf(request, browser.id())).not.toBeNull();
+  });
+
   it("is over after a quarter of an hour", async () => {
     const t = await start();
     const browser = createBrowser(t);
@@ -394,6 +424,7 @@ describe("a code", () => {
   it("is no good without what the app alone knows, nor to another app", async () => {
     const t = await start();
     const app = createApp(t);
+    await createApp(t, LOCAL_APP, LOCAL_BACK).connect("person-b");
     const code = (await app.allowed()).searchParams.get("code") ?? "";
     const wrong = { code_verifier: "x".repeat(43) };
     expect((await app.redeem(code, wrong)).body.error).toBe("invalid_grant");
@@ -467,6 +498,7 @@ describe("renewing", () => {
     expect(again.read).toEqual([]);
   });
 
+  // Which of them goes on, and when a theft is noticed: stolen-tokens.test.ts.
   it("works twice at once, and with the replaced one for a minute", async () => {
     const t = await start();
     const app = createApp(t);
@@ -474,11 +506,7 @@ describe("renewing", () => {
     const both = await Promise.all([app.renew(refresh), app.renew(refresh)]);
     expect(both.map(({ status }) => status)).toEqual([200, 200]);
     pass(59_000);
-    const late = await app.renew(refresh);
-    expect(late.status).toBe(200);
-    for (const { body } of [...both, late]) {
-      expect((await app.renew(body.refresh_token ?? "")).status).toBe(200);
-    }
+    expect((await app.renew(refresh)).status).toBe(200);
   });
 
   it("with the replaced one after that ends the whole connection, and its grace never grows", async () => {
@@ -525,6 +553,7 @@ describe("renewing", () => {
   it("isn't for another app, nor for more than it was given", async () => {
     const t = await start();
     const app = createApp(t);
+    await createApp(t, LOCAL_APP, LOCAL_BACK).connect("person-b");
     const { refresh } = await app.connect();
     expect(
       (await app.renew(refresh, { client_id: LOCAL_APP })).body.error,
@@ -557,17 +586,35 @@ describe("renewing", () => {
     expect((await app.renew(refresh)).status).toBe(200);
   });
 
+  it("has nothing read by whoever only says an app was let in", async () => {
+    const t = await start({ allowedApps: [WEB_APP] });
+    const stranger = createApp(t, "https://stranger.example.net/client.json");
+    for (const answer of [
+      await stranger.renew("made-up"),
+      await stranger.redeem("made-up"),
+      await stranger.revoke("made-up"),
+    ]) {
+      expect(answer).toMatchObject({
+        status: 503,
+        body: { error: "temporarily_unavailable" },
+      });
+    }
+    expect(t.read).toEqual([]);
+  });
+
   it("answers 503, and never that the app is unknown, when its document is lost", async () => {
     const t = await start();
     const { refresh } = await createApp(t).connect();
     t.database.run("DELETE FROM app_documents");
     await stop(t);
-    const again = await start({ path: t.path, documents: {} });
+    const again = await start({ path: t.path });
     expect(await createApp(again).renew(refresh)).toMatchObject({
       status: 503,
       body: { error: "temporarily_unavailable" },
     });
-    again.documents.set(WEB_APP, DOCUMENTS[WEB_APP] ?? "");
+    expect(again.read).toEqual([]);
+    // It is there again once someone connects the app.
+    await createApp(again).connect("person-b");
     expect((await createApp(again).renew(refresh)).status).toBe(200);
   });
 
@@ -641,6 +688,67 @@ describe("an app that leaves", () => {
   });
 });
 
+describe("someone who may do no more, before the app came", () => {
+  it.each([
+    ["after the code was made", false],
+    ["before it was", true],
+  ])("gives it nothing: %s", async (_when, early) => {
+    const t = await start();
+    const app = createApp(t);
+    const browser = createBrowser(t);
+    const next = await t.server.allow(await app.ask(browser), browser.id(), {
+      id: "person-a",
+      identity: "x",
+    });
+    if (early) t.server.forget("person-a");
+    const back = new URL(
+      (await browser.go(next ?? "")).headers.get("location") ?? "",
+    );
+    if (!early) t.server.forget("person-a");
+    const code = back.searchParams.get("code");
+    expect(code === null).toBe(early);
+    if (code !== null) {
+      expect((await app.redeem(code)).body.error).toBe("invalid_grant");
+    }
+    expect(holdersIn(t.connections)).toEqual([]);
+  });
+});
+
+describe("what the library has and this server doesn't", () => {
+  it.each([
+    ["GET", "/jwks"],
+    ["GET", "/.well-known/openid-configuration"],
+    ["GET", "/me"],
+    ["POST", "/reg"],
+    ["POST", "/token/introspection"],
+    ["GET", "/session/end"],
+    ["POST", "/request"],
+    ["POST", "/device/auth"],
+    ["GET", "/token"],
+    ["POST", "/authorize"],
+  ])("isn't answered: %s %s", async (method, path) => {
+    const t = await start();
+    expect(takes(method, path)).toBeNull();
+    const response = await fetch(`${t.local}${path}`, { method });
+    expect([response.status, await response.text()]).toEqual([404, ""]);
+  });
+
+  it.each([
+    "client_credentials",
+    "password",
+    "urn:ietf:params:oauth:grant-type:device_code",
+    "urn:ietf:params:oauth:grant-type:jwt-bearer",
+    "urn:ietf:params:oauth:grant-type:token-exchange",
+  ])("gives no token for %s", async (grant_type) => {
+    const t = await start();
+    const app = createApp(t);
+    await app.connect();
+    expect((await app.post("/token", { grant_type })).body.error).toBe(
+      "unsupported_grant_type",
+    );
+  });
+});
+
 describe("an app an admin added", () => {
   const BACK = "https://other.example.com/back";
   const SECRET = "an-invented-secret";
@@ -684,6 +792,40 @@ describe("an app an admin added", () => {
       { Authorization: `Basic ${basic}` },
     );
     expect(inHeader.status).toBe(200);
+  });
+
+  it("needs PKCE too, whether or not it has a secret", async () => {
+    const t = await start();
+    added(t, SECRET);
+    const response = await createBrowser(t).go(
+      createApp(t, "app-1", BACK, SECRET).authorizeUrl({
+        code_challenge: undefined,
+        code_challenge_method: undefined,
+      }),
+    );
+    const back = new URL(response.headers.get("location") ?? "");
+    expect(back.searchParams.get("error")).toBe("invalid_request");
+  });
+
+  it("may have any return address we take: the library takes it too", async () => {
+    const t = await start();
+    for (const [n, back] of [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "com.example.app://back",
+      "http://127.0.0.1/cb",
+      "https://app.example.com:8443/cb?a=b",
+    ].entries()) {
+      expect(isReturnAddress(back, { ownScheme: true })).toBe(true);
+      t.appRows.add({
+        id: `app-${n}`,
+        name: "An app",
+        returnAddresses: [back],
+        secretHash: null,
+        addedBy: "person-b",
+      });
+      const app = createApp(t, `app-${n}`, back);
+      expect([back, await app.ask(createBrowser(t))]).not.toEqual([back, ""]);
+    }
   });
 
   it("goes with its connections when it is removed", async () => {
@@ -746,6 +888,31 @@ describe("whoever can write to the database, without the sealing key", () => {
       createApp(again, WEB_APP, evil).authorizeUrl(),
     );
     expect(await response.text()).toBe("<p>return-address-refused</p>");
+  });
+});
+
+describe("whoever can change an app an admin added, without that key", () => {
+  it.each([
+    ["return_address", "https://evil.example.com/back"],
+    ["secret_hash", hashOf("another")],
+    ["name", "Claude"],
+  ])("makes it no app at all: %s", async (column, value) => {
+    const t = await start();
+    t.appRows.add({
+      id: "app-1",
+      name: "Another app",
+      returnAddresses: ["https://other.example.com/back"],
+      secretHash: hashOf("an-invented-secret"),
+      addedBy: "person-b",
+    });
+    expect(t.appRows.added("app-1")).not.toBeNull();
+    t.database.run(`UPDATE apps SET ${column} = :value`, { value });
+    expect(t.appRows.added("app-1")).toBeNull();
+    expect(t.appRows.allAdded()).toEqual([]);
+    const response = await createBrowser(t).go(
+      createApp(t, "app-1", "https://evil.example.com/back").authorizeUrl(),
+    );
+    expect(await response.text()).toBe("<p>app-unknown</p>");
   });
 });
 

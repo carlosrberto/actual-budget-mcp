@@ -7,10 +7,11 @@ import type { RequestHeaders } from "../auth/types.js";
 export const SESSION_COOKIE = "__Host-abm-session";
 export const SIGN_IN_COOKIE = "__Host-abm-sign-in";
 /**
- * Tells one browser from another while someone connects an app, so that a
- * request is only ever allowed in the one that brought it: someone who
- * started a request of their own could otherwise send its link to another
- * person, whose "Allow" would then give the sender that person's budgets.
+ * The apps' requests that wait in this browser, sealed
+ * (connections/waiting-requests.ts). So each is only ever allowed in the
+ * browser that brought it: someone who started a request of their own could
+ * otherwise send its link to another person, whose "Allow" would then give
+ * the sender that person's budgets.
  */
 export const BROWSER_COOKIE = "__Host-abm-connect";
 

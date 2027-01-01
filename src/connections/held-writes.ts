@@ -34,8 +34,11 @@ export interface HeldWrites {
   write(write: Write): void;
   /** What to do if nothing is kept: for a change in memory made already. */
   onDrop(undo: () => void): void;
-  /** Whether a request holds its writes here. */
-  isHolding(): boolean;
+  /**
+   * The request that holds its writes here, to remember something by for as
+   * long as it lasts; null outside one.
+   */
+  current(): object | null;
 }
 
 export function createHeldWrites(
@@ -87,6 +90,6 @@ export function createHeldWrites(
     onDrop(undo) {
       requests.getStore()?.undos.push(undo);
     },
-    isHolding: () => requests.getStore() !== undefined,
+    current: () => requests.getStore() ?? null,
   };
 }

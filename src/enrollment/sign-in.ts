@@ -49,7 +49,10 @@ export function createSignInDone(deps: {
   readonly people: Pick<People, "byId" | "relabel">;
   /** The apps people connected; null in a mode that has none. */
   readonly connections: Pick<Connections, "endAllOf"> | null;
-  /** Stops what a person has running, and waits for it. */
+  /**
+   * Stops what a person has running, and waits for it; what they allowed an
+   * app and it hasn't come for is over, too.
+   */
   readonly drop: (id: string) => Promise<void>;
   readonly log: Log;
 }): SignInDone {
@@ -68,10 +71,9 @@ export function createSignInDone(deps: {
    * provider says so at a renewal, so here is where it shows.
    */
   const endApps = async (id: string) => {
-    if (deps.connections === null || deps.connections.endAllOf(id) === 0) {
-      return;
-    }
-    done("apps-ended-not-allowed", id);
+    if (deps.connections === null) return;
+    if (deps.connections.endAllOf(id) > 0) done("apps-ended-not-allowed", id);
+    // Without any, too: one they allowed may be about to begin.
     await deps.drop(id);
   };
 

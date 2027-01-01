@@ -10,7 +10,7 @@
 // - the certificate has to be the name's, as always with `https`;
 // - there is a limit to the time it all takes, and to the size.
 //
-// How many are read is the caller's to limit (documents.ts).
+// How many are read is the caller's to limit (app-finder.ts).
 //
 // `fetch` can't be told which addresses to use without undici's own package,
 // so this is `node:https`, whose `lookup` is an option. Read in Node 26.15.1
@@ -21,10 +21,10 @@
 // and which is refused here all the same.
 
 import type { LookupAddress } from "node:dns";
-import { lookup as systemLookup } from "node:dns/promises";
 import { request as httpsRequest, type RequestOptions } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { AppUnreadableError } from "./apps.js";
+import { createNameLookup, type NameLookup } from "./name-lookup.js";
 import { isPublicAddress } from "./public-address.js";
 
 /** Far above any: the draft advises 5 KB as the most to read (section 6.6). */
@@ -32,8 +32,7 @@ const MAX_BYTES = 32 * 1024;
 const TIMEOUT_MS = 5000;
 
 export interface CarefulFetchDeps {
-  /** Every address of a name. */
-  readonly lookup?: (host: string) => Promise<readonly LookupAddress[]>;
+  readonly lookup?: NameLookup;
   readonly isAllowed?: (address: string) => boolean;
   readonly timeoutMs?: number;
   /** For a test's own server: its port, and the authority it trusts. */
@@ -44,7 +43,7 @@ export interface CarefulFetchDeps {
 export type ReadDocument = (address: string) => Promise<string>;
 
 export function createCarefulFetch({
-  lookup = (host) => systemLookup(host, { all: true }),
+  lookup = createNameLookup(),
   isAllowed = isPublicAddress,
   timeoutMs = TIMEOUT_MS,
   connection = {},
@@ -55,11 +54,9 @@ export function createCarefulFetch({
       throw new AppUnreadableError("document-address-refused");
     }
     const signal = AbortSignal.timeout(timeoutMs);
-    const addresses = await beforeAbort(lookup(url.hostname), signal).catch(
-      () => {
-        throw new AppUnreadableError("document-host-unknown");
-      },
-    );
+    const addresses = await lookup(url.hostname, signal).catch(() => {
+      throw new AppUnreadableError("document-host-unknown");
+    });
     if (
       addresses.length === 0 ||
       !addresses.every((one) => isAllowed(one.address))
@@ -71,16 +68,6 @@ export function createCarefulFetch({
 }
 
 const bare = (host: string) => host.replace(/^\[|\]$/g, "");
-
-/** `dns.lookup` takes no signal: it ends by itself, and isn't waited for. */
-function beforeAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      once: true,
-    });
-    work.then(resolve, reject);
-  });
-}
 
 /** Answers with the addresses that were checked, whatever it is asked. */
 const only =

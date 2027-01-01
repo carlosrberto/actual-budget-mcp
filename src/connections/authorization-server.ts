@@ -20,9 +20,15 @@
 //   request, so each request says our public address (`proxy`), and the path
 //   before ours is from `originalUrl`;
 // - lib/actions/authorization/resume.js: after our page, the browser goes to
-//   `/authorize/<id>`, and has to have the cookie it was given there;
-// - lib/helpers/interaction.js writes `result` on the kept request and sends
-//   the browser to its `returnTo`, as `finish` does here;
+//   `/authorize/<id>`, and has to have the cookie it was given there. Of the
+//   request it uses its id, `params`, `trusted` and `result`;
+// - lib/actions/authorization/interactions.js saves the request, and then asks
+//   `url` where the page is, with the request itself: that is where it goes
+//   into the browser's cookie (waiting-requests.ts), and not into `storage`;
+// - lib/helpers/interaction.js writes `result` on the request and sends the
+//   browser to its `returnTo`, as `finish` does here;
+// - lib/shared/authorization_error_handler.js: an error found once the return
+//   address is known to be the app's is a redirect there, with no page;
 // - lib/helpers/defaults.js: a default that is called says so on the console.
 //   Each that is reached is given here, which a test checks.
 
@@ -31,7 +37,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   type ClientAuthMethod,
   errors,
+  type InteractionResults,
   interactionPolicy,
+  type KoaContextWithOIDC,
   Provider,
 } from "oidc-provider";
 import { BROWSER_COOKIE, cookieOf, setCookie } from "../enrollment/cookies.js";
@@ -42,6 +50,7 @@ import {
   AUTHORIZE_PATH,
   REVOKE_PATH,
   TOKEN_PATH,
+  takes,
 } from "./addresses.js";
 import type { AppFinder } from "./app-finder.js";
 import {
@@ -58,8 +67,8 @@ import {
   ConnectionGoneError,
   type Connections,
   hashOf,
+  TokenSpentError,
 } from "./connections.js";
-import { createExpiring } from "./expiring.js";
 import type { HeldWrites } from "./held-writes.js";
 import { CLIENT_AUTH_METHODS } from "./metadata.js";
 import { SIGNING_ALGORITHM, type SigningKey } from "./signing-key.js";
@@ -72,8 +81,11 @@ import {
   RENEWAL_SCOPE,
   REQUEST_S,
   SCOPE,
-  secondsOf,
 } from "./terms.js";
+import {
+  createWaitingRequests,
+  type WaitingRequest,
+} from "./waiting-requests.js";
 
 /** What the page that asks shows: all of it checked, but the app's name. */
 export interface ConnectRequest {
@@ -113,12 +125,16 @@ export interface RefusalPage {
 }
 
 export interface AuthorizationServer {
-  /** Answers `/authorize`, `/token` and `/revoke`. */
+  /** Answers what `takes` says is its own, and nothing else. */
   handle(request: IncomingMessage, response: ServerResponse): Promise<void>;
-  /** A request that waits, if this is the browser that brought it. */
+  /**
+   * A request that waits, if this is the browser that brought it: `browser`
+   * is its cookie.
+   */
   requestOf(id: string, browser: string | null): Promise<ConnectRequest | null>;
   /**
-   * The person let the app in. Where to send the browser; null when the
+   * The person let the app in. Nothing waits in between: who was found able
+   * to allow it is, when it counts. Where to send the browser; null when the
    * request is over, or is another browser's.
    */
   allow(
@@ -128,6 +144,11 @@ export interface AuthorizationServer {
   ): Promise<string | null>;
   /** They didn't: the app is told `access_denied`. */
   refuse(id: string, browser: string | null): Promise<string | null>;
+  /**
+   * Someone may do no more: what they allowed, and no app has come for, is
+   * over. Their connections are in the database, and end there.
+   */
+  forget(personId: string): void;
 }
 
 export interface AuthorizationServerDeps {
@@ -190,14 +211,19 @@ export function createAuthorizationServer(
         principal,
       }),
   });
-  /** The browser that brought each request, by a hash of its cookie. */
-  const browsers = createExpiring<string>({
-    lifeS: REQUEST_S,
-    max: 1000,
-    now,
-  });
-  /** What went wrong in a request, apart from what OAuth has a name for. */
+  const requests = createWaitingRequests({ random, now });
+  /** What went wrong in a request, by what the library calls with. */
   const causes = new WeakMap<object, Error>();
+
+  const show = (
+    ctx: Pick<KoaContextWithOIDC, "status" | "set" | "body">,
+    code: PageRefusal,
+  ) => {
+    const page = deps.refusalPage(code);
+    ctx.status = page.status;
+    ctx.set({ ...page.headers });
+    ctx.body = page.body;
+  };
 
   const provider = new Provider(addresses.issuer, {
     // Its types want each method to take whatever its own models have.
@@ -262,13 +288,19 @@ export function createAuthorizationServer(
     },
     interactions: {
       policy: [alwaysAsk()],
-      url(ctx, { uid }) {
-        const known = browserOf(ctx.req);
-        const browser = known ?? newId();
-        if (known === null) {
-          ctx.append("Set-Cookie", setCookie(BROWSER_COOKIE, browser));
+      url(ctx, { uid, params, exp }) {
+        const cookie = requests.add(browserOf(ctx.req), {
+          id: uid,
+          params,
+          expiresAt: exp,
+        });
+        if (cookie === null) {
+          throw new errors.InvalidRequest("the request is too long");
         }
-        browsers.set(uid, hashOf(browser));
+        ctx.append(
+          "Set-Cookie",
+          setCookie(BROWSER_COOKIE, cookie, REQUEST_S * 1000),
+        );
         return deps.askAt(uid);
       },
     },
@@ -300,11 +332,7 @@ export function createAuthorizationServer(
       Session: REQUEST_S,
     },
     renderError(ctx, _out, error) {
-      const code = pageRefusalOf(error);
-      const page = deps.refusalPage(code);
-      ctx.status = page.status;
-      ctx.set({ ...page.headers });
-      ctx.body = page.body;
+      show(ctx, pageRefusalOf(error));
     },
   });
   provider.proxy = true;
@@ -325,7 +353,8 @@ export function createAuthorizationServer(
   const refused = (_ctx: unknown, error: Error) => failed(whyOf(error));
   provider.on("grant.error", refused);
   provider.on("revocation.error", refused);
-  provider.on("authorization.error", (_ctx, error) => {
+  provider.on("authorization.error", (ctx, error) => {
+    causes.set(ctx, error);
     failed(pageRefusalOf(error));
   });
 
@@ -338,6 +367,18 @@ export function createAuthorizationServer(
         (cookie) => !String(cookie).startsWith(LIBRARY_COOKIES.session),
       );
       if (ours.length < cookies.length) ctx.set("Set-Cookie", ours.map(String));
+      // Nobody was asked yet. Anyone can have an app with a document, and a
+      // link to this server must not be one to wherever they like.
+      const cause = causes.get(ctx);
+      if (
+        ctx.path === AUTHORIZE_PATH &&
+        cause !== undefined &&
+        ctx.response.get("Location") !== "" &&
+        !apps.isTrusted(String(ctx.query.client_id))
+      ) {
+        ctx.remove("Location");
+        show(ctx, pageRefusalOf(cause));
+      }
       return;
     }
     await held.hold(async ({ keep, drop }) => {
@@ -375,33 +416,41 @@ export function createAuthorizationServer(
         }
       } catch (thrown) {
         drop();
-        over(thrown);
+        if (!(thrown instanceof TokenSpentError)) {
+          over(thrown);
+          return;
+        }
+        // Seen only as it was written: another request came first.
+        try {
+          storage.end(thrown.connectionId);
+          keep();
+          failed("replaced-token-used");
+          answer(400, "invalid_grant");
+        } catch (worse) {
+          drop();
+          over(worse);
+        }
       }
     });
   });
   const answer = provider.callback();
 
-  /** The request that waits, for the browser that brought it alone. */
-  const waiting = async (id: string, browser: string | null) => {
-    if (browser === null || browsers.get(id) !== hashOf(browser)) return null;
-    return (await provider.Interaction.find(id)) ?? null;
+  /** From here on it is kept here, until its browser comes back for it. */
+  const finish = (request: WaitingRequest, result: InteractionResults) => {
+    storage.answer(request, { ...result });
+    return `${addresses.authorize}/${request.id}`;
   };
 
-  type Waiting = NonNullable<Awaited<ReturnType<typeof waiting>>>;
-
-  const finish = async (asked: Waiting, result: Waiting["result"]) => {
-    asked.result = result;
-    await asked.save(asked.exp - secondsOf(now()));
-    browsers.delete(asked.uid);
-    return asked.returnTo;
-  };
-
-  const appOf = (asked: Waiting) =>
-    apps.find(String(asked.params.client_id), "connect");
+  const clientIdOf = ({ params }: WaitingRequest) => String(params.client_id);
 
   return {
     async handle(request, response) {
       const [path = "", query = ""] = (request.url ?? "").split(/\?(.*)/s);
+      // The library answers at more addresses than this server has.
+      if (takes(request.method ?? "", path) === null) {
+        response.writeHead(404).end();
+        return;
+      }
       const forBrowser =
         path === AUTHORIZE_PATH || path.startsWith(`${AUTHORIZE_PATH}/`);
       const base = new URL(
@@ -432,9 +481,9 @@ export function createAuthorizationServer(
     },
 
     async requestOf(id, browser) {
-      const asked = await waiting(id, browser);
+      const asked = requests.find(browser, id);
       if (asked === null) return null;
-      const app = await appOf(asked);
+      const app = await apps.toConnect(clientIdOf(asked));
       if (app === null) return null;
       const returnAddress = String(asked.params.redirect_uri);
       const host = documentHost(app.id);
@@ -453,10 +502,10 @@ export function createAuthorizationServer(
     },
 
     async allow(id, browser, person) {
-      const asked = await waiting(id, browser);
+      const asked = requests.find(browser, id);
       if (asked === null) return null;
-      const app = await appOf(asked);
-      if (app === null) return null;
+      const app = apps.letIn(clientIdOf(asked));
+      if (app === null || !requests.answer(id)) return null;
       const connection = connectionFor({
         id: newId(),
         person,
@@ -473,14 +522,16 @@ export function createAuthorizationServer(
     },
 
     async refuse(id, browser) {
-      const asked = await waiting(id, browser);
-      return asked === null
+      const asked = requests.find(browser, id);
+      return asked === null || !requests.answer(id)
         ? null
         : finish(asked, {
             error: "access_denied",
             error_description: "The person did not allow it.",
           });
     },
+
+    forget: storage.forget,
   };
 }
 

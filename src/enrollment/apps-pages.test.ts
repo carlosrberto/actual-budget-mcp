@@ -82,7 +82,7 @@ function setup(...[change, settings]: [object?, object?]) {
         at: t.provider.now(),
       }),
     );
-    t.connections.addToken(`token of ${id}`, id);
+    t.connections.addToken(`token of ${id}`, id, null);
   };
   const answer = (using: PageBrowser, said: string, request = ASKED.id) =>
     using.post("/enroll/connect-app", { request, answer: said });
@@ -326,6 +326,15 @@ describe("signing in when no longer let in", () => {
     await browser.get("/enroll");
     expect((await t.answer(browser, "allow")).status).toBe(403);
     expect(t.tokenMaker.allowed).toEqual([]);
+  });
+
+  it("stops what they allowed and hasn't begun, with no app to end", async () => {
+    const t = setup();
+    await t.signIn({ sub: "subject-a" }, t.opened());
+    expect(t.dropped).toEqual([ID_A]);
+    expect(t.logged.map(({ code }) => code)).not.toContain(
+      "apps-ended-not-allowed",
+    );
   });
 });
 

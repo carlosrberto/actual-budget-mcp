@@ -23,6 +23,7 @@ describe("isReturnAddress", () => {
     "callback",
     "http://app.example.com/callback",
     "http://[::1]/callback",
+    "https://[::1]/callback",
     "http://localhost.example.com/callback",
     "https://localhost/callback",
     "https://app.example.com/callback#part",

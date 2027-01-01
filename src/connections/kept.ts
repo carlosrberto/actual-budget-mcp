@@ -30,34 +30,42 @@ export function openKept(deps: {
   };
 }
 
+type Tidied = Pick<Kept, "connections" | "appRows">;
+
 /**
- * Removes what is over, and whatever is of someone who isn't here any more:
- * taken out of the principals file, which is read only as the server starts, or
- * whose id there is someone else's now.
- * An enrolled person's go as they do (enrollment/people.ts).
+ * Ends whatever is of someone who isn't here any more: taken out of the
+ * principals file, which is read only as the server starts, or whose id there
+ * is someone else's now. An enrolled person's go as they do
+ * (enrollment/people.ts).
  */
-export function tidy(
-  { connections, appRows }: Pick<Kept, "connections" | "appRows">,
+export function endThoseGone(
+  { connections }: Pick<Kept, "connections">,
   holders: HolderDeps,
 ): void {
   for (const one of connections.all()) {
     if (holderOf(one, holders).kind === "gone") connections.end(one.id);
   }
-  connections.sweep();
-  appRows.sweep();
+}
+
+/** That, and removes what is over. */
+export function tidy(kept: Tidied, holders: HolderDeps): void {
+  endThoseGone(kept, holders);
+  kept.connections.sweep();
+  kept.appRows.sweep();
 }
 
 const HOUR_MS = 60 * 60_000;
 
-/** Tidies now and each hour, for as long as the process has other work. */
-export function keepTidy(
-  kept: Pick<Kept, "connections" | "appRows">,
-  holders: HolderDeps,
-  log: Log,
-): void {
-  const now = () => {
+/**
+ * Tidies each hour, for as long as the process has other work. As it starts
+ * it only ends those of who is gone, and removes nothing for its age: a
+ * machine's clock may be far ahead until the network sets it, and what is
+ * over by the right one is refused when it is read all the same.
+ */
+export function keepTidy(kept: Tidied, holders: HolderDeps, log: Log): void {
+  const orSay = (work: typeof tidy) => () => {
     try {
-      tidy(kept, holders);
+      work(kept, holders);
     } catch {
       // Nothing is let in for it: what is over is refused when it is read.
       log.write({
@@ -68,6 +76,6 @@ export function keepTidy(
       });
     }
   };
-  now();
-  setInterval(now, HOUR_MS).unref();
+  orSay(endThoseGone)();
+  setInterval(orSay(tidy), HOUR_MS).unref();
 }

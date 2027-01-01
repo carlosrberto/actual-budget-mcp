@@ -8,8 +8,14 @@
 // once for those there are.
 //
 // A refresh token that was replaced is kept, so that using it again is seen.
-// For `GRACE_S` it still works; after that, whoever has it isn't the app, or
-// the app's was stolen, and `isSpent` says so.
+// For `GRACE_S` it still works, as an app may renew twice at once or never
+// get an answer: so one token may have a few children, and each row says
+// which one its token replaced. Once one of the children is itself renewed,
+// the app has shown which one it kept: the others are spent at once, with no
+// grace, and so is their parent. Otherwise someone who saw one renewal could
+// make a second line of tokens, which nothing would ever tie to the app's.
+// Whoever uses a spent one isn't the app, or has a token that someone else
+// used too: it ends the connection.
 //
 // The methods that several changes are made with (`begin`, `addToken`,
 // `replaceToken`) are to be called inside one transaction, which is the
@@ -47,7 +53,7 @@ export interface KnownToken {
   readonly issuedAt: number;
   /** When it stops working if it isn't used. */
   readonly expiresAt: number;
-  /** Replaced, and for longer than the grace: using it is a theft's sign. */
+  /** Of no more use: using it is a theft's sign, and ends the connection. */
   readonly isSpent: boolean;
 }
 
@@ -69,6 +75,17 @@ export class ConnectionGoneError extends Error {
   override readonly name = "ConnectionGoneError";
 }
 
+/**
+ * A spent token was used, or one was used more often than an app would: its
+ * connection has to end. Nothing of the request that used it may be kept.
+ */
+export class TokenSpentError extends Error {
+  override readonly name = "TokenSpentError";
+  constructor(readonly connectionId: string) {
+    super("A refresh token was used that is spent.");
+  }
+}
+
 /** Every call may throw, when the database can't be read or written. */
 export interface Connections {
   /** One that is there, whole, for this address, and not over. */
@@ -76,9 +93,17 @@ export interface Connections {
   findToken(token: string): KnownToken | null;
   /** Adds one. It needs a token in the same transaction, or a sweep takes it. */
   begin(connection: Connection): void;
-  /** Throws a ConnectionGoneError when its connection isn't there. */
-  addToken(token: string, connectionId: string): void;
-  /** The first time alone counts: using it again makes its grace no longer. */
+  /**
+   * `replaces` is the token it is given for, null for a connection's first.
+   * Throws a ConnectionGoneError when its connection isn't there, and a
+   * TokenSpentError when that one was replaced too many times.
+   */
+  addToken(token: string, connectionId: string, replaces: string | null): void;
+  /**
+   * The first time alone counts: using it again makes its grace no longer.
+   * Throws a TokenSpentError for one that is spent by now: two requests may
+   * both have found theirs good, and only here is one before the other.
+   */
   replaceToken(token: string): void;
   /** Whether it was there. */
   end(id: string): boolean;
@@ -107,10 +132,15 @@ export interface ConnectionsDeps {
   readonly now: () => Date;
 }
 
-/** Kept of each connection's replaced tokens: the newest. */
-const MAX_REPLACED = 1000;
-/** And of those not replaced: an app renews with one, or a few at once. */
-const MAX_LIVE = 50;
+/** Kept of each connection's replaced or spent tokens: the newest. */
+const MAX_USED = 1000;
+/**
+ * How many may replace one token. An app renews with it once, or a few times
+ * at once; whoever does more ends the connection. As the rest of a token's
+ * family is spent once one of them is renewed, this is also how many of a
+ * connection's tokens are good and not yet used: none is dropped for room.
+ */
+const MAX_CHILDREN = 10;
 
 /** Tokens have 256 bits of chance in them, so a plain hash is enough. */
 export const hashOf = (token: string): string =>
@@ -131,7 +161,11 @@ interface TokenRow {
   readonly hash: string;
   readonly connectionId: string;
   readonly issuedAt: number;
+  /** The hash of the one it was given for; null for the first. */
+  readonly replaces: string | null;
   readonly replacedAt: number | null;
+  /** One of its family was kept instead: it has no grace. */
+  readonly spent: boolean;
 }
 
 /** With whose it is, so that it can't be put under another's connection. */
@@ -140,7 +174,9 @@ const sealedToken = (row: TokenRow, personId: string): readonly Sealable[] => [
   row.connectionId,
   personId,
   row.issuedAt,
+  row.replaces,
   row.replacedAt,
+  row.spent ? 1 : 0,
 ];
 
 const CONNECTIONS = "connections";
@@ -149,6 +185,7 @@ const TOKENS = "refresh_tokens";
 export function createConnections(deps: ConnectionsDeps): Connections {
   const { database, sealer, resource, lifetimes, now } = deps;
   const nowS = () => secondsOf(now());
+  const startedAt = nowS();
 
   const isOver = ({ beganAt }: Connection) =>
     beganAt + lifetimes.connectionS <= nowS();
@@ -198,30 +235,73 @@ export function createConnections(deps: ConnectionsDeps): Connections {
       : null;
   };
 
-  const writeToken = (row: TokenRow, personId: string, sql: string) => {
+  /** What changes of a token that is there. */
+  const markToken = (row: TokenRow, personId: string) => {
     const seal = sealer.seal(TOKENS, sealedToken(row, personId));
-    database.run(sql, {
-      hash: row.hash,
-      connectionId: row.connectionId,
-      issuedAt: row.issuedAt,
-      replacedAt: row.replacedAt,
-      ...columnsOf(seal),
-    });
+    database.run(
+      `UPDATE refresh_tokens SET replaced_at = :replacedAt, spent = :spent,
+          key_id = :keyId, mac = :mac
+        WHERE hash = :hash`,
+      {
+        hash: row.hash,
+        replacedAt: row.replacedAt,
+        spent: row.spent ? 1 : 0,
+        ...columnsOf(seal),
+      },
+    );
   };
 
-  const trim = (connectionId: string) => {
-    for (const [which, most] of [
-      ["replaced_at IS NOT NULL", MAX_REPLACED],
-      ["replaced_at IS NULL", MAX_LIVE],
-    ] as const) {
-      database.run(
-        `DELETE FROM refresh_tokens WHERE hash IN (
-          SELECT hash FROM refresh_tokens
-          WHERE connection_id = :connectionId AND ${which}
-          ORDER BY issued_at DESC, rowid DESC LIMIT -1 OFFSET :most)`,
-        { connectionId, most },
-      );
+  /**
+   * Whether it is no more good. An app that never got its answer asks again
+   * once the server is back, so a grace that ran meanwhile begins anew with
+   * the process: only for the last one replaced, as the rest are spent.
+   */
+  const isSpent = ({ replacedAt, spent }: TokenRow) =>
+    spent ||
+    (replacedAt !== null &&
+      Math.max(replacedAt, startedAt) + GRACE_S <= nowS());
+
+  /** The token it replaced, and the others that replaced the same one. */
+  const spendFamily = (row: TokenRow, personId: string) => {
+    if (row.replaces === null) return;
+    for (const other of database.all(
+      `SELECT * FROM refresh_tokens
+        WHERE connection_id = :connectionId AND hash <> :hash AND spent = 0
+          AND (hash = :replaces OR replaces = :replaces)`,
+      {
+        connectionId: row.connectionId,
+        hash: row.hash,
+        replaces: row.replaces,
+      },
+    )) {
+      const relative = tokenFrom(other);
+      // One that isn't whole is good for nothing, and isn't made whole here.
+      if (
+        sealer.isWhole(TOKENS, sealedToken(relative, personId), sealFrom(other))
+      ) {
+        markToken({ ...relative, spent: true }, personId);
+      }
     }
+  };
+
+  const childrenOf = (hash: string): number =>
+    Number(
+      database.get(
+        "SELECT count(*) AS n FROM refresh_tokens WHERE replaces = :hash",
+        { hash },
+      )?.n,
+    );
+
+  /** Never one that is good: using an old one again is then not seen. */
+  const trim = (connectionId: string) => {
+    database.run(
+      `DELETE FROM refresh_tokens WHERE hash IN (
+        SELECT hash FROM refresh_tokens
+        WHERE connection_id = :connectionId
+          AND (replaced_at IS NOT NULL OR spent = 1)
+        ORDER BY issued_at DESC, rowid DESC LIMIT -1 OFFSET :most)`,
+      { connectionId, most: MAX_USED },
+    );
   };
 
   const expiresAt = (issuedAt: number, { beganAt }: Connection) =>
@@ -234,12 +314,12 @@ export function createConnections(deps: ConnectionsDeps): Connections {
       const found = wholeToken(token);
       if (found === null) return null;
       const { known, connection } = found;
-      const { issuedAt, replacedAt } = known;
+      const { issuedAt } = known;
       return {
         connection,
         issuedAt,
         expiresAt: expiresAt(issuedAt, connection),
-        isSpent: replacedAt !== null && replacedAt + GRACE_S <= nowS(),
+        isSpent: isSpent(known),
       };
     },
 
@@ -254,20 +334,34 @@ export function createConnections(deps: ConnectionsDeps): Connections {
       );
     },
 
-    addToken(token, connectionId) {
+    addToken(token, connectionId, replaces) {
       const connection = find(connectionId);
       if (connection === null) throw new ConnectionGoneError();
-      writeToken(
+      const parent = replaces === null ? null : hashOf(replaces);
+      if (parent !== null && childrenOf(parent) >= MAX_CHILDREN) {
+        throw new TokenSpentError(connectionId);
+      }
+      const row: TokenRow = {
+        hash: hashOf(token),
+        connectionId,
+        issuedAt: nowS(),
+        replaces: parent,
+        replacedAt: null,
+        spent: false,
+      };
+      const seal = sealer.seal(TOKENS, sealedToken(row, connection.personId));
+      database.run(
+        `INSERT INTO refresh_tokens (hash, connection_id, issued_at, replaces,
+            replaced_at, spent, key_id, mac)
+          VALUES (:hash, :connectionId, :issuedAt, :replaces, NULL, 0,
+            :keyId, :mac)`,
         {
-          hash: hashOf(token),
+          hash: row.hash,
           connectionId,
-          issuedAt: nowS(),
-          replacedAt: null,
+          issuedAt: row.issuedAt,
+          replaces: parent,
+          ...columnsOf(seal),
         },
-        connection.personId,
-        `INSERT INTO refresh_tokens (hash, connection_id, issued_at,
-            replaced_at, key_id, mac)
-          VALUES (:hash, :connectionId, :issuedAt, :replacedAt, :keyId, :mac)`,
       );
       trim(connectionId);
     },
@@ -276,15 +370,10 @@ export function createConnections(deps: ConnectionsDeps): Connections {
       const found = wholeToken(token);
       if (found === null) throw new ConnectionGoneError();
       const { known, connection } = found;
+      if (isSpent(known)) throw new TokenSpentError(connection.id);
       if (known.replacedAt !== null) return;
-      writeToken(
-        { ...known, replacedAt: nowS() },
-        connection.personId,
-        `UPDATE refresh_tokens SET connection_id = :connectionId,
-            issued_at = :issuedAt, replaced_at = :replacedAt,
-            key_id = :keyId, mac = :mac
-          WHERE hash = :hash`,
-      );
+      markToken({ ...known, replacedAt: nowS() }, connection.personId);
+      spendFamily(known, connection.personId);
     },
 
     end: (id) =>
@@ -439,6 +528,8 @@ function tokenFrom(row: Values): TokenRow {
     hash: String(row.hash),
     connectionId: String(row.connection_id),
     issuedAt: Number(row.issued_at),
+    replaces: row.replaces === null ? null : String(row.replaces),
     replacedAt: row.replaced_at === null ? null : Number(row.replaced_at),
+    spent: row.spent !== 0,
   };
 }

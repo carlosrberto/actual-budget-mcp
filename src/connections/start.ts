@@ -21,7 +21,7 @@ import { type HolderDeps, holderOf } from "./holder.js";
 import type { SigningKey } from "./signing-key.js";
 import type { Lifetimes } from "./terms.js";
 
-/** Documents read at once, and in a minute, for everyone. */
+/** Strangers' documents read at once, and in a minute. */
 const DOCUMENTS_AT_ONCE = 4;
 const DOCUMENTS_A_MINUTE = 30;
 const MINUTE_MS = 60_000;

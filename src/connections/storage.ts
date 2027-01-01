@@ -39,6 +39,7 @@ import {
   SCOPE,
   secondsOf,
 } from "./terms.js";
+import type { WaitingRequest } from "./waiting-requests.js";
 
 type Payload = Record<string, unknown>;
 
@@ -76,8 +77,14 @@ export interface Storage {
    * code that it is about to be given.
    */
   allow(connection: Connection): void;
+  /** What someone answered to a request, until their browser comes back. */
+  answer(request: WaitingRequest, result: Payload): void;
+  /** Forgets those someone allowed and that haven't begun. */
+  forget(personId: string): void;
   /** One that began, or was just allowed. */
   connectionOf(id: string): Connection | null;
+  /** Ends it, with the writes of the request that it is done in. */
+  end(connectionId: string): void;
 }
 
 /** A code is kept longer than it works, so that one used twice is seen. */
@@ -117,9 +124,15 @@ export function createStorage(deps: StorageDeps): Storage {
   const { connections, apps, held, lifetimes, now, told } = deps;
   const inMemory = <T>(lifeS: number): Expiring<T> =>
     createExpiring<T>({ lifeS, max: MAX_WAITING, now });
-  const requests = inMemory<Payload>(REQUEST_S);
+  /** Those that were answered: the rest wait in their browser. */
+  const answered = inMemory<Payload>(REQUEST_S);
   const codes = inMemory<KeptCode>(KEEP_CODE_S);
   const allowed = inMemory<Connection>(KEEP_CODE_S);
+  /**
+   * By request, the refresh token it renews with: the library says which one
+   * is used up, and then which one is new, and not that they go together.
+   */
+  const renewedWith = new WeakMap<object, string>();
 
   const connectionOf = (id: string) =>
     connections.find(id) ?? allowed.get(id) ?? null;
@@ -143,7 +156,11 @@ export function createStorage(deps: StorageDeps): Storage {
   const stores: Readonly<Record<string, Partial<ModelStore>>> = {
     Client: {
       async find(id) {
-        const app = await apps.find(id, held.isHolding() ? "renew" : "connect");
+        // A request that holds its writes is one to `/token` or `/revoke`.
+        const app =
+          held.current() === null
+            ? await apps.toConnect(id)
+            : apps.connected(id);
         return app === null ? undefined : clientOf(app);
       },
     },
@@ -153,14 +170,13 @@ export function createStorage(deps: StorageDeps): Storage {
     Session: { upsert: nothing },
 
     Interaction: {
-      async upsert(id, payload) {
-        requests.set(id, payload);
-      },
+      // It goes into the browser's cookie (authorization-server.ts, `url`).
+      upsert: nothing,
       async find(id) {
-        return requests.get(id);
+        return answered.get(id);
       },
       async destroy(id) {
-        requests.delete(id);
+        answered.delete(id);
       },
     },
 
@@ -206,6 +222,9 @@ export function createStorage(deps: StorageDeps): Storage {
     RefreshToken: {
       async upsert(id, payload) {
         const connectionId = String(payload.grantId);
+        const request = held.current();
+        const replaces =
+          request === null ? null : (renewedWith.get(request) ?? null);
         let event: ConnectionEvent = "renewed";
         let personId = "";
         held.write({
@@ -217,7 +236,7 @@ export function createStorage(deps: StorageDeps): Storage {
               apps.keep(first.appId);
               event = "connected";
             }
-            connections.addToken(id, connectionId);
+            connections.addToken(id, connectionId, replaces);
             personId = connections.find(connectionId)?.personId ?? "";
           },
           after() {
@@ -246,6 +265,8 @@ export function createStorage(deps: StorageDeps): Storage {
         };
       },
       async consume(id) {
+        const request = held.current();
+        if (request !== null) renewedWith.set(request, id);
         held.write({ change: () => connections.replaceToken(id) });
       },
       // Each place that removes a token ends its whole connection next.
@@ -259,7 +280,23 @@ export function createStorage(deps: StorageDeps): Storage {
   return {
     storeOf: (model) => ({ ...UNUSED, ...stores[model] }),
     allow: (connection) => allowed.set(connection.id, connection),
+    answer({ id, params, expiresAt }, result) {
+      answered.set(id, {
+        kind: "Interaction",
+        jti: id,
+        exp: expiresAt,
+        params,
+        trusted: [],
+        result,
+      });
+    },
+    forget(personId) {
+      for (const [id, connection] of allowed.all()) {
+        if (connection.personId === personId) allowed.delete(id);
+      }
+    },
     connectionOf,
+    end,
   };
 }
 
