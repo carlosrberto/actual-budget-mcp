@@ -157,7 +157,7 @@ export function confirmPage(
     atProvider === null
       ? null
       : html`<p><a href="${atProvider}">I can't use my passkey: sign in again instead</a></p>`,
-    html`<p><a class="button quiet" href="${cancel}">Cancel</a></p>`,
+    html`<div class="answers"><a class="button quiet" href="${cancel}">Cancel</a></div>`,
   );
 }
 
