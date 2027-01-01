@@ -28,19 +28,15 @@ export type Purpose =
     }
   /** Another passkey for someone signed in. */
   | { readonly kind: "add"; readonly personId: string }
-  /** A new passkey, by what lets them have one. */
+  /** A new passkey for whoever has a link, which goes by its hash. */
   | {
       readonly kind: "create";
-      readonly by: Ticket;
+      readonly hash: string;
       /** What it carries of whose it is; new for someone new. */
       readonly handle: string;
-    };
-
-/** What lets someone who isn't signed in create a passkey, by its hash. */
-export interface Ticket {
-  readonly kind: "link";
-  readonly hash: string;
-}
+    }
+  /** A new passkey for whoever has a recovery code, by its hash. */
+  | { readonly kind: "recover"; readonly hash: string };
 
 /** For the page's form: see views/passkeys.ts, and the script. */
 export interface Ask {

@@ -22,6 +22,8 @@ const PARTS = {
   removePasskey: "/how-you-sign-in/remove",
   newCodes: "/how-you-sign-in/new-codes",
   confirm: "/confirm",
+  recover: "/recover",
+  replacePasskey: "/recover/create-passkey",
   key: "/key",
   budget: "/budget",
   connect: "/connect",

@@ -47,6 +47,7 @@ export type RefusalCode =
   | "passkey-not-kept"
   | "passkey-not-asked"
   | "link-over"
+  | "recovery-code-refused"
   | "no-such-passkey"
   | "last-passkey"
   | "last-admin"
@@ -165,6 +166,11 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     status: 409,
     title: "This is your only passkey",
     text: "Without it you couldn't sign in. Add another one first, then remove this one.",
+  },
+  "recovery-code-refused": {
+    status: 403,
+    title: "That code doesn't work",
+    text: "That code doesn't work. Check it, or try another: each works once.",
   },
   "last-admin": {
     status: 409,

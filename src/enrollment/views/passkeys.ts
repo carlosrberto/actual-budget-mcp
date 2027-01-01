@@ -11,7 +11,11 @@ import { type RefusalCode, refusalFor } from "../refusals.js";
 import { document, mark, SERVER } from "./layout.js";
 
 /** A page of one thing to do. `title` is null for the server's own name. */
-const box = (links: Links, title: string | null, ...body: Content[]): Html =>
+export const box = (
+  links: Links,
+  title: string | null,
+  ...body: Content[]
+): Html =>
   document(
     links,
     {
@@ -65,6 +69,7 @@ export function signInPage(
     null,
     html`<p>Sign in to connect a budget, or to manage the ones your AI app can already use.</p>
 ${problemNote(problem)}${passkeyForm(links.signIn, ask, "Sign in with a passkey")}
+<p><a href="${links.recover}">I can't use my passkey</a></p>
 <p class="hint">New here? Ask the server admin for an invitation.</p>
 <template data-no-passkeys><h1>You can't sign in from this window</h1>
 <p>Your app opened a window that can't use passkeys.</p>
@@ -179,6 +184,12 @@ const WORDS: Readonly<Record<LinkKind, Words>> = {
   },
 };
 
+/** Before a passkey made here starts another person's session. */
+export const signedInNote = (name: string | null) =>
+  name === null
+    ? null
+    : html`<p class="note">This browser is signed in as <strong>${name}</strong>. Creating this passkey signs them out of it.</p>`;
+
 export interface CreatePasskey {
   readonly ask: Ask;
   readonly link: Link;
@@ -197,9 +208,7 @@ export function createPasskeyPage(
     links,
     title,
     says,
-    signedInAs === null
-      ? null
-      : html`<p class="note">This browser is signed in as <strong>${signedInAs}</strong>. Creating this passkey signs them out of it.</p>`,
+    signedInNote(signedInAs),
     problemNote(problem),
     passkeyForm(links.createPasskey, ask, "Create a passkey", fields(name)),
     after(name, link),

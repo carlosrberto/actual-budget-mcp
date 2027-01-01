@@ -12,18 +12,16 @@
 // session begins (`SignInDone`), and the page says so first.
 
 import { SESSION_COOKIE, setCookie } from "../cookies.js";
-import type { Gate } from "../limits.js";
 import type { Log } from "../log/index.js";
 import type { Account } from "../passkeys/accounts.js";
-import { browserName } from "../passkeys/browser-name.js";
 import type { NewCodes } from "../passkeys/codes.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
-import { keptIn } from "../passkeys/kept-in.js";
 import type { Link, LinkKind } from "../passkeys/links.js";
-import type { Made, Webauthn } from "../passkeys/webauthn.js";
 import type { AccountHolders } from "./account-holders.js";
+import { allOrNothing, NotKept } from "./all-or-nothing.js";
 import { type Links, PATHS } from "./links.js";
 import { type Answered, ASKING_FIELDS, type Asking } from "./passkey-asking.js";
+import type { NewPasskey, PasskeyChecks } from "./passkey-checks.js";
 import type { People } from "./people.js";
 import type { RefusalCode } from "./refusals.js";
 import type { Form } from "./request-checks.js";
@@ -41,10 +39,8 @@ import {
 export interface JoinRoutesDeps {
   readonly links: Links;
   readonly kept: KeptPasskeys;
-  readonly webauthn: Pick<Webauthn, "made">;
   readonly asking: Asking;
-  /** How many answers are checked at once. */
-  readonly gate: Gate;
+  readonly passkeys: Pick<PasskeyChecks, "made">;
   readonly holders: AccountHolders;
   readonly people: Pick<People, "leave">;
   readonly sessions: Pick<Sessions, "endAllOf">;
@@ -61,14 +57,6 @@ const GAVE: Readonly<Record<LinkKind, string>> = {
   reset: "sign-in-reset",
   "admin-recovery": "passkey-created",
 };
-
-/** Why nothing was kept: thrown to leave the transaction. */
-class NotKept extends Error {
-  override readonly name = "NotKept";
-  constructor(readonly code: RefusalCode) {
-    super(code);
-  }
-}
 
 /** A link that is good, and the account it is for if there is one. */
 interface Opened {
@@ -111,7 +99,7 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
     const handle = account?.handle ?? accounts.newHandle();
     const { ask, cookie } = await asking.toCreate(
       visit,
-      { kind: "create", by: { kind: "link", hash: link.hash }, handle },
+      { kind: "create", hash: link.hash, handle },
       // None to leave out: a device they lost may be the one they have again.
       { name, handle, have: [] },
     );
@@ -136,16 +124,15 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
   /** Keeps it all, or nothing; who has the passkey then. */
   const keep = (
     { purpose }: Answered<"create">,
-    made: Made,
+    made: NewPasskey,
     how: {
       readonly name: string;
       readonly removesOld: boolean;
-      readonly passkeyName: string;
       readonly hashes: NewCodes["hashes"];
     },
-  ): { readonly link: Link; readonly account: Account } =>
-    database.transaction(() => {
-      const found = opened(kept.find(purpose.by.hash));
+  ): { readonly link: Link; readonly account: Account } | RefusalCode =>
+    allOrNothing(database, () => {
+      const found = opened(kept.find(purpose.hash));
       if (typeof found === "string") throw new NotKept(found);
       const { link } = found;
       if (!kept.spend(link.hash)) throw new NotKept("link-over");
@@ -164,13 +151,9 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
       if (link.kind === "reset" || how.removesOld) {
         accounts.removePasskeys(personId);
       }
-      const isKept = accounts.addPasskey({
-        ...made,
-        personId,
-        name: how.passkeyName,
-        keptIn: keptIn(made.aaguid),
-      });
-      if (!isKept) throw new NotKept("passkey-not-kept");
+      if (!accounts.addPasskey({ ...made, personId })) {
+        throw new NotKept("passkey-not-kept");
+      }
       codes.replace(personId, how.hashes);
       return { link, account };
     });
@@ -180,33 +163,21 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
     if (answered === null) {
       return { kind: "refused", code: "passkey-not-asked" };
     }
-    const found = opened(kept.find(answered.purpose.by.hash));
+    const found = opened(kept.find(answered.purpose.hash));
     if (typeof found === "string") return refused(found);
     const { account } = found;
     const typed = shownName(form.name ?? "");
     const again = (code: RefusalCode) => show(visit, found, code, typed);
     if (account === null && typed === "") return again("name-missing");
-    const checked = deps.gate.run(() =>
-      deps.webauthn.made(answered.answer, answered.challenge),
-    );
-    if (checked === null) return again("too-many-sign-ins");
-    const made = await checked;
-    if (made === null || !asking.use(answered)) {
-      return again("passkey-not-made");
-    }
+    const made = await deps.passkeys.made(visit, answered);
+    if (typeof made === "string") return again(made);
     const fresh = await codes.make();
-    let kept_: ReturnType<typeof keep>;
-    try {
-      kept_ = keep(answered, made, {
-        name: typed,
-        removesOld: form.remove !== undefined,
-        passkeyName: browserName(visit.request.headers["user-agent"]?.[0]),
-        hashes: fresh.hashes,
-      });
-    } catch (thrown) {
-      if (!(thrown instanceof NotKept)) throw thrown;
-      return refused(thrown.code);
-    }
+    const kept_ = keep(answered, made, {
+      name: typed,
+      removesOld: form.remove !== undefined,
+      hashes: fresh.hashes,
+    });
+    if (typeof kept_ === "string") return refused(kept_);
     const { personId } = kept_.account;
     log.write({
       level: "info",

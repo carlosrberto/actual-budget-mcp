@@ -3,15 +3,12 @@
 // (confirm-routes.ts). The last passkey stays, as without one they would be
 // out.
 
-import type { Gate } from "../limits.js";
 import type { Log } from "../log/index.js";
-import { browserName } from "../passkeys/browser-name.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
-import { keptIn } from "../passkeys/kept-in.js";
-import type { Webauthn } from "../passkeys/webauthn.js";
 import type { Confirm } from "./confirm-routes.js";
 import { PATHS } from "./links.js";
 import { ASKING_FIELDS, type Asking } from "./passkey-asking.js";
+import type { PasskeyChecks } from "./passkey-checks.js";
 import type { RefusalCode } from "./refusals.js";
 import {
   layoutOf,
@@ -29,9 +26,8 @@ import { codesPage } from "./views/passkeys.js";
 export interface HowYouSignInDeps extends StandingDeps {
   readonly site: Site;
   readonly kept: KeptPasskeys;
-  readonly webauthn: Pick<Webauthn, "made">;
   readonly asking: Asking;
-  readonly gate: Gate;
+  readonly passkeys: Pick<PasskeyChecks, "made">;
   readonly confirm: Pick<Confirm, "first">;
   readonly sessions: Pick<Sessions, "endOthersOf" | "isOn">;
   readonly now: () => Date;
@@ -122,32 +118,23 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
         post: {
           fields: ASKING_FIELDS,
           async run(visit, form) {
-            const { request, session } = visit;
+            const { session } = visit;
             const first = confirm.first(session, { to: "add" });
             if (first !== null) return first;
             const answered = asking.answered(visit, form, "add");
             if (answered?.purpose.personId !== session.personId) {
               return showAdd(visit, "passkey-not-made");
             }
-            const checked = deps.gate.run(() =>
-              deps.webauthn.made(answered.answer, answered.challenge),
-            );
-            if (checked === null) return showAdd(visit, "too-many-sign-ins");
-            const made = await checked;
+            const made = await deps.passkeys.made(visit, answered);
             // An admin may have stopped them meanwhile.
             if (!deps.sessions.isOn(session)) {
               return { kind: "go", to: links.home };
             }
-            if (made === null || !asking.use(answered)) {
-              return showAdd(visit, "passkey-not-made");
+            if (typeof made === "string") return showAdd(visit, made);
+            const { personId } = session;
+            if (!accounts.addPasskey({ ...made, personId })) {
+              return showAdd(visit, "passkey-not-kept");
             }
-            const isKept = accounts.addPasskey({
-              ...made,
-              personId: session.personId,
-              name: browserName(request.headers["user-agent"]?.[0]),
-              keptIn: keptIn(made.aaguid),
-            });
-            if (!isKept) return showAdd(visit, "passkey-not-kept");
             note("passkey-added", session);
             return { ...back, cookies: [asking.over] };
           },

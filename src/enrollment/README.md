@@ -56,7 +56,10 @@ folder uses both, and neither knows it.
     - `passkey-asking.ts`: what a browser is asked, in the page's form, and the
       cookie that binds it to this browser.
     - `passkey-method.ts`: signing in, a method beside `provider-method.ts`.
-    - `passkey-checks.ts`: whose passkey an answer is from.
+    - `passkey-checks.ts`: whether an answer is good: whose passkey it is from,
+      or what to keep of a new one.
+    - `recover-routes.ts`: from a recovery code to a new passkey.
+    - `all-or-nothing.ts`: a transaction that a refusal undoes.
     - `confirm-routes.ts`: asks someone signed in for their passkey again,
       before they change who can sign in, unless they used it in the last five
       minutes.

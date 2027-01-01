@@ -15,6 +15,7 @@ import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
 import { createAsking, type Purpose } from "./passkey-asking.js";
 import { createPasskeyChecks } from "./passkey-checks.js";
 import { passkeyMethod } from "./passkey-method.js";
+import { recoverRoutes } from "./recover-routes.js";
 import { usersRoutes } from "./users-routes.js";
 
 /**
@@ -22,6 +23,8 @@ import { usersRoutes } from "./users-routes.js";
  * this is for a stranger who sends them as fast as they can.
  */
 const MAX_CHECKS = 8;
+/** How many recovery codes: each takes 32 MiB for a moment. */
+const MAX_CODES = 2;
 
 export type StartPasskeysPageDeps = Omit<
   PageDeps,
@@ -57,9 +60,7 @@ export function startPasskeysPage(
         ...kit,
         serverUrl: config.serverUrl,
         kept,
-        webauthn,
         asking,
-        gate,
         passkeys,
         holders,
       };
@@ -68,6 +69,7 @@ export function startPasskeysPage(
         signIn: passkeyMethod(common),
         routes: new Map([
           ...joinRoutes(common),
+          ...recoverRoutes({ ...common, codesGate: createGate(MAX_CODES) }),
           ...confirm.routes,
           ...howYouSignInRoutes({ ...common, confirm }),
         ]),

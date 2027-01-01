@@ -1,25 +1,38 @@
-// Whose passkey an answer is from, when it is good: for signing in, and for
-// whoever is signed in and has to show it is still them. Whatever is wrong with
-// an answer, it is the same refusal.
+// Whether a browser's answer is good: whose passkey it is from, for signing in
+// and for whoever has to show it is still them; or what to keep of a new one.
+// Whatever is wrong with an answer, it is the same refusal.
 
 import type { Gate } from "../limits.js";
-import type { Account } from "../passkeys/accounts.js";
+import type { Account, Accounts } from "../passkeys/accounts.js";
+import { browserName } from "../passkeys/browser-name.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
+import { keptIn } from "../passkeys/kept-in.js";
 import type { Webauthn } from "../passkeys/webauthn.js";
 import type { AccountHolders } from "./account-holders.js";
 import type { Answered, Asking } from "./passkey-asking.js";
 import type { RefusalCode } from "./refusals.js";
+import type { Visit } from "./router.js";
 
 export interface PasskeyChecks {
   /** Counts the answer, and the passkey, as used when it is good. */
   whoIs(
     answered: Answered<"sign-in"> | Answered<"confirm">,
   ): Promise<Account | RefusalCode>;
+  /** Counts the answer as used when it is good; nothing is kept yet. */
+  made(visit: Visit, answered: AnsweredNew): Promise<NewPasskey | RefusalCode>;
 }
+
+type AnsweredNew = Answered<"create"> | Answered<"add"> | Answered<"recover">;
+
+/** All there is to keep of one, but whose it is. */
+export type NewPasskey = Omit<
+  Parameters<Accounts["addPasskey"]>[0],
+  "personId"
+>;
 
 export function createPasskeyChecks(deps: {
   readonly kept: Pick<KeptPasskeys, "accounts" | "database">;
-  readonly webauthn: Pick<Webauthn, "saidBy" | "used">;
+  readonly webauthn: Pick<Webauthn, "saidBy" | "used" | "made">;
   readonly asking: Pick<Asking, "use">;
   /** How many answers are checked at once. */
   readonly gate: Gate;
@@ -56,6 +69,20 @@ export function createPasskeyChecks(deps: {
         accounts.countUse(said.id, now);
         return account;
       });
+    },
+
+    async made({ request }, answered) {
+      const checked = deps.gate.run(() =>
+        webauthn.made(answered.answer, answered.challenge),
+      );
+      if (checked === null) return "too-many-sign-ins";
+      const made = await checked;
+      if (made === null || !asking.use(answered)) return "passkey-not-made";
+      return {
+        ...made,
+        name: browserName(request.headers["user-agent"]?.[0]),
+        keptIn: keptIn(made.aaguid),
+      };
     },
   };
 }
