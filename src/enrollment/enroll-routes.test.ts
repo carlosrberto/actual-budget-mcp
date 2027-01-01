@@ -273,26 +273,22 @@ describe("who it isn't for", () => {
     },
   );
 
-  it("tells someone in the file where their access is set, and an admin who may enroll how to move it", async () => {
+  it("tells someone in the file that they are connected, and whom to ask for a change", async () => {
     const { visitor, file, signIn } = await visiting();
     const { browser: admin } = await signIn({ sub: "admin", ...ADMIN });
-    const { browser: both } = await signIn({
-      sub: "both",
-      groups: [...ADMIN.groups, ...ALLOWED.groups],
-    });
-    for (const identity of ["subject-a", "admin", "both"]) {
+    for (const identity of ["subject-a", "admin"]) {
       file.answers.set(identity, found(fakePerson(identity)));
     }
     const seenBy = async (browser: PageBrowser) =>
-      (await browser.get("/enroll")).body.replace(/\s+/g, " ");
-    const everyone =
-      "You're already connected. Your key and budget are set in the server's configuration, not on this page, so there's nothing to do here. To change them, ask the server admin.";
-    expect(await seenBy(visitor)).toContain(`${everyone}</p>`);
-    // Out of the file, this one couldn't enroll, and would have no access.
-    expect(await seenBy(admin)).toContain(`${everyone}</p>`);
-    expect(await seenBy(both)).toContain(
-      `${everyone} To manage your access here instead, ask the server admin to take you out of the server's configuration, then enroll.</p>`,
-    );
+      (await browser.get("/enroll")).body;
+    for (const browser of [visitor, admin]) {
+      const body = await seenBy(browser);
+      expect(body).toContain("<h1>Your budget is connected</h1>");
+      expect(body).toContain("It's set in the server's configuration file");
+    }
+    const ask = "To change it, ask the server admin.";
+    expect(await seenBy(visitor)).toContain(ask);
+    expect(await seenBy(admin)).not.toContain(ask);
   });
 
   it.each<[Found, string]>([
@@ -310,7 +306,7 @@ describe("who it isn't for", () => {
         expect(textOf(body)).toContain(why);
         expect(textOf(body)).toMatch(/[Aa]sk the server admin/);
         expect(body).toContain('class="note problem"');
-        expect(body).not.toContain("already connected");
+        expect(body).not.toContain("budget is connected");
         expect(body).not.toContain("access twice");
         expect(body).not.toContain("Connect your AI app");
         expect(body.includes("Remove my key")).toBe(hasRow);

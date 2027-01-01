@@ -16,8 +16,6 @@ export interface Home {
   readonly formToken: string;
   /** Whether they may give a key now. */
   readonly mayEnroll: boolean;
-  /** Whether the server's rule lets them enroll, were nothing else against it. */
-  readonly isAllowed: boolean;
   /** What the key they just pasted opens, when one is waiting. */
   readonly budgets: readonly ListedBudget[] | null;
   /** The Actual server keys are given for now. */
@@ -34,8 +32,7 @@ export interface Onward {
 
 export function homePage(layout: Layout, home: Home): Html {
   const { links } = layout;
-  const { standing, mayEnroll, isAllowed, budgets, formToken, serverUrl } =
-    home;
+  const { standing, mayEnroll, budgets, formToken, serverUrl } = home;
   const { onward } = home;
   const isAdmin = layout.signedIn?.isAdmin === true;
   const { kind, row } = standing;
@@ -46,14 +43,14 @@ export function homePage(layout: Layout, home: Home): Html {
   return page(
     layout,
     "home",
-    person === null ? TITLE : several ? "Your budgets" : "Your budget",
+    titleOf(standing, person),
     person === null && mayEnroll
       ? steps(budgets === null ? "key" : "budget")
       : null,
     onward === null || !(isServed(standing) || mayEnroll)
       ? null
       : goOn(onward, isServed(standing)),
-    how(standing, mayEnroll, isAdmin && isAllowed, serverUrl),
+    how(links, standing, mayEnroll, isAdmin, serverUrl),
     isEnrolled && mayEnroll && budgets !== null
       ? html`<p class="note">The key you pasted opens another budget. <a href="${links.key}">See what it opens</a></p>`
       : null,
@@ -76,6 +73,15 @@ export function homePage(layout: Layout, home: Home): Html {
   );
 }
 
+function titleOf(standing: Standing, person: EnrolledPerson | null): string {
+  if (person !== null) {
+    return person.budgets.length > 1 ? "Your budgets" : "Your budget";
+  }
+  return standing.kind === "in-file" && isServed(standing)
+    ? "Your budget is connected"
+    : TITLE;
+}
+
 const goOn = ({ name, link }: Onward, isReady: boolean) =>
   isReady
     ? html`<p class="note"><strong>${name}</strong> is waiting for your answer. <a href="${link}">Go on connecting it</a></p>`
@@ -94,13 +100,14 @@ const FILE_PROBLEMS: Readonly<Record<Exclude<InFile, "person">, string>> = {
 };
 
 /**
- * `canMove`: whether they could leave the file and enroll by themselves.
+ * `isAdmin`: whether they would only be told to ask themselves.
  * `serverUrl`: the Actual server keys are given for now.
  */
 function how(
+  links: Links,
   standing: Standing,
   mayEnroll: boolean,
-  canMove: boolean,
+  isAdmin: boolean,
   serverUrl: string,
 ): Html {
   switch (standing.kind) {
@@ -109,14 +116,12 @@ function how(
         return problem(FILE_PROBLEMS[standing.file]);
       }
       return standing.row === null
-        ? html`<p class="note good">You're already connected. Your key and budget are set in
-the server's configuration, not on this page, so there's nothing to do here. To
-change them, ask the server admin.${
-            canMove
-              ? html` To manage your access here instead, ask the server admin to take you
-out of the server's configuration, then enroll.`
-              : null
-          }</p>`
+        ? html`<p>It's set in the server's configuration file, so you can't change it here. To use it in an AI app, go to <a href="${links.connect}">Connect an app</a>.</p>${
+            isAdmin
+              ? null
+              : html`
+<p>To change it, ask the server admin.</p>`
+          }`
         : problem(
             "You have access twice, so this server refuses you: once in the server's configuration, and once because you enrolled here. Remove your key below, or ask the server admin to take you out of the configuration.",
           );
