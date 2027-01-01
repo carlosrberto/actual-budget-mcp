@@ -1,9 +1,11 @@
 // What the database of enrolled people has in it, version by version: this
-// layer's own tables, and where those of the connected apps come in. Each
+// layer's own tables, and where those of the connected apps and of passkeys
+// come in. Each
 // layer says what its tables are; only the order is said here, as the file
 // has one version for all of them.
 
 import { CONNECTION_TABLES } from "../connections/tables.js";
+import { PASSKEY_TABLES } from "../passkeys/tables.js";
 import type { Migrations } from "../storage/database.js";
 
 /**
@@ -83,4 +85,9 @@ const BUDGETS = `CREATE TABLE budgets (
  * many were applied. One that was released is never changed, nor moved: a new
  * one goes last.
  */
-export const MIGRATIONS: Migrations = [PEOPLE, BUDGETS, CONNECTION_TABLES];
+export const MIGRATIONS: Migrations = [
+  PEOPLE,
+  BUDGETS,
+  CONNECTION_TABLES,
+  PASSKEY_TABLES,
+];

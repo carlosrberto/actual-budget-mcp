@@ -10,6 +10,17 @@ know the page, the apps people connect, or anything of Actual. Built on
 - `webauthn.ts`: what a browser is asked, and whether its answer is good.
   **The only module that imports `@simplewebauthn/server`,** which a lint rule
   keeps so. What was read of it is said there: read it again before an update.
+- What is kept:
+  - `tables.ts`: its tables in the database.
+  - `accounts.ts`: accounts, and the passkeys that open each. Each row is
+    checked against its seal (`../storage/sealed-table.ts`) as it is read, and
+    one that isn't whole isn't there.
+  - `codes.ts`: recovery codes, by a slow hash. It says what a leaked backup
+    allows.
+  - `links.ts`: the links that let someone make a passkey, by hash.
+  - `kept.ts`: all of them, over one database.
+- `asked.ts`: what a browser was asked, kept in its own form and bound to it;
+  only which were answered is in memory.
 - `kept-in.ts`: the password manager or device a passkey is in, by name, for its
   person to read.
 

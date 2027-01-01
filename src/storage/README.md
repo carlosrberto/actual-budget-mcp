@@ -1,8 +1,8 @@
 # storage
 
-What the server keeps, and the seals on it: what both
-[connections](../connections/README.md) and
-[enrollment](../enrollment/README.md) are built on. Knows neither, nor whose
+What the server keeps, and the seals on it: what
+[connections](../connections/README.md), [passkeys](../passkeys/README.md) and
+[enrollment](../enrollment/README.md) are built on. Knows none of them, nor whose
 the tables are, which a lint rule keeps so. The rule doesn't see a type written
 as `import("…").Name`: import it at the top, as everywhere here.
 
@@ -10,6 +10,8 @@ as `import("…").Name`: import it at the top, as everywhere here.
 flowchart LR
     E["enrollment"] --> C["connections"]
     E --> S["storage"]
+    E --> P["passkeys"]
+    P --> S
     C --> S
 ```
 
@@ -31,6 +33,8 @@ flowchart LR
 - `row-seal.ts`: a mark on a row with nothing to hide that lets someone in, so
   that whoever can write to the file can't add or change one
   ([decision 0054](../../docs/decisions/0054-the-server-gives-apps-its-own-tokens.md)).
+- `sealed-table.ts`: a table whose every column is in that mark, read and
+  written from one list of columns.
 - `text-seal.ts`: a text that a browser keeps for this server in a cookie.
 
 The seal on an Actual credential is enrollment's (`../enrollment/seal.ts`): it
