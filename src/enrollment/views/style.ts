@@ -72,6 +72,10 @@ main > :last-child { margin-bottom: 0; }
 .sign-in h1 { font-size: 1.65rem; }
 .sign-in p { text-wrap: balance; }
 .sign-in .button { display: block; }
+/* No room beside the widest box for the theme's button: it goes above. */
+@media (width < 42rem) {
+  .sign-in { padding-top: 4.75rem; }
+}
 
 /* To let an app in: the same box, with more to read in it. */
 .ask main { max-width: 34rem; text-align: left; }
