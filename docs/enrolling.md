@@ -190,8 +190,8 @@ Claude Code and ChatGPT need nothing here. For an app that asks for a client ID:
 1. Type its **Name**, which users see when they are asked to allow the app.
 2. Type its **Return address**, exactly as its documentation has it. It may call
    it a redirect URI or a callback URL.
-3. Leave **Client secret** as **None**, unless the app asks for one. The page
-   shows a secret once: copy it then.
+3. Leave **Client secret** as **None**, unless the app requires one. Then choose
+   **Generate a secret**, and copy it when the page shows it: it does so once.
 4. Choose **Add the app**.
 
 Users find its client ID in **Connect an app**. You give them the secret, if there

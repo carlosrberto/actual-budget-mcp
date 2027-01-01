@@ -66,9 +66,9 @@ ${form(
 <label for="app-secret">Client secret</label>
 <select id="app-secret" name="secret" aria-describedby="app-secret-hint">
 <option value="no">None</option>
-<option value="yes">Make one</option>
+<option value="yes">Generate a secret</option>
 </select>
-<p class="hint" id="app-secret-hint">Choose "Make one" only if the app requires a secret.</p>
+<p class="hint" id="app-secret-hint">Generate one only if the app requires it.</p>
 <button>Add the app</button>`,
 )}`,
   );
