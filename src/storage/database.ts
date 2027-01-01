@@ -14,6 +14,7 @@
 
 import {
   closeSync,
+  existsSync,
   openSync,
   realpathSync,
   rmSync,
@@ -24,6 +25,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   BackupDamagedError,
   BackupExistsError,
+  BesideError,
   DatabaseError,
 } from "./problems.js";
 
@@ -38,7 +40,11 @@ export interface Database {
   all(sql: string, values?: Values): readonly Values[];
   /** Changes rows; how many. */
   run(sql: string, values?: Values): number;
-  /** All that `work` does, or none of it when it throws. Not inside another. */
+  /**
+   * All that `work` does, or none of it when it throws. Inside another it is a
+   * part of that one: what it throws has to end the other too, so it is never
+   * caught there.
+   */
   transaction<T>(work: () => T): T;
   /** Closes it, and lets another server have it. */
   close(): void;
@@ -53,6 +59,8 @@ const APPLICATION_ID = 0x61_62_6d_45;
  */
 const BUSY_TIMEOUT_MS = 2000;
 const BACKUP_BUSY_TIMEOUT_MS = 10_000;
+/** How long a command's write waits for the server's, which are as short. */
+const BESIDE_BUSY_TIMEOUT_MS = 10_000;
 
 const codeOf = (thrown: unknown) => (thrown as NodeJS.ErrnoException)?.code;
 
@@ -221,9 +229,56 @@ function over(db: DatabaseSync, close: () => void): Database {
     all: (sql, values = {}) => db.prepare(sql).all({ ...values }) as Values[],
     run: (sql, values = {}) =>
       Number(db.prepare(sql).run({ ...values }).changes),
-    transaction: (work) => inTransaction(db, work),
+    transaction: (work) =>
+      db.isTransaction ? work() : inTransaction(db, work),
     close,
   };
+}
+
+/**
+ * One transaction on a database that a server may be using, for a command run
+ * beside it; throws a BesideError, and then nothing was written. It takes no
+ * lock of a server's: what it writes, the server reads at its next request,
+ * as it keeps no row in memory. It never makes a file, nor updates one: which
+ * version it has is asked within the transaction, as a server may be starting.
+ */
+export function writeBeside<T>(
+  path: string,
+  migrations: Migrations,
+  work: (database: Database) => T,
+): T {
+  // Opening it to write would make it.
+  if (!existsSync(path)) throw new BesideError("missing");
+  let db: DatabaseSync | undefined;
+  /** What `work` threw is its own, and goes on as it is. */
+  let ofWork: { readonly thrown: unknown } | undefined;
+  try {
+    db = new DatabaseSync(path, { timeout: BESIDE_BUSY_TIMEOUT_MS });
+    db.exec("PRAGMA secure_delete = ON");
+    db.exec("PRAGMA synchronous = FULL");
+    const beside = db;
+    return inTransaction(beside, () => {
+      if (pragma(beside, "application_id") !== APPLICATION_ID) {
+        throw new BesideError("not-ours");
+      }
+      if (pragma(beside, "user_version") !== migrations.length) {
+        throw new BesideError("other-version");
+      }
+      try {
+        return work(over(beside, () => undefined));
+      } catch (thrown) {
+        ofWork = { thrown };
+        throw thrown;
+      }
+    });
+  } catch (thrown) {
+    if (ofWork !== undefined) throw ofWork.thrown;
+    if (thrown instanceof BesideError) throw thrown;
+    const { errcode } = thrown as { errcode?: unknown };
+    throw new BesideError(errcode === 26 ? "not-ours" : "unusable");
+  } finally {
+    db?.close();
+  }
 }
 
 /** The whole database as it is at one moment, while a server may use it. */

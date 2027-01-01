@@ -23,10 +23,12 @@ import {
   compact,
   openDatabase as openWith,
   type Updated,
+  writeBeside,
 } from "./database.js";
 import {
   BackupDamagedError,
   BackupExistsError,
+  BesideError,
   DatabaseError,
 } from "./problems.js";
 
@@ -117,6 +119,18 @@ describe("opening the database", () => {
     ).toThrow("half way");
     expect(db.all("SELECT * FROM people")).toEqual([]);
     expect(db.transaction(() => db.run(ROW))).toBe(1);
+    db.close();
+  });
+
+  it("undoes a transaction inside another with the other", () => {
+    const db = openDatabase(newPath());
+    expect(() =>
+      db.transaction(() => {
+        db.transaction(() => db.run(ROW));
+        throw new Error("after it");
+      }),
+    ).toThrow("after it");
+    expect(db.all("SELECT * FROM people")).toEqual([]);
     db.close();
   });
 
@@ -214,6 +228,81 @@ describe("one server at a time", () => {
     expect(problemOf(path)).toBe("in-use");
     await other.kill();
     expect(problemOf(path)).toBe("none");
+  });
+});
+
+describe("a command's write, beside a server", () => {
+  const besideProblem = (path: string, migrations = TABLES) => {
+    try {
+      writeBeside(path, migrations, (db) => db.run(ROW));
+    } catch (thrown) {
+      if (thrown instanceof BesideError) return thrown.problem;
+      throw thrown;
+    }
+    return "none";
+  };
+
+  it("is there for the server that has the database", () => {
+    const path = newPath();
+    const server = openDatabase(path);
+    expect(besideProblem(path)).toBe("none");
+    expect(server.all("SELECT id FROM people")).toEqual([{ id: "u-1" }]);
+    // And takes nothing from it: it is still the one server.
+    expect(problemOf(path)).toBe("in-use");
+    server.close();
+  });
+
+  it("is all there or not at all", () => {
+    const path = newPath();
+    openDatabase(path).close();
+    expect(() =>
+      writeBeside(path, TABLES, (db) => {
+        db.run(ROW);
+        throw new Error("half way");
+      }),
+    ).toThrow("half way");
+    const db = openDatabase(path);
+    expect(db.all("SELECT * FROM people")).toEqual([]);
+    db.close();
+  });
+
+  it("waits for a write of the server's that is under way", async () => {
+    const path = newPath();
+    openDatabase(path).close();
+    await another(
+      `import { DatabaseSync } from "node:sqlite";
+       const db = new DatabaseSync(process.argv[1]);
+       db.exec("BEGIN EXCLUSIVE");
+       console.log("ready");
+       setTimeout(() => db.exec("COMMIT"), 300);`,
+      path,
+    );
+    expect(besideProblem(path)).toBe("none");
+  });
+
+  it("never makes a database, nor updates one", () => {
+    const missing = newPath();
+    expect(besideProblem(missing)).toBe("missing");
+    expect(existsSync(missing)).toBe(false);
+    const path = newPath();
+    openWith(path, TABLES.slice(0, 1)).close();
+    const before = readFileSync(path);
+    expect(besideProblem(path)).toBe("other-version");
+    expect(besideProblem(path, [])).toBe("other-version");
+    expect(readFileSync(path).equals(before)).toBe(true);
+  });
+
+  it("refuses what isn't this server's, and leaves it as it is", () => {
+    const theirs = newPath();
+    tamper(theirs, "CREATE TABLE people (id TEXT)");
+    const text = newPath();
+    writeFileSync(text, "x".repeat(4096));
+    for (const path of [theirs, text]) {
+      const before = readFileSync(path);
+      expect(besideProblem(path)).toBe("not-ours");
+      expect(readFileSync(path).equals(before)).toBe(true);
+    }
+    expect(besideProblem(newDir())).toBe("unusable");
   });
 });
 

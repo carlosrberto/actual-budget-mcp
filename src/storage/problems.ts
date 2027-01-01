@@ -20,6 +20,24 @@ export class DatabaseError extends Error {
   }
 }
 
+export type BesideProblem =
+  /** No server has made it yet. */
+  | "missing"
+  /** It can't be opened or written, or a server kept it too long. */
+  | "unusable"
+  /** The file is something else. */
+  | "not-ours"
+  /** Another version of this server made it, or none has finished making it. */
+  | "other-version";
+
+/** Why a command can't write beside a server; never says the path. */
+export class BesideError extends Error {
+  override readonly name = "BesideError";
+  constructor(readonly problem: BesideProblem) {
+    super(`The database can't be written beside the server: ${problem}.`);
+  }
+}
+
 /** The backup didn't come out whole: it was removed. */
 export class BackupDamagedError extends Error {
   override readonly name = "BackupDamagedError";

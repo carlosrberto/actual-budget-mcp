@@ -22,6 +22,7 @@ flowchart LR
   `../enrollment/migrations.ts`, which sees them all, in which order they came.
   A file only says how many it has had, so the server always opens it with that
   whole list; a part of it is for a test, on a file of its own.
+  `writeBeside` is one transaction for a command run beside a server.
   `backupDatabase` copies the file while a server uses it, in memory before to
   disk.
 - `problems.ts`: what can be wrong with it, for whoever mustn't load it.
