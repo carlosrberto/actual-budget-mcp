@@ -50,7 +50,7 @@ import {
   enrollConfigFrom,
   enrollmentAsked,
   PROVIDER_ONLY,
-  passkeysAsked,
+  signInWaysFrom,
   strayVariables,
 } from "./enrollment/config.js";
 import { ENROLL_ENV, ENROLL_VARIABLES } from "./enrollment/variables.js";
@@ -623,7 +623,7 @@ function refuseOtherModes(env: Env, chosen: Mode): void {
  * setting of one may be there, nor a file of people known by one.
  */
 function passkeysAloneFrom(env: Env, { name }: Mode): boolean {
-  if (!enrollmentAsked(env) || !passkeysAsked(env)) return false;
+  if (!enrollmentAsked(env) || signInWaysFrom(env).provider) return false;
   if (name !== "oauth") {
     throw new ConfigError(
       `${ENROLL_ENV.signIn} can't be passkeys with the ${name} mode, where AI apps sign in at the provider themselves. Set ${ENV.authMode} to oauth, or unset ${ENROLL_ENV.signIn}.`,

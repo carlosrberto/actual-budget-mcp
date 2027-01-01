@@ -47,9 +47,8 @@ interface CommonEnrollConfig {
   readonly details: Details;
 }
 
-/** The page where people sign in at a provider. */
-export interface ProviderEnrollConfig extends CommonEnrollConfig {
-  readonly passkeys?: never;
+/** What it takes to sign people in at a provider. */
+interface AtProvider {
   readonly client: {
     readonly id: string;
     /** None for a public client. */
@@ -59,12 +58,25 @@ export interface ProviderEnrollConfig extends CommonEnrollConfig {
   readonly rule: RuleConfig;
 }
 
-/** The page where they sign in to this server itself. */
-export interface PasskeysEnrollConfig extends CommonEnrollConfig {
+/** What it takes to sign them in to this server itself. */
+interface WithPasskeys {
   /** Whom a passkey is made for: this server, at the address of its page. */
   readonly passkeys: RelyingParty;
 }
 
+type Without<Part> = { readonly [Name in keyof Part]?: never };
+
+/** The page where people sign in at a provider, whatever else they can do. */
+export type ProviderEnrollConfig = CommonEnrollConfig &
+  AtProvider &
+  (WithPasskeys | Without<WithPasskeys>);
+
+/** The page where they sign in to this server itself, whatever else. */
+export type PasskeysEnrollConfig = CommonEnrollConfig &
+  WithPasskeys &
+  (AtProvider | Without<AtProvider>);
+
+/** Each way in by what it needs; never neither. */
 export type EnrollConfig = ProviderEnrollConfig | PasskeysEnrollConfig;
 
 export interface EnrollContext {
@@ -103,11 +115,21 @@ export function enrollmentAsked(env: Env): boolean {
   return env[ENROLL_ENV.database] !== undefined;
 }
 
-/** Whether people sign in to this server itself, with no provider. */
-export function passkeysAsked(env: Env): boolean {
-  const value = env[ENROLL_ENV.signIn]?.trim();
-  if (value === undefined || value === "provider") return false;
-  if (value === "passkeys") return true;
+/** What people sign in with: at least one of the two. */
+export interface SignInWays {
+  readonly provider: boolean;
+  /** To this server itself. */
+  readonly passkeys: boolean;
+}
+
+const SIGN_IN_WAYS: ReadonlyMap<string, SignInWays> = new Map([
+  ["provider", { provider: true, passkeys: false }],
+  ["passkeys", { provider: false, passkeys: true }],
+]);
+
+export function signInWaysFrom(env: Env): SignInWays {
+  const ways = SIGN_IN_WAYS.get(env[ENROLL_ENV.signIn]?.trim() ?? "provider");
+  if (ways !== undefined) return ways;
   throw wrong(
     ENROLL_ENV.signIn,
     "It must be provider or passkeys; unset it for provider.",
