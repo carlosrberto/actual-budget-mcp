@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
+import { OAUTH_ENV } from "../../src/auth/oauth-mode.js";
 import { ENV } from "../../src/config.js";
 import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 import { connect, getAs, rawCall } from "../e2e/http.js";
@@ -39,6 +40,7 @@ const names = {
   stopped: `${run}-stopped`,
   page: `${run}-page`,
   ownTokens: `${run}-own-tokens`,
+  passkeys: `${run}-passkeys`,
   volume: `${run}-data`,
 };
 
@@ -68,6 +70,7 @@ afterAll(async () => {
   await docker("rm", "-f", names.stopped).catch(() => undefined);
   await docker("rm", "-f", names.page).catch(() => undefined);
   await docker("rm", "-f", names.ownTokens).catch(() => undefined);
+  await docker("rm", "-f", names.passkeys).catch(() => undefined);
   await docker("volume", "rm", names.volume).catch(() => undefined);
   await place?.remove();
 });
@@ -273,6 +276,38 @@ describe("the page where people enroll", () => {
       ...settings,
     ]);
     await checkOwnTokens(origin, log);
+  });
+
+  it("serves with passkeys and no provider, and makes the first admin's link", async () => {
+    // The settings of docs/setup/passkeys.md, and no others.
+    await newKey("new-key", "sealing-key");
+    await newKey("new-signing-key", "signing-key");
+    const settings = Object.entries({
+      [ENV.httpAllowedHosts]: "mcp.example.com",
+      ACTUAL_PUBLIC_URL: "https://mcp.example.com/mcp",
+      [ENV.authMode]: "oauth",
+      [OAUTH_ENV.signingKeyFile]: "/config/secrets/signing-key",
+      [ENROLL_ENV.signIn]: "passkeys",
+      [ENROLL_ENV.serverUrl]: "https://actual.example.com",
+      [ENROLL_ENV.database]: "/data/passkeys.sqlite",
+      [ENROLL_ENV.keyFile]: "/config/secrets/sealing-key",
+      [ENV.principalsFile]: "",
+    }).flatMap(([name, value]) => ["-e", `${name}=${value}`]);
+    const { origin, log } = await serve(names.passkeys, [
+      ...options,
+      ...settings,
+    ]);
+    const start = await getAs(origin, "mcp.example.com", "/enroll");
+    expect(start.status).toBe(200);
+    expect(start.body).toContain("passkey");
+    const { stdout } = await docker(
+      ...["exec", names.passkeys, "node", "dist/index.js"],
+      ...["enrollment", "admin-link"],
+    );
+    const [address, secret = ""] = stdout.trim().split("#");
+    expect(address).toBe("https://mcp.example.com/enroll/join");
+    expect(secret).not.toBe("");
+    expect(leakedSecrets(await log(), [secret])).toEqual([]);
   });
 });
 

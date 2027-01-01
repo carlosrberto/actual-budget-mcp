@@ -634,11 +634,12 @@ function passkeysAloneFrom(env: Env, { name }: Mode): boolean {
     PROVIDER_ONLY,
     `can't be used with ${ENROLL_ENV.signIn}=passkeys, which needs no provider. Unset them, or ${ENROLL_ENV.signIn}.`,
   );
-  refuseSet(
-    env,
-    [ENV.principalsFile],
-    `can't be used with ${ENROLL_ENV.signIn}=passkeys: no one in it could sign in. Unset it, and invite each of them on the page.`,
-  );
+  // The image sets it, so there it can only be emptied, not unset.
+  if (isSet(env[ENV.principalsFile])) {
+    throw new ConfigError(
+      `${ENV.principalsFile} can't be used with ${ENROLL_ENV.signIn}=passkeys: no one in it could sign in. Set it to "", as the image has one of its own, and invite each of them on the page.`,
+    );
+  }
   return true;
 }
 

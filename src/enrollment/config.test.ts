@@ -418,6 +418,12 @@ describe("where there is no page", () => {
       });
     });
 
+    // The image names a file, which a container can only empty.
+    it("takes an empty principals file for none", () => {
+      const config = enrollmentOf({ ...PASSKEYS, [ENV.principalsFile]: "" });
+      expect(config).toHaveProperty("passkeys");
+    });
+
     it("is off with provider, as with nothing said", () => {
       const config = enrollmentOf({ [ENROLL_ENV.signIn]: "provider" });
       expect(config).not.toHaveProperty("passkeys");
