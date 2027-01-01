@@ -155,12 +155,13 @@ or VPN reaches:
       ACTUAL_OAUTH_BROWSER_URL: https://budgets.example.com
 ```
 
-- **The page moves there,** to `https://budgets.example.com/enroll`, and the
-  public address no longer has it.
+- **The page moves there,** to `https://budgets.example.com/enroll`. The public
+  address has neither it nor `/authorize` any more: both are a 404 there.
 - **At the provider,** change the redirect address of the page's client to
   `https://budgets.example.com/enroll/callback`.
 - **In the proxy,** pass only the public paths of the table at
-  `mcp.example.com`, and `/authorize` and `/enroll` at the other.
+  `mcp.example.com`, and `/authorize` and `/enroll` at the other, with the
+  original `Host`.
 - **Users have to be on that network to connect an app,** and not to use it
   afterwards.
 

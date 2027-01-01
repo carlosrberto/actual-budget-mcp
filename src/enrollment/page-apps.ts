@@ -15,7 +15,10 @@ import type { Visitor } from "./rule.js";
 import type { PersonLookup } from "./sign-in.js";
 
 export interface PageApps {
-  readonly server: Pick<AuthorizationServer, "requestOf" | "allow" | "refuse">;
+  readonly server: Pick<
+    AuthorizationServer,
+    "requestOf" | "allow" | "refuse" | "forget"
+  >;
   readonly connections: Pick<Connections, "listOf" | "endOf" | "endAllOf">;
   readonly rows: Pick<AppRows, "allAdded" | "add" | "remove">;
   /** How long an app stays connected, at most. */

@@ -42,6 +42,11 @@ export interface Addresses {
   readonly publicPrefix: string;
   /** Where a browser opens its pages, without a path after it. */
   readonly browserBase: string;
+  /**
+   * The host that alone has the browser's pages, when it isn't the public
+   * one; null when both are the same.
+   */
+  readonly browserHost: string | null;
   readonly authorize: string;
   readonly token: string;
   readonly revoke: string;
@@ -54,15 +59,17 @@ export function addressesOf(
   publicUrl: string,
   browserUrl: string | null,
 ): Addresses {
-  const { origin, pathname } = new URL(publicUrl);
+  const { origin, pathname, host } = new URL(publicUrl);
   const publicPrefix = pathname.slice(0, -MCP_PATH.length);
   const issuer = `${origin}${publicPrefix}`;
   const browserBase = browserUrl ?? issuer;
+  const browserHost = new URL(browserBase).host;
   return {
     issuer,
     resource: publicUrl,
     publicPrefix,
     browserBase,
+    browserHost: browserHost === host ? null : browserHost,
     authorize: `${browserBase}${AUTHORIZE_PATH}`,
     token: `${issuer}${TOKEN_PATH}`,
     revoke: `${issuer}${REVOKE_PATH}`,

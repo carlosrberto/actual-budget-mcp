@@ -5,6 +5,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { Found } from "../principals/directory.js";
 import { PROVIDER, personAs } from "../testing/connected-app.js";
+import { fakePerson } from "../testing/fake-people.js";
 import { addressesOf } from "./addresses.js";
 import { authorizationQuery } from "./authorization-query.js";
 import { createExpiring } from "./expiring.js";
@@ -162,10 +163,20 @@ describe("whose a connection is", () => {
     expect(holder({ kind: "none" }).kind).toBe("gone");
   });
 
-  it("is nobody's with another provider, or another claim", () => {
-    const moved = { ...PROVIDER, issuer: "https://new.example.com" };
-    expect(holder(A, A, moved).kind).toBe("gone");
-    expect(holder(A, A, { ...PROVIDER, claim: "email" }).kind).toBe("gone");
+  it("is refused with another provider or claim, and not gone", () => {
+    for (const provider of [
+      { ...PROVIDER, issuer: "https://new.example.com" },
+      { ...PROVIDER, claim: "email" },
+    ]) {
+      const changed = { kind: "refused", code: "provider-changed" };
+      expect(holder(A, A, provider)).toEqual(changed);
+      // The principals file says nobody's provider: they are of the new one.
+      const identity = { ...provider, value: "person-a-at-provider" };
+      const person = { ...fakePerson("person-a"), identity };
+      const moved: Found = { kind: "person", person };
+      expect(holder(moved, moved, provider)).toEqual(changed);
+      expect(holder({ kind: "none" }, A, provider).kind).toBe("gone");
+    }
   });
 
   it("is refused for someone who is two people here, or isn't served", () => {

@@ -111,6 +111,10 @@ export interface Connections {
   endOf(personId: string, id: string): boolean;
   /** How many. */
   endAllOf(personId: string): number;
+  /**
+   * By their id alone, which may have been someone else's: whoever shows them
+   * to a person compares `identity` first (enrollment/page-apps.ts, `appsOf`).
+   */
   listOf(personId: string): readonly ListedConnection[];
   /** Everyone's that are there, whole and not over. */
   all(): readonly Connection[];
@@ -185,7 +189,6 @@ const TOKENS = "refresh_tokens";
 export function createConnections(deps: ConnectionsDeps): Connections {
   const { database, sealer, resource, lifetimes, now } = deps;
   const nowS = () => secondsOf(now());
-  const startedAt = nowS();
 
   const isOver = ({ beganAt }: Connection) =>
     beganAt + lifetimes.connectionS <= nowS();
@@ -252,14 +255,12 @@ export function createConnections(deps: ConnectionsDeps): Connections {
   };
 
   /**
-   * Whether it is no more good. An app that never got its answer asks again
-   * once the server is back, so a grace that ran meanwhile begins anew with
-   * the process: only for the last one replaced, as the rest are spent.
+   * Whether it is no more good. By the clock alone, whatever this server did
+   * meanwhile: a minute given again at a start would be one for the token
+   * before the last of every connection, however old it is.
    */
   const isSpent = ({ replacedAt, spent }: TokenRow) =>
-    spent ||
-    (replacedAt !== null &&
-      Math.max(replacedAt, startedAt) + GRACE_S <= nowS());
+    spent || (replacedAt !== null && replacedAt + GRACE_S <= nowS());
 
   /** The token it replaced, and the others that replaced the same one. */
   const spendFamily = (row: TokenRow, personId: string) => {

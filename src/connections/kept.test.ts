@@ -127,6 +127,18 @@ describe("tidying", () => {
     expect(holdersIn(t.connections)).toEqual(["away", "refused", "two"]);
   });
 
+  it("keeps everyone's when the provider or the claim is another", () => {
+    const t = setup();
+    t.connect("one", "person-a");
+    for (const wrong of [
+      { issuer: "https://typo.example.com" },
+      { claim: "x" },
+    ]) {
+      tidy(t, { ...everyone, provider: { ...PROVIDER, ...wrong } });
+    }
+    expect(holdersIn(t.connections)).toEqual(["person-a"]);
+  });
+
   it("removes nothing for its age as it starts, when a clock may be wrong", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {

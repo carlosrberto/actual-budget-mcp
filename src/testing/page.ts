@@ -71,12 +71,17 @@ export function fakeTokenMaker() {
   const waiting = new Map<string, ConnectRequest>([[ASKED.id, ASKED]]);
   const allowed: (Allower & { readonly request: string })[] = [];
   const refused: string[] = [];
+  const forgotten: string[] = [];
   const take = (id: string, browser: string | null) =>
     browser === BROWSER && waiting.delete(id);
   return {
     waiting,
     allowed,
     refused,
+    forgotten,
+    forget(id: string) {
+      forgotten.push(id);
+    },
     /** Set, and the app can't be looked up. */
     failure: undefined as Error | undefined,
     async requestOf(id: string, browser: string | null) {

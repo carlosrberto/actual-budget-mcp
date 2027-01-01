@@ -188,7 +188,8 @@ describe("an app that asks", () => {
     const home = await browser.get("/enroll");
     expect(home.body).toContain("You were connecting <strong>An app</strong>");
     expect(opener(home)).toBe("unsafe-none");
-    await browser.post("/enroll/key", { api_key: "key-home" });
+    const keySent = await browser.post("/enroll/key", { api_key: "key-home" });
+    expect(opener(keySent)).toBe("unsafe-none");
     await browser.get("/enroll");
     const enrolled = await browser.post("/enroll/budget", {
       sync_id: "sync-home",
@@ -197,10 +198,26 @@ describe("an app that asks", () => {
       first_name: "",
     });
     expect(enrolled.location).toBe(ASK);
+    expect(opener(enrolled)).toBe("unsafe-none");
     await browser.get(ASK);
     await t.answer(browser, "allow");
     expect(t.tokenMaker.allowed).toHaveLength(1);
     expect(opener(await browser.get("/enroll"))).toBe("same-origin");
+  });
+
+  it("has hold of the window on the way to it alone, never an admin's pages", async () => {
+    const t = setup();
+    const { browser } = await t.signIn(
+      { sub: "subject-a", groups: [...ALLOWED.groups, ...ADMIN.groups] },
+      t.opened(),
+    );
+    // They have no budget yet, so the app waits while they add one.
+    await browser.get(ASK);
+    expect(opener(await browser.get("/enroll"))).toBe("unsafe-none");
+    for (const path of ["/admin", "/admin/apps", "/apps", "/connect"]) {
+      const shown = await browser.get(`/enroll${path}`);
+      expect([path, opener(shown)]).toEqual([path, "same-origin"]);
+    }
   });
 
   it("is forgotten on the first page once it waits no more", async () => {
@@ -345,6 +362,7 @@ describe("signing in when no longer let in", () => {
     const t = setup();
     await t.signIn({ sub: "subject-a" }, t.opened());
     expect(t.dropped).toEqual([ID_A]);
+    expect(t.tokenMaker.forgotten).toEqual([ID_A]);
     expect(t.logged.map(({ code }) => code)).not.toContain(
       "apps-ended-not-allowed",
     );
@@ -381,6 +399,19 @@ describe("the apps someone connected", () => {
     const { body } = await browser.get("/enroll/apps");
     expect(body).toContain("App now");
     expect(body).not.toContain("App before");
+  });
+
+  it("can't be ended by an ID that isn't in their list", async () => {
+    const t = setup();
+    t.enrolled();
+    t.connect("before", ID_A, "someone-before");
+    const { browser } = await t.signIn(A);
+    await browser.get("/enroll/apps");
+    const { status } = await browser.post("/enroll/apps/disconnect", {
+      id: "before",
+    });
+    expect(status).toBe(409);
+    expect(t.connections.find("before")).not.toBeNull();
   });
 });
 
@@ -485,9 +516,15 @@ describe("an address of the browser's own", () => {
     expect(new URL(sent.location ?? "").searchParams.get("redirect_uri")).toBe(
       "https://budgets.example.net/enroll/callback",
     );
-    const { status } = await browser.get("/enroll", {
-      host: "mcp.example.com",
-    });
-    expect(status).toBe(403);
+    expect((await browser.get("/enroll")).status).toBe(200);
+    for (const path of ["/enroll", ASK, "/enroll/style.css"]) {
+      const { status, body } = await browser.get(path, {
+        host: "mcp.example.com",
+      });
+      expect([path, status, body]).toEqual([path, 404, "Not found."]);
+    }
+    // A name that is neither is a mistake in the proxy: it is said.
+    const other = await browser.get("/enroll", { host: "other.example.com" });
+    expect(other.status).toBe(403);
   });
 });

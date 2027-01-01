@@ -174,6 +174,18 @@ const LIBRARY_COOKIES = {
   resume: "abm-oauth-resume",
 };
 
+/**
+ * What every request that waits has asked, besides the address of this server:
+ * anything else was refused before (`authorizationQuery`, and the library). Of
+ * `response_mode` too: an app has only `query` (storage.ts), as without one.
+ */
+const ALWAYS = {
+  response_type: "code",
+  code_challenge_method: "S256",
+  scope: `${SCOPE} ${RENEWAL_SCOPE}`,
+  prompt: "consent",
+};
+
 const RETRY_AFTER_S = 5;
 const ID_BYTES = 32;
 
@@ -437,7 +449,8 @@ export function createAuthorizationServer(
 
   /** From here on it is kept here, until its browser comes back for it. */
   const finish = (request: WaitingRequest, result: InteractionResults) => {
-    storage.answer(request, { ...result });
+    const params = { ...request.params, ...ALWAYS, resource };
+    storage.answer({ ...request, params }, { ...result });
     return `${addresses.authorize}/${request.id}`;
   };
 
@@ -446,13 +459,20 @@ export function createAuthorizationServer(
   return {
     async handle(request, response) {
       const [path = "", query = ""] = (request.url ?? "").split(/\?(.*)/s);
-      // The library answers at more addresses than this server has.
-      if (takes(request.method ?? "", path) === null) {
+      const forBrowser =
+        path === AUTHORIZE_PATH || path.startsWith(`${AUTHORIZE_PATH}/`);
+      const { browserHost } = addresses;
+      // The library answers at more addresses than this server has; and what
+      // is the browser's is only at its own address, when it has one.
+      if (
+        takes(request.method ?? "", path) === null ||
+        (forBrowser &&
+          browserHost !== null &&
+          request.headers.host?.toLowerCase() !== browserHost)
+      ) {
         response.writeHead(404).end();
         return;
       }
-      const forBrowser =
-        path === AUTHORIZE_PATH || path.startsWith(`${AUTHORIZE_PATH}/`);
       const base = new URL(
         forBrowser ? addresses.browserBase : addresses.issuer,
       );

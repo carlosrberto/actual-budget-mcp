@@ -14,9 +14,14 @@ import { createTextSeal } from "../enrollment/text-seal.js";
 import { createExpiring } from "./expiring.js";
 import { REQUEST_S, secondsOf } from "./terms.js";
 
+/**
+ * What of a request differs from one to another, once it was checked. The rest
+ * is the same for all (authorization-server.ts, `ALWAYS`), and takes no room.
+ */
+const KEPT = ["client_id", "redirect_uri", "code_challenge", "state"] as const;
+
 export interface WaitingRequest {
   readonly id: string;
-  /** What the app asked, once it was checked. */
   readonly params: Readonly<Record<string, unknown>>;
   readonly expiresAt: number;
 }
@@ -65,8 +70,9 @@ export function createWaitingRequests(deps: {
   };
 
   return {
-    add(cookie, request) {
-      const all = [request, ...waitingIn(cookie)];
+    add(cookie, { id, params, expiresAt }) {
+      const kept = Object.fromEntries(KEPT.map((name) => [name, params[name]]));
+      const all = [{ id, params: kept, expiresAt }, ...waitingIn(cookie)];
       for (let count = all.length; count > 0; count -= 1) {
         const sealed = seal.seal(JSON.stringify(all.slice(0, count)));
         if (sealed.length <= MAX_COOKIE) return sealed;

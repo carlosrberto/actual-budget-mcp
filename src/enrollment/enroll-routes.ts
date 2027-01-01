@@ -334,6 +334,7 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     [
       PATHS.key,
       {
+        onTheWay: true,
         get: { run: ({ session }) => add(session) },
         post: {
           fields: ["api_key"],
@@ -345,6 +346,7 @@ export function enrollRoutes(deps: EnrollRoutesDeps): Map<string, Route> {
     [
       PATHS.budget,
       {
+        onTheWay: true,
         post: {
           fields: ["sync_id", "encryption_password", "name", "first_name"],
           notFor,

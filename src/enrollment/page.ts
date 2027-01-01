@@ -91,7 +91,15 @@ export interface EnrollmentPage extends Pages {
   stop(): void;
 }
 
-export function createPage(deps: PageDeps): EnrollmentPage {
+export function createPage(given: PageDeps): EnrollmentPage {
+  const deps: PageDeps = {
+    ...given,
+    // Whoever is stopped loses what they allowed and no app has come for too.
+    drop(id) {
+      given.apps?.server.forget(id);
+      return given.drop(id);
+    },
+  };
   const { publicUrl, identity, rule, people, apps, log } = deps;
   const { links, page } = linksOf(publicUrl, deps.browserUrl);
   const site = { links, version: deps.version, hasApps: apps !== null };
@@ -133,6 +141,7 @@ export function createPage(deps: PageDeps): EnrollmentPage {
     [
       PATHS.home,
       {
+        onTheWay: true,
         get: {
           run: async ({ request, session }) => {
             if (session === null) {
@@ -215,7 +224,14 @@ export function createPage(deps: PageDeps): EnrollmentPage {
   timer.unref();
   return {
     prefix: PAGE_PATH,
-    answer: createRouter({ page, site, routes, sessions, log }),
+    answer: createRouter({
+      page,
+      publicHost: new URL(publicUrl).host,
+      site,
+      routes,
+      sessions,
+      log,
+    }),
     stop: () => clearInterval(timer),
   };
 }

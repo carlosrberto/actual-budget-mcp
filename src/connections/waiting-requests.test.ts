@@ -31,6 +31,14 @@ describe("the requests that wait in a browser", () => {
     expect(text).not.toContain("the-state");
   });
 
+  it("have only what the others don't", () => {
+    const t = setup();
+    const { params, ...rest } = request("one");
+    const more = { ...params, scope: "budget", resource: "https://x" };
+    const cookie = t.requests.add(null, { ...rest, params: more });
+    expect(t.requests.find(cookie, "one")).toEqual(request("one"));
+  });
+
   it("can't be made up, changed, or brought from another run", () => {
     const t = setup();
     const cookie = t.requests.add(null, request("one")) ?? "";

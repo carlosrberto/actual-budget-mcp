@@ -21,17 +21,19 @@ const only = (headers: RequestHeaders, name: string): string | null => {
   return values.length === 1 ? (values[0] ?? null) : null;
 };
 
+/** Whether a request names this host, and its port if it isn't the usual. */
+export const isAskedBy = (headers: RequestHeaders, host: string): boolean =>
+  only(headers, "host")?.toLowerCase() === host;
+
 /**
- * Asked for by the public address: the page is not served under another
+ * Asked for by the page's own address: the page is not served under another
  * name, this machine's own included.
  */
 export function checkHost(
   headers: RequestHeaders,
   page: URL,
 ): CheckCode | null {
-  return only(headers, "host")?.toLowerCase() === page.host
-    ? null
-    : "host-not-public";
+  return isAskedBy(headers, page.host) ? null : "host-not-public";
 }
 
 /**

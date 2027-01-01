@@ -406,9 +406,14 @@ describe("with an address of the browser's own", () => {
 
   it("the public address has none of the browser's pages", async () => {
     const { origin } = new URL(page.publicUrl);
-    for (const path of ["/enroll", "/enroll/connect-app", "/enroll/apps"]) {
+    for (const path of [
+      "/authorize",
+      "/enroll",
+      "/enroll/connect-app",
+      "/enroll/apps",
+    ]) {
       const answer = await fetch(`${origin}${path}`, { redirect: "manual" });
-      expect([path, answer.status]).toEqual([path, 403]);
+      expect([path, answer.status]).toEqual([path, 404]);
     }
   });
 });

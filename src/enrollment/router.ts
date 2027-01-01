@@ -13,6 +13,7 @@ import {
   checkOwnForm,
   type Form,
   formOf,
+  isAskedBy,
   MAX_FORM_BYTES,
 } from "./request-checks.js";
 import { isFormTokenOf, type Session, type Sessions } from "./sessions.js";
@@ -67,6 +68,11 @@ export interface PostRoute {
 }
 
 export interface Route {
+  /**
+   * Someone who connects an app may have to come by here first, to add a
+   * budget: while they do, see `Reply.keepsOpener`.
+   */
+  readonly onTheWay?: true;
   readonly get?: GetRoute;
   readonly post?: PostRoute;
 }
@@ -74,6 +80,8 @@ export interface Route {
 export interface RouterDeps {
   /** Where a browser has the page: it is served at no other name. */
   readonly page: URL;
+  /** The host apps have, where there is no page if a browser has another. */
+  readonly publicHost: string;
   readonly site: Site;
   /** By the path this server sees. */
   readonly routes: ReadonlyMap<string, Route>;
@@ -192,12 +200,17 @@ export function createRouter(
     return run({ request, session }, form);
   };
 
-  const answerOf = (reply: Reply, session: Session | null): PageAnswer => {
+  const answerOf = (
+    reply: Reply,
+    session: Session | null,
+    route?: Route,
+  ): PageAnswer => {
     const cookies = reply.cookies ?? [];
-    // Someone who has to enroll first is on the way to an app too.
     const keepsOpener =
       reply.keepsOpener === true ||
-      (session !== null && sessions.waitingFor(session) !== null);
+      (route?.onTheWay === true &&
+        session !== null &&
+        sessions.waitingFor(session) !== null);
     const answer = (
       status: number,
       body: string,
@@ -246,23 +259,25 @@ export function createRouter(
 
   return async (request) => {
     let session: Session | null = null;
+    const route = routes.get(request.path);
     try {
       const elsewhere = checkHost(request.headers, deps.page);
-      if (elsewhere !== null) {
+      const isPublic =
+        elsewhere !== null && isAskedBy(request.headers, deps.publicHost);
+      if (elsewhere !== null && !isPublic) {
         return answerOf({ kind: "refused", code: elsewhere }, null);
       }
-      const route = routes.get(request.path);
       // As anywhere else on this server: not logged, no page of its own.
-      if (route === undefined) {
+      if (isPublic || route === undefined) {
         const headers = { ...HEADERS, "Content-Type": "text/plain" };
         return { status: 404, headers, body: "Not found." };
       }
       const cookie = cookieOf(request.headers, SESSION_COOKIE);
       session = cookie === null ? null : sessions.find(cookie);
-      return answerOf(await reply(request, route, session), session);
+      return answerOf(await reply(request, route, session), session, route);
     } catch (thrown) {
       const code = isOfSqlite(thrown) ? "enrollment-unreadable" : "page-failed";
-      return answerOf({ kind: "refused", code }, session);
+      return answerOf({ kind: "refused", code }, session, route);
     }
   };
 }

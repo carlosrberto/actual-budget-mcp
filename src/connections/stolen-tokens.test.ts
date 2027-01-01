@@ -11,6 +11,7 @@ import {
   type TestServer,
 } from "../testing/connected-app.js";
 import { tempDirs } from "../testing/temp-dir.js";
+import { TokenSpentError } from "./connections.js";
 
 const newDir = tempDirs("abm-stolen-");
 const running: TestServer[] = [];
@@ -172,19 +173,18 @@ describe("an app that has one token more than once", () => {
     expect(holdersIn(t.t.connections)).toEqual([]);
   });
 
-  it("has its minute again when the server was away in it", async () => {
+  it("is refused as it is written, if another was first since it was read", async () => {
     const t = await connected();
-    await t.renew(t.first);
-    await running.pop()?.close();
-    pass(2 * HOUR);
-    const again = createApp(await startAt(t.path));
-    expect((await again.renew(t.first)).status).toBe(200);
-    // And only its minute.
-    pass(60 * SECOND);
-    expect((await again.renew(t.first)).status).toBe(400);
+    const mine = await t.renew(t.first);
+    const theirs = await t.renew(t.first);
+    const { connections } = t.t;
+    // Both requests found theirs good; then the first one writes.
+    expect(connections.findToken(theirs)?.isSpent).toBe(false);
+    connections.replaceToken(mine);
+    expect(() => connections.replaceToken(theirs)).toThrow(TokenSpentError);
   });
 
-  it("has no other minute for one whose family went on", async () => {
+  it("stays spent after a restart, once its family went on", async () => {
     const t = await connected();
     const other = await t.renew(t.first);
     await t.renew(await t.renew(t.first));
@@ -193,6 +193,33 @@ describe("an app that has one token more than once", () => {
     expect((await createApp(again).renew(other)).status).toBe(400);
     expect(holdersIn(again.connections)).toEqual([]);
   });
+
+  it("has the rest of its minute after a restart", async () => {
+    const t = await connected();
+    await t.renew(t.first);
+    await running.pop()?.close();
+    pass(59 * SECOND);
+    const again = createApp(await startAt(t.path));
+    expect((await again.renew(t.first)).status).toBe(200);
+  });
+
+  it.each([
+    ["61 seconds", 61 * SECOND],
+    ["20 days", 20 * 24 * HOUR],
+  ])(
+    "has no other minute after a restart: one of %s ends it",
+    async (_age, age) => {
+      const t = await connected();
+      const mine = await t.renew(t.first);
+      pass(age);
+      await running.pop()?.close();
+      const again = await startAt(t.path);
+      const app = createApp(again);
+      expect((await app.renew(t.first)).body.error).toBe("invalid_grant");
+      expect(holdersIn(again.connections)).toEqual([]);
+      expect((await app.renew(mine)).body.error).toBe("invalid_grant");
+    },
+  );
 });
 
 describe("whoever can write to the database, without the sealing key", () => {

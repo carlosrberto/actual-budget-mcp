@@ -485,7 +485,6 @@ async function pagesOf(
     readonly version: string;
     readonly checks: BudgetChecks;
     readonly apps: PageApps | null;
-    readonly forget: (personId: string) => void;
     readonly log: Log;
   },
 ): Promise<Pages | undefined> {
@@ -495,17 +494,13 @@ async function pagesOf(
     return undefined;
   }
   const { startPage } = await import("./enrollment/start-page.js");
-  const { forget, ...rest } = deps;
   return startPage(enrollment, provider, {
-    ...rest,
+    ...deps,
     browserUrl: config.auth.mode === "oauth" ? config.auth.browserUrl : null,
     people: enrolled.people,
     file: fileList(config.map, identityIn(config)),
     fileIds: config.map.principals.map(({ id }) => id),
-    drop(id) {
-      forget(id);
-      return pool.drop(id);
-    },
+    drop: pool.drop,
     refresh: pool.refresh,
     fetch: globalThis.fetch,
     random: randomBytes,
@@ -520,8 +515,6 @@ async function tokenMakerOf(
 ): Promise<{
   readonly handedOver: HandedOver;
   readonly apps: PageApps;
-  /** What someone allowed, and no app has come for, is over. */
-  readonly forget: (personId: string) => void;
 } | null> {
   const { auth } = config;
   if (auth.mode !== "oauth") return null;
@@ -553,7 +546,6 @@ async function tokenMakerOf(
   });
   return {
     handedOver: { takes, handle: server.handle },
-    forget: server.forget,
     apps: {
       server,
       connections: kept.connections,
@@ -720,7 +712,6 @@ export async function main(): Promise<void> {
               version,
               checks,
               apps: tokenMaker?.apps ?? null,
-              forget: tokenMaker?.forget ?? (() => undefined),
               log,
             }),
       serve: serveOverHttp,

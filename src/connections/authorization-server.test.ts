@@ -253,6 +253,23 @@ describe("connecting an app", () => {
     );
     expect(t.addresses.token).toBe("https://mcp.example.com/token");
   });
+
+  it("answers a browser nowhere else then, and an app as ever", async () => {
+    const t = await start({ browserUrl: "https://budgets.example.net" });
+    const app = createApp(t);
+    const browser = createBrowser(t);
+    const request = await app.ask(browser);
+    const next = await t.server.refuse(request, browser.id());
+    for (const address of [next ?? "", app.authorizeUrl()]) {
+      const atPublic = await browser.go(address, "mcp.example.com");
+      expect([atPublic.status, await atPublic.text()]).toEqual([404, ""]);
+      expect((await browser.go(address, "budgets.example.net")).status).toBe(
+        303,
+      );
+    }
+    const { refresh } = await app.connect();
+    expect((await app.renew(refresh)).status).toBe(200);
+  });
 });
 
 describe("a request someone else could send", () => {
@@ -282,6 +299,21 @@ describe("a request someone else could send", () => {
       expect(await t.server.refuse(request, browser.id())).not.toBeNull();
       expect(await t.server.refuse(request, browser.id())).toBeNull();
     }
+  });
+
+  it("is allowed once, by two presses too", async () => {
+    const t = await start();
+    const app = createApp(t);
+    const browser = createBrowser(t);
+    const request = await app.ask(browser);
+    // Both came with the cookie as it was before either was answered.
+    const person = { id: "person-a", identity: "x" };
+    const both = await Promise.all([
+      t.server.allow(request, browser.id(), person),
+      t.server.allow(request, browser.id(), person),
+    ]);
+    expect(both.filter((next) => next !== null)).toHaveLength(1);
+    expect(await t.server.refuse(request, browser.id())).toBeNull();
   });
 
   it("waits in its own browser, whatever number of others come", async () => {

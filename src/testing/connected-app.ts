@@ -3,7 +3,7 @@
 // to ask it things. All of it invented: the apps, the people, the addresses.
 
 import { createHash, randomBytes } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, get } from "node:http";
 import type { AddressInfo } from "node:net";
 import { type Addresses, addressesOf } from "../connections/addresses.js";
 import { type AppRows, createAppRows } from "../connections/app-rows.js";
@@ -243,6 +243,25 @@ export interface TokenAnswer {
   };
 }
 
+/** What is at an address, asked for by a name: `fetch` sends no other `Host`. */
+const getAs = (url: string, headers: Record<string, string>) =>
+  new Promise<Response>((done, failed) => {
+    get(url, { headers }, async (answer) => {
+      try {
+        const text = (await answer.toArray()).join("");
+        const all = new Headers();
+        for (const [name, values] of Object.entries(answer.headersDistinct)) {
+          for (const value of values ?? []) all.append(name, value);
+        }
+        done(
+          new Response(text, { status: answer.statusCode ?? 0, headers: all }),
+        );
+      } catch (thrown) {
+        failed(thrown);
+      }
+    }).on("error", failed);
+  });
+
 /** A browser: it keeps its cookies, and follows nothing by itself. */
 export function createBrowser(t: TestServer) {
   const cookies = new Map<string, string>();
@@ -250,13 +269,12 @@ export function createBrowser(t: TestServer) {
     cookies,
     /** Its cookie, as the page that asks gets it. */
     id: () => cookies.get(BROWSER_COOKIE) ?? null,
-    async go(address: string): Promise<Response> {
+    async go(address: string, host?: string): Promise<Response> {
       const { pathname, search } = new URL(address, t.local);
-      const response = await fetch(`${t.local}${pathname}${search}`, {
-        redirect: "manual",
-        headers: {
-          cookie: [...cookies].map((pair) => pair.join("=")).join("; "),
-        },
+      const response = await getAs(`${t.local}${pathname}${search}`, {
+        // As a proxy passes it on.
+        host: host ?? new URL(t.addresses.browserBase).host,
+        cookie: [...cookies].map((pair) => pair.join("=")).join("; "),
       });
       for (const line of response.headers.getSetCookie()) {
         const pair = line.split(";", 1)[0] ?? "";

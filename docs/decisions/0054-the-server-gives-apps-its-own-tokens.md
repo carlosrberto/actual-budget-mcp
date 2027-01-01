@@ -68,6 +68,11 @@ So ending a connection works at once, and not when a token is over.
 
 **A connection is bound to a person's id and to who they are at the provider.**
 An id in the principals file is a name that may be given to somebody else.
+With another provider or claim in the settings every connection is refused, and
+none is removed: it may be a mistake, and putting it right brings them back.
+
+**With an address of the browser's own, the public one has none of its pages,**
+`/authorize` included: they are a 404 there, whatever the proxy passes on.
 
 **oidc-provider is behind one module,** pinned exactly, which a lint rule keeps.
 What it stores isn't stored as it gives it: its `adapter` is made of our own
@@ -126,9 +131,11 @@ flowchart LR
   told from a thief. It costs a sign-in.
 - **Ten may replace one token.** One more ends the connection; none is dropped
   to make room.
-- **The 60 seconds are counted again from a start of the server,** for an app
-  whose answer was lost with it. Only the last token replaced has them: the rest
-  of its family is spent.
+- **The 60 seconds are by the clock,** whatever the server did meanwhile. The
+  known cost: an app whose answer was lost just as the server went down, for more
+  than a minute, is disconnected when it asks again. Counting them again from a
+  start would give a minute to the token before the last of every connection,
+  however old, and anyone can see a server start.
 
 **What stays true: if the app is never used again, nothing notices a thief.** Who
 has its last refresh token keeps the connection until the 180 days end it, or its
@@ -144,7 +151,11 @@ code for that person's budgets when they press "Allow".
 ([0022](0022-the-pages-sessions-and-requests.md)). Anyone can make a request, so
 in this server's memory a flood of them would push out those of people who are
 signing in. A cookie has room for a few requests: the oldest goes first, and one
-that doesn't fit alone is refused. Only which were answered is kept here.
+that doesn't fit alone is refused. Only what differs between requests is in it.
+Only which were answered is kept here.
+
+The known cost: another site that sends someone's browser to `/authorize` with a
+long request can push out the one that waits there. They start again from the app.
 
 **What is in memory:** that, and a code that waits for its app. Both come from
 someone who signed in. A restart in the middle of connecting means starting again

@@ -12,11 +12,24 @@ import type {
 } from "../principals/directory.js";
 import type { Connection } from "./connections.js";
 
-/** Of who someone is, a text that is the same only for the same. */
-export const identityKey = ({ issuer, claim, value }: PersonIdentity): string =>
-  createHash("sha256")
-    .update(JSON.stringify([issuer, claim, value]))
-    .digest("base64url");
+type Provider = Omit<Identity, "value">;
+
+const digest = (...parts: readonly string[]): string =>
+  createHash("sha256").update(JSON.stringify(parts)).digest("base64url");
+
+const providerKey = ({ issuer, claim }: Provider) => digest(issuer, claim);
+
+/**
+ * Of who someone is, a text that is the same only for the same. Its first part
+ * is the provider's, so that another person can be told from another provider.
+ */
+export const identityKey = (identity: PersonIdentity): string => {
+  const { issuer, claim, value } = identity;
+  return `${providerKey(identity)}.${digest(issuer, claim, value)}`;
+};
+
+const isOfProvider = (key: string, provider: Provider): boolean =>
+  key.startsWith(`${providerKey(provider)}.`);
 
 export type Holder =
   | { readonly kind: "person"; readonly person: Person }
@@ -29,27 +42,30 @@ export type Holder =
 
 export interface HolderDeps {
   readonly people: Pick<PeopleList, "byId" | "find">;
-  /** The provider people sign in with now: one before it counts no more. */
-  readonly provider: Omit<Identity, "value">;
+  /** The provider people sign in with now, and the claim that says who. */
+  readonly provider: Provider;
 }
 
 /**
  * Who has a connection now. Asked for by their id and then by who they are,
  * which has to be the same one person: someone in the principals file who
  * enrolled too is two here, and is refused as anywhere else (decision 0025).
+ *
+ * One made with another provider, or another claim, is refused and not gone:
+ * it may be a mistake in a setting, and what is gone is removed for good.
  */
 export function holderOf(
   connection: Pick<Connection, "personId" | "identity">,
   { people, provider }: HolderDeps,
 ): Holder {
   const byId = people.byId(connection.personId);
+  if (byId.kind !== "none" && !isOfProvider(connection.identity, provider)) {
+    return { kind: "refused", code: "provider-changed" };
+  }
   const identity = byId.kind === "person" ? byId.person.identity : undefined;
   if (
     byId.kind === "person" &&
-    (identity === undefined ||
-      identity.issuer !== provider.issuer ||
-      identity.claim !== provider.claim ||
-      identityKey(identity) !== connection.identity)
+    (identity === undefined || identityKey(identity) !== connection.identity)
   ) {
     return { kind: "gone" };
   }
