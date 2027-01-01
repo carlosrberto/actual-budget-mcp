@@ -70,6 +70,18 @@ describe("the question", () => {
     expect(again.verifier).not.toBe(pending.verifier);
   });
 
+  it("has the provider ask who they are only when told to", async () => {
+    const { signIn } = setup();
+    const promptOf = async (...how: Parameters<typeof signIn.start>) => {
+      const started = await signIn.start(...how);
+      if (started.kind !== "go") throw new Error(started.code);
+      return new URL(started.url).searchParams.get("prompt");
+    };
+    expect(await promptOf({ askWho: true })).toBe("login");
+    expect(await promptOf({ askWho: false })).toBeNull();
+    expect(await promptOf()).toBeNull();
+  });
+
   it("isn't asked while the provider can't be read, and is after", async () => {
     const { provider, signIn } = setup();
     const good = provider.answers[DISCOVERY_URL];

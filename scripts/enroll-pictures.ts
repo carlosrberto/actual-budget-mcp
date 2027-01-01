@@ -214,7 +214,7 @@ const PICTURES = {
       formToken,
       budgets: ALEX.budgets,
       days: 180,
-      signInAgain: links.signIn,
+      useAnother: links.signIn,
     }),
   },
   "connected-apps": {

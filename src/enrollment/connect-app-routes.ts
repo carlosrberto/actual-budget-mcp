@@ -19,7 +19,7 @@ import {
 import type { RefusalCode } from "./refusals.js";
 import type { Reply, Route, Visit } from "./router.js";
 import type { Session, Sessions } from "./sessions.js";
-import type { SignInMethod } from "./sign-in.js";
+import type { Next, SignInMethod } from "./sign-in.js";
 import {
   notToConnect,
   type Standing,
@@ -32,7 +32,7 @@ export interface ConnectAppRoutesDeps extends StandingDeps, HolderLookup {
   readonly links: Links;
   readonly apps: PageApps;
   readonly sessions: Pick<Sessions, "waitFor">;
-  readonly signIn: Pick<SignInMethod, "start">;
+  readonly signIn: Pick<SignInMethod, "start" | "startAsAnother">;
   readonly log: Log;
 }
 
@@ -96,8 +96,10 @@ export function connectAppRoutes(
       if (session !== null) sessions.waitFor(session, null);
       return refused(app);
     }
-    const signInAgain = deps.signIn.start({ kind: "connect", id });
-    if (session === null) return { kind: "go", to: signInAgain, keepsOpener };
+    const next: Next = { kind: "connect", id };
+    if (session === null) {
+      return { kind: "go", to: deps.signIn.start(next), keepsOpener };
+    }
     const standing = standingToAllow(session, id);
     if (isReply(standing)) return standing;
     const goesTo = formSource(app.returnAddress);
@@ -111,7 +113,7 @@ export function connectAppRoutes(
         formToken: session.formToken,
         budgets: standing.row?.budgets ?? null,
         days: apps.connectionDays,
-        signInAgain,
+        useAnother: deps.signIn.startAsAnother(next),
       }),
     };
   };

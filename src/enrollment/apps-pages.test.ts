@@ -91,6 +91,13 @@ function setup(...[change, settings]: [object?, object?]) {
 
 const opener = (shown: { headers: Record<string, unknown> | object }) =>
   (shown.headers as Record<string, unknown>)["Cross-Origin-Opener-Policy"];
+/** Where the link to use another account goes. */
+const anotherAccount = ({ body }: { body: string }) =>
+  (
+    /<a href="([^"]+)">Use another account</.exec(body)?.[1] ?? "no link"
+  ).replaceAll("&#38;", "&");
+const promptOf = (sent: { location?: string | undefined }) =>
+  new URL(sent.location ?? "").searchParams.get("prompt");
 const policyOf = (shown: { headers: object }) =>
   String((shown.headers as Record<string, unknown>)["Content-Security-Policy"]);
 
@@ -135,6 +142,49 @@ describe("an app that asks", () => {
     const { browser } = await t.signIn(A, t.opened());
     expect((await browser.get(ASK)).body).toContain("Allow");
     expect(t.tokenMaker.allowed).toEqual([]);
+  });
+
+  it("can be let in by another account, which the provider asks for", async () => {
+    const t = setup();
+    t.enrolled("subject-a");
+    t.enrolled("subject-b");
+    const browser = t.opened();
+    const first = await browser.get(ASK);
+    const usual = await t.signInFrom(browser, first.location, A);
+    expect(promptOf(usual.sent)).toBeNull();
+
+    const link = anotherAccount(await browser.get(ASK));
+    const { sent, back } = await t.signInFrom(browser, link, {
+      ...A,
+      sub: "subject-b",
+      name: "User B",
+    });
+    expect(promptOf(sent)).toBe("login");
+    // Back at the same request, as the other.
+    expect(back.location).toBe(ASK);
+    expect((await browser.get(ASK)).body).toContain("<strong>User B</strong>");
+    await t.answer(browser, "allow");
+    expect(t.tokenMaker.allowed).toEqual([
+      {
+        id: personId(who("subject-b")),
+        identity: identityKeyOf("subject-b"),
+        request: ASKED.id,
+      },
+    ]);
+  });
+
+  it("still has who was signed in when they give up on another account", async () => {
+    const t = setup();
+    t.enrolled();
+    const { browser } = await t.signIn(A, t.opened());
+    const sent = await browser.get(anotherAccount(await browser.get(ASK)));
+    const answer = t.provider.approve(sent.location ?? "", A);
+    answer.delete("code");
+    answer.set("error", "access_denied");
+    const back = await browser.get(`/enroll/callback?${answer}`);
+    expect(back.status).toBe(403);
+    expect(back.body).toContain("or you cancelled");
+    expect((await browser.get(ASK)).body).toContain("<strong>User A</strong>");
   });
 
   it("is told no only when they press Don't allow", async () => {

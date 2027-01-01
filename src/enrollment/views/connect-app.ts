@@ -18,12 +18,12 @@ export interface AskView {
     | readonly { readonly name: string | null; readonly writes: boolean }[]
     | null;
   readonly days: number;
-  /** To use another account. */
-  readonly signInAgain: string;
+  /** Where to sign in with another account. */
+  readonly useAnother: string;
 }
 
 export function askPage(links: Links, view: AskView): Html {
-  const { app, label, formToken, budgets, days, signInAgain } = view;
+  const { app, label, formToken, budgets, days, useAnother } = view;
   return document(
     links,
     { title: `Let ${app.appName} in?`, looks: "sign-in ask" },
@@ -55,7 +55,7 @@ ${form(
 <div class="answers"><button name="answer" value="allow">Allow</button>
 <button class="quiet" name="answer" value="refuse">Don't allow</button></div>`,
 )}
-<p class="hint">Signed in${label === "" ? null : html` as <strong>${label}</strong>`}. <a href="${signInAgain}">Use another account</a></p>
+<p class="hint">Signed in${label === "" ? null : html` as <strong>${label}</strong>`}. <a href="${useAnother}">Use another account</a></p>
 </main>`,
   );
 }

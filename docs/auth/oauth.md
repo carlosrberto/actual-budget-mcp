@@ -89,7 +89,9 @@ nothing else. Their browser opens, they sign in, and this page asks:
 </picture>
 
 It always asks, also when they are signed in already. Someone with no budget here
-yet adds one first, and then comes back to this page.
+yet adds one first, and then comes back to this page. **Use another account** asks
+the provider to have them sign in again (`prompt=login`). If the provider still
+brings them back as the same user, they sign out there first.
 
 > [!WARNING]
 > **An app chooses its own name,** so look at the addresses, which it can't

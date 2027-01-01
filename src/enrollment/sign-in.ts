@@ -26,6 +26,8 @@ export interface SignInMethod {
   readonly routes: ReadonlyMap<string, Route>;
   /** Where to send a browser that has to sign in. */
   start(next: Next): string;
+  /** The same, for someone signed in who wants to use another account. */
+  startAsAnother(next: Next): string;
 }
 
 /** The only way a method ends well. */

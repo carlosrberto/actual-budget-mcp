@@ -68,6 +68,9 @@ export function linksOf(
 /** What names the request of an app that waits, in an address or a form. */
 export const REQUEST_FIELD = "request";
 
+/** What says, in the address to sign in at, to ask who they are again. */
+export const ASK_WHO_FIELD = "ask-who";
+
 /** As the maker of tokens makes them: nothing that an address would read. */
 export const isRequestId = (text: string): boolean =>
   /^[\w-]{1,100}$/.test(text);

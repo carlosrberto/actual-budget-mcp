@@ -93,7 +93,12 @@ export type SignInEnd =
 
 /** Neither rejects, nor says anything of a code or a token. */
 export interface OidcSignIn {
-  start(): Promise<SignInStart>;
+  /**
+   * With `askWho`, the provider is asked to have them sign in though it
+   * remembers them, so that they can be another user there. It may not
+   * listen, and nothing here relies on it.
+   */
+  start(how?: { readonly askWho: boolean }): Promise<SignInStart>;
   /** `answer` is what the browser was sent back with. */
   finish(answer: URLSearchParams, pending: Pending): Promise<SignInEnd>;
 }
@@ -167,7 +172,7 @@ export function createOidcSignIn(
   };
 
   return {
-    async start() {
+    async start({ askWho } = { askWho: false }) {
       try {
         const server = await metadata();
         const pending = {
@@ -187,6 +192,9 @@ export function createOidcSignIn(
             pending.verifier,
           ),
           code_challenge_method: "S256",
+          // `login` and not `select_account` (OpenID Connect Core 3.1.2.1): a
+          // provider that keeps one account at a time has none to choose from.
+          ...(askWho ? { prompt: "login" } : {}),
         };
         for (const [name, value] of Object.entries(asked)) {
           url.searchParams.set(name, value);
