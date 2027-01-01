@@ -76,8 +76,9 @@ flowchart TD
   here](auth/oauth.md#how-a-connection-works)).
 - **Passkeys** is there only where users [sign in to this server
   itself](setup/passkeys.md). It keeps their accounts, passkeys, recovery codes
-  and links in the same database, and knows nothing about budgets or apps. The
-  enrollment page asks it who signed in.
+  and links in the same database, and knows nothing about budgets or apps. With [a
+  provider too](auth/oauth.md#have-both), it also keeps which account at the
+  provider opens each one. The enrollment page asks it who signed in.
 - **Tools** get that one source. Those that change a budget exist only
   for a user whose writes are on. They can't name another user, or ask
   who is calling.

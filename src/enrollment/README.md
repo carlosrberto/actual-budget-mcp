@@ -66,7 +66,18 @@ folder uses both, and neither knows it.
     - `sent-forms.ts`: forms that do what they are for once, though the page
       they answered with is loaded again.
     - `account-log.ts`: the log's line for a change to an account.
-    - `how-you-sign-in-routes.ts`: their own passkeys and recovery codes.
+    - `account-holders.ts`: what an account says of its person at each request.
+    - `how-you-sign-in-routes.ts`: their own passkeys and recovery codes, and the
+      account at the provider, where there is one.
+    - Where they also sign in at a provider
+      ([decision
+      0055](../../docs/decisions/0055-people-sign-in-with-a-passkey.md)):
+      - `start-both-page.ts` adds the provider to what `start-passkeys-page.ts`
+        puts together.
+      - `provider-accounts.ts`: which account a sign-in there opens, and linking
+        and unlinking one, each in a transaction.
+      - `provider-routes.ts`: the trips there, to sign in, to link an account or
+        to confirm it is them. An answer is good only for what it was asked for.
     - `users-routes.ts`: the admin's view, in place of that of
       `admin-routes.ts`: everyone with an account, invitations, admins, and a
       link for someone who can't sign in. `account-people.ts` is what an admin

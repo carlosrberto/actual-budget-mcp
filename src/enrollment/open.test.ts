@@ -7,6 +7,9 @@ import { copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { OidcAuthConfig } from "../auth/oidc-config.js";
+import { identityKey } from "../connections/holder.js";
+import { connectionFor } from "../connections/storage.js";
+import { lifetimesOf } from "../connections/terms.js";
 import type { LogEntry } from "../log/index.js";
 import type { Found } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
@@ -18,7 +21,7 @@ import { tempDirs } from "../testing/temp-dir.js";
 import { ConfigError } from "../variables.js";
 import type { EnrollConfig } from "./config.js";
 import { MIGRATIONS } from "./migrations.js";
-import { type Enrolled, openEnrolled } from "./open.js";
+import { type Enrolled, openEnrolled, type SignedInAuth } from "./open.js";
 import { personId, type Who } from "./people.js";
 import { createSealer } from "./seal.js";
 import { ENROLL_ENV } from "./variables.js";
@@ -31,6 +34,10 @@ const AUTH: OidcAuthConfig = {
   audiences: ["mcp-client"],
   claim: ["up", "id"],
   scopes: ["openid"],
+};
+const ALONE = {
+  publicUrl: AUTH.publicUrl,
+  lifetimes: lifetimesOf({ tokenMinutes: 60, connectionDays: 180 }),
 };
 const who = (identity: string): Who => ({
   issuer: AUTH.issuer,
@@ -64,6 +71,8 @@ function setup(
   path = join(newDir(), "people.sqlite"),
   change: Partial<EnrollConfig> = {},
   file: PrincipalMap = { principals: [] },
+  // With passkeys alone there is no provider, as the configuration has it.
+  auth: SignedInAuth = change.passkeys === undefined ? AUTH : ALONE,
 ) {
   const logged: LogEntry[] = [];
   const enrolled = openEnrolled(
@@ -77,7 +86,7 @@ function setup(
       details: [],
       ...change,
     },
-    AUTH,
+    auth,
     file,
     {
       log: { write: (entry) => logged.push(entry) },
@@ -392,6 +401,258 @@ describe("the start", () => {
       expect(logged).toEqual([
         expect.objectContaining({ code: "account-seal-broken", count: 1 }),
       ]);
+    });
+  });
+
+  describe("with a provider and passkeys", () => {
+    const WITH_BOTH: Partial<EnrollConfig> = {
+      passkeys: {
+        id: "mcp.example.com",
+        origin: "https://mcp.example.com",
+        name: "This server",
+      },
+    };
+    const PROVIDER = { issuer: AUTH.issuer, claim: "/up/id" };
+    const NO_FILE: PrincipalMap = { principals: [] };
+    const openBoth = (
+      path?: string,
+      file = NO_FILE,
+      auth: SignedInAuth = { ...AUTH, lifetimes: ALONE.lifetimes },
+    ) => setup(path, WITH_BOTH, file, auth);
+    const keptOf = ({ passkeys }: Pick<Enrolled, "passkeys">) => {
+      if (passkeys === null) throw new Error("no accounts");
+      return passkeys;
+    };
+    const connect = (
+      { kept }: Pick<Enrolled, "kept">,
+      id: string,
+      who: Who,
+    ) => {
+      kept?.connections.begin(
+        connectionFor({
+          id: `app of ${id}`,
+          person: {
+            id,
+            identity: identityKey({ ...who, value: who.identity }),
+          },
+          app: {
+            id: "https://app.example.com/client.json",
+            name: "An app",
+            returnAddresses: [],
+            secretHash: null,
+          },
+          returnAddress: "https://app.example.com/callback",
+          resource: AUTH.publicUrl,
+          at: new Date("2026-12-22T10:00:00Z"),
+        }),
+      );
+      kept?.connections.addToken(`token of ${id}`, `app of ${id}`, null);
+    };
+
+    it("gives whoever enrolled an account and a link, once", () => {
+      const path = withUserA();
+      const first = openBoth(path);
+      const { accounts, providerLinks } = keptOf(first);
+      expect(accounts.all()).toMatchObject([
+        { ...A, personId: ID_A, name: "User A", isAdmin: false },
+      ]);
+      expect(providerLinks.of(ID_A, PROVIDER)).toMatchObject(A);
+      expect(providerLinks.isAllowed(ID_A)).toBe(true);
+      expect(first.logged).toEqual([]);
+      // Unlinked since, and no more allowed: a start changes neither.
+      providerLinks.remove(ID_A);
+      providerLinks.setAllowed(ID_A, false);
+      first.close();
+      const again = keptOf(openBoth(path));
+      expect(again.providerLinks.all()).toEqual([]);
+      expect(again.providerLinks.isAllowed(ID_A)).toBe(false);
+      expect(again.accounts.all()).toHaveLength(1);
+    });
+
+    it("gives none to a row that isn't of who it says, or of another provider", () => {
+      const { path, people, close } = setup();
+      people.enroll(A, ENROLLMENT);
+      people.enroll({ ...B, issuer: "https://other.example.test" }, ENROLLMENT);
+      close();
+      tamper(path, "UPDATE people SET id = 'u-0' WHERE identity = 'subject-a'");
+      expect(keptOf(openBoth(path)).accounts.all()).toEqual([]);
+    });
+
+    it("keeps everyone as they were in a database from before, and back", () => {
+      const released = new URL("../testing/released/", import.meta.url)
+        .pathname;
+      const path = join(newDir(), "people.sqlite");
+      copyFileSync(join(released, "people-0.7.0.sqlite"), path);
+      const keys = sealingKeysFrom(
+        readFileSync(join(released, "sealing-key"), "utf8"),
+      );
+      const config: Partial<EnrollConfig> = {
+        sealerWith: (random: RandomBytes) => createSealer(keys, random),
+        rowSealer: createRowSealer(keys),
+        serverUrl: "https://actual.example.com",
+      };
+      const auth = {
+        ...AUTH,
+        issuer: "https://auth.example.com/realms/home",
+        claim: ["sub"],
+        lifetimes: ALONE.lifetimes,
+      };
+      const idOf = (identity: string) =>
+        personId({ issuer: auth.issuer, claim: "sub", identity });
+      // One of them is in the principals file too, as they may be by then.
+      const file: PrincipalMap = {
+        principals: [
+          {
+            id: "user-in-file",
+            budgets: [
+              {
+                name: null,
+                serverUrl: SERVER,
+                syncId: "sync",
+                apiKey: { file: "/x" },
+                writes: false,
+              },
+            ],
+            oidcIdentity: "subject-writes",
+          },
+        ],
+      };
+      const before = setup(path, config, file, auth);
+      const ada = idOf("subject-reads");
+      connect(before, ada, {
+        issuer: auth.issuer,
+        claim: "sub",
+        identity: "subject-reads",
+      });
+      const people = before.people.all();
+      const apps = before.kept?.connections.all();
+      const spec = personIn(before.list.byId(ada)).budgets[0]?.workerSpec();
+      expect(people.map(({ disabled }) => disabled)).toEqual([
+        false,
+        false,
+        true,
+        true,
+        false,
+      ]);
+      expect(apps).toHaveLength(1);
+      before.close();
+
+      const both = setup(path, { ...config, ...WITH_BOTH }, file, auth);
+      expect(
+        keptOf(both)
+          .accounts.all()
+          .map(({ personId: id }) => id),
+      ).toEqual(people.map(({ id }) => id));
+      expect(both.people.all()).toEqual(people);
+      expect(both.kept?.connections.all()).toEqual(apps);
+      expect(both.list.byId(idOf("subject-stopped"))).toEqual({
+        kind: "refused",
+        code: "person-disabled",
+      });
+      expect(personIn(both.list.byId(ada)).budgets[0]?.workerSpec()).toEqual(
+        spec,
+      );
+      both.close();
+
+      const after = setup(path, config, file, auth);
+      expect(after.people.all()).toEqual(people);
+      expect(after.kept?.connections.all()).toEqual(apps);
+      expect(after.logged.map(({ code }) => code)).not.toContain(
+        "passkeys-off",
+      );
+    });
+
+    it("warns of links to another provider, which open nothing", () => {
+      const path = withUserA();
+      openBoth(path).close();
+      const { logged, passkeys } = openBoth(path, NO_FILE, {
+        ...AUTH,
+        claim: ["email"],
+        lifetimes: ALONE.lifetimes,
+      });
+      expect(logged).toEqual([
+        expect.objectContaining({
+          level: "warn",
+          code: "links-of-another-provider",
+          count: 1,
+        }),
+      ]);
+      const now = { ...PROVIDER, claim: "email" };
+      expect(passkeys?.providerLinks.of(ID_A, now)).toBeNull();
+    });
+
+    it("warns of someone in the file whose account is linked to another's", () => {
+      const first = openBoth();
+      const { accounts, providerLinks } = keptOf(first);
+      const alex = accounts.addLocal("Alex", true);
+      providerLinks.add({
+        ...A,
+        personId: alex.personId,
+        label: "a",
+        isAdminThere: false,
+      });
+      first.close();
+      const { logged } = openBoth(first.path, {
+        principals: [{ id: "user-a", budgets: [], oidcIdentity: "subject-a" }],
+      });
+      expect(logged).toEqual([
+        expect.objectContaining({
+          code: "in-file-and-linked",
+          principal: "user-a",
+          ids: [alex.personId],
+        }),
+      ]);
+    });
+
+    it("goes on to passkeys alone once whoever has something has one", () => {
+      const path = withUserA();
+      const first = openBoth(path);
+      const { accounts } = keptOf(first);
+      // Nothing of theirs: only an account, from having signed in.
+      accounts.addOf(B, "User B");
+      first.close();
+      expect(refusal(path, WITH_BOTH)).toMatch(/can't be passkeys yet: 1 of/);
+      const again = openBoth(path);
+      keptOf(again).accounts.addPasskey(somePasskey(ID_A));
+      again.close();
+      expect(setup(path, WITH_BOTH).logged).toEqual([
+        expect.objectContaining({
+          level: "warn",
+          code: "accounts-without-a-passkey",
+          count: 1,
+        }),
+      ]);
+    });
+
+    it("doesn't go on to them while someone has an app and no passkey", () => {
+      const first = openBoth();
+      const alex = keptOf(first).accounts.addLocal("Alex", false);
+      // Invited, and then only the provider's account was left.
+      keptOf(first).providerLinks.add({
+        ...A,
+        personId: alex.personId,
+        label: "a",
+        isAdminThere: false,
+      });
+      connect(first, alex.personId, alex);
+      first.close();
+      expect(refusal(first.path, WITH_BOTH)).toMatch(/passkeys yet: 1 of/);
+    });
+
+    it("warns, back at the provider alone, of whoever was invited", () => {
+      const first = openBoth();
+      const alex = keptOf(first).accounts.addLocal("Alex", true);
+      first.people.enroll(alex, ENROLLMENT);
+      first.close();
+      const { logged, people } = setup(first.path);
+      expect(logged).toEqual([
+        expect.objectContaining({
+          level: "warn",
+          code: "passkeys-off",
+          count: 1,
+        }),
+      ]);
+      expect(people.byId(alex.personId)?.budgets).toHaveLength(1);
     });
   });
 

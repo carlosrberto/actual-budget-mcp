@@ -356,6 +356,8 @@ public](../auth/oauth.md#which-addresses-have-to-be-public).
   first](../writes.md), then [turn on its write
   tools](../writes.md#on-a-server-with-passkeys-or-sign-in)
 - [Invite someone](../inviting.md#with-passkeys)
+- **Let users sign in at a provider too,** if they have accounts at one: [have
+  both](../auth/oauth.md#have-both)
 - **Back up** `config` and [the server's database](../enrolling.md#backing-up).
   **Keep the two keys in `config/secrets` apart from the database:** together
   they open the budgets.

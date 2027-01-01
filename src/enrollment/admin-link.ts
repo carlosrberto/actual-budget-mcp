@@ -100,7 +100,11 @@ export function makeAdminLink(
     if (isOfOtherKeys({ database, kept, people }, config.rowSealer.knows)) {
       return { kind: "other-key" };
     }
-    const admins = accountHolders({ accounts: kept.accounts, people })
+    const admins = accountHolders({
+      accounts: kept.accounts,
+      people,
+      providerLinks: null,
+    })
       .admins()
       .map(({ personId: own, name }) => ({ id: own, name }));
     const made = (secret: string, admin: Admin | null): AdminLink => ({

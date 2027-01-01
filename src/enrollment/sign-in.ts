@@ -68,11 +68,16 @@ export function nextIn({ request }: Visit): Next {
 export interface SignInDone {
   /**
    * Signs them in, and out whoever this browser was before; the session
-   * cookie's value.
+   * cookie's value. `provedAt`: see `Sessions.begin`.
    */
-  begin(visit: Visit, visitor: Visitor): Promise<string>;
+  begin(visit: Visit, visitor: Visitor, provedAt?: number): Promise<string>;
   /** The same, and sends them on to where they were going. */
-  signedIn(visit: Visit, visitor: Visitor, next: Next): Promise<Reply>;
+  signedIn(
+    visit: Visit,
+    visitor: Visitor,
+    next: Next,
+    provedAt?: number,
+  ): Promise<Reply>;
 }
 
 /** The one place that says which person an identity is. */
@@ -128,25 +133,25 @@ export function createSignInDone(deps: {
     await deps.drop(id);
   };
 
-  const begin: SignInDone["begin"] = async (visit, visitor) => {
+  const begin: SignInDone["begin"] = async (visit, visitor, provedAt) => {
     const id = deps.lookup.personOf(visitor.who);
     // First, as these may throw: nobody is then signed in, or out.
     const row = people.byId(id);
     if (row !== null && row.label !== visitor.label) {
       people.relabel(id, visitor.label);
     }
-    if (!visitor.mayEnroll) await endApps(id);
+    if (!visitor.mayEnroll && !visitor.isOfBefore) await endApps(id);
     // Whoever this browser was before.
     if (visit.session !== null) sessions.end(visit.session);
-    const cookie = sessions.begin(visitor);
+    const cookie = sessions.begin(visitor, provedAt);
     done("signed-in", id);
     return cookie;
   };
 
   return {
     begin,
-    async signedIn(visit, visitor, next) {
-      const cookie = await begin(visit, visitor);
+    async signedIn(visit, visitor, next, provedAt) {
+      const cookie = await begin(visit, visitor, provedAt);
       return {
         kind: "go",
         to: next.kind === "home" ? links.home : askAt(links, next.id),

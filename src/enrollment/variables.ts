@@ -38,12 +38,12 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.signIn,
     required: false,
-    what: "How users sign in to the page: `provider`, the default, at your OAuth provider; or `passkeys`, to this server itself, with no provider, only with the `oauth` mode. With `passkeys`, the settings about a provider can't be set, nor ACTUAL_PRINCIPALS_FILE.",
+    what: "How users sign in to the page: `provider`, the default, at your OAuth provider; `passkeys`, to this server itself, with no provider; or `both`. The last two are only with the `oauth` mode. With `passkeys`, the settings about a provider can't be set, nor ACTUAL_PRINCIPALS_FILE.",
   },
   {
     name: ENROLL_ENV.clientId,
     required: true,
-    what: "The page's own client at the OAuth provider, not the one users' AI apps use, nor one of ACTUAL_OIDC_AUDIENCE. Not with passkeys.",
+    what: "The page's own client at the OAuth provider, not the one users' AI apps use, nor one of ACTUAL_OIDC_AUDIENCE. Not with passkeys alone.",
   },
   {
     name: ENROLL_ENV.clientSecretFile,
@@ -63,12 +63,12 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.allowed,
     required: true,
-    what: "Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone. Not with passkeys, where an admin invites each user.",
+    what: "Who may enroll: the values of that claim, separated by commas, such as the name of a group. There is no way to say everyone. Not with passkeys alone, where an admin invites each user.",
   },
   {
     name: ENROLL_ENV.admins,
     required: true,
-    what: "Who may see the users enrolled, stop them, and turn their writes on: values of the same claim, separated by commas. Not with passkeys.",
+    what: "Who may see the users enrolled, stop them, and turn their writes on: values of the same claim, separated by commas. Not with passkeys alone.",
   },
   {
     name: ENROLL_ENV.detailsFile,

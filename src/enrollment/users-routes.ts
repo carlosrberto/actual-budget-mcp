@@ -31,6 +31,7 @@ import type { Session, Sessions } from "./sessions.js";
 import { pagesFor, type StandingDeps, standingOf } from "./standing.js";
 import type { Layout, Site } from "./views/layout.js";
 import {
+  canBeReset,
   invitePage,
   type ListedUser,
   linkPage,
@@ -46,6 +47,10 @@ export interface UsersRoutesDeps extends StandingDeps {
   readonly users: AccountPeople;
   readonly people: Pick<People, "find" | "byId" | "setWrites">;
   readonly kept: Pick<KeptPasskeys, "links">;
+  /** Whether people sign in at a provider too. */
+  readonly hasProvider: boolean;
+  /** The people of the principals file: shown, not changed here. */
+  readonly fileIds: readonly string[];
   readonly confirm: Pick<Confirm, "first">;
   readonly sentForms: SentForms;
   readonly sessions: Pick<Sessions, "endAllOf">;
@@ -69,15 +74,30 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
   const back: Reply = { kind: "go", to: links.admin };
   const refused = (code: RefusalCode): Reply => ({ kind: "refused", code });
 
-  const listed = ({ account, row, hasPasskey }: AccountPerson): ListedUser => ({
-    id: account.personId,
-    name: account.name,
-    isAdmin: account.isAdmin,
-    hasPasskey,
-    state: (row === null ? null : refusalOf(row, deps.serverUrl)) ?? "enrolled",
-    budgets: row === null ? [] : budgetsListed(row, deps.serverUrl),
-    joinedAt: account.createdAt,
-  });
+  const stateOf = ({ account, row }: AccountPerson): ListedUser["state"] => {
+    if (row === null) return "enrolled";
+    const { issuer, claim, identity } = account;
+    const inFile = deps.file.find({ issuer, claim, value: identity });
+    return (
+      refusalOf(row, deps.serverUrl) ??
+      (inFile.kind === "none" ? "enrolled" : "in-the-file-too")
+    );
+  };
+
+  const listed = (person: AccountPerson): ListedUser => {
+    const { account, row, hasPasskey, link } = person;
+    return {
+      id: account.personId,
+      name: account.name,
+      isAdmin: account.isAdmin,
+      isAdminThere: link?.isAdminThere === true,
+      hasPasskey,
+      isLinked: link !== null,
+      state: stateOf(person),
+      budgets: row === null ? [] : budgetsListed(row, deps.serverUrl),
+      joinedAt: account.createdAt,
+    };
+  };
 
   const write = accountNote(deps.log);
   const note = (code: string, by: Session, principal?: string) =>
@@ -108,7 +128,23 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
     return users.byId(id) ?? "no-such-person";
   };
 
-  const isAdmin = (id: string) => users.byId(id)?.account.isAdmin === true;
+  const isAdmin = (id: string) => {
+    const person = users.byId(id);
+    return (
+      person?.account.isAdmin === true || person?.link?.isAdminThere === true
+    );
+  };
+
+  /** Another, with a passkey for a reset to take, or with no way in at all. */
+  const toReset = (
+    session: Session,
+    id: string,
+  ): AccountPerson | RefusalCode => {
+    const person = other(session, id);
+    return typeof person === "string" || canBeReset(listed(person))
+      ? person
+      : "no-passkey-to-reset";
+  };
 
   /** Changes someone, and ends what they have running. */
   const act = (
@@ -166,6 +202,8 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
                 own: personId,
                 users: users.all().map(listed),
                 waiting: invitations.invitations().map(waiting),
+                hasProvider: deps.hasProvider,
+                fileIds: deps.fileIds,
               }),
             ),
         },
@@ -273,7 +311,7 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
         get: {
           run: ({ request, session }) =>
             show(session, (layout, admin) => {
-              const person = other(admin, request.query.get("id") ?? "");
+              const person = toReset(admin, request.query.get("id") ?? "");
               if (typeof person === "string") return person;
               const { formToken } = admin;
               const once = sentForms.fresh();
@@ -287,7 +325,7 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
             const once = form[ONCE_FIELD] ?? "";
             if (sentForms.wasSent(once, session.personId)) return back;
             const id = form.id ?? "";
-            const person = other(session, id);
+            const person = toReset(session, id);
             if (typeof person === "string") return refused(person);
             const first = deps.confirm.first(session, { to: "reset", id });
             if (first !== null) return first;

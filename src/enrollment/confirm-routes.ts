@@ -1,6 +1,9 @@
 // "Confirm it's you": before someone signed in lets anyone in, or does what
 // can't be undone, they use their passkey again, unless they did a few minutes
 // ago. So a session left open on a desk isn't enough to take an account over.
+// Whoever is linked to an account at the provider may sign in there instead
+// (provider-routes.ts): each is a whole way in, and someone who lost their
+// passkey has only that one.
 //
 // After it they are back at the page they came from, and press its button
 // again (back.ts).
@@ -13,12 +16,25 @@ import type { PasskeyChecks } from "./passkey-checks.js";
 import type { RefusalCode } from "./refusals.js";
 import type { Reply, Route, SignedInVisit } from "./router.js";
 import type { Session, Sessions } from "./sessions.js";
-import { confirmPage } from "./views/passkeys.js";
+import { confirmPage, confirmServicePage } from "./views/passkeys.js";
 
 export interface Confirm {
   readonly routes: ReadonlyMap<string, Route>;
   /** What to answer with first; null when they just showed it is them. */
   first(session: Session, back: Back): Reply | null;
+}
+
+/** Not to a page that would only ask again. */
+function cancelTo(back: Back): Back {
+  switch (back.to) {
+    case "add":
+    case "link":
+      return { to: "passkeys" };
+    case "invite":
+      return { to: "users" };
+    default:
+      return back;
+  }
 }
 
 export function confirmRoutes(deps: {
@@ -27,6 +43,8 @@ export function confirmRoutes(deps: {
   readonly asking: Asking;
   readonly passkeys: PasskeyChecks;
   readonly sessions: Pick<Sessions, "hasProved" | "prove">;
+  /** Whether someone signed in can also do it at the provider. */
+  readonly canAtProvider: (session: Session) => boolean;
 }): Confirm {
   const { links, asking, sessions } = deps;
 
@@ -36,19 +54,31 @@ export function confirmRoutes(deps: {
     problem?: RefusalCode,
   ): Promise<Reply> => {
     const { personId, formToken } = visit.session;
+    const have = deps.kept.accounts.passkeysOf(personId);
+    const atProvider = deps.canAtProvider(visit.session)
+      ? `${links.confirmService}?${queryOf(back)}`
+      : null;
+    const common = {
+      isOfOthers: isOfOthers(back),
+      cancel: addressOf(links, cancelTo(back)),
+    };
+    if (have.length === 0 && atProvider !== null) {
+      const page = confirmServicePage(links, { ...common, atProvider });
+      return { kind: "page", page };
+    }
     const { ask, cookie } = await asking.toUse(
       visit,
       { kind: "confirm", personId, back },
-      deps.kept.accounts.passkeysOf(personId),
+      have,
     );
     return {
       kind: "page",
       page: confirmPage(links, {
+        ...common,
         ask,
         formToken,
         problem,
-        isOfOthers: isOfOthers(back),
-        cancel: addressOf(links, back),
+        atProvider,
       }),
       problem,
       cookies: [cookie],

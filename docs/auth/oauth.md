@@ -1,13 +1,13 @@
 # Sign-in with this server's own tokens
 
 Reference for `ACTUAL_AUTH_MODE=oauth`. **This server gives your users' AI apps
-their tokens.** Users sign in to it in one of two ways, which
-`ACTUAL_ENROLL_SIGN_IN` chooses:
+their tokens.** How users sign in to it is what `ACTUAL_ENROLL_SIGN_IN` chooses:
 
 - **`passkeys`:** to this server itself, with a passkey and no provider. [The
   guide](../setup/passkeys.md) sets it up.
 - **`provider`,** the default: at a sign-in provider of your choice, as in the
   [`oidc` mode](oidc.md).
+- **`both`:** either way, [as each user prefers](#have-both).
 
 With a provider, this is how the mode differs from `oidc`:
 
@@ -25,7 +25,7 @@ With a provider, this is how the mode differs from `oidc`:
 for this server alone, or you don't want to register each app.
 
 - [Turn it on](#turn-it-on), with a provider
-- [Passkeys or a provider](#passkeys-or-a-provider)
+- [Passkeys or a provider](#passkeys-or-a-provider), or [both](#have-both)
 - [Connect an app](#connect-an-app)
 - [Which addresses have to be public](#which-addresses-have-to-be-public)
 - [How long an app stays connected](#how-long-an-app-stays-connected), and
@@ -97,10 +97,62 @@ Every setting of the mode is in [Settings](../settings.md): those that start wit
 | [the principals file](../principals.md) | can't be used | works beside the page |
 | settings of a provider | none may be set | `ACTUAL_OIDC_ISSUER`, and the page's client and claim |
 
-**A server uses one of them.** One whose users enrolled through a provider
-refuses to start with `passkeys`: none of them could sign in, and their apps would
-stop. Put the provider's settings back, or first remove those users on the
-page.
+If you have no provider yet, choose `passkeys`: there is nothing else to run.
+
+### Have both
+
+With `ACTUAL_ENROLL_SIGN_IN=both`, the sign-in page has **Sign in with a passkey**
+and **Sign in another way**, which goes to the provider. Someone who uses both has
+one account, with the same budgets and apps: they [link
+them](../enrolling.md#link-your-account-at-the-provider) in **How you sign in**.
+
+It has the settings of each, and [the principals file](../principals.md) works
+beside it. Who may enroll is whoever `ACTUAL_ENROLL_ALLOWED` lets in, and whoever an
+admin invites. What an admin sees and can do is in [the enrollment
+page](../enrolling.md#with-a-provider-and-passkeys).
+
+> [!IMPORTANT]
+> **The provider has to say when users sign in,** with `auth_time` in the ID token,
+> and ask again when this server tells it to (`prompt=login`). Without that, those
+> who sign in there can't add a passkey, and the page says why.
+
+**To add passkeys to a server with a provider:**
+
+1. [Back up the database](../enrolling.md#backing-up).
+2. In `compose.yaml`, under `environment`, add `ACTUAL_ENROLL_SIGN_IN: both`. The
+   other settings stay as they are.
+3. Run `docker compose up -d`. Everyone stays enrolled, with their budgets, their
+   apps, and whether you disabled them.
+4. Tell your users that they can add a passkey, in **How you sign in**.
+
+Going back to `provider` changes nothing for them either. Those you invited
+meanwhile can't sign in, and their apps are refused, until you have `both` again:
+the log says how many (`passkeys-off`).
+
+**To add a provider to a server with passkeys:**
+
+1. At the provider, make a client for the page, with the redirect address
+   `https://mcp.example.com/enroll/callback`, and a group for who may enroll.
+2. In `compose.yaml`, change `ACTUAL_ENROLL_SIGN_IN` to `both`, and add
+   `ACTUAL_OIDC_ISSUER`, `ACTUAL_ENROLL_CLIENT_ID`, `ACTUAL_ENROLL_ALLOWED` and
+   `ACTUAL_ENROLL_ADMINS`. [Settings](../settings.md) has the others that your
+   provider may need.
+3. Run `docker compose up -d`. Passkeys work as before.
+
+**To go from a provider to passkeys alone,** have both first:
+
+1. With `both`, wait until each user has a passkey: **Users** says how each signs
+   in.
+2. Set `ACTUAL_ENROLL_SIGN_IN` to `passkeys`, and take out the provider's settings
+   and `ACTUAL_PRINCIPALS_FILE`.
+3. Whoever was an admin only by their group no longer is: another admin chooses
+   **Make admin** beside them, in **Users**. If there is none left, make one [with
+   the command](../setup/passkeys.md#6-create-your-passkey). It is a new account:
+   with it, make your own an admin. Then, from your own, remove the new one.
+
+The server refuses to start with `passkeys` while someone with a budget or a
+connected app has no passkey: they couldn't sign in, and their apps would stop. Go
+back to `both` until they have one, or remove them in **Users**.
 
 ## Connect an app
 
@@ -252,7 +304,7 @@ users can't use theirs. Signing in with a passkey goes on.
 | with passkeys, someone uses the link of [a reset](../enrolling.md#reset-someones-sign-in) | all their apps, at once |
 | an admin removes an app, in **Added apps** | it, for everyone, at once |
 | you take a user out of the principals file | all their apps, at the restart |
-| someone signs in to the page, and is no longer allowed | all their apps |
+| someone signs in at the provider, and is no longer allowed | all their apps |
 
 Turning a user on again doesn't connect their apps again.
 
@@ -260,8 +312,8 @@ Turning a user on again doesn't connect their apps again.
 > **Taking a user out of the group at the provider doesn't disconnect their
 > apps.** This server asks the provider only when someone signs in, so it
 > doesn't know. Their apps go on until the connection is over, 180 days at
-> most. To stop someone, turn off their switch in
-> [**Users**](../enrolling.md#users).
+> most. With [both](#have-both), their passkey goes on working too. To stop someone,
+> turn off their switch in [**Users**](../enrolling.md#users).
 
 ## The signing key
 
@@ -323,7 +375,7 @@ sequenceDiagram
         alt with a provider
             B->>P: signs in
             P-->>B: back to the page
-        else with passkeys
+        else with a passkey
             B->>S: an answer signed by their passkey
         end
     end

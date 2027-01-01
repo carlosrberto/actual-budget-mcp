@@ -1,16 +1,18 @@
 // "How you sign in": someone's own passkeys, to add, rename and remove, and how
 // many recovery codes they have left. All but a name takes their passkey again
-// (confirm-routes.ts). The last passkey stays, as without one they would be
-// out.
+// (confirm-routes.ts). So does unlinking the account they have at the provider,
+// where they can sign in there too. The last way in stays, be it a passkey or
+// that account, as without one they would be out.
 
 import type { Log } from "../log/index.js";
 import type { NewCodes } from "../passkeys/codes.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import { accountNote } from "./account-log.js";
 import type { Confirm } from "./confirm-routes.js";
-import { PASSKEY_MADE, PATHS } from "./links.js";
+import { ACCOUNTS_LINKED, PASSKEY_MADE, PATHS } from "./links.js";
 import { ASKING_FIELDS, type Asking } from "./passkey-asking.js";
 import type { PasskeyChecks } from "./passkey-checks.js";
+import type { ProviderAccounts } from "./provider-accounts.js";
 import type { RefusalCode } from "./refusals.js";
 import {
   layoutOf,
@@ -22,7 +24,11 @@ import { shownName } from "./rule.js";
 import { ONCE_FIELD, type SentForms } from "./sent-forms.js";
 import { LIFE_MS, type Session, type Sessions } from "./sessions.js";
 import { pagesFor, type StandingDeps, standingOf } from "./standing.js";
-import { addPasskeyPage, howYouSignInPage } from "./views/how-you-sign-in.js";
+import {
+  addPasskeyPage,
+  howYouSignInPage,
+  noAccountPage,
+} from "./views/how-you-sign-in.js";
 import type { Site } from "./views/layout.js";
 import { codesPage } from "./views/passkeys.js";
 
@@ -35,13 +41,15 @@ export interface HowYouSignInDeps extends StandingDeps {
   /** New recovery codes; null while too many others are made. */
   readonly makeCodes: () => Promise<NewCodes | null>;
   readonly sentForms: SentForms;
+  /** Who people are at the provider; null where they sign in at none. */
+  readonly atProvider: Pick<ProviderAccounts, "linkOf" | "unlink"> | null;
   readonly sessions: Pick<Sessions, "endOthersOf" | "isOn">;
   readonly now: () => Date;
   readonly log: Log;
 }
 
 export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
-  const { site, asking, confirm, sentForms } = deps;
+  const { site, asking, atProvider, confirm, sentForms } = deps;
   const { accounts, codes, database } = deps.kept;
   const { links } = site;
   const back: Reply = { kind: "go", to: links.howYouSignIn };
@@ -60,14 +68,28 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
   const note = (code: string, { personId }: Session) =>
     write(code, { principal: personId });
 
-  /** They come from the page with their codes, and it is so. */
-  const justMade = (query: URLSearchParams, personId: string): boolean => {
+  const linkOf = (personId: string) => atProvider?.linkOf(personId) ?? null;
+
+  /** What they come from having done, by the address, if it is so. */
+  const justDone = (query: URLSearchParams, personId: string) => {
     const since = (deps.now().getTime() - LIFE_MS) / 1000;
-    return (
-      query.toString() === PASSKEY_MADE &&
-      accounts.passkeysOf(personId).some(({ createdAt }) => createdAt > since)
-    );
+    switch (query.toString()) {
+      case PASSKEY_MADE:
+        return accounts
+          .passkeysOf(personId)
+          .some(({ createdAt }) => createdAt > since)
+          ? "passkey"
+          : null;
+      case ACCOUNTS_LINKED:
+        return (linkOf(personId)?.linkedAt ?? 0) > since ? "link" : null;
+      default:
+        return null;
+    }
   };
+
+  /** Their first passkey, which the codes for when they lose it come with. */
+  const isFirst = (personId: string) =>
+    accounts.passkeysOf(personId).length === 0 && codes.countOf(personId) === 0;
 
   const showAdd = async (
     visit: SignedInVisit,
@@ -99,14 +121,25 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
         get: {
           run({ request, session }) {
             if (session === null) return { kind: "go", to: links.home };
-            const { personId, formToken } = session;
+            const { personId, formToken, visitor } = session;
+            if (visitor.isGuest) {
+              const isInFile = standingOf(visitor, deps).kind === "in-file";
+              return {
+                kind: "page",
+                page: noAccountPage(layout(session), { isInFile }),
+              };
+            }
             return {
               kind: "page",
               page: howYouSignInPage(layout(session), {
                 formToken,
                 once: sentForms.fresh(),
-                justMade: justMade(request.query, personId),
+                justDone: justDone(request.query, personId),
                 passkeys: accounts.passkeysOf(personId),
+                service:
+                  atProvider === null
+                    ? null
+                    : { label: linkOf(personId)?.label ?? null },
                 codesLeft: codes.countOf(personId),
                 now: deps.now(),
               }),
@@ -121,6 +154,7 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
         get: {
           run({ request, session }) {
             if (session === null) return { kind: "go", to: links.home };
+            if (session.visitor.isGuest) return back;
             return (
               confirm.first(session, { to: "add" }) ??
               showAdd({ request, session })
@@ -131,6 +165,7 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
           fields: ASKING_FIELDS,
           async run(visit, form) {
             const { session } = visit;
+            if (session.visitor.isGuest) return back;
             const first = confirm.first(session, { to: "add" });
             if (first !== null) return first;
             const answered = asking.answered(visit, form, "add");
@@ -141,17 +176,35 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
               return showAdd(visit, "sign-in-not-started");
             }
             const made = await deps.passkeys.made(visit, answered);
+            const { personId } = session;
+            const comesWithCodes =
+              typeof made !== "string" && isFirst(personId);
+            const fresh = comesWithCodes ? await deps.makeCodes() : null;
             // An admin may have stopped them meanwhile.
             if (!deps.sessions.isOn(session)) {
               return { kind: "go", to: links.home };
             }
             if (typeof made === "string") return showAdd(visit, made);
-            const { personId } = session;
-            if (!accounts.addPasskey({ ...made, personId })) {
-              return showAdd(visit, "passkey-not-kept");
+            if (comesWithCodes && fresh === null) {
+              return showAdd(visit, "too-many-sign-ins");
             }
+            const isKept = database.transaction(() => {
+              if (!accounts.addPasskey({ ...made, personId })) return false;
+              if (fresh !== null) codes.replace(personId, fresh.hashes);
+              return true;
+            });
+            if (!isKept) return showAdd(visit, "passkey-not-kept");
             note("passkey-added", session);
-            return { ...back, cookies: [asking.over] };
+            const cookies = [asking.over];
+            if (fresh === null) return { ...back, cookies };
+            return {
+              kind: "page",
+              page: codesPage(links, {
+                codes: fresh.codes,
+                next: links.howYouSignIn,
+              }),
+              cookies,
+            };
           },
         },
       },
@@ -186,8 +239,11 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
               if (!theirs.some((one) => one.id === id)) {
                 return "no-such-passkey";
               }
-              if (theirs.length === 1) return "last-passkey";
+              const isLast = theirs.length === 1;
+              if (isLast && linkOf(personId) === null) return "last-passkey";
               accounts.removePasskey(personId, id);
+              // A code makes a passkey, and they chose to have none.
+              if (isLast) codes.replace(personId, []);
               return null;
             });
             if (problem !== null) return refused(problem);
@@ -200,11 +256,32 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
       },
     ],
     [
+      PATHS.unlinkAccount,
+      {
+        post: {
+          fields: [],
+          run({ session }) {
+            if (atProvider === null) return back;
+            const first = confirm.first(session, { to: "passkeys" });
+            if (first !== null) return first;
+            const unlinked = atProvider.unlink(session.personId);
+            if (unlinked !== "ok") return refused(unlinked);
+            // Whoever has that account may be signed in with it.
+            deps.sessions.endOthersOf(session);
+            note("account-unlinked", session);
+            return back;
+          },
+        },
+      },
+    ],
+    [
       PATHS.newCodes,
       {
         post: {
           fields: [ONCE_FIELD],
           async run({ session }, form) {
+            // They are for whoever has a passkey to lose.
+            if (accounts.passkeysOf(session.personId).length === 0) return back;
             const once = form[ONCE_FIELD] ?? "";
             if (sentForms.wasSent(once, session.personId)) return back;
             const first = confirm.first(session, { to: "passkeys" });

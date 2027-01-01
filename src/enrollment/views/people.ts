@@ -32,7 +32,7 @@ export interface PeopleView {
   readonly fileIds: readonly string[];
 }
 
-const STATES: Readonly<
+export const STATES: Readonly<
   Record<Exclude<Listed["state"], "server-changed">, string>
 > = {
   enrolled: "Enrolled",
@@ -76,15 +76,19 @@ Each starts read-only, until you turn on its write tools.</p>`,
 <tbody>
 ${people.map((person) => entry(links, formToken, person))}</tbody>
 </table></div>`,
-    fileIds.length === 0
-      ? null
-      : html`<h2>In the principals file</h2>
+    inFile(fileIds),
+  );
+}
+
+/** Those whose access the file sets; null when there are none. */
+export const inFile = (fileIds: readonly string[]): Html | null =>
+  fileIds.length === 0
+    ? null
+    : html`<h2>In the principals file</h2>
 <p>Their access is set in that file, by the server admin. It can't be changed
 on this page.</p>
 <ul>
-${fileIds.map((id) => html`<li><code>${id}</code></li>\n`)}</ul>`,
-  );
-}
+${fileIds.map((id) => html`<li><code>${id}</code></li>\n`)}</ul>`;
 
 /** Which of their budgets has a key for the Actual server before. */
 export function moved(budgets: Listed["budgets"]): Html {

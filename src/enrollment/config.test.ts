@@ -447,7 +447,7 @@ describe("where there is no page", () => {
     });
 
     it.each([
-      [ENROLL_ENV.signIn, "both", "must be provider or passkeys"],
+      [ENROLL_ENV.signIn, "passkey", "must be provider or passkeys, or both"],
       [ENROLL_ENV.signIn, "", "must be provider or passkeys"],
       [OIDC_ENV.publicUrl, undefined, "is not set"],
       [OIDC_ENV.publicUrl, "https://mcp.example.com/", "must end in /mcp"],
@@ -475,6 +475,63 @@ describe("where there is no page", () => {
     it("refuses the oidc mode, where apps sign in at the provider", () => {
       const message = refusalOf({ [ENROLL_ENV.signIn]: "passkeys" });
       expect(message).toContain("with the oidc mode");
+    });
+  });
+
+  describe("with both", () => {
+    const BOTH = {
+      [ENV.authMode]: "oauth",
+      [ENROLL_ENV.signIn]: "both",
+      [OAUTH_ENV.signingKeyFile]: "/keys/signing",
+      [OIDC_ENV.oidcAudience]: undefined,
+    };
+
+    it("has the settings of each", () => {
+      expect(enrollmentOf(BOTH)).toMatchObject({
+        passkeys: { id: "mcp.example.com", origin: "https://mcp.example.com" },
+        client: { id: "the-page" },
+        rule: { allowed: ["budgets", "family"], admins: ["admins"] },
+      });
+      const { auth } = configOf(BOTH) as { auth?: object };
+      expect(auth).toMatchObject({ issuer: "https://id.example.test" });
+    });
+
+    it("takes a principals file", () => {
+      const file = { [ENV.principalsFile]: "/etc/principals.json" };
+      expect(configOf({ ...BOTH, ...file })).toMatchObject({
+        map: { principals: [{ id: "user-a" }] },
+      });
+    });
+
+    it.each([
+      OIDC_ENV.oidcIssuer,
+      ENROLL_ENV.clientId,
+      ENROLL_ENV.allowed,
+      ENROLL_ENV.admins,
+    ])("needs the provider's %s", (name) => {
+      const message = refusalOf({ ...BOTH, [name]: undefined });
+      expect(message).toMatch(new RegExp(`^${name} is not set`));
+    });
+
+    it("needs a name for the page, as with passkeys alone", () => {
+      const message = refusalOf({
+        ...BOTH,
+        [ENV.httpAllowedHosts]: "192.0.2.7",
+        [OIDC_ENV.publicUrl]: "https://192.0.2.7/mcp",
+      });
+      expect(message).toMatch(new RegExp(`^${ENROLL_ENV.signIn} is wrong`));
+    });
+
+    // People of the principals file are of this issuer, so none of them can
+    // ever be one of this server's own accounts, whose issuer is `passkey`.
+    it("refuses an issuer that isn't a URL", () => {
+      const message = refusalOf({ ...BOTH, [OIDC_ENV.oidcIssuer]: "passkey" });
+      expect(message).toMatch(new RegExp(`^${OIDC_ENV.oidcIssuer} is wrong`));
+    });
+
+    it("refuses the oidc mode", () => {
+      const message = refusalOf({ [ENROLL_ENV.signIn]: "both" });
+      expect(message).toContain("can't be both with the oidc mode");
     });
   });
 

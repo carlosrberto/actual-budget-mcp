@@ -1,9 +1,11 @@
-// The page of a server that people sign in to with a passkey, and no provider.
-// Loaded only then, as it loads what checks passkeys.
+// The page of a server that people sign in to with a passkey, alone or beside a
+// provider (start-both-page.ts). Loaded only then, as it loads what checks
+// passkeys.
 
 import { createGate, createLine } from "../limits.js";
 import { createAsked } from "../passkeys/asked.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
+import type { Provider } from "../passkeys/provider-links.js";
 import { createWebauthn } from "../passkeys/webauthn.js";
 import { accountHolders } from "./account-holders.js";
 import { accountPeople } from "./account-people.js";
@@ -15,8 +17,20 @@ import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
 import { createAsking, type Purpose } from "./passkey-asking.js";
 import { createPasskeyChecks } from "./passkey-checks.js";
 import { passkeyMethod } from "./passkey-method.js";
+import {
+  type ProviderAccounts,
+  providerAccounts,
+} from "./provider-accounts.js";
+import {
+  type Goal,
+  type ProviderRoutesDeps,
+  providerRoutes,
+} from "./provider-routes.js";
+import type { ProviderTrip } from "./provider-trip.js";
 import { recoverRoutes } from "./recover-routes.js";
 import { createSentForms } from "./sent-forms.js";
+import type { Session } from "./sessions.js";
+import { signInAddress } from "./sign-in.js";
 import { usersRoutes } from "./users-routes.js";
 
 /**
@@ -45,15 +59,33 @@ export type StartPasskeysPageDeps = Omit<
   "waysIn" | "asNow" | "hasAccounts" | "serverUrl" | "details"
 > & { readonly kept: KeptPasskeys };
 
+/** The provider that people may sign in at too. */
+export interface ProviderToo extends Pick<ProviderRoutesDeps, "judge"> {
+  readonly trip: ProviderTrip<Goal>;
+  readonly provider: Provider;
+}
+
 export function startPasskeysPage(
   config: Pick<PasskeysEnrollConfig, "passkeys" | "serverUrl" | "details">,
   { kept, ...deps }: StartPasskeysPageDeps,
+  too: ProviderToo | null = null,
 ): EnrollmentPage {
   const webauthn = createWebauthn(config.passkeys);
   const holders = accountHolders({
     accounts: kept.accounts,
     people: deps.people,
+    providerLinks: too === null ? null : kept.providerLinks,
   });
+  const atProvider: ProviderAccounts | null =
+    too === null
+      ? null
+      : providerAccounts({
+          ...deps,
+          kept,
+          holders,
+          connections: deps.apps?.connections ?? null,
+          provider: too.provider,
+        });
   const asking = createAsking({ asked: createAsked<Purpose>(deps), webauthn });
   const gate = createGate(MAX_CHECKS);
   const passkeys = createPasskeyChecks({
@@ -84,9 +116,20 @@ export function startPasskeysPage(
         holders,
         sentForms,
         makeCodes,
+        atProvider,
       };
-      const confirm = confirmRoutes(common);
-      const method = passkeyMethod(common);
+      const confirm = confirmRoutes({
+        ...common,
+        canAtProvider: ({ visitor, personId }: Session) =>
+          (atProvider?.identityOf(visitor, personId) ?? null) !== null,
+      });
+      const method = passkeyMethod({
+        ...common,
+        atProvider:
+          too === null
+            ? null
+            : signInAddress({ signIn: kit.links.signInService }),
+      });
       return {
         firstPage: method.firstPage,
         routes: new Map([
@@ -95,12 +138,24 @@ export function startPasskeysPage(
           ...recoverRoutes({ ...common, codesLine: createLine(CODES_LINE) }),
           ...confirm.routes,
           ...howYouSignInRoutes({ ...common, confirm }),
+          ...(too === null || atProvider === null
+            ? []
+            : providerRoutes({
+                ...common,
+                ...too,
+                accounts: atProvider,
+                confirm,
+              })),
         ]),
         users: usersRoutes({
           ...common,
           origin: config.passkeys.origin,
           confirm,
-          users: accountPeople(common),
+          hasProvider: too !== null,
+          users: accountPeople({
+            ...common,
+            linkOf: (id) => atProvider?.linkOf(id) ?? null,
+          }),
         }),
       };
     },

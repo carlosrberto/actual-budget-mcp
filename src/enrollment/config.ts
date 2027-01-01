@@ -83,6 +83,8 @@ export interface EnrollContext {
   readonly env: Env;
   /** The provider the page signs people in at; null for passkeys alone. */
   readonly provider: ProviderConfig | null;
+  /** Whether they sign in to this server itself, alone or beside it. */
+  readonly hasPasskeys: boolean;
   /** This server's address, and the one its page has if it is another. */
   readonly publicUrl: string;
   readonly browserUrl: string | null;
@@ -125,6 +127,7 @@ export interface SignInWays {
 const SIGN_IN_WAYS: ReadonlyMap<string, SignInWays> = new Map([
   ["provider", { provider: true, passkeys: false }],
   ["passkeys", { provider: false, passkeys: true }],
+  ["both", { provider: true, passkeys: true }],
 ]);
 
 export function signInWaysFrom(env: Env): SignInWays {
@@ -132,7 +135,7 @@ export function signInWaysFrom(env: Env): SignInWays {
   if (ways !== undefined) return ways;
   throw wrong(
     ENROLL_ENV.signIn,
-    "It must be provider or passkeys; unset it for provider.",
+    "It must be provider or passkeys, or both for the two; unset it for provider.",
   );
 }
 
@@ -185,7 +188,7 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
       details: detailsOf(context, own),
     };
   }
-  return {
+  const atProvider = {
     ...common,
     client: {
       id: clientIdFrom(env, provider),
@@ -199,6 +202,9 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
     },
     details: detailsOf(context, own),
   };
+  return context.hasPasskeys
+    ? { ...atProvider, passkeys: relyingPartyFrom(context) }
+    : atProvider;
 }
 
 /** As the password manager shows it beside the passkey. */

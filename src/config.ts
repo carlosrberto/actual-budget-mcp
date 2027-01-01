@@ -50,6 +50,7 @@ import {
   enrollConfigFrom,
   enrollmentAsked,
   PROVIDER_ONLY,
+  type SignInWays,
   signInWaysFrom,
   strayVariables,
 } from "./enrollment/config.js";
@@ -618,17 +619,21 @@ function refuseOtherModes(env: Env, chosen: Mode): void {
   }
 }
 
-/**
- * Whether people sign in to this server itself, with no provider; then no
- * setting of one may be there, nor a file of people known by one.
- */
-function passkeysAloneFrom(env: Env, { name }: Mode): boolean {
-  if (!enrollmentAsked(env) || signInWaysFrom(env).provider) return false;
-  if (name !== "oauth") {
+/** What people sign in with; at the provider alone where there is no page. */
+function waysOf(env: Env, { name }: Mode): SignInWays {
+  if (!enrollmentAsked(env)) return { provider: true, passkeys: false };
+  const ways = signInWaysFrom(env);
+  if (ways.passkeys && name !== "oauth") {
     throw new ConfigError(
-      `${ENROLL_ENV.signIn} can't be passkeys with the ${name} mode, where AI apps sign in at the provider themselves. Set ${ENV.authMode} to oauth, or unset ${ENROLL_ENV.signIn}.`,
+      `${ENROLL_ENV.signIn} can't be ${ways.provider ? "both" : "passkeys"} with the ${name} mode, where AI apps sign in at the provider themselves. Set ${ENV.authMode} to oauth, or unset ${ENROLL_ENV.signIn}.`,
     );
   }
+  if (!ways.provider) refuseProviderSettings(env);
+  return ways;
+}
+
+/** With passkeys alone: no setting of a provider, nor people known by one. */
+function refuseProviderSettings(env: Env): void {
   refuseSet(
     env,
     PROVIDER_ONLY,
@@ -640,7 +645,6 @@ function passkeysAloneFrom(env: Env, { name }: Mode): boolean {
       `${ENV.principalsFile} can't be used with ${ENROLL_ENV.signIn}=passkeys: no one in it could sign in. Set it to "" (the container image sets it by default), and invite each of them on the page.`,
     );
   }
-  return true;
 }
 
 /** The people of the file; none when they may enroll, and none is named. */
@@ -676,6 +680,7 @@ function enrollmentFromEnv(
   env: Env,
   files: ConfigFiles,
   auth: AuthConfig,
+  { passkeys: hasPasskeys }: SignInWays,
 ): EnrollConfig | null {
   if (!enrollmentAsked(env)) {
     refuseSet(
@@ -696,6 +701,7 @@ function enrollmentFromEnv(
   return enrollConfigFrom({
     env,
     provider: providerOf(auth),
+    hasPasskeys,
     publicUrl: auth.publicUrl,
     browserUrl: auth.mode === "oauth" ? auth.browserUrl : null,
     secretFiles:
@@ -724,13 +730,13 @@ function httpConfig(
   const mode = authModeFromEnv(env[ENV.authMode]);
   refuseOtherModes(env, mode);
   checkPageUse(env, mode);
-  const passkeysAlone = passkeysAloneFrom(env, mode);
+  const ways = waysOf(env, mode);
   const map = httpPrincipals(env, files);
   const auth = mode.configure({
     env,
     map,
     peopleMayEnroll: enrollmentAsked(env),
-    passkeysAlone,
+    passkeysAlone: !ways.provider,
     mcpPath: MCP_PATH,
     hostAllowed: (name) =>
       LOCAL_NAMES.includes(name) || allowedHosts.includes(name),
@@ -747,7 +753,7 @@ function httpConfig(
     allowedHosts,
     allowedOrigins,
     auth,
-    enrollment: enrollmentFromEnv(env, files, auth),
+    enrollment: enrollmentFromEnv(env, files, auth, ways),
   };
 }
 

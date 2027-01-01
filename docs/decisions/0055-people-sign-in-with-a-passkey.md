@@ -27,8 +27,8 @@ Read for this, at the versions used:
 ## Decision
 
 **`ACTUAL_ENROLL_SIGN_IN=passkeys`,** in the `oauth` mode: no provider, no
-password, and accounts of this server's own. The default, `provider`, is as it
-was.
+password, and accounts of this server's own. With `both`, a provider beside them:
+[below](#a-provider-and-passkeys). The default, `provider`, is as it was.
 
 **Passkeys only.** A password is what gets guessed, reused and typed on the wrong
 page. A passkey works at one address alone. User verification is required, so a
@@ -133,11 +133,90 @@ is sealed. Before anything is, it can't know, and its link then has a key that t
 server doesn't: the server removes that link as it starts, and says so, rather
 than not starting for it.
 
-**With people of a provider enrolled, it doesn't start.** None of them could sign
-in, and their apps would stop. A warning in the log would be read after that.
-Refusing loses nothing: putting the settings back is the way out.
+**With passkeys alone, it doesn't start while someone of a provider has a budget or
+an app and no passkey.** They couldn't sign in, and their apps would stop. A warning
+in the log would be read after that. Refusing loses nothing: `both` is the way out.
+An account with nothing in it, as anyone has who signed in once, is only counted in a
+warning.
 
-**The principals file can't be used with it.** Nobody in it could sign in.
+**The principals file can't be used with passkeys alone.** Nobody in it could sign
+in.
+
+## A provider and passkeys
+
+With `both`, a person has one account, and either way in opens it.
+
+**Who a person is never changes, so no link moves a budget or an app.** Someone the
+provider's rule lets in is who they are there: the same id, seal and apps as with a
+provider alone. Someone invited is of this server's own issuer. What a passkey or a
+link does is point at that person. So turning `both` on gives everyone enrolled an
+account and a link, and turning it off leaves them as they were.
+
+**Who they are at the provider is a row of its own,** sealed as the others: the
+issuer, the claim, its value, and whose account it opens. A link to another issuer,
+or by another claim, counts for nothing.
+
+**Linking needs both proofs, in one session:** signed in here, with a passkey used in
+the last five minutes, and then signed in at the provider, asked with `prompt=login`.
+Never a name or an email address. The provider may bring back whoever used that
+browser last, so the page names both accounts and links nothing until the person says
+so.
+
+**What a browser went to the provider for is sealed in its cookie:** to sign in, to
+link, or to show it is them. An answer for one is none for another, and the last two
+are only for the very session that asked.
+
+**Two accounts that have something are never joined,** and one linked to another
+person is refused, never moved. What can give way is an account with no budget, no
+app, no passkey and no admin's mark: the one someone got by signing in at the
+provider once, before linking. It is removed, and its sessions end.
+
+**An account at the provider that was unlinked opens nothing.** It isn't given a new
+account either: who it is there is a person here already, and the page says to sign in
+with the passkey and link it again.
+
+**The last way in stays.** Unlinking needs a passkey, and the only passkey can be
+removed only with an account linked. Its recovery codes go with it, as a code makes a
+passkey, and the page says so first. A first passkey comes with codes.
+
+**Either way in shows that it is them,** where a passkey is asked for again. Each opens
+the account, so asking for one in particular would protect nothing, and would lock out
+whoever lost their passkey and has only the provider. The provider may answer
+without asking anything, so it counts only if it is the linked account and its
+`auth_time` (OpenID Connect Core 1.0, 2) is at most five minutes old. Without one the
+change is refused, and so is a first passkey after an ordinary sign-in. oauth4webapi
+3.8.9 checks `auth_time` only when it is given a `max_age`, and with a tolerance for
+the clock, so this server reads it itself.
+
+**Who the rule let in, and who was invited, stay told apart,** by the issuer of the
+person:
+
+- **Someone invited** isn't under the provider's rule, whatever account they link.
+- **Someone of the rule** who leaves the group goes on, with their passkey and their
+  apps, until they sign in at the provider again. This server asks the provider
+  nothing in between. That sign-in's answer is kept and holds for their passkey too:
+  they can add no budget, and their apps end, as with a provider alone. Back in the
+  group, their next sign-in there undoes it, but for the apps.
+- **An answer that says nothing of the group,** such as an ID token with no `groups`
+  at all, counts as not being in it, and ends their apps. So it does with a provider
+  alone.
+- **A missing or damaged row of that answer** means not allowed, and ends no apps: only
+  the provider's answer does.
+
+So disabling someone here is what stops them, by both ways at once. The page and the
+docs say so.
+
+**Someone who isn't allowed gets no account,** and nothing of them is kept. Nor does
+someone in the principals file, whose access is set there. An account at the provider
+that is in the file, and linked to another person, is refused: it would be two people.
+
+**An admin is one by the mark on their account, however they sign in, or by their
+group,** only in a session that began at the provider, while it is linked. A passkey
+says nothing of a group. An admin by the group alone isn't the admin who always
+stays, as this server hears of the group only when they sign in.
+
+**An entry of the principals file can't match an account of this server's own.** Its
+people are of `ACTUAL_OIDC_ISSUER`, which has to be a URL, and `passkey` isn't one.
 
 ## What each thing gives
 
@@ -148,8 +227,8 @@ Refusing loses nothing: putting the settings back is the way out.
 | a link that nobody opened yet | an account with no budget; for an admin's own, that admin's account |
 | the sealing key and a way to write to the database | everything, as before |
 
-**A restored backup brings back** the passkeys removed since, and the codes used
-since. The docs on backups say to look at both.
+**A restored backup brings back** the passkeys removed since, the codes used since,
+and the accounts unlinked since. The docs on backups say to look at them.
 
 ## Alternatives
 
@@ -173,11 +252,9 @@ since. The docs on backups say to look at both.
   says so, and to connect in a browser.
 - An update of `@simplewebauthn/server` is read before it is taken: the comments
   in `src/passkeys/` say what each part relies on.
-- A server can't have both ways yet. The accounts leave room for it: who someone
-  is at a provider goes in a table of its own. Two things hold for that step:
-  - **From a provider to passkeys goes through both,** so that each person adds a
-    passkey while they can still sign in at the provider. Going straight there
-    would leave them with no way in, which is why the server refuses to start.
-  - **An entry of the principals file whose issuer isn't a URL never matches an
-    account.** `passkey` is a name that anyone can write in that file, and
-    entries there must only ever be people of a provider.
+- From a provider to passkeys goes through `both`, so that each person adds a passkey
+  while they can still sign in at the provider.
+- With `both`, whoever has someone's account at the provider can sign in as them, add
+  a passkey and take the old one away. So could they with a provider alone. Unlinking
+  it is how a person closes that door.
+- A provider that sends no `auth_time` can't be used to add a passkey, nor to confirm.

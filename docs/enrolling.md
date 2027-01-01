@@ -5,8 +5,8 @@ There, users sign in, paste their Actual API key and pick their budget. Admins
 manage the users there too.
 
 **Users sign in with [a passkey](setup/passkeys.md), or at [a sign-in
-provider](setup/sign-in.md):** either guide sets the page up. This page covers the
-details:
+provider](setup/sign-in.md), or [either way](auth/oauth.md#have-both):** either
+guide sets the page up. This page covers the details:
 
 - [The menu](#the-menu): **Budgets**, **Add a budget**, **Connect an app** and,
   for admins, **Users**. With [this server's own tokens](auth/oauth.md), also
@@ -24,7 +24,7 @@ and **Connected**. A user who has one sees their budgets.
 
 The settings and the log call it *enrolling*. The page is optional: without it,
 you list each user in the [principals file](principals.md). The two work side
-by side, except with passkeys: nobody in the file could sign in. A user of the
+by side, except with passkeys alone: nobody in the file could sign in. A user of the
 file who signs in to the page sees that their budget is connected, and can
 connect an app.
 
@@ -41,7 +41,7 @@ connect an app.
 | [Add a budget](#add-a-budget) | paste a key, for another budget or to replace one | anyone with a budget here |
 | [Connect an app](#connect-an-app) | copy what to type in your AI app | anyone connected |
 | [Connected apps](#connected-apps) | see the apps you connected, or disconnect one | anyone connected, with [this server's own tokens](auth/oauth.md) |
-| [How you sign in](#how-you-sign-in) | add or remove a passkey, and make new recovery codes | everyone who signs in, with [passkeys](setup/passkeys.md) |
+| [How you sign in](#how-you-sign-in) | add or remove a passkey, make new recovery codes and, with [both](auth/oauth.md#have-both), link your account at the provider | everyone who signs in, with [passkeys](setup/passkeys.md) |
 | [Users](#users) | stop a user, or allow changes to a budget; with passkeys, also invite one | admins |
 | [Added apps](#added-apps) | add an app that asks for a client ID | admins, with this server's own tokens |
 
@@ -166,6 +166,31 @@ Only with [passkeys](setup/passkeys.md).
 **To change these, you use your passkey again,** unless you did in the last five
 minutes. The page then brings you back: press the button again.
 
+### Link your account at the provider
+
+Only with [a provider and passkeys](auth/oauth.md#have-both), where either one
+opens your account, with the same budgets and apps.
+
+- **You were invited, and have an account at the provider too:** choose **Link my
+  account** and sign in there. The page names both accounts, and links them once
+  you say so.
+- **You came from the provider:** it is linked already. Choose **Add a passkey**,
+  and save the recovery codes that come with the first one.
+- **Unlink it** once you have a passkey. It signs you out everywhere else, and that
+  account then opens nothing here. Link it again whenever you like.
+
+**Two accounts that both have budgets or connected apps are never joined.** Sign in
+with the other one first, and remove its budgets or disconnect its apps. An account
+that someone else here has linked, that an admin stopped, or that is in the
+principals file can't be linked either.
+
+**Your last way in can't be removed.** With your account linked, you can remove your
+only passkey: its recovery codes are deleted with it.
+
+**If you lost your passkey,** sign in at the provider. Where the page asks for the
+passkey again, choose **I can't use my passkey: sign in again instead**. Then remove
+the old one, and add another.
+
 ### Use a recovery code
 
 If you can't use your passkey, choose **I can't use my passkey** on the sign-in
@@ -173,7 +198,9 @@ page, and type one of your codes. Then create a new passkey at once: until you d
 anyone at that browser could. Leave **Remove my old passkeys** on if you lost a
 device. Your budgets and apps stay as they are, and that code is used up.
 
-Without a code, ask an admin to [reset your sign-in](#reset-someones-sign-in). An
+Without a code, sign in at the provider if [your account there is
+linked](#link-your-account-at-the-provider), or ask an admin to [reset your
+sign-in](#reset-someones-sign-in). An
 admin can also [use the command](setup/passkeys.md#if-you-cant-sign-in).
 
 ## Users
@@ -236,6 +263,28 @@ disabled or made a user: make another one first.
 **To invite, enable or remove someone, reset a sign-in or change who is an admin,
 you use your passkey again,** unless you did in the last five minutes. The same
 goes for disabling an admin. Disabling any other user takes one step.
+
+### With a provider and passkeys
+
+With [both](auth/oauth.md#have-both), the page works [as with
+passkeys](#with-passkeys), and says how each user signs in. Also:
+
+- **Everyone the provider's rule lets in is in the list** from their first sign-in,
+  with a budget or not. Those you invite don't need an account at the provider.
+- **Someone is an admin** because another admin made them one, whichever way they
+  sign in, or because their group is in `ACTUAL_ENROLL_ADMINS`. The group counts
+  only while they are signed in at the provider: with their passkey, they are a
+  user.
+- **Disable** and **Remove** hold for both ways. Someone you remove can come back
+  while the provider's rule still lets them in: disable them instead.
+- **A reset is for someone with a passkey.** It leaves their account at the provider
+  linked.
+
+> [!WARNING]
+> **Taking a user out of the group, or deleting their account at the provider,
+> doesn't stop their passkey.** This server hears of it only if they sign in there
+> again. Then they can add no budget, and their apps are disconnected, whichever way
+> they sign in next. To stop someone, disable them here.
 
 ### Reset someone's sign-in
 
@@ -329,8 +378,8 @@ both, someone can make a token that opens a budget.
    been stolen: have each user look at **Connected apps**, and disconnect what
    they don't use. Apps that renewed since the backup have to be connected again.
    With passkeys, those removed since work again, and so do the recovery codes
-   used since: have each user look at **How you sign in**, remove what they lost,
-   and make new codes.
+   used since and the accounts unlinked since: have each user look at **How you
+   sign in**, remove what they lost, and make new codes.
 
 A backup made by an older version is updated when the server starts on it
 ([before upgrading](#before-upgrading)).
@@ -625,7 +674,8 @@ longer allowed, and their apps were disconnected.
 Each sign-in is a `signed-in`. With [passkeys](setup/passkeys.md), there are also
 `first-admin`, `joined` (by an
 invitation), `passkey-added`, `passkey-removed`, `codes-made`, `code-used`,
-`passkey-created` (by the command's link) and `sign-in-reset`, by the user; and,
+`passkey-created` (by the command's link), `account-linked`, `account-unlinked` and
+`sign-in-reset`, by the user; and,
 by an admin, `invited`, `invitation-cancelled`, `made-admin`, `no-more-admin` and
 `reset-link-made`. No line has a link, a code or a name.
 
@@ -658,6 +708,17 @@ with a `code`, and the user's id once they are known:
 | `link-over` | the link was used, cancelled or is too old, or the admin who made it is no longer one |
 | `recovery-code-refused` | nobody here has that code, or it was used |
 | `last-passkey`, `last-admin` | the only one can't be removed: add another first |
+| `last-way-in` | they have no passkey, so the account at the provider can't be unlinked: they add one first |
+| `account-unlinked` | they signed in at the provider with an account that they unlinked: they use their passkey, and can link it again |
+| `link-has-budgets`, `link-has-apps`, `link-in-use` | the account they were linking is already used here: [why](#link-your-account-at-the-provider) |
+| `link-of-another`, `link-disabled`, `link-in-the-file` | the account they were linking is linked to another user, was disabled, or is in the principals file |
+| `already-linked`, `not-linked` | they changed it meanwhile, in another window |
+| `linked-and-in-the-file` | the account they signed in with is linked to one here and is in the principals file too: take it out of the file, or have them unlink it |
+| `link-damaged` | the row that links their account was changed outside the server, or damaged: they sign in with their passkey or, without one, you remove them in **Users** |
+| `confirm-other-account` | asked to sign in again, they did with another account |
+| `sign-in-time-missing` | the provider doesn't say when users sign in (`auth_time`), which [both](auth/oauth.md#have-both) needs |
+| `sign-in-time-old` | the provider brought them back without asking them to sign in: they sign out there, and try again |
+| `no-passkey-to-reset` | they sign in only at the provider |
 | `not-to-yourself` | an admin can't change their own role or reset their own sign-in |
 | `no-such-passkey`, `no-such-invitation` | it was removed or used meanwhile: they reload the page |
 | `bad-form-token` | the page was open since before they signed in again: they reload it, and do it again |

@@ -63,20 +63,65 @@ export function signInPage(
   {
     ask,
     problem,
-  }: { readonly ask: Ask; readonly problem?: RefusalCode | undefined },
+    atProvider,
+  }: {
+    readonly ask: Ask;
+    readonly problem?: RefusalCode | undefined;
+    /** Where to sign in at the provider; null where there is none. */
+    readonly atProvider: string | null;
+  },
 ): Html {
   return box(
     links,
     null,
     html`<p>Sign in to connect a budget, or to manage the ones your AI app can already use.</p>
 ${problemNote(problem)}${passkeyForm(links.signIn, ask, "Sign in with a passkey")}
-<p><a href="${links.recover}">I can't use my passkey</a></p>
-<p class="hint">New here? Ask the server admin for an invitation.</p>
-<template data-no-passkeys><h1>You can't sign in from this window</h1>
-<p>Your app opened a window that can't use passkeys.</p>
-<p>Connect the app in your browser instead. For Claude, go to <strong>claude.ai</strong>, add this server there, and it also works in the app on your phone.</p></template>`,
+${atProvider === null ? null : another(atProvider)}<p><a href="${links.recover}">I can't use my passkey</a></p>
+${
+  atProvider === null
+    ? html`<p class="hint">New here? Ask the server admin for an invitation.</p>
+`
+    : null
+}<template data-no-passkeys>${
+      atProvider === null
+        ? NO_PASSKEYS
+        : html`<h1>Passkeys don't work in this window</h1>
+<p>Your app opened a window that can't use passkeys. You can still sign in another way.</p>
+${another(atProvider)}`
+    }</template>`,
   );
 }
+
+const another = (atProvider: string) =>
+  html`<p><a class="button quiet" href="${atProvider}">Sign in another way</a></p>
+`;
+
+const NO_PASSKEYS = html`<h1>You can't sign in from this window</h1>
+<p>Your app opened a window that can't use passkeys.</p>
+<p>Connect the app in your browser instead. For Claude, go to <strong>claude.ai</strong>, add this server there, and it also works in the app on your phone.</p>`;
+
+const aboutTo = (isOfOthers: boolean) =>
+  html`You're about to change ${isOfOthers ? "someone's access" : "how you sign in"}.`;
+
+/** For someone without a passkey. */
+export const confirmServicePage = (
+  links: Links,
+  {
+    atProvider,
+    isOfOthers,
+    cancel,
+  }: {
+    readonly atProvider: string;
+    readonly isOfOthers: boolean;
+    readonly cancel: string;
+  },
+): Html =>
+  box(
+    links,
+    "Confirm it's you",
+    html`<p>${aboutTo(isOfOthers)} Sign in again to go on.</p>
+<div class="answers"><a class="button" href="${atProvider}">Sign in again</a><a class="button quiet" href="${cancel}">Cancel</a></div>`,
+  );
 
 export function confirmPage(
   links: Links,
@@ -86,7 +131,10 @@ export function confirmPage(
     problem,
     isOfOthers,
     cancel,
+    atProvider,
   }: {
+    /** Where to do it at the provider instead; null for who can't. */
+    readonly atProvider: string | null;
     readonly ask: Ask;
     readonly formToken: string;
     readonly problem?: RefusalCode | undefined;
@@ -98,9 +146,7 @@ export function confirmPage(
   return box(
     links,
     "Confirm it's you",
-    html`<p>You're about to change ${
-      isOfOthers ? "someone's access" : "how you sign in"
-    }. Use your passkey again to go on.</p>`,
+    html`<p>${aboutTo(isOfOthers)} Use your passkey again to go on.</p>`,
     problemNote(problem),
     passkeyForm(
       links.confirm,
@@ -108,6 +154,9 @@ export function confirmPage(
       "Use my passkey",
       html`<input type="hidden" name="form_token" value="${formToken}">`,
     ),
+    atProvider === null
+      ? null
+      : html`<p><a href="${atProvider}">I can't use my passkey: sign in again instead</a></p>`,
     html`<p><a class="button quiet" href="${cancel}">Cancel</a></p>`,
   );
 }

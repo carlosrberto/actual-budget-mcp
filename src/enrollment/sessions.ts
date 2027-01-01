@@ -42,8 +42,11 @@ export interface Session {
 }
 
 export interface Sessions {
-  /** Makes one; its cookie's value, which is kept nowhere. */
-  begin(visitor: Visitor): string;
+  /**
+   * Makes one; its cookie's value, which is kept nowhere. `provedAt` is when
+   * they showed it is them, if that wasn't just now.
+   */
+  begin(visitor: Visitor, provedAt?: number): string;
   /** They go on to this request of an app once they can; null for none. */
   waitFor(session: Session, requestId: string | null): void;
   waitingFor(session: Session): string | null;
@@ -53,8 +56,8 @@ export interface Sessions {
   isOn(session: Session): boolean;
   /** Whether they showed it is them a short while ago, as by signing in. */
   hasProved(session: Session): boolean;
-  /** They just did, again. */
-  prove(session: Session): void;
+  /** They did again: now, or when it says. */
+  prove(session: Session, at?: number): void;
   /** Keeps a key that was checked, instead of the one before. */
   keepKey(session: Session, key: PastedKey): void;
   /** The budgets of the key kept, to pick from; null when there is none. */
@@ -144,7 +147,7 @@ export function createSessions(deps: {
   };
 
   return {
-    begin(visitor) {
+    begin(visitor, provedAt) {
       purge();
       const id = deps.personOf(visitor.who);
       const theirs = [...kept].filter(
@@ -166,7 +169,7 @@ export function createSessions(deps: {
         },
         begunAt: now,
         usedAt: now,
-        provedAt: now,
+        provedAt: provedAt ?? now,
         waitsFor: null,
       };
       kept.set(hashOf(cookie), one);
@@ -194,9 +197,9 @@ export function createSessions(deps: {
         one !== undefined && deps.now().getTime() - one.provedAt < PROVED_MS
       );
     },
-    prove(session) {
+    prove(session, at = deps.now().getTime()) {
       const one = keptOf(session);
-      if (one !== undefined) one.provedAt = deps.now().getTime();
+      if (one !== undefined) one.provedAt = at;
     },
     keepKey(session, pasted) {
       const one = keptOf(session);

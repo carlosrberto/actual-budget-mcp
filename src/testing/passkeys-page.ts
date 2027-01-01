@@ -1,15 +1,17 @@
-// The whole page of a server with passkeys and no provider, over a real
-// database in a folder of the test's own, and people with a browser and a
+// The whole page of a server with passkeys, alone or beside a provider, over a
+// real database in a folder of the test's own, and people with a browser and a
 // device each.
 
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
+import type { JWTPayload } from "jose";
 import { afterEach } from "vitest";
 import { openKept } from "../connections/kept.js";
 import { lifetimesOf } from "../connections/terms.js";
 import { MIGRATIONS } from "../enrollment/migrations.js";
 import { createPeople, personId } from "../enrollment/people.js";
 import { createSealer } from "../enrollment/seal.js";
+import { startBothPage } from "../enrollment/start-both-page.js";
 import { startPasskeysPage } from "../enrollment/start-passkeys-page.js";
 import type { LogEntry } from "../log/index.js";
 import { openKeptPasskeys } from "../passkeys/kept.js";
@@ -23,8 +25,17 @@ import {
   type Twist,
 } from "./authenticator.js";
 import { fakeList } from "./fake-people.js";
-import { fakeChecks, fakeTokenMaker, SERVER, VERSION } from "./page.js";
+import { ISSUER, type SigningKey } from "./oidc-provider.js";
+import {
+  ADMIN,
+  ALLOWED,
+  fakeChecks,
+  fakeTokenMaker,
+  SERVER,
+  VERSION,
+} from "./page.js";
 import { type PageBrowser, pageBrowser, type Shown } from "./page-browser.js";
+import { PAGE_CLIENT, signInProvider } from "./sign-in-provider.js";
 import { tempDirs } from "./temp-dir.js";
 
 const ORIGIN = "https://mcp.example.com";
@@ -109,7 +120,12 @@ export function passkeysPageTests() {
     for (const end of ends.splice(0)) end();
   });
 
-  return function setup() {
+  /** `key`: the provider's, where people sign in at one too. */
+  return function setup(key?: SigningKey) {
+    const provider = key === undefined ? null : signInProvider(key);
+    provider?.pass(
+      Date.parse("2027-01-01T12:00:00Z") - provider.now().getTime(),
+    );
     let at = Date.parse("2027-01-01T12:00:00Z");
     const now = () => new Date(at);
     const keys = sealingKeysFrom(Buffer.alloc(32, 1).toString("base64url"));
@@ -137,38 +153,59 @@ export function passkeysPageTests() {
     let whileDropping = () => {};
     const tokenMaker = fakeTokenMaker();
     const checks = fakeChecks();
-    const page = startPasskeysPage(
-      {
-        passkeys: { id: "mcp.example.com", origin: ORIGIN, name: "A server" },
-        serverUrl: SERVER,
-        details: [],
+    const file = fakeList();
+    const config = {
+      passkeys: { id: "mcp.example.com", origin: ORIGIN, name: "A server" },
+      serverUrl: SERVER,
+      details: [],
+    };
+    const deps = {
+      kept,
+      publicUrl: PUBLIC_URL,
+      browserUrl: null,
+      version: VERSION,
+      apps: {
+        server: tokenMaker,
+        connections,
+        rows: appRows,
+        connectionDays: 180,
       },
-      {
-        kept,
-        publicUrl: PUBLIC_URL,
-        browserUrl: null,
-        version: VERSION,
-        apps: {
-          server: tokenMaker,
-          connections,
-          rows: appRows,
-          connectionDays: 180,
-        },
-        people,
-        file: fakeList(),
-        fileIds: [],
-        checks,
-        drop: async (id) => {
-          dropped.push(id);
-          await null;
-          whileDropping();
-        },
-        refresh: async () => undefined,
-        random: randomBytes,
-        now,
-        log: { write: (entry) => logged.push(entry) },
+      people,
+      file,
+      fileIds: provider === null ? [] : ["user-in-file"],
+      checks,
+      drop: async (id: string) => {
+        dropped.push(id);
+        await null;
+        whileDropping();
       },
-    );
+      refresh: async () => undefined,
+      random: randomBytes,
+      now,
+      log: { write: (entry: LogEntry) => logged.push(entry) },
+    };
+    const page =
+      provider === null
+        ? startPasskeysPage(config, deps)
+        : startBothPage(
+            {
+              ...config,
+              client: PAGE_CLIENT,
+              scopes: ["openid"],
+              rule: {
+                claim: ["groups"],
+                allowed: ALLOWED.groups,
+                admins: ADMIN.groups,
+              },
+            },
+            {
+              issuer: ISSUER,
+              publicUrl: PUBLIC_URL,
+              audiences: [],
+              claim: ["sub"],
+            },
+            { ...deps, fetch: provider.fetch },
+          );
     ends.push(() => {
       page.stop();
       database.close();
@@ -226,8 +263,33 @@ export function passkeysPageTests() {
       logged,
       dropped,
       now,
+      file,
       wait(ms: number) {
         at += ms;
+        provider?.pass(ms);
+      },
+      /** The provider's answer to an address it was sent, as text. */
+      approve(url: string, claims: JWTPayload = {}) {
+        if (provider === null) throw new Error("there is no provider");
+        return provider.approve(url, claims);
+      },
+      /**
+       * Goes to the provider from an address of the page, and comes back with
+       * what it says of them: signed in just now, unless the claims say.
+       */
+      async atProvider(
+        using: PageBrowser,
+        from: string,
+        claims: JWTPayload = {},
+      ) {
+        if (provider === null) throw new Error("there is no provider");
+        const sent = await using.get(from);
+        const back = provider.approve(sent.location ?? "", {
+          auth_time: Math.floor(at / 1000),
+          ...claims,
+        });
+        const answer = await using.get(`/enroll/callback?${back}`);
+        return { sent, back, answer };
       },
       browser,
       device,

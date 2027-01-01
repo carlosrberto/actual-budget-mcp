@@ -131,7 +131,7 @@ async function printAdminLink(
   }
   if (link === null) {
     return failed(
-      `Users don't sign in to this server with a passkey: that takes ${ENROLL_ENV.signIn}=passkeys, in the settings of the server and of this command.`,
+      `Users don't sign in to this server with a passkey: that takes ${ENROLL_ENV.signIn}=passkeys, or both, in the settings of the server and of this command.`,
     );
   }
   switch (link.kind) {

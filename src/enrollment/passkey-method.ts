@@ -14,6 +14,7 @@ import {
   type Next,
   nextIn,
   onTheWay,
+  type SignInAddress,
   type SignInDone,
   type SignInMethod,
 } from "./sign-in.js";
@@ -25,6 +26,8 @@ export interface PasskeyMethodDeps {
   readonly passkeys: PasskeyChecks;
   readonly holders: Pick<AccountHolders, "visitorOf">;
   readonly done: SignInDone;
+  /** Where to sign in at the provider instead; null where there is none. */
+  readonly atProvider: SignInAddress | null;
 }
 
 export function passkeyMethod(deps: PasskeyMethodDeps): SignInMethod {
@@ -40,9 +43,12 @@ export function passkeyMethod(deps: PasskeyMethodDeps): SignInMethod {
       kind: "sign-in",
       next,
     });
+    // Someone signed in already is here to use another account.
+    const how = visit.session === null ? "start" : "startAsAnother";
+    const atProvider = deps.atProvider?.[how](next) ?? null;
     return {
       kind: "page",
-      page: signInPage(links, { ask, problem }),
+      page: signInPage(links, { ask, problem, atProvider }),
       problem,
       cookies: [cookie],
       ...onTheWay(next),

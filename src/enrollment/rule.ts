@@ -14,6 +14,18 @@ export interface Visitor {
   readonly label: string;
   readonly mayEnroll: boolean;
   readonly isAdmin: boolean;
+  /**
+   * `mayEnroll` is what a provider said some time ago, and not now: it lets
+   * them do no more, and ends nothing.
+   */
+  readonly isOfBefore?: true;
+  /**
+   * Who they are at the provider, and whether it makes them an admin, where the
+   * session began there and who they are here is an account.
+   */
+  readonly atProvider?: { readonly who: Who; readonly isAdmin: boolean };
+  /** They have no account, where people do: all that is known is `who`. */
+  readonly isGuest?: true;
 }
 
 export type Judged =
@@ -70,9 +82,17 @@ function valuesOf(claims: Claims, claim: ClaimPath): readonly string[] {
 
 const MAX_LABEL = 100;
 
-/** The first name there is, as one short line of what can be seen. */
-function labelOf(claims: Claims): string {
-  for (const name of ["name", "preferred_username", "email"]) {
+const labelOf = (claims: Claims) =>
+  firstOf(claims, ["name", "preferred_username", "email"]);
+
+/** What tells their account there from another of theirs. */
+export const accountLabelOf = (claims: Claims, { identity }: Who): string =>
+  firstOf(claims, ["email", "preferred_username", "name"]) ||
+  shownName(identity);
+
+/** The first there is, as one short line of what can be seen. */
+function firstOf(claims: Claims, names: readonly string[]): string {
+  for (const name of names) {
     const value = claims[name];
     if (typeof value !== "string") continue;
     const seen = shownName(value);

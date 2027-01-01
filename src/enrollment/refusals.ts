@@ -7,6 +7,11 @@ import type { ProviderProblem } from "../auth/provider-keys.js";
 import type { PageRefusal } from "../connections/authorization-server.js";
 import { NAME_RULE } from "../principals/budget-names.js";
 import type { LimitCode } from "./check-limits.js";
+import type {
+  NotArrived,
+  NotLinked,
+  NotUnlinked,
+} from "./provider-accounts.js";
 import type { CheckCode } from "./request-checks.js";
 import type { JudgedRefusal } from "./rule.js";
 
@@ -16,6 +21,13 @@ export type RefusalCode =
   | ProviderProblem
   | JudgedRefusal
   | LimitCode
+  | NotArrived
+  | NotLinked
+  | NotUnlinked
+  | "confirm-other-account"
+  | "sign-in-time-missing"
+  | "sign-in-time-old"
+  | "no-passkey-to-reset"
   | "not-allowed"
   | "in-the-file"
   | "person-disabled"
@@ -97,6 +109,13 @@ const NOT_SET_UP: Refusal = {
   text: `The sign-in service didn't send what this server needs to know who you are. ${ASK}`,
 };
 
+const CANNOT_LINK = "These accounts can't be linked";
+const IN_USE: Refusal = {
+  status: 409,
+  title: "These accounts can't be linked yet",
+  text: "The other one is already used on this server.",
+};
+
 const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "host-not-public": {
     status: 403,
@@ -172,6 +191,75 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     status: 409,
     title: "This is your only passkey",
     text: "Without it you couldn't sign in. Add another one first, then remove this one.",
+  },
+  "account-unlinked": {
+    status: 403,
+    title: "Sign in with your passkey",
+    text: "That account isn't linked any more. Sign in with your passkey, then link it again in How you sign in.",
+  },
+  "link-damaged": {
+    status: 403,
+    title: "You can't sign in that way",
+    text: `What this server keeps of that account is damaged. Sign in with your passkey if you have one. ${ASK}`,
+  },
+  "linked-and-in-the-file": {
+    status: 403,
+    title: "You have access twice",
+    text: "The account you signed in with is linked to one on this server, and is also in the server's configuration, so this server refuses it. Sign in with your passkey, or ask the server admin to take it out of the configuration.",
+  },
+  "already-linked": {
+    status: 409,
+    title: CANNOT_LINK,
+    text: "Your account is linked already. To link another one, unlink that one first, in How you sign in.",
+  },
+  "link-in-the-file": {
+    status: 409,
+    title: CANNOT_LINK,
+    text: "The access of the other one is set in the server's configuration. Nothing was changed. To link it, ask the server admin to take it out of there first.",
+  },
+  "link-of-another": {
+    status: 409,
+    title: CANNOT_LINK,
+    text: "The other one is already linked to someone's account on this server. Nothing was changed.",
+  },
+  "link-disabled": {
+    status: 409,
+    title: CANNOT_LINK,
+    text: "An admin of this server stopped the access of the other one. Nothing was changed.",
+  },
+  // With a page of their own, which says whose it is.
+  "link-has-budgets": IN_USE,
+  "link-has-apps": IN_USE,
+  "link-in-use": IN_USE,
+  "not-linked": {
+    status: 409,
+    title: "That account isn't linked",
+    text: "It was unlinked after the page was opened. Reload the page.",
+  },
+  "last-way-in": {
+    status: 409,
+    title: "You have no passkey",
+    text: "Without one, you couldn't sign in once that account is unlinked. Add a passkey first.",
+  },
+  "confirm-other-account": {
+    status: 403,
+    title: "That's another account",
+    text: "You signed in at the sign-in service with another account than yours here. Nothing was changed. Go back and try again.",
+  },
+  "sign-in-time-missing": {
+    status: 403,
+    title: "This server can't tell that it's you",
+    text: "The sign-in service didn't say when you signed in, and this needs you to have done it just now. Nothing was changed. Use a passkey if you have one, or ask the server admin for help.",
+  },
+  "sign-in-time-old": {
+    status: 403,
+    title: "Sign in again at the sign-in service",
+    text: "It brought you back without asking you to sign in, and this needs you to have done it just now. Nothing was changed. Sign out there, then go back and try again.",
+  },
+  "no-passkey-to-reset": {
+    status: 409,
+    title: "They have no passkey here",
+    text: "They sign in at the sign-in service, so there is nothing to reset here.",
   },
   "recovery-code-refused": {
     status: 403,

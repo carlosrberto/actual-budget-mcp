@@ -33,7 +33,8 @@ with your fingerprint, your face or your device's PIN.
 **If your users have accounts at a *sign-in provider*,** they can use those: see
 [On a server, with sign-in](sign-in.md). Any OpenID Connect provider that [meets
 the requirements](../auth/oidc.md#provider-requirements) works: [use the one you
-have](own-provider.md), or the one that the guide sets up.
+have](own-provider.md), or the one that the guide sets up. A server can also [have
+both](../auth/oauth.md#have-both), so that each user signs in as they prefer.
 
 Then you can [invite others](../inviting.md). Users reach only their own
 budgets. The server holds their Actual keys, so [tell them](../privacy.md) that

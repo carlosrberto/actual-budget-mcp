@@ -515,15 +515,19 @@ async function pagesOf(
     if (passkeys === null || config.auth.mode !== "oauth") {
       throw new Error("the page needs accounts");
     }
+    const { publicUrl } = config.auth;
+    const withAccounts = { ...common, publicUrl, kept: passkeys };
+    if (provider !== null && enrollment.client !== undefined) {
+      const { startBothPage } = await import("./enrollment/start-both-page.js");
+      return startBothPage(enrollment, provider, {
+        ...withAccounts,
+        fetch: globalThis.fetch,
+      });
+    }
     const { startPasskeysPage } = await import(
       "./enrollment/start-passkeys-page.js"
     );
-    const { publicUrl } = config.auth;
-    return startPasskeysPage(enrollment, {
-      ...common,
-      publicUrl,
-      kept: passkeys,
-    });
+    return startPasskeysPage(enrollment, withAccounts);
   }
   if (provider === null) throw new Error("the page needs a provider");
   const { startPage } = await import("./enrollment/start-page.js");

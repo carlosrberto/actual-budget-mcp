@@ -12,6 +12,7 @@ const PARTS = {
   icon: "/icon.svg",
   script: "/page.js",
   signIn: "/sign-in",
+  signInService: "/sign-in/service",
   callback: "/callback",
   signOut: "/sign-out",
   join: "/join",
@@ -21,7 +22,11 @@ const PARTS = {
   renamePasskey: "/how-you-sign-in/rename",
   removePasskey: "/how-you-sign-in/remove",
   newCodes: "/how-you-sign-in/new-codes",
+  linkService: "/how-you-sign-in/service",
+  linkAccount: "/how-you-sign-in/link",
+  unlinkAccount: "/how-you-sign-in/unlink",
   confirm: "/confirm",
+  confirmService: "/confirm/service",
   recover: "/recover",
   replacePasskey: "/recover/create-passkey",
   key: "/key",
@@ -81,6 +86,7 @@ export function linksOf(
 
 /** What says, in the address of How you sign in, where someone comes from. */
 export const PASSKEY_MADE = "made=passkey";
+export const ACCOUNTS_LINKED = "made=link";
 
 /** What names the request of an app that waits, in an address or a form. */
 export const REQUEST_FIELD = "request";

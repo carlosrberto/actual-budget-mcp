@@ -2,11 +2,13 @@
 // enrolled change together, in one transaction. Someone without a budget is an
 // account alone; stopping them adds the row that says so (people.ts).
 //
-// An admin with a passkey stays, always: without one nobody could let anyone in
-// from the page.
+// An admin who can sign in stays, always: without one nobody could let anyone in
+// from the page. Only the mark on an account counts for that, and not a group at
+// the provider, which this server hears of only when they sign in there.
 
 import type { Account } from "../passkeys/accounts.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
+import type { ProviderLink } from "../passkeys/provider-links.js";
 import type { AccountHolders } from "./account-holders.js";
 import type { EnrolledPerson, People } from "./people.js";
 
@@ -15,6 +17,8 @@ export interface AccountPerson {
   /** What they enrolled; null for nothing, unless an admin stopped them. */
   readonly row: EnrolledPerson | null;
   readonly hasPasskey: boolean;
+  /** Who they are at the provider; null for nobody, or where there is none. */
+  readonly link: ProviderLink | null;
 }
 
 export type AccountChanged = "ok" | "no-such-person" | "last-admin";
@@ -36,15 +40,18 @@ export function accountPeople(deps: {
     "byId" | "stop" | "disable" | "enable" | "remove"
   >;
   readonly holders: Pick<AccountHolders, "admins">;
+  readonly linkOf: (id: string) => ProviderLink | null;
 }): AccountPeople {
   const { people, holders } = deps;
   const { accounts, links, database } = deps.kept;
 
   const hasPasskey = (id: string) => accounts.passkeysOf(id).length > 0;
+  const canSignIn = (id: string) => hasPasskey(id) || deps.linkOf(id) !== null;
   const withRow = (account: Account): AccountPerson => ({
     account,
     row: people.byId(account.personId),
     hasPasskey: hasPasskey(account.personId),
+    link: deps.linkOf(account.personId),
   });
 
   const change = (
@@ -68,7 +75,7 @@ export function accountPeople(deps: {
         accounts.byId(id)?.isAdmin === true &&
         !holders
           .admins()
-          .some(({ personId }) => personId !== id && hasPasskey(personId));
+          .some(({ personId }) => personId !== id && canSignIn(personId));
       if (isLast) return "last-admin";
       return change(id, (account) => {
         how(account);

@@ -16,7 +16,7 @@ export const PROVIDER_VARIABLES = {
   issuer: {
     name: PROVIDER_ENV.oidcIssuer,
     required: true,
-    what: "The OAuth provider users sign in at: its issuer, exactly as its discovery document has it, with https://. Not with passkeys.",
+    what: "The OAuth provider users sign in at: its issuer, exactly as its discovery document has it, with https://. Not with passkeys alone.",
   },
   publicUrl: {
     name: PROVIDER_ENV.publicUrl,

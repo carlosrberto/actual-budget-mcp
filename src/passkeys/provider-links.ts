@@ -42,6 +42,8 @@ export interface ProviderLinks {
    * as this server wrote it: it opens nothing, and isn't nobody's either.
    */
   by(who: AccountIdentity): ProviderLink | "broken" | null;
+  /** Of whatever provider. */
+  all(): readonly ProviderLink[];
   /** In place of any other that the account has. */
   add(link: Omit<ProviderLink, "linkedAt">): void;
   /** Writes what a sign-in said, if there is such a link. */
@@ -117,6 +119,12 @@ export function createProviderLinks(deps: ProviderLinksDeps): ProviderLinks {
     linked_at: link.linkedAt,
   });
 
+  const all = () =>
+    links
+      .all("ORDER BY linked_at, rowid")
+      .map(linkOf)
+      .filter((link) => link !== null);
+
   const remove = (personId: string) =>
     links.remove("person_id = :personId", { personId }) > 0;
 
@@ -137,11 +145,9 @@ export function createProviderLinks(deps: ProviderLinksDeps): ProviderLinks {
       }
     },
     remove,
+    all,
     countElsewhere: (provider) =>
-      links
-        .all()
-        .map(linkOf)
-        .filter((link) => link !== null && !isOf(link, provider)).length,
+      all().filter((link) => !isOf(link, provider)).length,
 
     isAllowed: (personId) =>
       admissions.one("person_id = :personId", { personId })?.is_allowed === 1,

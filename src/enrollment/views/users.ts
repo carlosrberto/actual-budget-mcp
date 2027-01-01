@@ -6,19 +6,43 @@
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
 import { form, type Layout, onceField, page } from "./layout.js";
-import { budgetsCell, type Listed, moved, toggle } from "./people.js";
+import {
+  budgetsCell,
+  inFile,
+  type Listed,
+  moved,
+  STATES,
+  toggle,
+} from "./people.js";
 import { dayOf, momentOf } from "./times.js";
 
 export interface ListedUser {
   readonly id: string;
   /** As they gave it: to read, never to tell people apart by. */
   readonly name: string;
+  /** By the mark that other admins can change. */
   readonly isAdmin: boolean;
+  /** By their group at the provider, when they last signed in there. */
+  readonly isAdminThere: boolean;
   readonly hasPasskey: boolean;
-  readonly state: Exclude<Listed["state"], "in-the-file-too">;
+  /** Whether they can sign in at the provider. */
+  readonly isLinked: boolean;
+  readonly state: Listed["state"];
   readonly budgets: Listed["budgets"];
   readonly joinedAt: number;
 }
+
+/** A reset is for a passkey, or for someone with no way in at all. */
+export const canBeReset = ({
+  hasPasskey,
+  isLinked,
+}: Pick<ListedUser, "hasPasskey" | "isLinked">): boolean =>
+  hasPasskey || !isLinked;
+
+const howTheySignIn = ({ hasPasskey, isLinked }: ListedUser): string => {
+  if (!isLinked) return hasPasskey ? "Passkey" : "No passkey";
+  return hasPasskey ? "Passkey and sign-in service" : "Sign-in service";
+};
 
 export interface UsersView {
   readonly formToken: string;
@@ -31,11 +55,15 @@ export interface UsersView {
     readonly createdAt: number;
     readonly endsAt: number;
   }[];
+  /** Whether people sign in at a provider too. */
+  readonly hasProvider: boolean;
+  /** The people of the principals file. */
+  readonly fileIds: readonly string[];
 }
 
 export function usersPage(
   layout: Layout,
-  { formToken, own, users, waiting }: UsersView,
+  { formToken, own, users, waiting, hasProvider, fileIds }: UsersView,
 ): Html {
   const { links } = layout;
   return page(
@@ -43,7 +71,13 @@ export function usersPage(
     "admin",
     "Users",
     html`<p>Disabling a user cuts them off at once. Removing one also deletes their key and their passkeys. Each budget starts read-only, until you turn on its write tools.</p>
-<p class="next"><a class="button" href="${links.invite}">Invite someone</a></p>
+${
+  hasProvider
+    ? html`<p class="note">Removing someone at your sign-in service doesn't stop their passkey. Disable them here too.</p>
+<p class="hint">Someone you remove here can come back while the sign-in service still lets them in. To keep them out, disable them.</p>
+`
+    : null
+}<p class="next"><a class="button" href="${links.invite}">Invite someone</a></p>
 <div class="users"><table>
 <thead><tr>
 <th scope="col">User</th>
@@ -73,8 +107,20 @@ ${form(
 )}</li>
 `,
 )}</ul>`,
+    inFile(fileIds),
   );
 }
+
+const stateText = ({ state, budgets }: ListedUser) => {
+  switch (state) {
+    case "server-changed":
+      return moved(budgets);
+    case "enrolled":
+      return "Enabled";
+    default:
+      return STATES[state];
+  }
+};
 
 function entry(
   links: Links,
@@ -82,26 +128,32 @@ function entry(
   user: ListedUser,
   isOwn: boolean,
 ): Html {
-  const { id, name, state, budgets, isAdmin } = user;
+  const { id, name, state, budgets, isAdmin, isAdminThere } = user;
   const hidden = html`<input type="hidden" name="id" value="${id}">`;
   const isOn = state !== "person-disabled";
   return html`<tr>
-<th scope="row">${name}${isOwn ? " (you)" : null}<br><code>${id}</code><p class="hint how">${user.hasPasskey ? "Passkey" : "No passkey"}</p></th>
+<th scope="row">${name}${isOwn ? " (you)" : null}<br><code>${id}</code><p class="hint how">${howTheySignIn(user)}</p></th>
 <td data-label="State"><div class="switched">${form(
     isOn ? links.disable : links.enable,
     token,
     hidden,
     toggle(isOn, `Access of ${name}`),
-  )} <span>${
-    state === "server-changed" ? moved(budgets) : isOn ? "Enabled" : "Disabled"
-  }</span></div></td>
-<td data-label="Role">${isAdmin ? "Admin" : "User"}</td>
+  )} <span>${stateText(user)}</span></div></td>
+<td data-label="Role">${isAdmin || isAdminThere ? "Admin" : "User"}${
+    isAdminThere && !isAdmin
+      ? html`<p class="hint how">By their group at the sign-in service</p>`
+      : null
+  }</td>
 <td data-label="Budgets and write tools">${budgetsCell(links, token, id, budgets, "None yet")}</td>
 <td class="when" data-label="Joined">${dayOf(user.joinedAt)}</td>
 <td>${
-    isOwn
+    isOwn || (isAdminThere && !isAdmin)
       ? null
-      : html`<p><a href="${links.role}?id=${id}">${isAdmin ? "Remove as admin" : "Make admin"}</a></p><p><a href="${links.reset}?id=${id}">Reset sign-in</a></p>`
+      : html`<p><a href="${links.role}?id=${id}">${isAdmin ? "Remove as admin" : "Make admin"}</a></p>`
+  }${
+    isOwn || !canBeReset(user)
+      ? null
+      : html`<p><a href="${links.reset}?id=${id}">Reset sign-in</a></p>`
   }<details class="remove"><summary>Remove</summary>
 ${form(links.adminRemove, token, hidden, html`<button class="danger">Remove this user</button>`)}
 </details></td>

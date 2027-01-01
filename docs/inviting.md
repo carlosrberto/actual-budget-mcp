@@ -9,6 +9,10 @@ budgets.
 | [with sign-in](setup/sign-in.md) | [make an account and send a link](#with-sign-in) | [remove someone](#remove-someone-with-sign-in) |
 | [with access tokens](setup/tokens.md) | [add their key and a token](#with-access-tokens) | [remove someone](#remove-someone-with-access-tokens) |
 
+[With a provider and passkeys](auth/oauth.md#have-both), invite them either way. To
+remove them, do what both sections say: with the account at the provider left, they
+could come back.
+
 > [!IMPORTANT]
 > **You can read and change the budget of everyone you invite,** because the
 > server holds their Actual keys. Their questions and answers also go to the
