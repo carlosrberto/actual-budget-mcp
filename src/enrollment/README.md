@@ -28,8 +28,9 @@ folder uses both, and neither knows it.
   changed in the file is never served by a worker of the row before, and a
   change to one budget stops that budget's work alone. A row
   whose id isn't made from who it is of is nobody's.
-- `open.ts`: all of it as the server starts: what refuses to start, what is
-  sealed again, and what is only warned of.
+- `open.ts`: all of it as the server starts: the database, its keys, and what is
+  sealed again. `make-ready.ts` is what a start then does with the people it
+  finds: who gets an account, what refuses to start, and what is only warned of.
 - `admin-link.ts`: the link that the `enrollment admin-link` command makes
   beside a running server.
 - The page, from the outside in
@@ -102,7 +103,9 @@ folder uses both, and neither knows it.
   - `admin-routes.ts`: the list of people, and what an admin can do to one,
     and writes in each of their budgets
     ([decision 0024](../../docs/decisions/0024-the-admin-view.md)).
-  - `rule.ts`: claims to who someone is, whether they may enroll, and
+  - `visitor.ts`: someone signed in, as the rule or their account says, and what
+    only their session knows. `rule.ts`: claims to who someone is, whether they
+    may enroll, and
     whether they are an admin
     ([decision 0023](../../docs/decisions/0023-who-may-enroll.md)).
   - `sessions.ts`: who is signed in, and the key they pasted until they pick
