@@ -4,16 +4,19 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
-import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 import { createCleanup } from "../harness/cleanup.js";
 import {
   CLIENT_ID,
   CONTAINER_HOOK_MS,
-  emailOf,
   startDex,
 } from "../harness/oidc-providers.js";
 import { freePort } from "./http.js";
-import { type PageServer, signedIn, startPageServer } from "./page.js";
+import {
+  DEX_PAGE,
+  type PageServer,
+  signedIn,
+  startPageServer,
+} from "./page.js";
 import { itAdministers } from "./page-admin.js";
 import { itServesSeveralBudgets } from "./page-budgets.js";
 import { itEnrollsPeople } from "./page-enroll.js";
@@ -28,17 +31,9 @@ beforeAll(async () => {
     cleanup,
     ({ callback }) => startDex(port, callback),
     () => ({
+      ...DEX_PAGE,
       [OIDC_ENV.oidcAudience]: CLIENT_ID,
-      [OIDC_ENV.oidcClaim]: "/federated_claims/user_id",
       [OIDC_ENV.oidcScopes]: "openid federated:id",
-      [ENROLL_ENV.scopes]: "openid profile email federated:id",
-      [ENROLL_ENV.claim]: "email",
-      [ENROLL_ENV.allowed]: [
-        emailOf("user-a"),
-        emailOf("user-b"),
-        emailOf("user-p"),
-      ].join(", "),
-      [ENROLL_ENV.admins]: emailOf("admin-d"),
     }),
   );
 }, CONTAINER_HOOK_MS);

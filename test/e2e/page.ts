@@ -11,6 +11,7 @@ import { ENROLL_ENV } from "../../src/enrollment/variables.js";
 import type { Cleanup } from "../harness/cleanup.js";
 import { type HoldProxy, startHoldProxy } from "../harness/hold-proxy.js";
 import {
+  emailOf,
   idOf,
   type OidcProvider,
   PAGE_CLIENT_ID,
@@ -39,7 +40,22 @@ export interface PageAddresses {
   readonly publicUrl: string;
   /** Where the provider sends a browser back to. */
   readonly callback: string;
+  /** What is before the page's path. */
+  readonly browserUrl: string;
 }
+
+/** The page's settings with Dex, which knows its people by address. */
+export const DEX_PAGE: Readonly<Record<string, string>> = {
+  [OIDC_ENV.oidcClaim]: "/federated_claims/user_id",
+  [ENROLL_ENV.scopes]: "openid profile email federated:id",
+  [ENROLL_ENV.claim]: "email",
+  [ENROLL_ENV.allowed]: [
+    emailOf("user-a"),
+    emailOf("user-b"),
+    emailOf("user-p"),
+  ].join(", "),
+  [ENROLL_ENV.admins]: emailOf("admin-d"),
+};
 
 /** A principals file with the admin alone, whose budget is user D's. */
 async function fileWithAdmin(dir: string, serverUrl: string): Promise<string> {
@@ -62,12 +78,24 @@ export async function startPageServer(
   cleanup: Cleanup,
   startProvider: (at: PageAddresses) => Promise<OidcProvider>,
   settings: (at: PageAddresses) => Record<string, string>,
-  details?: unknown,
+  {
+    details,
+    browserHost = "localhost",
+  }: {
+    readonly details?: unknown;
+    /** Another name of this machine, for the page alone. */
+    readonly browserHost?: string;
+  } = {},
 ): Promise<PageServer> {
   const port = await freePort();
   const origin = `http://localhost:${port}`;
-  const pageUrl = `${origin}/enroll`;
-  const at = { publicUrl: `${origin}/mcp`, callback: `${pageUrl}/callback` };
+  const browserUrl = `http://${browserHost}:${port}`;
+  const pageUrl = `${browserUrl}/enroll`;
+  const at = {
+    publicUrl: `${origin}/mcp`,
+    callback: `${pageUrl}/callback`,
+    browserUrl,
+  };
   const provider = await cleanup.add(startProvider(at));
   const proxy = await startHoldProxy(context().serverUrl);
   await cleanup.add(Promise.resolve({ stop: () => proxy.close() }));

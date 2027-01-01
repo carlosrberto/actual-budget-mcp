@@ -87,19 +87,27 @@ export class Browser {
       body.set(name, attribute(input, "value") ?? "");
     }
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
-    return this.#go(to, this.page.url, body);
+    return this.#go(to, this.page.url, body, formActionOf(this.page));
   }
 
   forms(): string[] {
     return this.page.html.match(/<form\b[\s\S]*?<\/form>/gi) ?? [];
   }
 
-  async #go(to: URL, from: URL | null, form?: URLSearchParams): Promise<Page> {
+  async #go(
+    to: URL,
+    from: URL | null,
+    form?: URLSearchParams,
+    mayGo: (url: URL) => boolean = () => true,
+  ): Promise<Page> {
     let url = to;
     let body = form;
     /** Everything that had a say in this request: who began it, and each redirect. */
     const chain = from === null ? [] : [from];
     for (let step = 0; step < MAX_REDIRECTS; step++) {
+      if (!mayGo(url)) {
+        throw new Error(`The page's policy stops its form at ${url.origin}`);
+      }
       const site = siteOf(chain, url);
       const cookie = this.#sentTo(url, site, body === undefined);
       const response = await fetch(url, {
@@ -189,6 +197,24 @@ export class Browser {
       }
     }
   }
+}
+
+/**
+ * Where a page's form may go, by its policy's `form-action`: also each
+ * redirect after it, as Chrome has it (CSP 3, section 6.4.2). Sources here are
+ * only `'self'`, `'none'` and origins.
+ */
+function formActionOf({ headers, url }: Page): (to: URL) => boolean {
+  const policy = headers.get("content-security-policy") ?? "";
+  const directive = policy
+    .split(";")
+    .map((text) => text.trim().split(/\s+/))
+    .find(([name]) => name === "form-action");
+  if (directive === undefined) return () => true;
+  const sources = directive.slice(1);
+  return ({ origin }) =>
+    sources.includes(origin) ||
+    (sources.includes("'self'") && origin === url.origin);
 }
 
 /** The farthest that anything in the chain is from the address asked for. */

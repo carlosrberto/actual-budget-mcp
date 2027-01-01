@@ -258,6 +258,19 @@ describe("an app that asks", () => {
     expect((await browser.get("/enroll/connect-app")).status).toBe(403);
   });
 
+  it("has a name that is only ever text on the page", async () => {
+    const t = setup();
+    t.enrolled();
+    t.tokenMaker.waiting.set(ASKED.id, {
+      ...ASKED,
+      appName: `<script>alert("x")</script>`,
+    });
+    const { browser } = await t.signIn(A, t.opened());
+    const { body } = await browser.get(ASK);
+    expect(body).toContain("&#60;script&#62;alert(");
+    expect(body).not.toContain("<script>");
+  });
+
   it("is warned about unless this server knows its maker", async () => {
     const t = setup();
     t.enrolled();
