@@ -16,6 +16,11 @@ import {
   linksTable,
   removeUnknownFirst,
 } from "./links.js";
+import {
+  createProviderLinks,
+  type ProviderLinks,
+  providerLinkTables,
+} from "./provider-links.js";
 
 /** The rows alone, whoever they are of and whatever address they are for. */
 export interface PasskeyRows {
@@ -38,6 +43,7 @@ export interface KeptPasskeys extends PasskeyRows {
   readonly accounts: Accounts;
   readonly codes: Codes;
   readonly links: Links;
+  readonly providerLinks: ProviderLinks;
 }
 
 /** What a start does with them where nobody signs in with a passkey, too. */
@@ -47,18 +53,25 @@ export function openPasskeyRows(
   const { accounts, passkeys } = accountTables(deps);
   const codes = codesTable(deps);
   const links = linksTable(deps);
-  const all = [accounts, passkeys, codes, links];
+  const atProvider = providerLinkTables(deps);
+  const plain = [
+    accounts,
+    passkeys,
+    codes,
+    atProvider.links,
+    atProvider.admissions,
+  ];
   return {
     keyIds: () => [
       ...new Set([
-        ...[accounts, passkeys, codes].flatMap((one) => one.keyIds()),
+        ...plain.flatMap((one) => one.keyIds()),
         ...linkKeyIds(links),
       ]),
     ],
     removeUnknownFirst: () => removeUnknownFirst(links, deps.sealer.knows),
     resealAll: () =>
       deps.database.transaction(() =>
-        all.reduce((broken, one) => broken + one.resealAll(), 0),
+        [...plain, links].reduce((broken, one) => broken + one.resealAll(), 0),
       ),
   };
 }
@@ -69,4 +82,5 @@ export const openKeptPasskeys = (deps: AccountsDeps): KeptPasskeys => ({
   accounts: createAccounts(deps),
   codes: createCodes(deps),
   links: createLinks(deps),
+  providerLinks: createProviderLinks(deps),
 });

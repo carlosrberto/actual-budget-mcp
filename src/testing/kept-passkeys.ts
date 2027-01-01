@@ -12,6 +12,9 @@ import { sealingKeysFrom } from "../storage/key-file.js";
 import { createRowSealer } from "../storage/row-seal.js";
 import { tempDirs } from "./temp-dir.js";
 
+/** The id this server has for who someone is. */
+export const idOf = personId;
+
 /** A key file's text: a line of the same byte each. */
 export const keyLines = (...bytes: number[]) =>
   bytes.map((byte) => Buffer.alloc(32, byte).toString("base64url")).join("\n");

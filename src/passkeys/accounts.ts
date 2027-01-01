@@ -66,11 +66,18 @@ export interface Accounts {
   newHandle(): string;
   /** Someone new, whom no provider knows. */
   addLocal(name: string, isAdmin: boolean, handle?: string): Account;
+  /** Someone a provider knows, who stays who they are there. */
+  addOf(who: AccountIdentity, name: string, since?: Date): Account;
+  /** Whether that id has an account, or one that isn't whole. */
+  isTaken(personId: string): boolean;
+  rename(personId: string, name: string): void;
   setAdmin(personId: string, isAdmin: boolean): void;
   /** With their passkeys, codes and links; whether they were there. */
   remove(personId: string): boolean;
   /** Theirs that work at this address, the first made before. */
   passkeysOf(personId: string): readonly Passkey[];
+  /** Whether they have one, for whatever address. */
+  hasAnyPasskey(personId: string): boolean;
   passkey(id: string): Passkey | null;
   /** How many there are for another address, which none can use here. */
   countElsewhere(): number;
@@ -171,6 +178,27 @@ export function createAccounts(deps: AccountsDeps): Accounts {
 
   const newHandle = () => deps.random(HANDLE_BYTES).toString("base64url");
 
+  const add = (
+    { issuer, claim, identity }: AccountIdentity,
+    given: Pick<Account, "name" | "isAdmin" | "handle">,
+    since = now(),
+  ): Account => {
+    const who = { issuer, claim, identity };
+    const account: Account = {
+      ...who,
+      ...given,
+      personId: deps.personIdOf(who),
+      createdAt: secondsOf(since),
+    };
+    accounts.add(accountRow(account));
+    return account;
+  };
+  const changeAccount = (personId: string, changes: Partial<Account>) => {
+    const before = byId(personId);
+    if (before !== null)
+      accounts.replace(accountRow({ ...before, ...changes }));
+  };
+
   return {
     byId,
     byHandle: (handle) =>
@@ -183,32 +211,28 @@ export function createAccounts(deps: AccountsDeps): Accounts {
 
     newHandle,
 
-    addLocal(name, isAdmin, handle = newHandle()) {
-      const who = {
-        issuer: LOCAL_ISSUER,
-        claim: LOCAL_CLAIM,
-        identity: deps.random(IDENTITY_BYTES).toString("hex"),
-      };
-      const account: Account = {
-        ...who,
-        personId: deps.personIdOf(who),
-        name,
-        isAdmin,
-        handle,
-        createdAt: secondsOf(now()),
-      };
-      accounts.add(accountRow(account));
-      return account;
-    },
-
-    setAdmin(personId, isAdmin) {
-      const before = byId(personId);
-      if (before !== null) accounts.replace(accountRow({ ...before, isAdmin }));
-    },
+    addLocal: (name, isAdmin, handle = newHandle()) =>
+      add(
+        {
+          issuer: LOCAL_ISSUER,
+          claim: LOCAL_CLAIM,
+          identity: deps.random(IDENTITY_BYTES).toString("hex"),
+        },
+        { name, isAdmin, handle },
+      ),
+    addOf: (who, name, since) =>
+      add(who, { name, isAdmin: false, handle: newHandle() }, since),
+    isTaken: (id) =>
+      database.get("SELECT 1 FROM accounts WHERE person_id = :id", { id }) !==
+      undefined,
+    rename: (personId, name) => changeAccount(personId, { name }),
+    setAdmin: (personId, isAdmin) => changeAccount(personId, { isAdmin }),
 
     remove: (id) => accounts.remove("person_id = :id", { id }) > 0,
 
     passkeysOf,
+    hasAnyPasskey: (personId) =>
+      passkeys.one("person_id = :personId", { personId }) !== null,
     passkey,
     countElsewhere: () => passkeys.all("WHERE rp_id <> :rpId", { rpId }).length,
 

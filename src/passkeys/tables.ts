@@ -65,3 +65,31 @@ export const PASSKEY_TABLES = `CREATE TABLE accounts (
     key_id TEXT NOT NULL,
     mac BLOB NOT NULL
   ) STRICT`;
+
+/**
+ * Signing in at a provider too (decision 0055). `id` is of who someone is
+ * there, as every person's id is, and `person_id` is the account they open: one
+ * of each for the other. Once released, never changed either.
+ */
+export const PROVIDER_LINK_TABLES = `CREATE TABLE provider_links (
+    id TEXT NOT NULL PRIMARY KEY,
+    issuer TEXT NOT NULL,
+    claim TEXT NOT NULL,
+    identity TEXT NOT NULL,
+    person_id TEXT NOT NULL UNIQUE
+      REFERENCES accounts (person_id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    is_admin_there INTEGER NOT NULL CHECK (is_admin_there IN (0, 1)),
+    linked_at INTEGER NOT NULL,
+    key_id TEXT NOT NULL,
+    mac BLOB NOT NULL,
+    UNIQUE (issuer, claim, identity)
+  ) STRICT;
+  CREATE TABLE admissions (
+    person_id TEXT NOT NULL PRIMARY KEY
+      REFERENCES accounts (person_id) ON DELETE CASCADE,
+    is_allowed INTEGER NOT NULL CHECK (is_allowed IN (0, 1)),
+    heard_at INTEGER NOT NULL,
+    key_id TEXT NOT NULL,
+    mac BLOB NOT NULL
+  ) STRICT`;

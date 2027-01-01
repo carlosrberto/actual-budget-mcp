@@ -5,7 +5,7 @@
 // has one version for all of them.
 
 import { CONNECTION_TABLES } from "../connections/tables.js";
-import { PASSKEY_TABLES } from "../passkeys/tables.js";
+import { PASSKEY_TABLES, PROVIDER_LINK_TABLES } from "../passkeys/tables.js";
 import type { Migrations } from "../storage/database.js";
 
 /**
@@ -90,4 +90,5 @@ export const MIGRATIONS: Migrations = [
   BUDGETS,
   CONNECTION_TABLES,
   PASSKEY_TABLES,
+  PROVIDER_LINK_TABLES,
 ];

@@ -239,7 +239,7 @@ describe("the start", () => {
         event: "start",
         code: "database-updated",
         message: expect.stringMatching(
-          /from version 1 to 4 .*An older version of this server refuses it now: to go back to one, restore a backup made before\.$/,
+          /from version 1 to 5 .*An older version of this server refuses it now: to go back to one, restore a backup made before\.$/,
         ),
       },
     ]);
