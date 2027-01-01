@@ -5,8 +5,8 @@
 //
 // What lets someone in, or can't be undone, takes the admin's passkey again
 // (confirm-routes.ts): inviting, enabling, removing, a reset and a role. So does
-// disabling an admin. Disabling anyone else doesn't: it has to be quick, and can
-// be undone.
+// disabling an admin. Disabling anyone else doesn't: it has to be quick, and
+// enabling undoes it, but for their apps, which they connect again.
 
 import type { Log } from "../log/index.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";

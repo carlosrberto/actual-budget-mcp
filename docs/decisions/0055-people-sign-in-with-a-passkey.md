@@ -90,8 +90,9 @@ nothing else.
 - **Nobody is locked out by wrong codes.** A count would have to be everyone's,
   and any stranger could then stop everyone from recovering. A guess has one
   chance in 2^60 for each code there is, and two are checked at once.
-- **A short line waits for those two places,** for a few seconds, so a burst stops
-  nobody. A flood that goes on does: it keeps the line full, and someone with a
+- **A short line waits for those two places,** for a few seconds, so a small
+  burst stops nobody. A bigger one turns some away for a moment, and a flood that
+  goes on keeps people out: it keeps the line full, and someone with a
   good code is told to try again. This server sees one address for everyone, the
   proxy's, so only the proxy can hold that back. Signing in isn't held up by it.
 
@@ -105,8 +106,9 @@ admin is read at each request, not when they signed in.
 
 **What lets someone in, or can't be undone, takes the passkey again,** unless it
 was used in the last five minutes; so does disabling an admin, and disabling
-anyone else doesn't, as it has to be quick and can be undone. So a session left
-open isn't an account taken over. It is asked for inviting, enabling, removing, a
+anyone else doesn't, as it has to be quick. Enabling them undoes it, but for
+their apps, which they connect again. So a session left open isn't an account
+taken over. It is asked for inviting, enabling, removing, a
 reset and a role, and for one's own passkeys and codes.
 
 **Someone stopped is out at their next request,** whatever was under way: whether

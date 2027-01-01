@@ -237,7 +237,7 @@ function removeUnknownFirst(rows: PasskeyRows, log: Log): void {
     event: "start",
     code: "first-admin-link-removed",
     message:
-      "The link for the first admin was made with another sealing key than this server's, so it didn't work, and was removed. Make it again with the command, with this server's own settings.",
+      "The link for the first admin was made with another sealing key than this server's, so it didn't work, and was removed. Check that ACTUAL_ENROLL_KEY_FILE is the right file, then make the link again with the command, with this server's own settings.",
   });
 }
 

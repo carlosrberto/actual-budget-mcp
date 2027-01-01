@@ -169,9 +169,9 @@ minutes. The page then brings you back: press the button again.
 ### Use a recovery code
 
 If you can't use your passkey, choose **I can't use my passkey** on the sign-in
-page, and type one of your codes. You then create a new passkey. Leave **Remove my
-old passkeys** on if you lost a device. Your budgets and apps stay as they are,
-and that code is used up.
+page, and type one of your codes. Then create a new passkey at once: until you do,
+anyone at that browser could. Leave **Remove my old passkeys** on if you lost a
+device. Your budgets and apps stay as they are, and that code is used up.
 
 Without a code, ask an admin to [reset your sign-in](#reset-someones-sign-in). An
 admin can also [use the command](setup/passkeys.md#if-you-cant-sign-in).
@@ -199,7 +199,7 @@ are listed by id, and changed there.
 | control | what it does |
 | --- | --- |
 | The switch under **State**, off | stops the user at once, their AI app included. They can't enroll again until enabled, though they can remove their key |
-| The same switch, on | lets them back in, with the key they had. If they removed it, they enroll again |
+| The same switch, on | lets them back in, with the key they had. If they removed it, they enroll again. With [this server's own tokens](auth/oauth.md), they also connect their apps again |
 | The switch beside a budget | turns [writes](writes.md) on or off in that budget, and stops only what runs in it. Every budget added starts with them off |
 | **Remove** | deletes them and their key. If they are still allowed to enroll, they may come back |
 
