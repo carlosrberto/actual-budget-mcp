@@ -4,13 +4,7 @@
 // here: whatever is wrong with it, the page says the same.
 
 import type { AccountHolders } from "./account-holders.js";
-import {
-  ASK_WHO_FIELD,
-  isRequestId,
-  type Links,
-  PATHS,
-  REQUEST_FIELD,
-} from "./links.js";
+import { type Links, PATHS } from "./links.js";
 import { ASKING_FIELDS, type Asking } from "./passkey-asking.js";
 import type { PasskeyChecks } from "./passkey-checks.js";
 import type { RefusalCode } from "./refusals.js";
@@ -18,6 +12,7 @@ import type { Reply, Visit } from "./router.js";
 import {
   HOME,
   type Next,
+  nextIn,
   onTheWay,
   type SignInDone,
   type SignInMethod,
@@ -54,27 +49,15 @@ export function passkeyMethod(deps: PasskeyMethodDeps): SignInMethod {
     };
   };
 
-  const startAt = (next: Next, more: Readonly<Record<string, string>>) => {
-    const query = new URLSearchParams({
-      ...(next.kind === "home" ? {} : { [REQUEST_FIELD]: next.id }),
-      ...more,
-    }).toString();
-    return query === "" ? links.signIn : `${links.signIn}?${query}`;
-  };
-
   return {
     routes: new Map([
       [
         PATHS.signIn,
         {
           get: {
-            run(visit: Visit) {
-              const id = visit.request.query.get(REQUEST_FIELD) ?? "";
-              return show(
-                visit,
-                isRequestId(id) ? { kind: "connect", id } : HOME,
-              );
-            },
+            // It asks for a passkey whoever is signed in, so there is nothing
+            // more to do for someone who wants to use another account.
+            run: (visit: Visit) => show(visit, nextIn(visit)),
           },
           openPost: {
             fields: ASKING_FIELDS,
@@ -104,8 +87,5 @@ export function passkeyMethod(deps: PasskeyMethodDeps): SignInMethod {
       ],
     ]),
     firstPage: (visit) => show(visit, HOME),
-    start: (next) => startAt(next, {}),
-    // The page asks for a passkey whoever is signed in.
-    startAsAnother: (next) => startAt(next, { [ASK_WHO_FIELD]: "1" }),
   };
 }

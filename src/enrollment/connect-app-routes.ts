@@ -19,7 +19,7 @@ import {
 import type { RefusalCode } from "./refusals.js";
 import type { Reply, Route, Visit } from "./router.js";
 import type { Session, Sessions } from "./sessions.js";
-import type { Next, SignInMethod } from "./sign-in.js";
+import type { Next, SignInAddress } from "./sign-in.js";
 import {
   notToConnect,
   type Standing,
@@ -32,7 +32,7 @@ export interface ConnectAppRoutesDeps extends StandingDeps, HolderLookup {
   readonly links: Links;
   readonly apps: PageApps;
   readonly sessions: Pick<Sessions, "waitFor">;
-  readonly signIn: Pick<SignInMethod, "start" | "startAsAnother">;
+  readonly signIn: SignInAddress;
   readonly log: Log;
 }
 

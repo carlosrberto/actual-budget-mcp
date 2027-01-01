@@ -39,8 +39,8 @@ export function startPage(
     publicUrl,
     serverUrl,
     details,
-    waysIn: ({ links, done }) => ({
-      signIn: providerMethod({
+    waysIn: ({ links, done }) =>
+      providerMethod({
         links,
         done,
         signIn: createOidcSignIn(
@@ -52,6 +52,5 @@ export function startPage(
         // Who someone is, as at MCP's path in the `oidc` mode.
         judge: (claims) => judge(claims, { issuer, claim }, rule),
       }),
-    }),
   });
 }

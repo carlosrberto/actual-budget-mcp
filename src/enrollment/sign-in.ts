@@ -7,7 +7,14 @@
 import type { Connections } from "../connections/connections.js";
 import { clearCookie, SESSION_COOKIE, setCookie } from "../cookies.js";
 import type { Log } from "../log/index.js";
-import { askAt, type Links, PATHS } from "./links.js";
+import {
+  ASK_WHO_FIELD,
+  askAt,
+  isRequestId,
+  type Links,
+  PATHS,
+  REQUEST_FIELD,
+} from "./links.js";
 import type { People, Who } from "./people.js";
 import type { Reply, Route, Visit } from "./router.js";
 import type { Visitor } from "./rule.js";
@@ -26,10 +33,35 @@ export interface SignInMethod {
   readonly routes: ReadonlyMap<string, Route>;
   /** What the page's own address shows whoever isn't signed in. */
   firstPage(visit: Visit): Promise<Reply> | Reply;
-  /** Where to send a browser that has to sign in. */
+}
+
+/** Where to send a browser that has to sign in, whatever it does there. */
+export interface SignInAddress {
   start(next: Next): string;
   /** The same, for someone signed in who wants to use another account. */
   startAsAnother(next: Next): string;
+}
+
+export function signInAddress({
+  signIn,
+}: Pick<Links, "signIn">): SignInAddress {
+  const startAt = (next: Next, more: Readonly<Record<string, string>>) => {
+    const query = new URLSearchParams({
+      ...(next.kind === "home" ? {} : { [REQUEST_FIELD]: next.id }),
+      ...more,
+    }).toString();
+    return query === "" ? signIn : `${signIn}?${query}`;
+  };
+  return {
+    start: (next) => startAt(next, {}),
+    startAsAnother: (next) => startAt(next, { [ASK_WHO_FIELD]: "1" }),
+  };
+}
+
+/** Where such an address says they were going. */
+export function nextIn({ request }: Visit): Next {
+  const id = request.query.get(REQUEST_FIELD) ?? "";
+  return isRequestId(id) ? { kind: "connect", id } : HOME;
 }
 
 /** The only way a method ends well. */

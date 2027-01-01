@@ -86,9 +86,11 @@ export function startPasskeysPage(
         makeCodes,
       };
       const confirm = confirmRoutes(common);
+      const method = passkeyMethod(common);
       return {
-        signIn: passkeyMethod(common),
+        firstPage: method.firstPage,
         routes: new Map([
+          ...method.routes,
           ...joinRoutes(common),
           ...recoverRoutes({ ...common, codesLine: createLine(CODES_LINE) }),
           ...confirm.routes,

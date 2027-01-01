@@ -8,22 +8,17 @@ import {
   setCookie,
 } from "../cookies.js";
 import type { Gate } from "../limits.js";
-import {
-  ASK_WHO_FIELD,
-  isRequestId,
-  type Links,
-  PATHS,
-  REQUEST_FIELD,
-} from "./links.js";
+import { ASK_WHO_FIELD, type Links, PATHS } from "./links.js";
 import { PENDING_MS, type PendingSeal } from "./pending-sign-in.js";
 import type { Reply, Visit } from "./router.js";
 import type { Judged, Visitor } from "./rule.js";
 import {
   HOME,
-  type Next,
+  nextIn,
   onTheWay,
   type SignInDone,
   type SignInMethod,
+  signInAddress,
 } from "./sign-in.js";
 import { signedOutPage } from "./views/pages.js";
 
@@ -42,11 +37,10 @@ type Refused = Extract<Reply, { kind: "refused" }>;
 export function providerMethod(deps: ProviderMethodDeps): SignInMethod {
   const { links } = deps;
 
-  const start = async ({ request }: Visit): Promise<Reply> => {
-    const id = request.query.get(REQUEST_FIELD) ?? "";
-    const next: Next = isRequestId(id) ? { kind: "connect", id } : HOME;
+  const start = async (visit: Visit): Promise<Reply> => {
+    const next = nextIn(visit);
     const started = await deps.signIn.start({
-      askWho: request.query.has(ASK_WHO_FIELD),
+      askWho: visit.request.query.has(ASK_WHO_FIELD),
     });
     if (started.kind === "unavailable") {
       return { kind: "refused", code: started.code, ...onTheWay(next) };
@@ -93,14 +87,6 @@ export function providerMethod(deps: ProviderMethodDeps): SignInMethod {
     return { ...reply, cookies: [...(reply.cookies ?? []), over] };
   };
 
-  const startAt = (next: Next, more: Readonly<Record<string, string>>) => {
-    const query = new URLSearchParams({
-      ...(next.kind === "home" ? {} : { [REQUEST_FIELD]: next.id }),
-      ...more,
-    }).toString();
-    return query === "" ? links.signIn : `${links.signIn}?${query}`;
-  };
-
   return {
     routes: new Map([
       [PATHS.signIn, { get: { run: start } }],
@@ -108,9 +94,7 @@ export function providerMethod(deps: ProviderMethodDeps): SignInMethod {
     ]),
     firstPage: () => ({
       kind: "page",
-      page: signedOutPage({ links, signIn: startAt(HOME, {}) }),
+      page: signedOutPage({ links, signIn: signInAddress(links).start(HOME) }),
     }),
-    start: (next) => startAt(next, {}),
-    startAsAnother: (next) => startAt(next, { [ASK_WHO_FIELD]: "1" }),
   };
 }

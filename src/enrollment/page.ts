@@ -29,6 +29,7 @@ import {
   type PersonLookup,
   type SignInDone,
   type SignInMethod,
+  signInAddress,
   signOutRoutes,
 } from "./sign-in.js";
 import { isServed, notToEnroll, pagesFor, standingOf } from "./standing.js";
@@ -58,9 +59,7 @@ export interface PageKit {
 }
 
 /** How people sign in, and the pages that come with it. */
-export interface WaysIn {
-  readonly signIn: SignInMethod;
-  readonly routes?: ReadonlyMap<string, Route>;
+export interface WaysIn extends SignInMethod {
   /** In place of the admin's view of who enrolled. */
   readonly users?: ReadonlyMap<string, Route>;
 }
@@ -124,11 +123,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
   };
   const lookup: PersonLookup = { personOf: personId };
   const sessions = createSessions({ ...deps, ...lookup });
-  const {
-    signIn,
-    routes: more = new Map<string, Route>(),
-    users,
-  } = deps.waysIn({
+  const waysIn = deps.waysIn({
     links,
     site,
     sessions,
@@ -167,7 +162,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
         get: {
           run: async ({ request, session }) => {
             if (session === null) {
-              return signIn.firstPage({ request, session });
+              return waysIn.firstPage({ request, session });
             }
             const onward = await goesOnTo({ request, session });
             const { visitor, formToken } = session;
@@ -212,8 +207,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
         },
       },
     ],
-    ...signIn.routes,
-    ...more,
+    ...waysIn.routes,
     ...signOutRoutes({ links, sessions }),
     ...(apps === null
       ? []
@@ -224,7 +218,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
             apps,
             lookup,
             sessions,
-            signIn,
+            signIn: signInAddress(links),
           }),
           ...appsRoutes({ ...deps, site, apps, lookup }),
         ]),
@@ -237,7 +231,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
         keys: createQuota(MAX_KEYS, KEYS_MS, deps.now),
       }),
     }),
-    ...(users ?? adminRoutes({ ...deps, site, sessions })),
+    ...(waysIn.users ?? adminRoutes({ ...deps, site, sessions })),
   ]);
   const timer = setInterval(sessions.purge, PURGE_MS);
   timer.unref();
