@@ -136,6 +136,11 @@ looking further.
   page with a played browser (`e2e/browser.ts`), whose cookies and headers
   are a real one's. The server is `localhost` and the provider `127.0.0.1`:
   two sites to a browser.
+- `e2e/page-passkeys.test.ts` runs it with passkeys and no provider, in a real
+  Chrome (`harness/chrome.ts`, headless, with a profile of its own) that has a
+  virtual device for passkeys (`e2e/passkey-browser.ts`), and over HTTPS
+  (`harness/https-front.ts`). It needs Chrome: `CHROME` is its path, if it
+  isn't found.
 - `e2e/mcp-oidc-*.test.ts` run it in the `oidc` mode (`e2e/oidc.ts`).
   With Dex and with Keycloak (`harness/oidc-providers.ts`, their images
   pinned by digest) people sign in as they would: the SDK's client is

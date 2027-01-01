@@ -6,20 +6,10 @@
 // nothing saved. It needs Chrome: CHROME is its path, if it isn't found.
 // Take them all again after a change to the page (website/README.md).
 
-import { type ChildProcess, spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { setTimeout as wait } from "node:timers/promises";
 import type { Details } from "../src/enrollment/details.js";
 import { linksOf } from "../src/enrollment/links.js";
 import type {
@@ -37,6 +27,7 @@ import type { Layout, MenuPage } from "../src/enrollment/views/layout.js";
 import { type Listed, peoplePage } from "../src/enrollment/views/people.js";
 import { SCRIPT } from "../src/enrollment/views/script.js";
 import { STYLE } from "../src/enrollment/views/style.js";
+import { type Chrome, type Send, startChrome } from "../test/harness/chrome.js";
 
 const FOLDER = resolve(import.meta.dirname, "../docs/images");
 const ADDRESS = "https://mcp.example.com/mcp";
@@ -265,64 +256,6 @@ async function serve(): Promise<Server> {
   return server;
 }
 
-function chromePath(): string {
-  const found = [
-    process.env.CHROME,
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-  ].find((path) => path !== undefined && existsSync(path));
-  if (found === undefined) throw new Error("no Chrome: set CHROME to its path");
-  return found;
-}
-
-type Send = (method: string, params?: object) => Promise<Answer>;
-interface Answer {
-  readonly data?: string;
-  readonly result?: { readonly value?: unknown };
-}
-
-/** Chrome writes the port it took in its profile, once it listens. */
-async function portOf(profile: string): Promise<string> {
-  const file = join(profile, "DevToolsActivePort");
-  for (let tries = 0; tries < 100; tries++) {
-    const port = existsSync(file) && readFileSync(file, "utf8").split("\n")[0];
-    if (port) return port;
-    await wait(100);
-  }
-  throw new Error("Chrome didn't start");
-}
-
-/** Chrome's one tab, by the DevTools protocol. */
-async function connect(profile: string): Promise<Send> {
-  const list = await fetch(`http://127.0.0.1:${await portOf(profile)}/json`);
-  const tabs = (await list.json()) as {
-    type: string;
-    webSocketDebuggerUrl: string;
-  }[];
-  const tab = tabs.find(({ type }) => type === "page");
-  if (tab === undefined) throw new Error("Chrome has no tab");
-  const socket = new WebSocket(tab.webSocketDebuggerUrl);
-  await new Promise((done) => socket.addEventListener("open", done));
-  const waiting = new Map<number, (message: string) => void>();
-  socket.addEventListener("message", ({ data }) => {
-    const { id } = JSON.parse(String(data));
-    waiting.get(id)?.(String(data));
-    waiting.delete(id);
-  });
-  let last = 0;
-  return (method, params = {}) =>
-    new Promise((done, fail) => {
-      const id = ++last;
-      waiting.set(id, (message) => {
-        const { result, error } = JSON.parse(message);
-        if (error) fail(new Error(`${method}: ${error.message}`));
-        else done(result);
-      });
-      socket.send(JSON.stringify({ id, method, params }));
-    });
-}
-
 // Once the page is there, how tall it is, the menu not counted: that is as
 // tall as the window.
 const HEIGHT = `new Promise((done) => {
@@ -345,32 +278,24 @@ async function take(send: Send, url: string, width: number, theme: string) {
   });
   await size(LEAST);
   await send("Page.navigate", { url });
-  const { result } = await send("Runtime.evaluate", {
-    expression: HEIGHT,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  await size(Math.max(LEAST, Number(result?.value)));
-  const { data = "" } = await send("Page.captureScreenshot");
+  const { result } = await send<{ result: { value: unknown } }>(
+    "Runtime.evaluate",
+    {
+      expression: HEIGHT,
+      awaitPromise: true,
+      returnByValue: true,
+    },
+  );
+  await size(Math.max(LEAST, Number(result.value)));
+  const { data } = await send<{ data: string }>("Page.captureScreenshot");
   return Buffer.from(data, "base64");
 }
 
-const profile = mkdtempSync(join(tmpdir(), "pictures-"));
 const server = await serve();
-let chrome: ChildProcess | undefined;
+let chrome: Chrome | undefined;
 try {
-  chrome = spawn(
-    chromePath(),
-    [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      "--hide-scrollbars",
-      `--user-data-dir=${profile}`,
-      "about:blank",
-    ],
-    { stdio: "ignore" },
-  );
-  const send = await connect(profile);
+  chrome = await startChrome();
+  const { send } = chrome.first;
   const { port } = server.address() as AddressInfo;
   mkdirSync(FOLDER, { recursive: true });
   for (const [name, { width }] of Object.entries(PICTURES)) {
@@ -382,13 +307,8 @@ try {
     }
   }
 } finally {
-  if (chrome?.pid !== undefined && chrome.exitCode === null) {
-    const ended = new Promise((done) => chrome?.once("exit", done));
-    chrome.kill();
-    await ended;
-  }
+  await chrome?.stop();
   server.closeAllConnections();
   server.close();
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
 }
 process.exit();
