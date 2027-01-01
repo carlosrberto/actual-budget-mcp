@@ -212,7 +212,8 @@ that is in the file, and linked to another person, is refused: it would be two p
 
 **An admin is one by the mark on their account, however they sign in, or by their
 group,** only in a session that began at the provider, while it is linked. A passkey
-says nothing of a group. An admin by the group alone isn't the admin who always
+says nothing of a group. Another admin can give them the mark too, and take it back,
+which leaves what the group gives. An admin by the group alone isn't the admin who always
 stays, as this server hears of the group only when they sign in.
 
 **An entry of the principals file can't match an account of this server's own.** Its

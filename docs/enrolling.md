@@ -274,7 +274,8 @@ passkeys](#with-passkeys), and says how each user signs in. Also:
 - **Someone is an admin** because another admin made them one, whichever way they
   sign in, or because their group is in `ACTUAL_ENROLL_ADMINS`. The group counts
   only while they are signed in at the provider: with their passkey, they are a
-  user.
+  user. Choose **Make admin** beside them to make them one either way. **Remove as
+  admin** takes back only that, and not what their group gives.
 - **Disable** and **Remove** hold for both ways. Someone you remove can come back
   while the provider's rule still lets them in: disable them instead.
 - **A reset is for someone with a passkey.** It leaves their account at the provider

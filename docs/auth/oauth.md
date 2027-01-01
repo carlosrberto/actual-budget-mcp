@@ -142,13 +142,14 @@ the log says how many (`passkeys-off`).
 **To go from a provider to passkeys alone,** have both first:
 
 1. With `both`, wait until each user has a passkey: **Users** says how each signs
-   in.
+   in. Where it says "By their group at the sign-in service", have another admin
+   choose **Make admin**, as the group won't count.
 2. Set `ACTUAL_ENROLL_SIGN_IN` to `passkeys`, and take out the provider's settings
    and `ACTUAL_PRINCIPALS_FILE`.
-3. Whoever was an admin only by their group no longer is: another admin chooses
-   **Make admin** beside them, in **Users**. If there is none left, make one [with
-   the command](../setup/passkeys.md#6-create-your-passkey). It is a new account:
-   with it, make your own an admin. Then, from your own, remove the new one.
+3. If no admin is left, as when you were the only one and by your group, make one
+   [with the command](../setup/passkeys.md#6-create-your-passkey). It is a new
+   account: with it, make your own an admin. Then, from your own, remove the new
+   one.
 
 The server refuses to start with `passkeys` while someone with a budget or a
 connected app has no passkey: they couldn't sign in, and their apps would stop. Go

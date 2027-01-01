@@ -276,6 +276,46 @@ describe("an admin by their group", () => {
     expect(t.links.open(secret)).toBeNull();
   });
 
+  it("can be made one here too, and then is one with their passkey", async () => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    const { browser } = await t.signInThere(
+      kim({ groups: ["budgets", "admins"] }),
+    );
+    const { device } = await t.addPasskey(browser);
+    const role = "/enroll/admin/role";
+    const list = await alex.browser.get("/enroll/admin");
+    expect(list.body).toContain(`${role}?id=${KIM_ID}">Make admin`);
+    const asks = await alex.browser.get(`${role}?id=${KIM_ID}`);
+    expect(asks.body).toContain(
+      "Kim Duarte is an admin by their group at the sign-in service. This makes them an admin here too, whichever way they sign in.",
+    );
+    // It asks for the proof again, like any role.
+    t.wait(5 * MINUTE_MS);
+    const first = await alex.browser.post(role, hiddenIn(asks, role));
+    expect(first.location).toContain("/enroll/confirm?to=role");
+    expect(t.accounts.byId(KIM_ID)?.isAdmin).toBe(false);
+    await answerWith(
+      alex.browser,
+      await alex.browser.get(first.location ?? ""),
+      alex.device,
+    );
+    const again = await alex.browser.get(`${role}?id=${KIM_ID}`);
+    await alex.browser.post(role, hiddenIn(again, role));
+    const made = await alex.browser.get("/enroll/admin");
+    expect(made.body).not.toContain("By their group");
+    expect(made.body).toContain(`${role}?id=${KIM_ID}">Remove as admin`);
+    const byPasskey = await t.signIn(device);
+    expect((await byPasskey.browser.get("/enroll/admin")).status).toBe(200);
+
+    // Taken off, only the group makes them one, as the page says first.
+    const off = await alex.browser.get(`${role}?id=${KIM_ID}`);
+    expect(off.body).toContain("still makes them an admin");
+    await alex.browser.post(role, hiddenIn(off, role));
+    expect((await byPasskey.browser.get("/enroll/admin")).status).toBe(403);
+    expect((await browser.get("/enroll/admin")).status).toBe(200);
+  });
+
   it("doesn't count as the admin who has to stay", async () => {
     const t = setup();
     const alex = await t.firstAdmin();

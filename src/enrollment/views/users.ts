@@ -147,7 +147,7 @@ function entry(
 <td data-label="Budgets and write tools">${budgetsCell(links, token, id, budgets, "None yet")}</td>
 <td class="when" data-label="Joined">${dayOf(user.joinedAt)}</td>
 <td>${
-    isOwn || (isAdminThere && !isAdmin)
+    isOwn
       ? null
       : html`<p><a href="${links.role}?id=${id}">${isAdmin ? "Remove as admin" : "Make admin"}</a></p>`
   }${
@@ -216,15 +216,25 @@ interface Asked extends ListedUser {
 
 export const rolePage = (
   layout: Layout,
-  { formToken, id, name, isAdmin }: Asked,
+  { formToken, id, name, isAdmin, isAdminThere }: Asked,
 ): Html =>
   page(
     layout,
     "admin",
     isAdmin ? `Remove ${name} as an admin?` : `Make ${name} an admin?`,
     isAdmin
-      ? html`<p>They keep their own budgets and apps. Links they made for other people stop working.</p>`
-      : html`<p>Admins can invite, disable and remove users, turn write tools on, add apps, and make other users admins.</p>
+      ? html`<p>They keep their own budgets and apps. Links they made for other people stop working.</p>${
+          isAdminThere
+            ? html`
+<p class="note">Their group at the sign-in service still makes them an admin, whenever they sign in there.</p>`
+            : null
+        }`
+      : html`${
+          isAdminThere
+            ? html`<p>${name} is an admin by their group at the sign-in service. This makes them an admin here too, whichever way they sign in.</p>
+`
+            : null
+        }<p>Admins can invite, disable and remove users, turn write tools on, add apps, and make other users admins.</p>
 <p>They can't see anyone else's budgets or keys.</p>`,
     form(
       layout.links.role,
