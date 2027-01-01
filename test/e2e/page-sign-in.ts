@@ -1,10 +1,7 @@
 // Signing in to the page at a real provider, and out of it.
 
 import { expect, it } from "vitest";
-import {
-  SESSION_COOKIE,
-  SIGN_IN_COOKIE,
-} from "../../src/enrollment/cookies.js";
+import { SESSION_COOKIE, SIGN_IN_COOKIE } from "../../src/cookies.js";
 import { Browser } from "./browser.js";
 import { logLines } from "./mcp.js";
 import { type PageServer, signedIn } from "./page.js";

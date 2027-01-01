@@ -1,8 +1,13 @@
 // Signing in at the provider: a method of the sign-in step (sign-in.ts).
 
 import type { OidcSignIn } from "../auth/oidc-sign-in.js";
-import { clearCookie, cookieOf, SIGN_IN_COOKIE, setCookie } from "./cookies.js";
-import type { Gate } from "./limits.js";
+import {
+  clearCookie,
+  cookieOf,
+  SIGN_IN_COOKIE,
+  setCookie,
+} from "../cookies.js";
+import type { Gate } from "../limits.js";
 import {
   ASK_WHO_FIELD,
   isRequestId,

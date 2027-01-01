@@ -3,14 +3,14 @@
 // and as fast as they like: in this server's memory, a flood of them would
 // push out those of the people who are signing in.
 //
-// They are in one cookie, sealed (enrollment/text-seal.ts), so only the
+// They are in one cookie, sealed (storage/text-seal.ts), so only the
 // browser that brought a request has it, and nobody makes one up. A browser
 // has room for a few, as someone may connect two apps in two tabs: the oldest
 // goes first. Which were answered is kept here, as only someone who signed in
 // answers one.
 
-import type { RandomBytes } from "../enrollment/key-file.js";
-import { createTextSeal } from "../enrollment/text-seal.js";
+import type { RandomBytes } from "../storage/key-file.js";
+import { createTextSeal } from "../storage/text-seal.js";
 import { createExpiring } from "./expiring.js";
 import { REQUEST_S, secondsOf } from "./terms.js";
 

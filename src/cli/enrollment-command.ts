@@ -7,11 +7,8 @@
 // A key goes alone to stdout, once, so it can be put in a file;
 // everything said to the person goes to stderr.
 
-import {
-  BackupDamagedError,
-  BackupExistsError,
-} from "../enrollment/problems.js";
 import { ENROLL_ENV } from "../enrollment/variables.js";
+import { BackupDamagedError, BackupExistsError } from "../storage/problems.js";
 
 export interface EnrollmentCommandDeps {
   readonly newKey: () => string;

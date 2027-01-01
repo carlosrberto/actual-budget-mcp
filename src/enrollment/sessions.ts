@@ -5,7 +5,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { ListedBudget } from "../actual/types.js";
 import { budgetId } from "../principals/budget-names.js";
-import type { RandomBytes } from "./key-file.js";
+import type { RandomBytes } from "../storage/key-file.js";
 import type { Visitor } from "./rule.js";
 import type { PersonLookup } from "./sign-in.js";
 

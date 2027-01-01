@@ -42,9 +42,9 @@ import {
   type KoaContextWithOIDC,
   Provider,
 } from "oidc-provider";
-import { BROWSER_COOKIE, cookieOf, setCookie } from "../enrollment/cookies.js";
-import type { RandomBytes } from "../enrollment/key-file.js";
+import { BROWSER_COOKIE, cookieOf, setCookie } from "../cookies.js";
 import type { Log } from "../log/index.js";
+import type { RandomBytes } from "../storage/key-file.js";
 import {
   type Addresses,
   AUTHORIZE_PATH,

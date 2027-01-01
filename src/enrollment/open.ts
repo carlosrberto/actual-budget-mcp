@@ -15,13 +15,18 @@ import {
 import type { Log } from "../log/index.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
+import {
+  type Database,
+  openDatabase,
+  type Updated,
+} from "../storage/database.js";
+import type { RandomBytes } from "../storage/key-file.js";
+import { DatabaseError, type DatabaseProblem } from "../storage/problems.js";
 import { ConfigError } from "../variables.js";
 import type { EnrollConfig } from "./config.js";
-import { type Database, openDatabase, type Updated } from "./database.js";
-import type { RandomBytes } from "./key-file.js";
 import { enrolledList } from "./list.js";
+import { MIGRATIONS } from "./migrations.js";
 import { createPeople, type People } from "./people.js";
-import { DatabaseError, type DatabaseProblem } from "./problems.js";
 import type { Sealer } from "./seal.js";
 import { ENROLL_ENV } from "./variables.js";
 
@@ -71,7 +76,7 @@ export function openEnrolled(
 ): Enrolled {
   let database: Database;
   try {
-    database = openDatabase(config.databasePath, (update) =>
+    database = openDatabase(config.databasePath, MIGRATIONS, (update) =>
       tellUpdated(update, log),
     );
   } catch (thrown) {

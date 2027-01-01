@@ -2,9 +2,9 @@
 // how a session ends, and every check of a request, each failed alone.
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { SESSION_COOKIE, SIGN_IN_COOKIE } from "../cookies.js";
 import { type SigningKey, signingKey } from "../testing/oidc-provider.js";
 import { ADMIN, ALLOWED, pageTests, SERVER, VERSION } from "../testing/page.js";
-import { SESSION_COOKIE, SIGN_IN_COOKIE } from "./cookies.js";
 import { personId } from "./people.js";
 import { MAX_FORM_BYTES } from "./request-checks.js";
 import { SCRIPT } from "./views/script.js";

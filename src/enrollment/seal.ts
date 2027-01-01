@@ -7,7 +7,7 @@
 // unless `authTagLength` says otherwise, so it is always said.
 
 import { createCipheriv, createDecipheriv, createHash } from "node:crypto";
-import type { RandomBytes, SealingKey } from "./key-file.js";
+import type { RandomBytes, SealingKey } from "../storage/key-file.js";
 
 /** What is sealed. */
 export interface Credential {

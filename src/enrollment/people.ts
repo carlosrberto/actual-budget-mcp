@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import { budgetId, nameKey } from "../principals/budget-names.js";
 import { isIdentity } from "../principals/map.js";
-import type { Database, Values } from "./database.js";
+import type { Database, Values } from "../storage/database.js";
 import type { Credential, Sealed, SealedTo, Sealer } from "./seal.js";
 
 /** Who someone is at the provider: together, one person. */

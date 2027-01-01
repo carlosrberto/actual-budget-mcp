@@ -3,7 +3,7 @@
 
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { type SealingKey, sealingKeysFrom } from "./key-file.js";
+import { type SealingKey, sealingKeysFrom } from "../storage/key-file.js";
 import { createSealer, type SealedTo } from "./seal.js";
 
 const keyOf = (byte: number): SealingKey =>

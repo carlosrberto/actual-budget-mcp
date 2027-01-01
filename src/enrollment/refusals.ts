@@ -6,7 +6,7 @@ import type { SignInRefusal } from "../auth/oidc-sign-in.js";
 import type { ProviderProblem } from "../auth/provider-keys.js";
 import type { PageRefusal } from "../connections/authorization-server.js";
 import { NAME_RULE } from "../principals/budget-names.js";
-import type { LimitCode } from "./limits.js";
+import type { LimitCode } from "./check-limits.js";
 import type { CheckCode } from "./request-checks.js";
 import type { JudgedRefusal } from "./rule.js";
 

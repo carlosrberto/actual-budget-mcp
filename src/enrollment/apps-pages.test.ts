@@ -9,6 +9,7 @@ import { AppNotAllowedError, AppUnreadableError } from "../connections/apps.js";
 import { hashOf } from "../connections/connections.js";
 import { identityKey } from "../connections/holder.js";
 import { connectionFor } from "../connections/storage.js";
+import { BROWSER_COOKIE } from "../cookies.js";
 import { fakePerson, found } from "../testing/fake-people.js";
 import {
   ISSUER,
@@ -25,7 +26,6 @@ import {
 } from "../testing/page.js";
 import type { PageBrowser } from "../testing/page-browser.js";
 import { formSource } from "./connect-app-routes.js";
-import { BROWSER_COOKIE } from "./cookies.js";
 import { personId } from "./people.js";
 
 const page = pageTests();

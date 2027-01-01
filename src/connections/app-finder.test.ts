@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGate, createQuota } from "../enrollment/limits.js";
+import { createGate, createQuota } from "../limits.js";
 import { type AppFinderDeps, createAppFinder } from "./app-finder.js";
 import type { AddedApp, DocumentCopy } from "./app-rows.js";
 import { AppNotAllowedError, AppUnreadableError } from "./apps.js";

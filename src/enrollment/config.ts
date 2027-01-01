@@ -8,6 +8,12 @@ import { dirname, resolve } from "node:path";
 import { serverUrlProblem } from "../actual/connection.js";
 import { type ClaimPath, claimPath } from "../auth/claim.js";
 import { isScope, type ProviderConfig } from "../auth/oidc-config.js";
+import {
+  KeyFileError,
+  type RandomBytes,
+  sealingKeysFrom,
+} from "../storage/key-file.js";
+import { createRowSealer, type RowSealer } from "../storage/row-seal.js";
 import { ConfigError, type Env } from "../variables.js";
 import {
   type Details,
@@ -15,9 +21,7 @@ import {
   detailsFrom,
   valuesRead,
 } from "./details.js";
-import { KeyFileError, type RandomBytes, sealingKeysFrom } from "./key-file.js";
 import { inRealFolder, isInside, namesOf, type RealPath } from "./place.js";
-import { createRowSealer, type RowSealer } from "./row-seal.js";
 import { createSealer, type Sealer } from "./seal.js";
 import { ENROLL_ENV, ENROLL_VARIABLES } from "./variables.js";
 

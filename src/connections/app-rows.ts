@@ -1,10 +1,10 @@
 // What is kept of apps in the database: those an admin added, and a copy of
 // each document that was read (decision 0054). Each row has a seal
-// (enrollment/row-seal.ts): with another return address, an app that someone
+// (storage/row-seal.ts): with another return address, an app that someone
 // trusts would hand its codes to whoever changed it.
 
-import type { Database, Values } from "../enrollment/database.js";
-import type { RowSealer, Sealable } from "../enrollment/row-seal.js";
+import type { Database, Values } from "../storage/database.js";
+import type { RowSealer, Sealable } from "../storage/row-seal.js";
 import type { App } from "./apps.js";
 import { sealFrom } from "./connections.js";
 import { secondsOf } from "./terms.js";

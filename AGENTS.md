@@ -216,10 +216,12 @@ the issue closes: one that did not write the code.
 src/
   transport/      MCP over stdio or Streamable HTTP; nothing about people
   auth/           a request to a principal or a refusal; one module per mode
-  enrollment/     the page where people enroll themselves, and the database
-                  that keeps them; optional, and nothing about MCP
+  enrollment/     the page where people enroll themselves, and what is kept
+                  of them; optional, and nothing about MCP
   connections/    the apps people connect and the tokens this server gives
                   them, in the `oauth` mode; nothing about how one signs in
+  storage/        the database's file, and the sealing keys and seals; nothing
+                  about whose tables are in it
   principals/     the principal map, the pool, a worker process per person
   actual/         the Actual adapter: the only code that uses @actual-app/api
   tools/          the MCP tools: reads, and changes for whoever has writes
@@ -233,6 +235,8 @@ src/
   log/            the log: JSON lines on stderr, typed fields only
   config.ts       configuration from the environment, read once; the
                   one list of variables, which docs/settings.md follows
+  cookies.ts      every cookie: its name, and how it is set and read
+  limits.ts       how much runs at once, and how often for one id
   startup-check.ts  opens the budget once before serving; hints per error
   http-access.ts  an HTTP request's person, then the handler over their budget
   main.ts         wires the server; the only place that picks implementations;
@@ -304,11 +308,15 @@ Each layer folder has a `README.md` saying what belongs in it and what
 it must not know. Unit tests sit next to the code as `*.test.ts`.
 
 Lint enforces these boundaries: only `src/actual/` may import
-`@actual-app/api`, only `src/enrollment/database.ts` `node:sqlite`, only
+`@actual-app/api`, only `src/storage/database.ts` `node:sqlite`, only
 `src/connections/authorization-server.ts` `oidc-provider`, and
-`src/tools/` may not import `auth/` (`biome.json` overrides). `console` is a lint error everywhere: over
-stdio, stdout is the MCP channel, and the log (`src/log/`) writes to
-stderr.
+`src/tools/` may not import `auth/`. `src/storage/`, `src/cookies.ts` and
+`src/limits.ts` may import neither `connections/` nor `enrollment/`, and
+`src/connections/` not `enrollment/`, which may import them all
+(`biome.json` overrides; a later one replaces an earlier one's options for
+the same files, so it repeats what still holds). `console` is a lint error
+everywhere: over stdio, stdout is the MCP channel, and the log (`src/log/`)
+writes to stderr.
 
 ## Commands
 

@@ -2,7 +2,7 @@
 // isn't `Secure`, has a `Domain`, or a `Path` other than `/`: so nothing on
 // a sibling name can plant one here.
 
-import type { RequestHeaders } from "../auth/types.js";
+import type { RequestHeaders } from "./auth/types.js";
 
 export const SESSION_COOKIE = "__Host-abm-session";
 export const SIGN_IN_COOKIE = "__Host-abm-sign-in";

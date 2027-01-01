@@ -12,7 +12,7 @@ import type { ListedBudget } from "../actual/types.js";
 import { type Log, withPrincipal } from "../log/index.js";
 import type { BudgetChecks } from "../principals/budget-checks.js";
 import { budgetId, budgetName, nameKey } from "../principals/budget-names.js";
-import type { CheckLimits } from "./limits.js";
+import type { CheckLimits } from "./check-limits.js";
 import { askAt, PATHS } from "./links.js";
 import {
   budgetOf,

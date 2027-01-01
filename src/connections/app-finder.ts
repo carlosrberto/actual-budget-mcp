@@ -20,7 +20,7 @@
 // again for a minute after it failed, which is limit enough for the few
 // there are.
 
-import type { Gate, Quota } from "../enrollment/limits.js";
+import type { Gate, Quota } from "../limits.js";
 import type { AppRows, DocumentCopy } from "./app-rows.js";
 import {
   type App,

@@ -1,6 +1,6 @@
 // The apps people connected: a row for each connection, and one for each of
 // its refresh tokens, by the token's hash (decision 0054). Every row that is
-// read is checked against its seal (enrollment/row-seal.ts), and one that
+// read is checked against its seal (storage/row-seal.ts), and one that
 // isn't as this server wrote it is as if it weren't there.
 //
 // When a connection is over isn't kept but worked out, from when it began
@@ -22,8 +22,8 @@
 // caller's (held-writes.ts).
 
 import { createHash } from "node:crypto";
-import type { Database, Values } from "../enrollment/database.js";
-import type { RowSeal, RowSealer, Sealable } from "../enrollment/row-seal.js";
+import type { Database, Values } from "../storage/database.js";
+import type { RowSeal, RowSealer, Sealable } from "../storage/row-seal.js";
 import { GRACE_S, IDLE_S, type Lifetimes, secondsOf } from "./terms.js";
 
 /** An app that someone let reach their budgets. */

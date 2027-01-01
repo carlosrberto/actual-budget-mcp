@@ -2,11 +2,8 @@
 // where asked, and every other use refused with nothing done.
 
 import { describe, expect, it } from "vitest";
-import {
-  BackupDamagedError,
-  BackupExistsError,
-} from "../enrollment/problems.js";
 import { ENROLL_ENV } from "../enrollment/variables.js";
+import { BackupDamagedError, BackupExistsError } from "../storage/problems.js";
 import {
   type EnrollmentCommandDeps,
   runEnrollmentCommand,

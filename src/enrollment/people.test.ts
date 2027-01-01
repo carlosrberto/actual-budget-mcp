@@ -6,9 +6,14 @@ import { randomBytes } from "node:crypto";
 import { copyFileSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  backupDatabase,
+  type Database,
+  openDatabase,
+} from "../storage/database.js";
+import { sealingKeysFrom } from "../storage/key-file.js";
 import { tempDirs } from "../testing/temp-dir.js";
-import { backupDatabase, type Database, openDatabase } from "./database.js";
-import { sealingKeysFrom } from "./key-file.js";
+import { MIGRATIONS } from "./migrations.js";
 import {
   budgetOf,
   createPeople,
@@ -69,7 +74,7 @@ function setup(
   path = join(newDir(), "people.sqlite"),
   sealer: Sealer = sealerOf(1),
 ) {
-  const database = openDatabase(path);
+  const database = openDatabase(path, MIGRATIONS);
   open.push(database);
   let time = START;
   const people = createPeople({ database, sealer, now: () => new Date(time) });

@@ -51,7 +51,7 @@
               "options": {
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
-                  "node:sqlite": "Only src/enrollment/database.ts uses SQLite; go through its interface.",
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
                   "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
                 },
                 "patterns": [
@@ -75,7 +75,7 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "node:sqlite": "Only src/enrollment/database.ts uses SQLite; go through its interface.",
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
                   "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
                 }
               }
@@ -86,8 +86,11 @@
     },
     {
       "includes": [
-        "src/enrollment/database.ts",
-        "src/enrollment/database.test.ts"
+        "src/storage/**",
+        "src/cookies.ts",
+        "src/cookies.test.ts",
+        "src/limits.ts",
+        "src/limits.test.ts"
       ],
       "linter": {
         "rules": {
@@ -97,8 +100,76 @@
               "options": {
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
                   "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
-                }
+                },
+                "patterns": [
+                  {
+                    "group": ["@actual-app/api/**"],
+                    "message": "Only src/actual/ uses Actual's API; go through the adapter."
+                  },
+                  {
+                    "group": ["**/connections/**", "**/enrollment/**"],
+                    "message": "What connections and enrollment share knows neither of them."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/storage/database.ts", "src/storage/database.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                },
+                "patterns": [
+                  {
+                    "group": ["@actual-app/api/**"],
+                    "message": "Only src/actual/ uses Actual's API; go through the adapter."
+                  },
+                  {
+                    "group": ["**/connections/**", "**/enrollment/**"],
+                    "message": "What connections and enrollment share knows neither of them."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/connections/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                },
+                "patterns": [
+                  {
+                    "group": ["@actual-app/api/**"],
+                    "message": "Only src/actual/ uses Actual's API; go through the adapter."
+                  },
+                  {
+                    "group": ["**/enrollment/**"],
+                    "message": "Connections know nothing of enrollment; enrollment uses them."
+                  }
+                ]
               }
             }
           }
@@ -115,8 +186,18 @@
               "options": {
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
-                  "node:sqlite": "Only src/enrollment/database.ts uses SQLite; go through its interface."
-                }
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface."
+                },
+                "patterns": [
+                  {
+                    "group": ["@actual-app/api/**"],
+                    "message": "Only src/actual/ uses Actual's API; go through the adapter."
+                  },
+                  {
+                    "group": ["**/enrollment/**"],
+                    "message": "Connections know nothing of enrollment; enrollment uses them."
+                  }
+                ]
               }
             }
           }
@@ -133,7 +214,7 @@
               "options": {
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
-                  "node:sqlite": "Only src/enrollment/database.ts uses SQLite; go through its interface.",
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
                   "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
                 },
                 "patterns": [

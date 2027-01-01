@@ -1,12 +1,9 @@
-// What is removed as time goes by, and with the people it is of.
+// What is removed as time goes by. What goes with the people it is of is in
+// enrollment/people-apps.test.ts.
 
-import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openDatabase } from "../enrollment/database.js";
-import { sealingKeysFrom } from "../enrollment/key-file.js";
-import { createPeople } from "../enrollment/people.js";
-import { createSealer } from "../enrollment/seal.js";
+import { openDatabase } from "../storage/database.js";
 import {
   holdersIn,
   identityOf,
@@ -19,6 +16,7 @@ import type { App } from "./apps.js";
 import { type HolderDeps, identityKey } from "./holder.js";
 import { type Kept, keepTidy, openKept, tidy } from "./kept.js";
 import { connectionFor } from "./storage.js";
+import { CONNECTION_TABLES } from "./tables.js";
 import { IDLE_S, lifetimesOf } from "./terms.js";
 
 const newDir = tempDirs("abm-kept-");
@@ -38,7 +36,9 @@ const RESOURCE = "https://mcp.example.com/mcp";
 function setup() {
   let time = Date.parse("2027-01-01T10:00:00Z");
   const now = () => new Date(time);
-  const database = openDatabase(join(newDir(), "people.sqlite"));
+  const database = openDatabase(join(newDir(), "people.sqlite"), [
+    CONNECTION_TABLES,
+  ]);
   const kept = openKept({
     database,
     sealer: rowSealerOf(1),
@@ -177,63 +177,5 @@ describe("tidying", () => {
     expect(logged).toEqual([
       expect.objectContaining({ event: "connect", code: "not-tidied" }),
     ]);
-  });
-});
-
-describe("the person who connected an app", () => {
-  const WHO = {
-    issuer: "https://auth.example.com",
-    claim: "sub",
-    identity: "subject-a",
-  };
-
-  function enrolled() {
-    const t = setup();
-    const keys = sealingKeysFrom(Buffer.alloc(32, 1).toString("base64url"));
-    const people = createPeople({
-      database: t.database,
-      sealer: createSealer(keys, randomBytes),
-      now: t.now,
-    });
-    const budget = (syncId: string, name: string) => ({
-      label: "User A",
-      serverUrl: "https://actual.example.test",
-      syncId,
-      name,
-      firstName: "Home",
-      credential: { apiKey: "actual_plain-key" },
-    });
-    people.enroll(WHO, budget("sync-a", "Home"));
-    people.enroll(WHO, budget("sync-b", "Shop"));
-    const id = people.find(WHO)?.id ?? "";
-    t.connect("theirs", id);
-    t.connect("another's", "person-b");
-    return { ...t, enrolledPeople: people, id };
-  }
-
-  it.each(["disable", "leave", "remove"] as const)(
-    "loses it with %s, at once, and no one else does",
-    (how) => {
-      const t = enrolled();
-      expect(t.enrolledPeople[how](t.id)).toBe("ok");
-      expect(holdersIn(t.connections)).toEqual(["person-b"]);
-      expect(t.connections.findToken("token of theirs")).toBeNull();
-    },
-  );
-
-  it("keeps it while they have a budget, and not without one", () => {
-    const t = enrolled();
-    t.enrolledPeople.removeBudget(t.id, "sync-a");
-    t.enrolledPeople.setWrites(t.id, "sync-b", true);
-    expect(t.connections.find("theirs")).not.toBeNull();
-    t.enrolledPeople.removeBudget(t.id, "sync-b");
-    expect(t.connections.find("theirs")).toBeNull();
-  });
-
-  it("doesn't get it back by being enabled again", () => {
-    const t = enrolled();
-    t.enrolledPeople.disable(t.id);
-    t.enrolledPeople.enable(t.id);
-    expect(t.connections.find("theirs")).toBeNull();
   });
 });

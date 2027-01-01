@@ -10,7 +10,7 @@
 // calls its storage without saying so.
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Database } from "../enrollment/database.js";
+import type { Database } from "../storage/database.js";
 
 export interface Write {
   /** What it does to the database; synchronous, and it may throw. */

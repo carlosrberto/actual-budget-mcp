@@ -9,7 +9,7 @@ import { OIDC_ENV } from "../auth/oidc-mode.js";
 import { TOKENS_ENV } from "../auth/tokens-mode.js";
 import { ConfigError, ENV, serverConfigFromEnv } from "../config.js";
 import { newSigningKey } from "../connections/signing-key.js";
-import { sealingKeysFrom } from "./key-file.js";
+import { sealingKeysFrom } from "../storage/key-file.js";
 import { ENROLL_ENV } from "./variables.js";
 
 const KEY_LINE = Buffer.alloc(32, 7).toString("base64url");

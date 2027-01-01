@@ -9,10 +9,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createDirectory, type PersonBudget } from "../principals/directory.js";
 import { createPrincipalPool } from "../principals/pool.js";
 import type { WorkerSource } from "../principals/worker-source.js";
+import { type Database, openDatabase } from "../storage/database.js";
+import { sealingKeysFrom } from "../storage/key-file.js";
 import { tempDirs } from "../testing/temp-dir.js";
-import { type Database, openDatabase } from "./database.js";
-import { sealingKeysFrom } from "./key-file.js";
 import { enrolledList } from "./list.js";
+import { MIGRATIONS } from "./migrations.js";
 import { createPeople, type EnrolledPerson, personId } from "./people.js";
 import { createSealer } from "./seal.js";
 
@@ -33,7 +34,7 @@ afterEach(() => {
 
 /** Users A and B enrolled, and a request of A's served already. */
 function serving() {
-  const database = openDatabase(join(newDir(), "people.sqlite"));
+  const database = openDatabase(join(newDir(), "people.sqlite"), MIGRATIONS);
   open.push(database);
   const sealer = createSealer(
     sealingKeysFrom(Buffer.alloc(32, 1).toString("base64url")),

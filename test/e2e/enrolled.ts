@@ -7,15 +7,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import {
-  type Database,
-  MIGRATIONS,
-  type Values,
-} from "../../src/enrollment/database.js";
-import {
-  newSealingKey,
-  sealingKeysFrom,
-} from "../../src/enrollment/key-file.js";
+import { MIGRATIONS } from "../../src/enrollment/migrations.js";
 import {
   createPeople,
   type Enrollment,
@@ -25,6 +17,8 @@ import {
 } from "../../src/enrollment/people.js";
 import { createSealer } from "../../src/enrollment/seal.js";
 import { ENROLL_ENV } from "../../src/enrollment/variables.js";
+import type { Database, Values } from "../../src/storage/database.js";
+import { newSealingKey, sealingKeysFrom } from "../../src/storage/key-file.js";
 
 export interface PageFiles {
   readonly databasePath: string;

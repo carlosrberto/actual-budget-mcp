@@ -5,7 +5,7 @@
 import { appNameFrom, isReturnAddress } from "../connections/apps.js";
 import { hashOf } from "../connections/connections.js";
 import type { Log } from "../log/index.js";
-import type { RandomBytes } from "./key-file.js";
+import type { RandomBytes } from "../storage/key-file.js";
 import { PATHS } from "./links.js";
 import { appsOf, type HolderLookup, type PageApps } from "./page-apps.js";
 import type { RefusalCode } from "./refusals.js";

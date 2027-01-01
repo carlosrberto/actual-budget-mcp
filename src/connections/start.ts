@@ -2,10 +2,10 @@
 // (decision 0054). Loaded only with the `oauth` mode, as it loads
 // oidc-provider.
 
-import type { Database } from "../enrollment/database.js";
-import type { RandomBytes } from "../enrollment/key-file.js";
-import { createGate, createQuota } from "../enrollment/limits.js";
+import { createGate, createQuota } from "../limits.js";
 import type { Log } from "../log/index.js";
+import type { Database } from "../storage/database.js";
+import type { RandomBytes } from "../storage/key-file.js";
 import type { Addresses } from "./addresses.js";
 import { createAppFinder } from "./app-finder.js";
 import type { AppRows } from "./app-rows.js";

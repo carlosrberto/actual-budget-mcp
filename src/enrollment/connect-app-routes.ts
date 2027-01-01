@@ -7,8 +7,8 @@
 import { AppNotAllowedError, AppUnreadableError } from "../connections/apps.js";
 import type { ConnectRequest } from "../connections/authorization-server.js";
 import { identityKey } from "../connections/holder.js";
+import { BROWSER_COOKIE, cookieOf } from "../cookies.js";
 import type { Log } from "../log/index.js";
-import { BROWSER_COOKIE, cookieOf } from "./cookies.js";
 import { type Links, PATHS, REQUEST_FIELD } from "./links.js";
 import {
   type HolderLookup,

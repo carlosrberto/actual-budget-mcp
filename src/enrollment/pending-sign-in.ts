@@ -1,11 +1,11 @@
 // What is remembered while someone is away signing in, kept in their own
-// cookie and not here, sealed (text-seal.ts). Each is used once (RFC 9700,
-// section 4.2.4): what is kept here is only which were.
+// cookie and not here, sealed (storage/text-seal.ts). Each is used once (RFC
+// 9700, section 4.2.4): what is kept here is only which were.
 
 import type { Pending } from "../auth/oidc-sign-in.js";
-import type { RandomBytes } from "./key-file.js";
+import type { RandomBytes } from "../storage/key-file.js";
+import { createTextSeal } from "../storage/text-seal.js";
 import type { Next } from "./sign-in.js";
-import { createTextSeal } from "./text-seal.js";
 
 export const PENDING_MS = 10 * 60_000;
 

@@ -21,8 +21,7 @@ import { tempDirs } from "../testing/temp-dir.js";
 import {
   backupDatabase,
   compact,
-  openDatabase,
-  SCHEMA_VERSION,
+  openDatabase as openWith,
   type Updated,
 } from "./database.js";
 import {
@@ -32,11 +31,14 @@ import {
 } from "./problems.js";
 
 const newDir = tempDirs("abm-database-");
-/** A database that the released 0.7.0 made (src/testing/released/). */
-const RELEASED = new URL(
-  "../testing/released/people-0.7.0.sqlite",
-  import.meta.url,
-).pathname;
+/** Some layer's tables, and what it added to them since. */
+const TABLES = [
+  `CREATE TABLE people (id TEXT NOT NULL PRIMARY KEY) STRICT`,
+  `ALTER TABLE people ADD COLUMN label TEXT`,
+];
+const ROW = "INSERT INTO people (id) VALUES ('u-1')";
+const openDatabase = (path: string, updated?: (update: Updated) => void) =>
+  openWith(path, TABLES, updated);
 const newPath = () => join(newDir(), "people.sqlite");
 const modeOf = (path: string) => (statSync(path).mode & 0o777).toString(8);
 
@@ -82,10 +84,6 @@ async function another(script: string, ...args: string[]) {
   return other;
 }
 
-/** A row of no one's, by hand: `people.ts` has its own tests. */
-const ROW = `INSERT INTO people VALUES ('u-1', 'i', 'c', 'x', '', 0, 1,
-  't', 't')`;
-
 describe("opening the database", () => {
   it("makes it, and its lock, for its owner only", () => {
     const path = newPath();
@@ -122,36 +120,20 @@ describe("opening the database", () => {
     db.close();
   });
 
-  it("updates one that 0.7.0 made, and keeps every row's sealed bytes", () => {
+  it("updates an older one with the changes it doesn't have, once", () => {
     const path = newPath();
-    copyFileSync(RELEASED, path);
-    const before = new DatabaseSync(RELEASED, { readOnly: true });
-    const rows = before
-      .prepare("SELECT id, sync_id, key_id, sealed, writes FROM people")
-      .all();
-    before.close();
+    const older = openWith(path, TABLES.slice(0, 1));
+    older.run(ROW);
+    older.close();
     const updates: Updated[] = [];
-    const db = openDatabase(path, (update) => updates.push(update));
-    expect(updates).toEqual([{ from: 1, to: SCHEMA_VERSION, compacted: true }]);
-    expect(db.get("PRAGMA user_version")).toEqual({
-      user_version: SCHEMA_VERSION,
-    });
-    expect(
-      db.all(
-        "SELECT person_id AS id, sync_id, key_id, sealed, writes FROM budgets ORDER BY rowid",
-      ),
-    ).toEqual(rows.filter(({ sync_id }) => sync_id !== null));
-    expect(db.all("SELECT name FROM budgets WHERE name IS NOT NULL")).toEqual(
-      [],
-    );
-    expect(db.all("SELECT id FROM people")).toHaveLength(rows.length);
-    db.close();
-    // Made again, without the old table's pages.
-    const bytes = readFileSync(path, "latin1");
-    expect(bytes).not.toContain("CHECK ((sync_id IS NULL)");
-    // Updated once: the next start has nothing to say.
-    openDatabase(path, (update) => updates.push(update)).close();
-    expect(updates).toHaveLength(1);
+    for (let start = 0; start < 2; start += 1) {
+      const db = openDatabase(path, (update) => updates.push(update));
+      expect(db.all("SELECT * FROM people")).toEqual([
+        { id: "u-1", label: null },
+      ]);
+      db.close();
+    }
+    expect(updates).toEqual([{ from: 1, to: 2, compacted: true }]);
   });
 
   it("says nothing of a database it makes", () => {
@@ -173,7 +155,7 @@ describe("opening the database", () => {
   it("refuses a newer schema, and leaves it as it is", () => {
     const path = newPath();
     openDatabase(path).close();
-    tamper(path, `PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
+    tamper(path, `PRAGMA user_version = ${TABLES.length + 1}`);
     const before = readFileSync(path);
     expect(problemOf(path)).toBe("newer");
     expect(readFileSync(path).equals(before)).toBe(true);

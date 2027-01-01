@@ -13,10 +13,8 @@ import type {
 } from "../connections/authorization-server.js";
 import { openKept } from "../connections/kept.js";
 import { lifetimesOf } from "../connections/terms.js";
-import { openDatabase } from "../enrollment/database.js";
-import { sealingKeysFrom } from "../enrollment/key-file.js";
+import { MIGRATIONS } from "../enrollment/migrations.js";
 import { createPeople } from "../enrollment/people.js";
-import { createRowSealer } from "../enrollment/row-seal.js";
 import { createSealer } from "../enrollment/seal.js";
 import {
   type PageSettings,
@@ -25,6 +23,9 @@ import {
 } from "../enrollment/start-page.js";
 import type { LogEntry } from "../log/index.js";
 import type { BudgetChecks, BudgetToTry } from "../principals/budget-checks.js";
+import { openDatabase } from "../storage/database.js";
+import { sealingKeysFrom } from "../storage/key-file.js";
+import { createRowSealer } from "../storage/row-seal.js";
 import { fakeList } from "./fake-people.js";
 import { ISSUER, PUBLIC_URL, type SigningKey } from "./oidc-provider.js";
 import { pageBrowser } from "./page-browser.js";
@@ -170,7 +171,7 @@ export function pageTests() {
     const provider = signInProvider(key);
     const keys = sealingKeysFrom(Buffer.alloc(32, 1).toString("base64url"));
     const sealer = createSealer(keys, randomBytes);
-    const database = openDatabase(join(newDir(), "people.sqlite"));
+    const database = openDatabase(join(newDir(), "people.sqlite"), MIGRATIONS);
     const kept = openKept({
       database,
       sealer: createRowSealer(keys),

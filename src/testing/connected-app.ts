@@ -16,13 +16,14 @@ import {
 import { identityKey } from "../connections/holder.js";
 import { newSigningKey, signingKeyFrom } from "../connections/signing-key.js";
 import { startAuthorizationServer } from "../connections/start.js";
+import { CONNECTION_TABLES } from "../connections/tables.js";
 import { lifetimesOf } from "../connections/terms.js";
-import { BROWSER_COOKIE } from "../enrollment/cookies.js";
-import { type Database, openDatabase } from "../enrollment/database.js";
-import { sealingKeysFrom } from "../enrollment/key-file.js";
-import { createRowSealer, type RowSealer } from "../enrollment/row-seal.js";
+import { BROWSER_COOKIE } from "../cookies.js";
 import type { LogEntry } from "../log/index.js";
 import type { Found, PersonIdentity } from "../principals/directory.js";
+import { type Database, openDatabase } from "../storage/database.js";
+import { sealingKeysFrom } from "../storage/key-file.js";
+import { createRowSealer, type RowSealer } from "../storage/row-seal.js";
 import { fakePerson } from "./fake-people.js";
 
 export const PUBLIC_URL = "https://mcp.example.com/mcp";
@@ -140,7 +141,10 @@ export async function startTestServer(
   options: TestServerOptions,
 ): Promise<TestServer> {
   const outage: TestServer["outage"] = { on: false };
-  const database = failing(openDatabase(options.path), outage);
+  const database = failing(
+    openDatabase(options.path, [CONNECTION_TABLES]),
+    outage,
+  );
   const sealer = options.sealer ?? rowSealerOf(1);
   const publicUrl = options.publicUrl ?? PUBLIC_URL;
   const addresses = addressesOf(publicUrl, options.browserUrl ?? null);

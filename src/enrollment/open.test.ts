@@ -10,14 +10,15 @@ import type { OidcAuthConfig } from "../auth/oidc-config.js";
 import type { LogEntry } from "../log/index.js";
 import type { Found } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
+import { openDatabase } from "../storage/database.js";
+import { type RandomBytes, sealingKeysFrom } from "../storage/key-file.js";
+import { createRowSealer } from "../storage/row-seal.js";
 import { tempDirs } from "../testing/temp-dir.js";
 import { ConfigError } from "../variables.js";
 import type { EnrollConfig } from "./config.js";
-import { openDatabase } from "./database.js";
-import { type RandomBytes, sealingKeysFrom } from "./key-file.js";
+import { MIGRATIONS } from "./migrations.js";
 import { type Enrolled, openEnrolled } from "./open.js";
 import { personId, type Who } from "./people.js";
-import { createRowSealer } from "./row-seal.js";
 import { createSealer } from "./seal.js";
 import { ENROLL_ENV } from "./variables.js";
 
@@ -103,7 +104,7 @@ function withUserA(): string {
 }
 
 function tamper(path: string, sql: string): void {
-  const database = openDatabase(path);
+  const database = openDatabase(path, MIGRATIONS);
   database.run(sql);
   database.close();
 }

@@ -1,9 +1,10 @@
-// The database of enrolled people: opens the file, brings its schema up to
-// date, and keeps any other server away from it. The only module that
+// The server's database: opens the file, brings its schema up to date, and
+// keeps any other server away from it. Which tables it has is for whoever
+// opens it to say, each layer with its own. The only module that
 // imports `node:sqlite`, whose interface may still change (decision 0020):
 // everyone else has the `Database` below, SQL in and plain rows out. It is
-// itself loaded only when the page is on, as `node:sqlite` prints a warning
-// as it loads.
+// itself loaded only when there is a database, as `node:sqlite` prints a
+// warning as it loads.
 //
 // Checked in Node 26.15.1 (SQLite 3.51.2) with files on disk:
 // - `BEGIN EXCLUSIVE` on an empty file takes its lock at once, and a second
@@ -45,130 +46,6 @@ export interface Database {
 
 /** `PRAGMA application_id`: "abmE". Tells our file from any other program's. */
 const APPLICATION_ID = 0x61_62_6d_45;
-
-/**
- * What takes the schema from each version to the next; `user_version` is
- * how many were applied. One that was released is never changed.
- *
- * 1. `people`: a row without a key is only ever that of someone disabled,
- *    who took it away (decision 0024). Released in 0.7.0.
- * 2. Several budgets for one person (decision 0042): each budget is a row of
- *    `budgets`, with its own key, writes and name, and `people` keeps who
- *    the person is. A person's one budget comes over as it was, without a
- *    name, and its sealed key as it was sealed, which still opens. A person
- *    without budgets is only ever someone disabled, who took them away.
- *    SQLite can't drop columns that a CHECK names, hence the new table;
- *    with `secure_delete` on, the old one's pages are zeroed as it goes.
- * 3. The apps people connected, with the server's own tokens (decision
- *    0054). Each row has a seal of its own (row-seal.ts). A connection's
- *    refresh tokens, kept as hashes, go with it: `node:sqlite` has foreign
- *    keys on unless told otherwise. A person's connections have no such key,
- *    as someone of the principals file has no row here.
- */
-export const MIGRATIONS: readonly string[] = [
-  `CREATE TABLE people (
-    id TEXT NOT NULL PRIMARY KEY,
-    issuer TEXT NOT NULL,
-    claim TEXT NOT NULL,
-    identity TEXT NOT NULL,
-    label TEXT NOT NULL,
-    server_url TEXT NOT NULL,
-    sync_id TEXT,
-    key_id TEXT,
-    sealed BLOB,
-    writes INTEGER NOT NULL CHECK (writes IN (0, 1)),
-    disabled INTEGER NOT NULL CHECK (disabled IN (0, 1)),
-    revision INTEGER NOT NULL,
-    created_at TEXT NOT NULL,
-    changed_at TEXT NOT NULL,
-    UNIQUE (issuer, claim, identity),
-    CHECK ((sync_id IS NULL) = (key_id IS NULL)),
-    CHECK ((sync_id IS NULL) = (sealed IS NULL)),
-    CHECK (sealed IS NOT NULL OR (disabled = 1 AND writes = 0))
-  ) STRICT`,
-  `CREATE TABLE budgets (
-    person_id TEXT NOT NULL,
-    sync_id TEXT NOT NULL,
-    name TEXT,
-    server_url TEXT NOT NULL,
-    key_id TEXT NOT NULL,
-    sealed BLOB NOT NULL,
-    writes INTEGER NOT NULL CHECK (writes IN (0, 1)),
-    revision INTEGER NOT NULL,
-    created_at TEXT NOT NULL,
-    changed_at TEXT NOT NULL,
-    PRIMARY KEY (person_id, sync_id)
-  ) STRICT;
-  INSERT INTO budgets (person_id, sync_id, name, server_url, key_id, sealed,
-      writes, revision, created_at, changed_at)
-    SELECT id, sync_id, NULL, server_url, key_id, sealed,
-      writes, revision, created_at, changed_at
-    FROM people WHERE sync_id IS NOT NULL;
-  CREATE TABLE people_2 (
-    id TEXT NOT NULL PRIMARY KEY,
-    issuer TEXT NOT NULL,
-    claim TEXT NOT NULL,
-    identity TEXT NOT NULL,
-    label TEXT NOT NULL,
-    disabled INTEGER NOT NULL CHECK (disabled IN (0, 1)),
-    revision INTEGER NOT NULL,
-    created_at TEXT NOT NULL,
-    changed_at TEXT NOT NULL,
-    UNIQUE (issuer, claim, identity)
-  ) STRICT;
-  INSERT INTO people_2 (id, issuer, claim, identity, label, disabled,
-      revision, created_at, changed_at)
-    SELECT id, issuer, claim, identity, label, disabled,
-      revision, created_at, changed_at
-    FROM people;
-  DROP TABLE people;
-  ALTER TABLE people_2 RENAME TO people`,
-  `CREATE TABLE connections (
-    id TEXT NOT NULL PRIMARY KEY,
-    person_id TEXT NOT NULL,
-    identity TEXT NOT NULL,
-    app_id TEXT NOT NULL,
-    app_name TEXT NOT NULL,
-    return_host TEXT NOT NULL,
-    resource TEXT NOT NULL,
-    began_at INTEGER NOT NULL,
-    key_id TEXT NOT NULL,
-    mac BLOB NOT NULL
-  ) STRICT;
-  CREATE INDEX connections_of_person ON connections (person_id);
-  CREATE TABLE refresh_tokens (
-    hash TEXT NOT NULL PRIMARY KEY,
-    connection_id TEXT NOT NULL REFERENCES connections (id) ON DELETE CASCADE,
-    issued_at INTEGER NOT NULL,
-    replaces TEXT,
-    replaced_at INTEGER,
-    spent INTEGER NOT NULL CHECK (spent IN (0, 1)),
-    key_id TEXT NOT NULL,
-    mac BLOB NOT NULL
-  ) STRICT;
-  CREATE INDEX refresh_tokens_of_connection ON refresh_tokens (connection_id);
-  CREATE TABLE apps (
-    id TEXT NOT NULL PRIMARY KEY,
-    name TEXT NOT NULL,
-    return_address TEXT NOT NULL,
-    secret_hash TEXT,
-    added_by TEXT NOT NULL,
-    added_at INTEGER NOT NULL,
-    key_id TEXT NOT NULL,
-    mac BLOB NOT NULL
-  ) STRICT;
-  CREATE TABLE app_documents (
-    id TEXT NOT NULL PRIMARY KEY,
-    name TEXT NOT NULL,
-    return_addresses TEXT NOT NULL,
-    read_at INTEGER NOT NULL,
-    key_id TEXT NOT NULL,
-    mac BLOB NOT NULL
-  ) STRICT`,
-];
-
-/** The schema this version of the server writes. */
-export const SCHEMA_VERSION = MIGRATIONS.length;
 
 /**
  * How long a write waits for a backup, or a backup for a write. Each holds
@@ -243,6 +120,13 @@ function inTransaction<T>(db: DatabaseSync, work: () => T): T {
   }
 }
 
+/**
+ * What takes the schema from each version to the next, from an empty file on;
+ * `user_version` is how many were applied. One that was released is never
+ * changed.
+ */
+export type Migrations = readonly string[];
+
 /** What a start did to a database an older version made. */
 export interface Updated {
   /** The versions of its format, before and now. */
@@ -256,7 +140,8 @@ export interface Updated {
  * Refuses a file that isn't ours or is newer, and updates an older one;
  * what it did to one that had rows, or null.
  */
-function migrate(db: DatabaseSync): Updated | null {
+function migrate(db: DatabaseSync, migrations: Migrations): Updated | null {
+  const latest = migrations.length;
   const application = pragma(db, "application_id");
   const version = pragma(db, "user_version");
   const isNew =
@@ -266,15 +151,15 @@ function migrate(db: DatabaseSync): Updated | null {
   if (!isNew && application !== APPLICATION_ID) {
     throw new DatabaseError("not-ours");
   }
-  if (version > SCHEMA_VERSION) throw new DatabaseError("newer");
-  if (version === SCHEMA_VERSION) return null;
+  if (version > latest) throw new DatabaseError("newer");
+  if (version === latest) return null;
   inTransaction(db, () => {
-    for (const change of MIGRATIONS.slice(version)) db.exec(change);
+    for (const change of migrations.slice(version)) db.exec(change);
     db.exec(`PRAGMA application_id = ${APPLICATION_ID}`);
-    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    db.exec(`PRAGMA user_version = ${latest}`);
   });
   const compacted = compact(db);
-  return isNew ? null : { from: version, to: SCHEMA_VERSION, compacted };
+  return isNew ? null : { from: version, to: latest, compacted };
 }
 
 /**
@@ -299,6 +184,7 @@ export function compact(db: DatabaseSync): boolean {
  */
 export function openDatabase(
   path: string,
+  migrations: Migrations,
   updated: (update: Updated) => void = () => undefined,
 ): Database {
   const open: DatabaseSync[] = [];
@@ -316,7 +202,7 @@ export function openDatabase(
     db.exec("PRAGMA journal_mode = DELETE");
     db.exec("PRAGMA secure_delete = ON");
     db.exec("PRAGMA synchronous = FULL");
-    const update = migrate(db);
+    const update = migrate(db, migrations);
     if (update !== null) updated(update);
     return over(db, close);
   } catch (thrown) {

@@ -5,8 +5,8 @@
 // carries with the rest of what it remembers, and never as an address.
 
 import type { Connections } from "../connections/connections.js";
+import { clearCookie, SESSION_COOKIE, setCookie } from "../cookies.js";
 import type { Log } from "../log/index.js";
-import { clearCookie, SESSION_COOKIE, setCookie } from "./cookies.js";
 import { askAt, type Links, PATHS } from "./links.js";
 import type { People, Who } from "./people.js";
 import type { Reply, Route, Visit } from "./router.js";

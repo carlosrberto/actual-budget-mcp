@@ -5,13 +5,12 @@ The people who enroll themselves, and the page they do it on
 nothing of MCP. Each module takes its clock, random bytes and log as
 arguments.
 
-- `database.ts`: opens the SQLite file, updates its schema, and holds the
-  lock that keeps any other server away
-  ([decision 0020](../../docs/decisions/0020-enrolled-people-in-node-sqlite.md)).
-  The only module that imports `node:sqlite`, which a lint rule keeps so,
-  and itself loaded only when the page is on. `backupDatabase` copies the
-  file while a server uses it, in memory before to disk. `problems.ts` has what can be wrong with it,
-  for whoever mustn't load it.
+The database, its keys and its seals are in [storage](../storage/README.md),
+and the apps people connect in [connections](../connections/README.md). This
+folder uses both, and neither knows it.
+
+- `migrations.ts`: the tables of people and budgets, and the order in which
+  every layer's tables came into the database.
 - `people.ts`: the people and each of their budgets, a row each
   ([decision 0042](../../docs/decisions/0042-several-budgets-on-the-page.md)):
   find, enroll, add a budget, give one a new key, rename, remove. Gives plain
@@ -21,12 +20,7 @@ arguments.
 - `seal.ts`: a credential sealed to its person, its budget and the budget's
   name, and opened
   ([decision 0021](../../docs/decisions/0021-keys-at-rest-are-sealed.md)).
-- `text-seal.ts`: a text that a browser keeps for this server in a cookie.
-- `row-seal.ts`: a mark on a row with nothing to hide that lets someone in, so
-  that whoever can write to the file can't add or change one
-  ([decision 0054](../../docs/decisions/0054-the-server-gives-apps-its-own-tokens.md)).
-- `key-file.ts`: the sealing keys, one a line, each known by its id.
-  `place.ts`: whether a file is in the same folder as they are.
+- `place.ts`: whether a file is in the same folder as the sealing keys.
 - `list.ts`: the enrolled people as one of the directory's lists
   ([decision 0025](../../docs/decisions/0025-the-file-and-the-database-together.md)),
   read at each request. A stored key is opened only as that budget's worker
@@ -51,7 +45,7 @@ arguments.
     `provider-method.ts`.
   - `provider-method.ts`: to the provider and back
     (`../auth/oidc-sign-in.ts`). `pending-sign-in.ts` seals what is
-    remembered meanwhile in the visitor's cookie; `cookies.ts` is every
+    remembered meanwhile in the visitor's cookie; `../cookies.ts` is every
     cookie.
   - Only in the `oauth` mode
     ([decision 0054](../../docs/decisions/0054-the-server-gives-apps-its-own-tokens.md)):
@@ -72,7 +66,8 @@ arguments.
     whether they are an admin
     ([decision 0023](../../docs/decisions/0023-who-may-enroll.md)).
   - `sessions.ts`: who is signed in, and the key they pasted until they pick
-    a budget, in memory. `limits.ts`: how much at once, and how often.
+    a budget, in memory. `check-limits.ts`: how many pasted keys are checked
+    at once, and how often for one person.
   - `links.ts`: the page's paths, as this server and as a browser sees them.
   - `html.ts`, `views/`: the one place text becomes markup, and each page as
     a function from data to it. `views/script.ts` is the one script

@@ -8,7 +8,7 @@ sealing nothing real). Its people, keys and Sync IDs are invented:
 - one disabled with their key, and one disabled who took it away;
 - one whose key was given for another Actual server.
 
-The tests that open it (`database.test.ts`, `people.test.ts`) show that a
+The tests that open it (`migrations.test.ts`, `people.test.ts`) show that a
 database left by that release is updated in place, and that everyone in it
 is as they were. A released migration is never changed, so this file never
 is either.

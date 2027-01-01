@@ -22,8 +22,8 @@ import {
   SIGNING_ALGORITHM,
   signingKeyFrom,
 } from "../../src/connections/signing-key.js";
-import { sealingKeysFrom } from "../../src/enrollment/key-file.js";
-import { createRowSealer } from "../../src/enrollment/row-seal.js";
+import { sealingKeysFrom } from "../../src/storage/key-file.js";
+import { createRowSealer } from "../../src/storage/row-seal.js";
 import { createCleanup } from "../harness/cleanup.js";
 import {
   CONTAINER_HOOK_MS,

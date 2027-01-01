@@ -1,9 +1,9 @@
 // All that is kept of connected apps, over the enrollment database, and what
 // is removed of it as time goes by.
 
-import type { Database } from "../enrollment/database.js";
-import type { RowSealer } from "../enrollment/row-seal.js";
 import type { Log } from "../log/index.js";
+import type { Database } from "../storage/database.js";
+import type { RowSealer } from "../storage/row-seal.js";
 import { type AppRows, createAppRows } from "./app-rows.js";
 import { type Connections, createConnections } from "./connections.js";
 import { type HolderDeps, holderOf } from "./holder.js";

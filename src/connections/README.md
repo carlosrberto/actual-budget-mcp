@@ -5,7 +5,8 @@ mode
 ([decision 0054](../../docs/decisions/0054-the-server-gives-apps-its-own-tokens.md)).
 Knows apps, codes, tokens and connections. Doesn't know how someone signed in:
 it is told who a person is, and that they allowed an app. Nor anything of MCP,
-or of Actual.
+or of Actual. Built on [storage](../storage/README.md), and never imports
+[enrollment](../enrollment/README.md), which uses it: a lint rule keeps it so.
 
 ```mermaid
 flowchart LR
@@ -26,8 +27,9 @@ flowchart LR
 
 - `terms.ts`: the scope, and how long each thing lasts.
 - What is kept:
+  - `tables.ts`: its tables in the database.
   - `connections.ts`: connections and their refresh tokens, by hash. Each row
-    is checked against its seal (`../enrollment/row-seal.ts`) as it is read, and
+    is checked against its seal (`../storage/row-seal.ts`) as it is read, and
     one that isn't whole isn't there. Which of the tokens that replaced one goes
     on is decided here, and `stolen-tokens.test.ts` has each way it can go.
   - `app-rows.ts`: the apps an admin added, and the copies of apps' documents.

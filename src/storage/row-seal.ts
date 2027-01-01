@@ -1,11 +1,12 @@
 // A seal on a row that lets someone in (decision 0054): a MAC over the
 // table's name and every column that matters, by a key derived from the
-// sealing key. Nothing in such a row is secret, as what is in `seal.ts` is;
-// but whoever can write to the database, and hasn't the sealing key, must not
-// be able to add one, or to change whose it is.
+// sealing key. Nothing in such a row is secret, as what
+// `enrollment/seal.ts` seals is; but whoever can write to the database, and
+// hasn't the sealing key, must not be able to add one, or to change whose it
+// is.
 //
 // What it can't tell: that a row was removed, or that an older whole row was
-// put back. Neither could `seal.ts` (decision 0021).
+// put back. Neither could `enrollment/seal.ts` (decision 0021).
 //
 // From node:crypto's documentation (26): `hkdfSync` takes an empty salt, and
 // `timingSafeEqual` throws for two lengths, so the length is compared first.

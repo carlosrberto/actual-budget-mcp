@@ -3,9 +3,9 @@
 // them, and says itself who else it isn't for. Everything the page sends
 // goes out through here, with the headers every answer has.
 
+import { cookieOf, SESSION_COOKIE } from "../cookies.js";
 import type { Log } from "../log/index.js";
 import type { PageAnswer, PageRequest } from "../transport/pages.js";
-import { cookieOf, SESSION_COOKIE } from "./cookies.js";
 import type { Html } from "./html.js";
 import { type RefusalCode, refusalFor } from "./refusals.js";
 import {
