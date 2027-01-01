@@ -25,6 +25,17 @@ pnpm build
 The server is now `dist/index.js` in this folder. Keep the folder where it is:
 your app runs the server from it.
 
+## Run the tests
+
+`pnpm test` runs all of them, and needs two things more:
+
+- **Docker,** for a real Actual server in a container;
+- **Chrome or Chromium,** for signing in with a passkey in a real browser. It
+  runs without a window, with a profile of its own, and never touches yours. If
+  it isn't found, set `CHROME` to its path.
+
+`pnpm test:unit` runs the unit tests only, and needs neither.
+
 ## Use your build in an AI app
 
 Connect your budget with `node dist/index.js setup`, and choose **None** when it

@@ -9,6 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
+const MAX_SAID = 10_000;
+
 export type Send = <T = unknown>(method: string, params?: object) => Promise<T>;
 
 export interface Tab {
@@ -34,15 +36,23 @@ function chromePath(): string {
   return found;
 }
 
-/** Chrome writes the port it took in its profile, once it listens. */
-async function portOf(profile: string): Promise<string> {
+/**
+ * Chrome writes the port it took in its profile, once it listens. What it said
+ * is shown when it doesn't: nothing else tells why.
+ */
+async function portOf(
+  profile: string,
+  { hasEnded, said }: { hasEnded(): boolean; said(): string },
+): Promise<string> {
   const file = join(profile, "DevToolsActivePort");
-  for (let tries = 0; tries < 300; tries++) {
+  for (let tries = 0; tries < 300 && !hasEnded(); tries++) {
     const port = existsSync(file) && readFileSync(file, "utf8").split("\n")[0];
     if (port) return port;
     await wait(100);
   }
-  throw new Error("Chrome didn't start");
+  throw new Error(
+    `Chrome didn't start${hasEnded() ? ": it ended" : " in 30 seconds"}. It said:\n${said() || "(nothing)"}`,
+  );
 }
 
 async function tabAt(address: string): Promise<Tab> {
@@ -87,11 +97,24 @@ export async function startChrome(
       ...flags,
       "about:blank",
     ],
-    { stdio: "ignore" },
+    { stdio: ["ignore", "ignore", "pipe"] },
   );
+  let said = "";
+  child.stderr.setEncoding("utf8").on("data", (text: string) => {
+    // Only what it says first may be needed; the rest is read and dropped.
+    if (said.length < MAX_SAID) said += text;
+  });
+  let hasEnded = false;
   const ended = new Promise<void>((done) => {
-    child.once("exit", () => done());
-    child.once("error", () => done());
+    child.once("exit", () => {
+      hasEnded = true;
+      done();
+    });
+    child.once("error", (error) => {
+      hasEnded = true;
+      said += error.message;
+      done();
+    });
   });
   const kill = () => child.kill();
   // Whoever started it may end before stopping it.
@@ -103,7 +126,11 @@ export async function startChrome(
     rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   };
   try {
-    const host = `127.0.0.1:${await portOf(profile)}`;
+    const port = await portOf(profile, {
+      hasEnded: () => hasEnded,
+      said: () => said,
+    });
+    const host = `127.0.0.1:${port}`;
     const list = await fetch(`http://${host}/json`);
     const tabs = (await list.json()) as {
       type: string;
