@@ -9,6 +9,7 @@ import * as z from "zod";
 import type { LogEntry } from "../log/index.js";
 import { defineTool } from "../tools/define-tool.js";
 import { type Tool, ToolFailure } from "../tools/types.js";
+import { ICONS } from "./icon.js";
 import { createMcpServer } from "./mcp-server.js";
 
 const HINTS = {
@@ -129,13 +130,14 @@ describe("the instructions as a whole", () => {
 });
 
 describe("what the server says it is", () => {
-  it("has a title and a description, beside its name and version", async () => {
+  it("has a title, a description and an icon, beside its name and version", async () => {
     const { client } = await connect();
     expect(client.getServerVersion()).toEqual({
       name: "test",
       version: "0.0.0",
       title: "Actual Budget MCP server",
       description: expect.stringContaining("Actual Budget"),
+      icons: ICONS,
     });
   });
 });

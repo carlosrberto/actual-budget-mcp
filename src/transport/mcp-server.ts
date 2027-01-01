@@ -18,8 +18,9 @@
 //   message as text (not a JSON-RPC error). An unknown tool name is a
 //   JSON-RPC `InvalidParams` error. A successful result is validated
 //   against `outputSchema`, and an `isError` one is not.
-// - The server's own `title` and `description` go out as they are, in
-//   `serverInfo` (`ImplementationSchema`, `_serverInfo`).
+// - The server's own `title`, `description` and `icons` go out as they are,
+//   in `serverInfo` (`ImplementationSchema`, `_serverInfo`). In the
+//   2026-07-28 protocol that is with every answer, so the icon is a small one.
 // - Without `content`, the SDK fills in the JSON of
 //   `structuredContent` as one text block; it is given here anyway, so
 //   that what a client without structured output reads is ours. So an
@@ -35,6 +36,7 @@ import {
   type ToolContext,
   ToolFailure,
 } from "../tools/index.js";
+import { ICONS } from "./icon.js";
 import { sdkLogger } from "./sdk-logger.js";
 
 export interface McpServerDeps {
@@ -75,6 +77,7 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
       version: deps.version,
       title: TITLE,
       description: DESCRIPTION,
+      icons: ICONS,
     },
     {
       instructions: instructionsFor(deps.tools),

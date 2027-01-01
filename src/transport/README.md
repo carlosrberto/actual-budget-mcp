@@ -14,6 +14,7 @@ Knows MCP, nothing about people or Actual.
   same JSON as text, a `ToolFailure` as an `isError` result with its
   code and message. It logs tool, outcome and duration, never
   arguments or answers.
+- `icon.ts`: the logo, which goes out with the server's name.
 - `sdk-logger.ts`: the logger always passed to the SDK, whose default
   writes `debug` to stdout.
 - `stdio.ts` serves it over stdio with the SDK's `serveStdio`, which

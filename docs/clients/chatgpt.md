@@ -30,6 +30,12 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
    **Create as a plugin**, and sign in **as yourself**. ChatGPT sees the
    budget of the account you sign in with.
 
+**To show this server's logo in ChatGPT,** [download
+it](../../website/static/apple-touch-icon.png), then change the logo from the
+plugin's **Manage** menu, in ChatGPT's settings. Only [the plugin's
+owner](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+can, and ChatGPT doesn't always offer it.
+
 ### Register ChatGPT at your provider
 
 Register a client for ChatGPT, with PKCE, as for [any
