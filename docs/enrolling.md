@@ -187,7 +187,7 @@ whatever changes at the provider.
 Only with [this server's own tokens](auth/oauth.md), and only for admins. Claude,
 Claude Code and ChatGPT need nothing here. For an app that asks for a client ID:
 
-1. Type its **Name**, which users see when they are asked to let it in.
+1. Type its **Name**, which users see when they are asked to allow the app.
 2. Type its **Return address**, exactly as its documentation has it. It may call
    it a redirect URI or a callback URL.
 3. Leave **Client secret** as **None**, unless the app asks for one. The page

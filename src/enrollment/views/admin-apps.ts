@@ -23,9 +23,9 @@ export function adminAppsPage(
     layout,
     "adminApps",
     "Added apps",
-    html`<p>Most AI apps say who they are by themselves, and need nothing here: Claude, Claude Code
-and ChatGPT do. Add one only if it asks for a client ID. Your users then find the ID on
-the page Connect an app.</p>`,
+    html`<p>Claude, Claude Code and ChatGPT connect with just the server's address, so you don't
+need to add them here. Add an app only if it asks for a client ID. Your users will find
+the ID under Connect an app.</p>`,
     apps.map(
       ({ id, name, returnAddresses, secretHash }, index) =>
         html`<section class="client" aria-labelledby="app-${index + 1}">
@@ -59,16 +59,16 @@ ${form(
   formToken,
   html`<label for="app-name">Name</label>
 <input id="app-name" name="name" type="text" required maxlength="60" autocomplete="off" aria-describedby="app-name-hint">
-<p class="hint" id="app-name-hint">What your users see when they are asked to let it in.</p>
+<p class="hint" id="app-name-hint">Your users see this name when they are asked to allow the app.</p>
 <label for="app-return">Return address</label>
 <input id="app-return" name="return_address" type="text" required autocomplete="off" spellcheck="false" placeholder="https://app.example.com/callback" aria-describedby="app-return-hint">
-<p class="hint" id="app-return-hint">Where the app has people sent back to, exactly as its documentation has it. It may call it a redirect URI or a callback URL.</p>
+<p class="hint" id="app-return-hint">Where the app sends people after they sign in. Copy it exactly from the app's documentation, which may call it a redirect URI or a callback URL.</p>
 <label for="app-secret">Client secret</label>
 <select id="app-secret" name="secret" aria-describedby="app-secret-hint">
 <option value="no">None</option>
 <option value="yes">Make one</option>
 </select>
-<p class="hint" id="app-secret-hint">Only for an app that won't go on without one.</p>
+<p class="hint" id="app-secret-hint">Choose "Make one" only if the app requires a secret.</p>
 <button>Add the app</button>`,
 )}`,
   );

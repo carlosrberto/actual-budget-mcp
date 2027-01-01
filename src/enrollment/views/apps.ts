@@ -24,8 +24,8 @@ export function appsPage(layout: Layout, { formToken, apps }: AppsView): Html {
     "Connected apps",
     apps.length === 0
       ? html`<p class="note">No app is connected. To connect one, add this server in your AI app.</p>`
-      : html`<p>These apps reach your budgets. One you don't know, or no longer use, is
-better disconnected: it stops working at once.</p>
+      : html`<p>These apps can reach your budgets. Disconnect any you don't know or no longer
+use. It stops working at once.</p>
 <ul class="budgets" role="list">
 ${apps.map(
   ({ id, appName, returnHost, since, lastUsed }, index) =>
