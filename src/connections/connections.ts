@@ -183,8 +183,8 @@ const sealedToken = (row: TokenRow, personId: string): readonly Sealable[] => [
   row.spent ? 1 : 0,
 ];
 
-const CONNECTIONS = "connections";
-const TOKENS = "refresh_tokens";
+export const CONNECTIONS = "connections";
+export const TOKENS = "refresh_tokens";
 
 export function createConnections(deps: ConnectionsDeps): Connections {
   const { database, sealer, resource, lifetimes, now } = deps;

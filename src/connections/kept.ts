@@ -4,8 +4,14 @@
 import type { Log } from "../log/index.js";
 import type { Database } from "../storage/database.js";
 import type { RowSealer } from "../storage/row-seal.js";
-import { type AppRows, createAppRows } from "./app-rows.js";
-import { type Connections, createConnections } from "./connections.js";
+import { keyIdsIn } from "../storage/sealed-table.js";
+import { APPS, type AppRows, COPIES, createAppRows } from "./app-rows.js";
+import {
+  CONNECTIONS,
+  type Connections,
+  createConnections,
+  TOKENS,
+} from "./connections.js";
 import { type HolderDeps, holderOf } from "./holder.js";
 import type { Lifetimes } from "./terms.js";
 
@@ -29,6 +35,12 @@ export function openKept(deps: {
     appRows: createAppRows(deps),
   };
 }
+
+/** The ids of the sealing keys that the rows of apps have. */
+export const appKeyIds = (database: Database): readonly string[] =>
+  [CONNECTIONS, TOKENS, APPS, COPIES].flatMap((table) =>
+    keyIdsIn(database, table),
+  );
 
 type Tidied = Pick<Kept, "connections" | "appRows">;
 

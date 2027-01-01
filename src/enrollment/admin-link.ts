@@ -6,14 +6,15 @@
 // It writes one sealed row in a transaction of its own (`writeBeside`), which
 // the server finds when the link is opened.
 
+import { appKeyIds } from "../connections/kept.js";
 import { type KeptPasskeys, openKeptPasskeys } from "../passkeys/kept.js";
-import { writeBeside } from "../storage/database.js";
+import { type Database, writeBeside } from "../storage/database.js";
 import type { RandomBytes } from "../storage/key-file.js";
 import { accountHolders } from "./account-holders.js";
 import type { PasskeysEnrollConfig } from "./config.js";
 import { linksOf } from "./links.js";
 import { MIGRATIONS } from "./migrations.js";
-import { createPeople, personId } from "./people.js";
+import { createPeople, type People, personId } from "./people.js";
 
 export interface AdminLinkSettings {
   readonly config: Pick<
@@ -44,6 +45,36 @@ export type AdminLink =
   /** The key file isn't the one the server seals with. */
   | { readonly kind: "other-key" };
 
+/**
+ * Whether what the database has was sealed with other keys than these. With
+ * nothing sealed yet there is no telling: the server then removes the link as
+ * it starts, and says so (open.ts).
+ */
+function isOfOtherKeys(
+  {
+    database,
+    kept,
+    people,
+  }: {
+    readonly database: Database;
+    readonly kept: Pick<KeptPasskeys, "keyIds">;
+    readonly people: Pick<People, "all">;
+  },
+  isKnown: (keyId: string) => boolean,
+): boolean {
+  // The server starts only with the keys of all of these.
+  const needed = [
+    ...kept.keyIds(),
+    ...people
+      .all()
+      .flatMap(({ budgets }) => budgets.map(({ sealed }) => sealed.keyId)),
+  ];
+  if (needed.length > 0) return !needed.every(isKnown);
+  // It starts without those of some apps, whose key may be lost for good.
+  const ofApps = appKeyIds(database);
+  return ofApps.length > 0 && !ofApps.some(isKnown);
+}
+
 /** Throws a BesideError when the database can't be written beside a server. */
 export function makeAdminLink(
   { config, publicUrl, browserUrl }: AdminLinkSettings,
@@ -60,15 +91,15 @@ export function makeAdminLink(
       random,
       now,
     });
-    // Else nobody would seem to be an admin.
-    if (!kept.keyIds().every((key) => config.rowSealer.knows(key))) {
-      return { kind: "other-key" };
-    }
     const people = createPeople({
       database,
       sealer: config.sealerWith(random),
       now,
     });
+    // Else nobody would seem to be an admin.
+    if (isOfOtherKeys({ database, kept, people }, config.rowSealer.knows)) {
+      return { kind: "other-key" };
+    }
     const admins = accountHolders({ accounts: kept.accounts, people })
       .admins()
       .map(({ personId: own, name }) => ({ id: own, name }));

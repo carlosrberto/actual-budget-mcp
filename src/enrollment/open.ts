@@ -113,6 +113,7 @@ export function openEnrolled(
     // meanwhile, would take the accounts with it.
     const rows = openPasskeyRows({ database, sealer: config.rowSealer });
     refuseUnknownRowKeys(rows, config.rowSealer);
+    removeUnknownFirst(rows, log);
     sealAccountsAgain(rows, log);
     const passkeys =
       config.passkeys === undefined
@@ -222,6 +223,22 @@ function refuseUnknownRowKeys(rows: PasskeyRows, sealer: RowSealer): void {
   throw new ConfigError(
     `${ENROLL_ENV.keyFile} is wrong. It doesn't have the key that sealed the accounts of users with a passkey; put back the line that was taken out, or the right file.`,
   );
+}
+
+/**
+ * The command was given another key file, before there was anything to compare
+ * it with. Its link opens nothing, and alone it doesn't say that the key file
+ * of now is the wrong one.
+ */
+function removeUnknownFirst(rows: PasskeyRows, log: Log): void {
+  if (rows.removeUnknownFirst() === 0) return;
+  log.write({
+    level: "warn",
+    event: "start",
+    code: "first-admin-link-removed",
+    message:
+      "The link for the first admin was made with another sealing key than this server's, so it didn't work, and was removed. Make it again with the command, with this server's own settings.",
+  });
 }
 
 function sealAccountsAgain(rows: PasskeyRows, log: Log): void {

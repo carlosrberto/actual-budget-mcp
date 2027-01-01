@@ -344,6 +344,31 @@ describe("the start", () => {
       expect(after.logged).toEqual([]);
     });
 
+    it("starts though the first admin's link has another key, and removes it", () => {
+      const { path, passkeys, close } = setup(undefined, PASSKEYS);
+      passkeys?.links.make({ kind: "first-admin" });
+      close();
+      const after = setup(path, { ...PASSKEYS, ...sealerWith(2) });
+      expect(after.logged).toEqual([
+        expect.objectContaining({
+          level: "warn",
+          code: "first-admin-link-removed",
+        }),
+      ]);
+      after.close();
+      expect(setup(path, { ...PASSKEYS, ...sealerWith(2) }).logged).toEqual([]);
+    });
+
+    it("removes no link when it is the key file that is wrong", () => {
+      const { path, passkeys, close } = setup(undefined, PASSKEYS);
+      passkeys?.accounts.addLocal("Sam", false);
+      const secret = passkeys?.links.make({ kind: "first-admin" }).secret ?? "";
+      close();
+      refusal(path, { ...PASSKEYS, ...sealerWith(2) });
+      const { passkeys: still } = setup(path, PASSKEYS);
+      expect(still?.links.open(secret)?.kind).toBe("first-admin");
+    });
+
     it("refuses a key file without the accounts' key", () => {
       const { path } = withAccount();
       expect(refusal(path, { ...PASSKEYS, ...sealerWith(2) })).toMatch(

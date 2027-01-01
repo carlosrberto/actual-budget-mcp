@@ -38,8 +38,8 @@ export interface AppRows {
   resealAll(): number;
 }
 
-const APPS = "apps";
-const COPIES = "app_documents";
+export const APPS = "apps";
+export const COPIES = "app_documents";
 
 const sealedApp = (app: AddedApp): readonly Sealable[] => [
   app.id,

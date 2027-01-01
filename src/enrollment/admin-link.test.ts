@@ -2,6 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { createAppRows } from "../connections/app-rows.js";
 import { type RandomBytes, sealingKeysFrom } from "../storage/key-file.js";
 import { BesideError } from "../storage/problems.js";
 import { createRowSealer } from "../storage/row-seal.js";
@@ -95,6 +96,47 @@ describe("the command's link", () => {
     t.people.disable(kim.personId);
     expect(t.make()).toMatchObject({ admin: { id: alex.personId } });
     expect(t.make(kim.personId).kind).toBe("no-such-admin");
+  });
+
+  it("isn't made with another key file, whatever it is that is sealed", () => {
+    const withBudget = started();
+    withBudget.people.enroll(
+      { issuer: "https://auth.example.com", claim: "sub", identity: "a" },
+      {
+        label: "User A",
+        serverUrl: "https://actual.example.test",
+        syncId: "sync-a",
+        credential: { apiKey: "actual_invented" },
+      },
+    );
+    expect(withBudget.make(undefined, keyLines(2)).kind).toBe("other-key");
+
+    const withApp = started();
+    const added = (byte: number, id: string) =>
+      createAppRows({
+        database: withApp.database,
+        sealer: createRowSealer(sealingKeysFrom(keyLines(byte))),
+        now: withApp.now,
+      }).add({
+        id,
+        name: "An app",
+        returnAddresses: ["https://app.example.com/callback"],
+        secretHash: null,
+        addedBy: "u-none",
+      });
+    added(1, "app-1");
+    expect(withApp.make(undefined, keyLines(2)).kind).toBe("other-key");
+    // One whose key was lost long ago says nothing of the key of now.
+    added(2, "app-2");
+    expect(withApp.make(undefined, keyLines(2)).kind).toBe("made");
+  });
+
+  it("is made again where there is only one of another key file", () => {
+    const t = started();
+    t.make(undefined, keyLines(2));
+    const link = t.make();
+    expect(t.links.open(t.secretOf(link))?.kind).toBe("first-admin");
+    expect(t.database.all("SELECT * FROM links")).toHaveLength(1);
   });
 
   it("isn't made with another key file, or without a database", () => {

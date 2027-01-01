@@ -9,12 +9,23 @@ import {
   createAccounts,
 } from "./accounts.js";
 import { type Codes, codesTable, createCodes } from "./codes.js";
-import { createLinks, type Links, linksTable } from "./links.js";
+import {
+  createLinks,
+  type Links,
+  linkKeyIds,
+  linksTable,
+  removeUnknownFirst,
+} from "./links.js";
 
 /** The rows alone, whoever they are of and whatever address they are for. */
 export interface PasskeyRows {
-  /** The ids of the sealing keys that its rows have. */
+  /**
+   * The ids of the sealing keys that its rows have, but for a first admin's
+   * link: see `linkKeyIds`.
+   */
   keyIds(): readonly string[];
+  /** Removes such a link that no key of now sealed; how many. */
+  removeUnknownFirst(): number;
   /**
    * Seals with the current key whatever another one sealed, all or nothing;
    * how many rows weren't whole, and were left as they were.
@@ -34,9 +45,17 @@ export function openPasskeyRows(
   deps: Pick<AccountsDeps, "database" | "sealer">,
 ): PasskeyRows {
   const { accounts, passkeys } = accountTables(deps);
-  const all = [accounts, passkeys, codesTable(deps), linksTable(deps)];
+  const codes = codesTable(deps);
+  const links = linksTable(deps);
+  const all = [accounts, passkeys, codes, links];
   return {
-    keyIds: () => [...new Set(all.flatMap((one) => one.keyIds()))],
+    keyIds: () => [
+      ...new Set([
+        ...[accounts, passkeys, codes].flatMap((one) => one.keyIds()),
+        ...linkKeyIds(links),
+      ]),
+    ],
+    removeUnknownFirst: () => removeUnknownFirst(links, deps.sealer.knows),
     resealAll: () =>
       deps.database.transaction(() =>
         all.reduce((broken, one) => broken + one.resealAll(), 0),

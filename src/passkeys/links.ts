@@ -101,6 +101,30 @@ const hashOf = (secret: string) =>
 export const linksTable = (deps: Pick<LinksDeps, "database" | "sealer">) =>
   sealedTable("links", COLUMNS, deps);
 
+const FIRST_ADMINS = "kind = 'first-admin'";
+
+/**
+ * The ids of the sealing keys that say which key file is the server's. That of
+ * a first admin's link doesn't: the command makes it while nothing else may be
+ * sealed, with whatever key file it is given.
+ */
+export const linkKeyIds = (links: ReturnType<typeof linksTable>) =>
+  links.keyIds(`NOT (${FIRST_ADMINS})`);
+
+/** Removes a first admin's link that no key of now sealed; how many. */
+export const removeUnknownFirst = (
+  links: ReturnType<typeof linksTable>,
+  isKnown: (keyId: string) => boolean,
+): number =>
+  links
+    .keyIds(FIRST_ADMINS)
+    .filter((keyId) => !isKnown(keyId))
+    .reduce(
+      (count, keyId) =>
+        count + links.remove(`${FIRST_ADMINS} AND key_id = :keyId`, { keyId }),
+      0,
+    );
+
 export function createLinks(deps: LinksDeps): Links {
   const { random, now } = deps;
   const links = linksTable(deps);
@@ -122,7 +146,7 @@ export function createLinks(deps: LinksDeps): Links {
       links.remove("ends_at <= :at", { at });
       if ("personId" in what) cancelFor(what.personId);
       if (what.kind === "first-admin") {
-        links.remove("kind = 'first-admin'", {});
+        links.remove(FIRST_ADMINS, {});
       }
       const secret = random(SECRET_BYTES).toString("base64url");
       const link: Link = {

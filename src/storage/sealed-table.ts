@@ -24,14 +24,24 @@ export interface SealedTable<Column extends string> {
   replace(row: SealedRow<Column>): void;
   /** How many went. */
   remove(where: string, values: Values): number;
-  /** The ids of the sealing keys its rows have. */
-  keyIds(): readonly string[];
+  /** The ids of the sealing keys its rows have, or those of some of them. */
+  keyIds(where?: string): readonly string[];
   /**
    * Seals with the current key whatever another one sealed; how many rows
    * weren't whole, and were left as they were. Inside a transaction.
    */
   resealAll(): number;
 }
+
+/** The ids of the sealing keys that a table's rows have. */
+export const keyIdsIn = (
+  database: Pick<Database, "all">,
+  table: string,
+  where = "TRUE",
+): readonly string[] =>
+  database
+    .all(`SELECT DISTINCT key_id FROM ${table} WHERE ${where}`)
+    .map((row) => String(row.key_id));
 
 export function sealedTable<Column extends string>(
   name: string,
@@ -97,10 +107,7 @@ export function sealedTable<Column extends string>(
     replace,
     remove: (where, values) =>
       database.run(`DELETE FROM ${name} WHERE ${where}`, values),
-    keyIds: () =>
-      database
-        .all(`SELECT DISTINCT key_id FROM ${name}`)
-        .map((row) => String(row.key_id)),
+    keyIds: (where) => keyIdsIn(database, name, where),
     resealAll() {
       let broken = 0;
       for (const found of database.all(
