@@ -234,7 +234,7 @@ it("two accounts with budgets are never joined", async () => {
   await alex.press("Link my account");
   await signInThere(alex, "user-a");
   // It is linked to the account it is of, which has a budget.
-  await alex.sees("These accounts can't be linked yet");
+  await alex.sees("These accounts can't be linked");
   await alex.press("Back");
   await alex.sees("Link my account");
   expect([await kimReads(), await alexReads()]).toEqual(["theirs", "theirs"]);
@@ -265,7 +265,7 @@ it("who lost their passkey replaces it, with the provider alone", async () => {
   // Keycloak said they signed in less than five minutes ago, so the page would
   // ask only later. This is where it would send them.
   await kim.open(page("/confirm?to=passkeys"));
-  await kim.press("I can't use my passkey: sign in again instead");
+  await kim.press("Can't use your passkey? Sign in again instead");
   await signInThereAgain(kim, "user-a");
   await kim.isAt(page("/how-you-sign-in"));
   await kim.press("Remove");

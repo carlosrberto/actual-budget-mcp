@@ -38,7 +38,7 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.signIn,
     required: false,
-    what: "How users sign in to the page: `provider`, the default, at your OAuth provider; `passkeys`, to this server itself, with no provider; or `both`. The last two are only with the `oauth` mode. With `passkeys`, the settings about a provider can't be set, nor ACTUAL_PRINCIPALS_FILE.",
+    what: "How users sign in to the page: `provider`, the default, at your OAuth provider; `passkeys`, to this server itself, with no provider; or `both`, where users have one account and sign in either way. The last two are only with the `oauth` mode. With `passkeys`, the settings about a provider can't be set, nor ACTUAL_PRINCIPALS_FILE.",
   },
   {
     name: ENROLL_ENV.clientId,

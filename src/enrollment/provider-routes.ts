@@ -7,7 +7,7 @@
 import { signedInAt } from "../auth/signed-in-at.js";
 import type { Log } from "../log/index.js";
 import { accountNote } from "./account-log.js";
-import { addressOf, type Back, backFrom } from "./back.js";
+import { addressOf, type Back, backFrom, queryOf } from "./back.js";
 import type { Confirm } from "./confirm-routes.js";
 import { ACCOUNTS_LINKED, type Links, PATHS } from "./links.js";
 import { PENDING_MS } from "./pending-sign-in.js";
@@ -29,7 +29,11 @@ import {
   type Sessions,
 } from "./sessions.js";
 import { type Next, onTheWay, type SignInDone } from "./sign-in.js";
-import { cannotLinkPage, linkPage } from "./views/provider-link.js";
+import {
+  cannotLinkPage,
+  linkPage,
+  unfinishedPage,
+} from "./views/provider-link.js";
 
 /** What a browser goes to the provider for. */
 export type Goal =
@@ -37,6 +41,9 @@ export type Goal =
   /** `session`: the form token of who asked, which only that session has. */
   | { readonly kind: "link"; readonly session: string }
   | { readonly kind: "confirm"; readonly session: string; readonly back: Back };
+
+/** What takes someone who is signed in there, to show who they are. */
+type ForSession = Extract<Goal, { readonly session: string }>;
 
 export interface ProviderRoutesDeps {
   readonly links: Links;
@@ -68,14 +75,35 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
   const back: Reply = { kind: "go", to: links.howYouSignIn };
   const refused = (code: RefusalCode): Reply => ({ kind: "refused", code });
 
-  const leave = async (goal: Goal, maxAgeSeconds?: number): Promise<Reply> => {
+  /** Nothing came of it: says so, and leads back to what it was for. */
+  const unfinished = (goal: ForSession, problem: RefusalCode): Reply => ({
+    kind: "page",
+    page: unfinishedPage(links, {
+      problem,
+      back:
+        goal.kind === "link" ? null : `${links.confirm}?${queryOf(goal.back)}`,
+    }),
+    problem,
+  });
+
+  /** To show that it is them, now: with a sign-in of a few minutes ago. */
+  const leave = async (goal: ForSession): Promise<Reply> => {
     const left = await trip.leave(goal, {
       askWho: true,
-      ...(maxAgeSeconds === undefined ? {} : { maxAgeSeconds }),
+      maxAgeSeconds: PROVED_MS / 1000,
     });
     return typeof left === "string"
-      ? refused(left)
+      ? unfinished(goal, left)
       : { kind: "go", to: left.to, cookies: [left.cookie] };
+  };
+
+  /** When they signed in, if that was just now. */
+  const justSignedIn = (
+    claims: Claims,
+  ): number | "sign-in-time-missing" | "sign-in-time-old" => {
+    const at = signedInAt(claims, deps.now());
+    if (at === null) return "sign-in-time-missing";
+    return deps.now().getTime() - at < PROVED_MS ? at : "sign-in-time-old";
   };
 
   const offerOf = (session: Session): ProviderPerson | null => {
@@ -121,18 +149,22 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
   ): Reply => {
     const must = accounts.identityOf(session.visitor, session.personId);
     if (must === null || personId(must) !== personId(they.visitor.who)) {
-      return refused("confirm-other-account");
+      return unfinished(goal, "confirm-other-account");
     }
-    const at = signedInAt(claims, deps.now());
-    if (at === null) return refused("sign-in-time-missing");
-    if (deps.now().getTime() - at >= PROVED_MS) {
-      return refused("sign-in-time-old");
-    }
+    const at = justSignedIn(claims);
+    if (typeof at === "string") return unfinished(goal, at);
     sessions.prove(session, at);
     return { kind: "go", to: addressOf(links, goal.back) };
   };
 
-  const offered = (session: Session, they: ProviderPerson): Reply => {
+  const offered = (
+    session: Session,
+    goal: Extract<Goal, { kind: "link" }>,
+    they: ProviderPerson,
+    claims: Claims,
+  ): Reply => {
+    const at = justSignedIn(claims);
+    if (typeof at === "string") return unfinished(goal, at);
     const why = accounts.whyNotToLink(session.personId, they);
     if (why !== null) return cannotLink(why, they);
     offers.set(session, { they, at: deps.now().getTime() });
@@ -144,10 +176,13 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
     if (came === null) return refused("sign-in-not-started");
     const { goal } = came;
     const isToSignIn = goal.kind === "home" || goal.kind === "connect";
-    const how = isToSignIn ? onTheWay(goal) : {};
-    if (came.claims === null) return { ...refused(came.code), ...how };
+    const failed = (code: RefusalCode): Reply =>
+      isToSignIn
+        ? { ...refused(code), ...onTheWay(goal) }
+        : unfinished(goal, code);
+    if (came.claims === null) return failed(came.code);
     const judged = deps.judge(came.claims);
-    if (judged.kind === "refused") return { ...judged, ...how };
+    if (judged.kind === "refused") return failed(judged.code);
     const { visitor } = judged;
     const they = { visitor, label: accountLabelOf(came.claims, visitor.who) };
     if (isToSignIn) return signedIn(visit, goal, they, came.claims);
@@ -162,7 +197,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
     }
     return goal.kind === "confirm"
       ? confirmed(session, goal, they, came.claims)
-      : offered(session, they);
+      : offered(session, goal, they, came.claims);
   };
 
   return new Map<string, Route>([
@@ -188,14 +223,11 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
             if (accounts.identityOf(visitor, session.personId) === null) {
               return back;
             }
-            return leave(
-              {
-                kind: "confirm",
-                session: formToken,
-                back: backFrom(request.query),
-              },
-              PROVED_MS / 1000,
-            );
+            return leave({
+              kind: "confirm",
+              session: formToken,
+              back: backFrom(request.query),
+            });
           },
         },
       },

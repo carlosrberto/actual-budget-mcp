@@ -453,8 +453,8 @@ describe("where there is no page", () => {
     });
 
     it.each([
-      [ENROLL_ENV.signIn, "passkey", "must be provider or passkeys, or both"],
-      [ENROLL_ENV.signIn, "", "must be provider or passkeys"],
+      [ENROLL_ENV.signIn, "passkey", "must be provider, passkeys or both"],
+      [ENROLL_ENV.signIn, "", "must be provider, passkeys or both"],
       [OIDC_ENV.publicUrl, undefined, "is not set"],
       [OIDC_ENV.publicUrl, "https://mcp.example.com/", "must end in /mcp"],
       [OAUTH_ENV.signingKeyFile, undefined, "is not set"],

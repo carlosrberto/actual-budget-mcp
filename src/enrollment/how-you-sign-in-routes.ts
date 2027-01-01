@@ -189,19 +189,24 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
             if (comesWithCodes && fresh === null) {
               return showAdd(visit, "too-many-sign-ins");
             }
-            const isKept = database.transaction(() => {
-              if (!accounts.addPasskey({ ...made, personId })) return false;
-              if (fresh !== null) codes.replace(personId, fresh.hashes);
-              return true;
+            const kept = database.transaction(() => {
+              // Another window may have added the first since.
+              const codesToShow = isFirst(personId) ? fresh : null;
+              if (!accounts.addPasskey({ ...made, personId })) return null;
+              if (codesToShow !== null) {
+                codes.replace(personId, codesToShow.hashes);
+              }
+              return { codesToShow };
             });
-            if (!isKept) return showAdd(visit, "passkey-not-kept");
+            if (kept === null) return showAdd(visit, "passkey-not-kept");
             note("passkey-added", session);
             const cookies = [asking.over];
-            if (fresh === null) return { ...back, cookies };
+            const { codesToShow } = kept;
+            if (codesToShow === null) return { ...back, cookies };
             return {
               kind: "page",
               page: codesPage(links, {
-                codes: fresh.codes,
+                codes: codesToShow.codes,
                 next: links.howYouSignIn,
               }),
               cookies,

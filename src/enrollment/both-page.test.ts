@@ -7,6 +7,7 @@ import { identityKey } from "../connections/holder.js";
 import { connectionFor } from "../connections/storage.js";
 import { fakePerson, found } from "../testing/fake-people.js";
 import {
+  DISCOVERY_URL,
   ISSUER,
   type SigningKey,
   signingKey,
@@ -132,6 +133,7 @@ describe("signing in at the provider", () => {
     expect(t.accounts.all()).toEqual([]);
     const how = await browser.get(HOW);
     expect(how.body).toContain("You have no account on this server");
+    expect(how.body).toContain("Ask the server admin to let you in.");
     expect((await browser.get(`${HOW}/add`)).location).toBe(HOW);
     expect((await browser.get(`${HOW}/service`)).location).toBe(HOW);
   });
@@ -262,6 +264,16 @@ describe("an admin by their group", () => {
     await browser.post(`${HOW}/unlink`);
     expect((await browser.get("/enroll/admin")).status).toBe(403);
     expect(t.links.open(invited.secret)).toBeNull();
+  });
+
+  it("is none in an older session, once a newer answer says so", async () => {
+    const t = setup();
+    const { browser } = await t.signInThere(
+      kim({ groups: ["budgets", "admins"] }),
+    );
+    expect((await browser.get("/enroll/admin")).status).toBe(200);
+    await t.signInThere(kim());
+    expect((await browser.get("/enroll/admin")).status).toBe(403);
   });
 
   it("loses the invitations they made when the group no longer says so", async () => {
@@ -437,12 +449,12 @@ describe("linking a provider's account", () => {
       (t: ReturnType<typeof setup>) => {
         t.people.enroll(whoOf("kim"), BUDGET);
       },
-      "already has budgets of its own",
+      "already has budgets on this server",
     ],
     [
       "apps",
       (t: ReturnType<typeof setup>) => t.connect("app", KIM_ID, "kim"),
-      "already has connected apps",
+      "already has connected apps on this server",
     ],
     [
       "an admin's mark",
@@ -456,7 +468,7 @@ describe("linking a provider's account", () => {
     give(t);
     const answer = await t.toLink(alex.browser, kim());
     expect(answer.status).toBe(409);
-    expect(answer.body).toContain("These accounts can&#39;t be linked yet");
+    expect(answer.body).toContain("These accounts can&#39;t be linked");
     expect(answer.body).toContain("<strong>kim@example.com</strong>");
     expect(answer.body).toContain(says);
     expect(t.providerLinks.by(whoOf("kim"))).toMatchObject({
@@ -484,7 +496,7 @@ describe("linking a provider's account", () => {
     await t.link(alex.browser, kim());
     const answer = await t.toLink(sam.browser, kim());
     expect(answer.status).toBe(409);
-    expect(answer.body).toContain("already linked to someone&#39;s account");
+    expect(answer.body).toContain("already linked to someone else here");
     expect(t.providerLinks.by(whoOf("kim"))).toMatchObject({
       personId: alex.id,
     });
@@ -501,7 +513,7 @@ describe("linking a provider's account", () => {
     await t.signInThere(kim());
     t.people.stop(whoOf("kim"), "Kim");
     expect((await t.toLink(alex.browser, kim())).body).toContain(
-      "stopped the access of the other one",
+      "An admin stopped that account&#39;s access",
     );
     expect(t.providerLinks.of(alex.id, whoOf("x"))).toBeNull();
   });
@@ -513,7 +525,7 @@ describe("linking a provider's account", () => {
     t.file.answers.set("kim", found(fakePerson("user-in-file")));
     const { answer } = await t.signInThere(kim());
     expect(answer.status).toBe(403);
-    expect(answer.body).toContain("You have access twice");
+    expect(answer.body).toContain("This account is set up twice");
   });
 
   it("is for the account that was shown, for ten minutes", async () => {
@@ -553,6 +565,67 @@ describe("linking a provider's account", () => {
     const again = hiddenIn(await alex.browser.get(LINK), LINK);
     expect((await alex.browser.post(LINK, again)).location).toContain(HOW);
     expect(t.providerLinks.all()).toHaveLength(1);
+  });
+});
+
+describe("an account of the provider's", () => {
+  it("links to no other identity there, so a colleague's can't bring it back", async () => {
+    const t = setup();
+    const { browser } = await t.signInThere(kim());
+    const { device } = await t.addPasskey(browser);
+    await browser.post(`${HOW}/unlink`);
+    await t.signIn(device, browser);
+    const answer = await t.toLink(browser, kim({ sub: "colleague" }));
+    expect(answer.status).toBe(409);
+    expect(answer.body).toContain("only that same account");
+    expect(t.providerLinks.all()).toEqual([]);
+    // Their own is good.
+    await t.link(browser, kim());
+    expect(t.providerLinks.by(whoOf("kim"))).toMatchObject({
+      personId: KIM_ID,
+    });
+  });
+
+  it("links to another's identity if it is of a provider set before", async () => {
+    const t = setup();
+    const old = t.accounts.addOf(
+      { issuer: "https://old.example.test", claim: "sub", identity: "kim" },
+      "Kim",
+    );
+    const { secret } = t.links.make({
+      kind: "reset",
+      personId: old.personId,
+      madeBy: old.personId,
+    });
+    const using = t.browser();
+    await answerWith(using, await t.openLink(secret, using), t.device());
+    await using.get("/enroll");
+    await t.link(using, kim());
+    expect(t.providerLinks.by(whoOf("kim"))).toMatchObject({
+      personId: old.personId,
+    });
+  });
+});
+
+describe("linking, as confirming,", () => {
+  it.each([
+    ["says nothing of when", undefined, "didn&#39;t say when you signed in"],
+    ["was too long ago", 5 * 60, "without asking you to sign in"],
+  ])("is refused when the answer %s", async (_what, ago, says) => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    const auth_time =
+      ago === undefined ? undefined : t.now().getTime() / 1000 - ago;
+    const { sent, answer } = await t.goToProvider(
+      alex.browser,
+      `${HOW}/service`,
+      kim({ auth_time }),
+    );
+    const asked = new URL(sent.location ?? "").searchParams;
+    expect(asked.get("max_age")).toBe("300");
+    expect(answer.status).toBe(403);
+    expect(answer.body).toContain(says);
+    expect((await alex.browser.get(LINK)).location).toBe(HOW);
   });
 });
 
@@ -715,27 +788,264 @@ it("lets someone who lost their passkey replace it, by the provider alone", asyn
   );
 });
 
+describe("someone in the principals file", () => {
+  it("is a guest, though they had an account before they were put there", async () => {
+    const t = setup();
+    await t.signInThere(kim());
+    t.file.answers.set("kim", found(fakePerson("user-in-file")));
+    const { browser, home } = await t.signInThere(kim());
+    expect(home.body).toContain("<h1>Your budget is connected</h1>");
+    expect((await browser.get(HOW)).body).toContain(
+      "set in the server&#39;s configuration file",
+    );
+    expect((await browser.get(`${HOW}/add`)).location).toBe(HOW);
+    expect(t.accounts.passkeysOf(KIM_ID)).toEqual([]);
+  });
+
+  it("keeps the passkey they had, which opens the same person", async () => {
+    const t = setup();
+    const { browser } = await t.signInThere(kim());
+    const { device } = await t.addPasskey(browser);
+    t.file.answers.set("kim", found(fakePerson("user-in-file")));
+    const again = await t.signIn(device);
+    const there = await t.signInThere(kim());
+    for (const using of [again.browser, there.browser]) {
+      expect((await using.get("/enroll")).body).toContain(
+        "<h1>Your budget is connected</h1>",
+      );
+      expect((await using.get(HOW)).body).toContain("Add a passkey");
+    }
+  });
+
+  it("is given no passkey by a reset", async () => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    await t.signInThere(kim());
+    t.file.answers.set("kim", found(fakePerson("user-in-file")));
+    const list = await alex.browser.get("/enroll/admin");
+    expect(list.body).not.toContain(`reset?id=${KIM_ID}`);
+    const reset = await alex.browser.get(`/enroll/admin/reset?id=${KIM_ID}`);
+    expect(reset.status).toBe(409);
+    expect(reset.body).toContain("Take them out of it first");
+  });
+
+  it("invites someone as an admin there, once they signed in again", async () => {
+    const t = setup();
+    t.file.answers.set("kim", found(fakePerson("user-in-file")));
+    const { browser } = await t.signInThere(
+      kim({ ...ADMIN, auth_time: undefined }),
+    );
+    const invite = "/enroll/admin/invite";
+    const first = await browser.get(invite);
+    expect(first.location).toBe("/enroll/confirm?to=invite");
+    const { answer } = await t.goToProvider(
+      browser,
+      "/enroll/confirm/service?to=invite",
+      kim(ADMIN),
+    );
+    expect(answer.location).toBe(invite);
+    const form = hiddenIn(await browser.get(invite), invite);
+    const made = await browser.post(invite, { ...form, name: "Sam" });
+    expect(made.body).toContain("Send this link to Sam");
+  });
+});
+
+describe("a trip to the provider that didn't finish", () => {
+  const cancelled = (sent: { location?: string | undefined }) => {
+    const state = new URL(sent.location ?? "").searchParams.get("state") ?? "";
+    return new URLSearchParams({
+      error: "access_denied",
+      state,
+      iss: ISSUER,
+    });
+  };
+  const SAYS = "That didn&#39;t finish";
+
+  it("to link, says that nothing changed, and leads back", async () => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    const sent = await alex.browser.get(`${HOW}/service`);
+    const answer = await alex.browser.get(
+      `/enroll/callback?${cancelled(sent)}`,
+    );
+    expect(answer.status).toBe(403);
+    expect(answer.body).toContain(SAYS);
+    expect(answer.body).toContain("Nothing was changed.");
+    expect(answer.body).toContain(`href="${HOW}"`);
+    expect(answer.body).not.toContain("You weren&#39;t signed in");
+  });
+
+  it("to confirm, leads back to what was being confirmed", async () => {
+    const t = setup();
+    const { browser } = await t.signInThere(kim({ auth_time: undefined }));
+    const sent = await browser.get("/enroll/confirm/service?to=add");
+    const answer = await browser.get(`/enroll/callback?${cancelled(sent)}`);
+    expect(answer.status).toBe(403);
+    expect(answer.body).toContain("Nothing was changed.");
+    expect(answer.body).toContain('href="/enroll/confirm?to=add"');
+    expect(answer.body).not.toContain("You weren&#39;t signed in");
+  });
+
+  it("as the provider is down, says so, both on the way there and back", async () => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    const { provider } = t;
+    if (provider === null) throw new Error("there is no provider");
+    const discovery = provider.answers[DISCOVERY_URL];
+    provider.answers[DISCOVERY_URL] = new Error("down");
+    const down = await alex.browser.get(`${HOW}/service`);
+    expect(down.status).toBe(503);
+    expect(down.body).toContain("didn&#39;t answer");
+    expect(down.body).toContain("Nothing was changed.");
+    expect(down.body).toContain(`href="${HOW}"`);
+    // Their passkey needs no provider.
+    expect((await t.signIn(alex.device)).answer.location).toBe("/enroll");
+    provider.answers[DISCOVERY_URL] = discovery;
+    t.wait(MINUTE_MS);
+
+    await t.link(alex.browser, kim());
+    const sent = await alex.browser.get("/enroll/confirm/service?to=passkeys");
+    const back = t.approve(sent.location ?? "", kim());
+    provider.answerNext(new Error("down"));
+    const answer = await alex.browser.get(`/enroll/callback?${back}`);
+    expect(answer.status).toBe(503);
+    expect(answer.body).toContain("Nothing was changed.");
+    const again = "/enroll/confirm?to=passkeys";
+    expect(answer.body).toContain(`href="${again}"`);
+    const confirmed = await answerWith(
+      alex.browser,
+      await alex.browser.get(again),
+      alex.device,
+    );
+    expect(confirmed.location).toBe(HOW);
+  });
+});
+
+it("makes codes once when two windows add the first passkey", async () => {
+  const t = setup();
+  const { browser } = await t.signInThere(kim());
+  const shown = [
+    await browser.get(`${HOW}/add`),
+    await browser.get(`${HOW}/add`),
+  ];
+  const answers = await Promise.all(
+    shown.map((page) => answerWith(browser, page, t.device())),
+  );
+  const shownCodes = answers.map(codesIn).filter(({ length }) => length > 0);
+  expect(shownCodes).toHaveLength(1);
+  expect(t.accounts.passkeysOf(KIM_ID)).toHaveLength(2);
+  expect(t.codes.countOf(KIM_ID)).toBe(shownCodes[0]?.length);
+});
+
+it("ends the invitations of an account that gives way to another", async () => {
+  const t = setup();
+  await t.signInThere(kim({ groups: ["budgets", "admins"] }));
+  const { secret } = t.links.make({
+    kind: "invitation",
+    name: "Sam",
+    madeBy: KIM_ID,
+  });
+  const alex = await t.firstAdmin();
+  await t.link(alex.browser, kim());
+  expect(t.links.open(secret)).toBeNull();
+});
+
+it("says that a link is damaged, and not that it is another's", async () => {
+  const t = setup();
+  await t.signInThere(kim());
+  t.database.run("UPDATE provider_links SET label = 'x'");
+  const alex = await t.firstAdmin();
+  const answer = await t.toLink(alex.browser, kim());
+  expect(answer.body).toContain("record of that account is damaged");
+});
+
 describe("the Users page", () => {
-  it("resets only whoever has a passkey, and leaves their link", async () => {
+  const RESET = "/enroll/admin/reset";
+  /** As an admin makes the link, and they use it with a device of theirs. */
+  const reset = async (
+    t: ReturnType<typeof setup>,
+    admin: PageBrowser,
+    device = t.device(),
+  ) => {
+    const asks = await admin.get(`${RESET}?id=${KIM_ID}`);
+    const made = await admin.post(RESET, hiddenIn(asks, RESET));
+    const secret = /join#([\w-]{43})</.exec(made.body)?.[1] ?? "";
+    const using = t.browser();
+    await answerWith(using, await t.openLink(secret, using), device);
+    return asks;
+  };
+
+  it("leaves no passkey of an admin's on an account that is used at the provider", async () => {
     const t = setup();
     const alex = await t.firstAdmin();
     const { browser } = await t.signInThere(kim());
-    const reset = `/enroll/admin/reset`;
-    const list = await alex.browser.get("/enroll/admin");
-    expect(list.body).not.toContain(`reset?id=${KIM_ID}`);
-    expect((await alex.browser.get(`${reset}?id=${KIM_ID}`)).status).toBe(409);
-    await t.addPasskey(browser);
-    const form = hiddenIn(
-      await alex.browser.get(`${reset}?id=${KIM_ID}`),
-      reset,
+    t.people.enroll(whoOf("kim"), BUDGET);
+    // The admin makes the link and uses it themselves.
+    const theirs = t.device();
+    const asks = await reset(t, alex.browser, theirs);
+    expect(asks.body).toContain("sign-in service");
+    expect(t.people.byId(KIM_ID)?.budgets ?? []).toEqual([]);
+    expect(t.providerLinks.by(whoOf("kim"))).toBeNull();
+    // Kim, who did nothing, isn't let into an account with that passkey, where
+    // they would paste their key again.
+    expect((await browser.get(HOW)).location).toBe("/enroll");
+    const { answer } = await t.signInThere(kim());
+    expect(answer.status).toBe(403);
+    expect(answer.body).toContain(
+      "If you didn&#39;t create a new passkey, ask an admin to reset your sign-in again",
     );
-    const made = await alex.browser.post(reset, form);
+    // A second reset, used by Kim, puts the other passkey out.
+    const own = t.device();
+    await reset(t, alex.browser, own);
+    expect((await t.signIn(theirs)).answer.status).toBe(403);
+    expect((await t.signIn(own)).answer.location).toBe("/enroll");
+  });
+
+  it("takes the link away by a reset made while they had a passkey", async () => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    const { browser } = await t.signInThere(kim());
+    await t.addPasskey(browser);
+    const asks = await alex.browser.get(`${RESET}?id=${KIM_ID}`);
+    const made = await alex.browser.post(RESET, hiddenIn(asks, RESET));
     const secret = /join#([\w-]{43})</.exec(made.body)?.[1] ?? "";
+    const [passkey] = t.accounts.passkeysOf(KIM_ID);
+    await browser.post(`${HOW}/remove`, { id: passkey?.id ?? "" });
+    expect(t.accounts.passkeysOf(KIM_ID)).toEqual([]);
+    const using = t.browser();
+    await answerWith(using, await t.openLink(secret, using), t.device());
+    expect(t.accounts.passkeysOf(KIM_ID)).toHaveLength(1);
+    expect(t.providerLinks.by(whoOf("kim"))).toBeNull();
+  });
+
+  it("keeps the link by the command's own, which is the server admin's", async () => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    await t.link(alex.browser, kim());
+    const { secret } = t.links.make({
+      kind: "admin-recovery",
+      personId: alex.id,
+    });
     const using = t.browser();
     await answerWith(using, await t.openLink(secret, using), t.device());
     expect(t.providerLinks.by(whoOf("kim"))).toMatchObject({
-      personId: KIM_ID,
+      personId: alex.id,
     });
+  });
+
+  it("gives a passkey to someone who lost their account at the provider", async () => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    await t.signInThere(kim());
+    t.people.enroll(whoOf("kim"), BUDGET);
+    t.connect("app", KIM_ID, "kim");
+    const device = t.device();
+    const asks = await reset(t, alex.browser, device);
+    expect(asks.body).toContain("at the sign-in service");
+    expect((await t.signIn(device)).answer.location).toBe("/enroll");
+    // As any reset does, so that an admin can't read their budgets with it.
+    expect(t.people.byId(KIM_ID)?.budgets ?? []).toEqual([]);
+    expect(t.connections.listOf(KIM_ID)).toEqual([]);
   });
 
   it("removes both ways in, and the rule can let them in anew", async () => {

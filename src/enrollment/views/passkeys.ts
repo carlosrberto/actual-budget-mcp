@@ -86,7 +86,7 @@ ${
       providerAddress === null
         ? NO_PASSKEYS
         : html`<h1>Passkeys don't work in this window</h1>
-<p>Your app opened a window that can't use passkeys. You can still sign in another way.</p>
+<p>Your app opened a window that can't use passkeys. You can still sign in another way, or connect the app in your browser instead.</p>
 ${another(providerAddress)}`
     }</template>`,
   );
@@ -156,7 +156,7 @@ export function confirmPage(
     ),
     providerAddress === null
       ? null
-      : html`<p><a href="${providerAddress}">I can't use my passkey: sign in again instead</a></p>`,
+      : html`<p><a href="${providerAddress}">Can't use your passkey? Sign in again instead</a></p>`,
     html`<div class="answers"><a class="button quiet" href="${cancel}">Cancel</a></div>`,
   );
 }

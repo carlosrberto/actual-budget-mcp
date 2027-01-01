@@ -27,17 +27,12 @@ export interface ListedUser {
   readonly hasPasskey: boolean;
   /** Whether they can sign in at the provider. */
   readonly isLinked: boolean;
+  /** The principals file says what they have, so there is nothing to reset. */
+  readonly isByFile: boolean;
   readonly state: Listed["state"];
   readonly budgets: Listed["budgets"];
   readonly joinedAt: number;
 }
-
-/** A reset is for a passkey, or for someone with no way in at all. */
-export const canBeReset = ({
-  hasPasskey,
-  isLinked,
-}: Pick<ListedUser, "hasPasskey" | "isLinked">): boolean =>
-  hasPasskey || !isLinked;
 
 const howTheySignIn = ({ hasPasskey, isLinked }: ListedUser): string => {
   if (!isLinked) return hasPasskey ? "Passkey" : "No passkey";
@@ -151,7 +146,7 @@ function entry(
       ? null
       : html`<p><a href="${links.role}?id=${id}">${isAdmin ? "Remove as admin" : "Make admin"}</a></p>`
   }${
-    isOwn || !canBeReset(user)
+    isOwn || user.isByFile
       ? null
       : html`<p><a href="${links.reset}?id=${id}">Reset sign-in</a></p>`
   }<details class="remove"><summary>Remove</summary>
@@ -247,13 +242,22 @@ ${answers(layout.links, isAdmin ? "Remove as admin" : "Make admin")}`,
 
 export const resetPage = (
   layout: Layout,
-  { formToken, once, id, name }: Asked & { readonly once: string },
+  {
+    formToken,
+    once,
+    id,
+    name,
+    hasProvider,
+  }: Asked & { readonly once: string; readonly hasProvider: boolean },
 ): Html =>
   page(
     layout,
     "admin",
     `Reset ${name}'s sign-in?`,
-    html`<p>Do this only if ${name} can't use any passkey and has no recovery codes. You get a new link to send them.</p>
+    hasProvider
+      ? html`<p>Do this only if ${name} can't sign in any more: not with a passkey, a recovery code or the sign-in service. You get a new link to send them.</p>
+<p class="note problem">When ${name} uses the link, their old passkeys, recovery codes and saved Actual keys are deleted, and their apps and their account at the sign-in service are disconnected. They'll need to connect their budgets and apps again, and to link that account again to sign in with it.</p>`
+      : html`<p>Do this only if ${name} can't use any passkey and has no recovery codes. You get a new link to send them.</p>
 <p class="note problem">When ${name} uses the link, their old passkeys, recovery codes and saved Actual keys are deleted, and their apps are disconnected. They'll need to connect their budgets and apps again.</p>`,
     form(
       layout.links.reset,

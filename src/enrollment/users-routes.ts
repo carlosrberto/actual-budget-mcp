@@ -11,6 +11,7 @@
 import type { Log } from "../log/index.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import type { Link, LinkFor } from "../passkeys/links.js";
+import type { AccountHolders } from "./account-holders.js";
 import { accountNote } from "./account-log.js";
 import type {
   AccountChanged,
@@ -20,6 +21,7 @@ import type {
 import { adminsOnly, budgetsListed, writesRoutes } from "./admin-routes.js";
 import type { Confirm } from "./confirm-routes.js";
 import type { Html } from "./html.js";
+import { isInFile } from "./in-file.js";
 import { PATHS } from "./links.js";
 import { refusalOf } from "./list.js";
 import type { People } from "./people.js";
@@ -31,7 +33,6 @@ import type { Session, Sessions } from "./sessions.js";
 import { pagesFor, type StandingDeps, standingOf } from "./standing.js";
 import type { Layout, Site } from "./views/layout.js";
 import {
-  canBeReset,
   invitePage,
   type ListedUser,
   linkPage,
@@ -45,6 +46,7 @@ export interface UsersRoutesDeps extends StandingDeps {
   /** Where people open the page. */
   readonly origin: string;
   readonly users: AccountPeople;
+  readonly holders: Pick<AccountHolders, "isByFile">;
   readonly people: Pick<People, "find" | "byId" | "setWrites">;
   readonly kept: Pick<KeptPasskeys, "links">;
   /** Whether people sign in at a provider too. */
@@ -76,11 +78,9 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
 
   const stateOf = ({ account, row }: AccountPerson): ListedUser["state"] => {
     if (row === null) return "enrolled";
-    const { issuer, claim, identity } = account;
-    const inFile = deps.file.find({ issuer, claim, value: identity });
     return (
       refusalOf(row, deps.serverUrl) ??
-      (inFile.kind === "none" ? "enrolled" : "in-the-file-too")
+      (isInFile(deps.file, account) ? "in-the-file-too" : "enrolled")
     );
   };
 
@@ -93,6 +93,7 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
       isAdminThere: link?.isAdminThere === true,
       hasPasskey,
       isLinked: link !== null,
+      isByFile: deps.holders.isByFile(account),
       state: stateOf(person),
       budgets: row === null ? [] : budgetsListed(row, deps.serverUrl),
       joinedAt: account.createdAt,
@@ -135,15 +136,15 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
     );
   };
 
-  /** Another, with a passkey for a reset to take, or with no way in at all. */
+  /** Another, unless a reset would give them a passkey beside the file. */
   const toReset = (
     session: Session,
     id: string,
   ): AccountPerson | RefusalCode => {
     const person = other(session, id);
-    return typeof person === "string" || canBeReset(listed(person))
-      ? person
-      : "no-passkey-to-reset";
+    return typeof person !== "string" && deps.holders.isByFile(person.account)
+      ? "reset-in-the-file"
+      : person;
   };
 
   /** Changes someone, and ends what they have running. */
@@ -315,7 +316,13 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
               if (typeof person === "string") return person;
               const { formToken } = admin;
               const once = sentForms.fresh();
-              return resetPage(layout, { formToken, once, ...listed(person) });
+              const { hasProvider } = deps;
+              return resetPage(layout, {
+                formToken,
+                once,
+                hasProvider,
+                ...listed(person),
+              });
             }),
         },
         post: {

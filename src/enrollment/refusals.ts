@@ -27,7 +27,7 @@ export type RefusalCode =
   | "confirm-other-account"
   | "sign-in-time-missing"
   | "sign-in-time-old"
-  | "no-passkey-to-reset"
+  | "reset-in-the-file"
   | "not-allowed"
   | "in-the-file"
   | "person-disabled"
@@ -112,8 +112,8 @@ const NOT_SET_UP: Refusal = {
 const CANNOT_LINK = "These accounts can't be linked";
 const IN_USE: Refusal = {
   status: 409,
-  title: "These accounts can't be linked yet",
-  text: "The other one is already used on this server.",
+  title: CANNOT_LINK,
+  text: "The other one is already used on this server. Nothing was changed.",
 };
 
 const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
@@ -195,17 +195,17 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "account-unlinked": {
     status: 403,
     title: "Sign in with your passkey",
-    text: "That account isn't linked any more. Sign in with your passkey, then link it again in How you sign in.",
+    text: "That account isn't linked any more. Sign in with your passkey, then link it again in How you sign in. If you didn't create a new passkey, ask an admin to reset your sign-in again.",
   },
   "link-damaged": {
     status: 403,
     title: "You can't sign in that way",
-    text: `What this server keeps of that account is damaged. Sign in with your passkey if you have one. ${ASK}`,
+    text: `This server's record of that account is damaged. Sign in with your passkey if you have one. ${ASK}`,
   },
   "linked-and-in-the-file": {
     status: 403,
-    title: "You have access twice",
-    text: "The account you signed in with is linked to one on this server, and is also in the server's configuration, so this server refuses it. Sign in with your passkey, or ask the server admin to take it out of the configuration.",
+    title: "This account is set up twice",
+    text: "It's linked to your account here and is also in the server's configuration file, so you can't sign in with it. Sign in with your passkey, or ask the server admin to take it out of the file.",
   },
   "already-linked": {
     status: 409,
@@ -215,17 +215,22 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "link-in-the-file": {
     status: 409,
     title: CANNOT_LINK,
-    text: "The access of the other one is set in the server's configuration. Nothing was changed. To link it, ask the server admin to take it out of there first.",
+    text: "That account's access is set in the server's configuration file, so it can't be linked. Nothing was changed. Ask the server admin to take it out of the file first.",
+  },
+  "link-not-the-same": {
+    status: 409,
+    title: CANNOT_LINK,
+    text: "Your account here was made by signing in at the sign-in service, so it can be linked with only that same account. Nothing was changed.",
   },
   "link-of-another": {
     status: 409,
     title: CANNOT_LINK,
-    text: "The other one is already linked to someone's account on this server. Nothing was changed.",
+    text: "That account is already linked to someone else here. Nothing was changed.",
   },
   "link-disabled": {
     status: 409,
     title: CANNOT_LINK,
-    text: "An admin of this server stopped the access of the other one. Nothing was changed.",
+    text: "An admin stopped that account's access, so it can't be linked. Nothing was changed.",
   },
   // With a page of their own, which says whose it is.
   "link-has-budgets": IN_USE,
@@ -234,7 +239,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "not-linked": {
     status: 409,
     title: "That account isn't linked",
-    text: "It was unlinked after the page was opened. Reload the page.",
+    text: "It was unlinked after the page was opened. Go back to How you sign in.",
   },
   "last-way-in": {
     status: 409,
@@ -244,22 +249,22 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "confirm-other-account": {
     status: 403,
     title: "That's another account",
-    text: "You signed in at the sign-in service with another account than yours here. Nothing was changed. Go back and try again.",
+    text: "You signed in with a different account from the one linked here. Nothing was changed. Go back and try again.",
   },
   "sign-in-time-missing": {
     status: 403,
     title: "This server can't tell that it's you",
-    text: "The sign-in service didn't say when you signed in, and this needs you to have done it just now. Nothing was changed. Use a passkey if you have one, or ask the server admin for help.",
+    text: "The sign-in service didn't say when you signed in, and this change needs a fresh sign-in. Nothing was changed. Use a passkey if you have one, or ask the server admin for help.",
   },
   "sign-in-time-old": {
     status: 403,
     title: "Sign in again at the sign-in service",
-    text: "It brought you back without asking you to sign in, and this needs you to have done it just now. Nothing was changed. Sign out there, then go back and try again.",
+    text: "It brought you back without asking you to sign in, and this change needs a fresh sign-in. Nothing was changed. Sign out there, then go back and try again.",
   },
-  "no-passkey-to-reset": {
+  "reset-in-the-file": {
     status: 409,
-    title: "They have no passkey here",
-    text: "They sign in at the sign-in service, so there is nothing to reset here.",
+    title: "There is nothing to reset here",
+    text: "Their access is set in the server's configuration file. Take them out of it first, or ask the server admin to.",
   },
   "recovery-code-refused": {
     status: 403,

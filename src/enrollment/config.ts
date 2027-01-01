@@ -121,7 +121,7 @@ export function signInWaysFrom(env: Env): SignInWays {
   if (ways !== undefined) return ways;
   throw wrong(
     ENROLL_ENV.signIn,
-    "It must be provider or passkeys, or both for the two; unset it for provider.",
+    "It must be provider, passkeys or both; unset it for provider.",
   );
 }
 

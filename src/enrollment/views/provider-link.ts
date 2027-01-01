@@ -3,6 +3,7 @@
 
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
+import { type RefusalCode, refusalFor } from "../refusals.js";
 import { form } from "./layout.js";
 import { box } from "./passkeys.js";
 
@@ -29,7 +30,7 @@ export const linkPage = (
     links,
     "Link this account?",
     html`<p>You're signed in here as <strong>${name}</strong>, and at the sign-in service as <strong>${label}</strong>.</p>
-<p>Once linked, whoever signs in as <strong>${label}</strong> opens your budgets here. Go on only if that account is yours.</p>`,
+<p>Once linked, anyone who signs in as <strong>${label}</strong> can open your budgets here. Link it only if that account is yours.</p>`,
     form(
       links.linkAccount,
       formToken,
@@ -41,16 +42,17 @@ export const linkPage = (
 export type InUse = "link-has-budgets" | "link-has-apps" | "link-in-use";
 
 const WHY: Readonly<Record<InUse, (label: string) => Html>> = {
-  "link-has-budgets": (label) =>
-    html`<p><strong>${label}</strong> already has budgets of its own on this server, and two accounts with budgets can't be joined.</p>
-<p>To link it, sign in with it first and remove its budgets. Then come back and link it from here. Nothing has changed so far.</p>`,
-  "link-has-apps": (label) =>
-    html`<p><strong>${label}</strong> already has connected apps of its own on this server, and two accounts with apps can't be joined.</p>
-<p>To link it, sign in with it first and disconnect its apps. Then come back and link it from here. Nothing has changed so far.</p>`,
+  "link-has-budgets": (label) => has(label, "budgets"),
+  "link-has-apps": (label) => has(label, "connected apps"),
   "link-in-use": (label) =>
     html`<p><strong>${label}</strong> already has an account of its own on this server, with a passkey or as an admin.</p>
-<p>To link it, ask another admin to remove that account first. Then come back and link it from here. Nothing has changed so far.</p>`,
+<p>To link it, ask an admin to remove that account first. Then come back and link it from here. Nothing was changed.</p>`,
 };
+
+/** That account is the one to keep: nothing of it moves to another. */
+const has = (label: string, what: string) =>
+  html`<p><strong>${label}</strong> already has ${what} on this server, so it can't be linked to this account.</p>
+<p>If it's yours, keep using it: sign in with the sign-in service and add a passkey there. Nothing was changed.</p>`;
 
 export const cannotLinkPage = (
   links: Links,
@@ -58,7 +60,38 @@ export const cannotLinkPage = (
 ): Html =>
   box(
     links,
-    "These accounts can't be linked yet",
+    "These accounts can't be linked",
     WHY[why](label),
     html`<div class="answers"><a class="button" href="${links.howYouSignIn}">Back</a></div>`,
   );
+
+/** What these say is of this very sign-in, and not of the service. */
+const OF_THIS_SIGN_IN: ReadonlySet<RefusalCode> = new Set([
+  "confirm-other-account",
+  "sign-in-time-missing",
+  "sign-in-time-old",
+]);
+
+/** Back from the provider, or not even there, with nothing done. */
+export function unfinishedPage(
+  links: Links,
+  {
+    problem,
+    back,
+  }: {
+    readonly problem: RefusalCode;
+    /** To confirm again; null for an account that was to be linked. */
+    readonly back: string | null;
+  },
+): Html {
+  const { status, title, text } = refusalFor(problem);
+  const isOfThis = OF_THIS_SIGN_IN.has(problem);
+  return box(
+    links,
+    isOfThis ? title : "That didn't finish",
+    isOfThis
+      ? html`<p>${text}</p>`
+      : html`<p>${status === 503 ? "The sign-in service didn't answer properly. " : null}Nothing was changed. Go back${back === null ? " to How you sign in" : null} and try again.</p>`,
+    html`<div class="answers"><a class="button" href="${back ?? links.howYouSignIn}">${back === null ? "How you sign in" : "Go back"}</a></div>`,
+  );
+}

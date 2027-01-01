@@ -77,6 +77,7 @@ folder uses both, and neither knows it.
         puts together.
       - `provider-accounts.ts`: which account a sign-in there opens, and linking
         and unlinking one, each in a transaction.
+      - `in-file.ts`: whether the principals file says anything of someone.
       - `provider-routes.ts`: the trips there, to sign in, to link an account or
         to confirm it is them. An answer is good only for what it was asked for.
     - `users-routes.ts`: the admin's view, in place of that of

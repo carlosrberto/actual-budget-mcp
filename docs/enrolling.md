@@ -164,7 +164,8 @@ Only with [passkeys](setup/passkeys.md).
   ones before stop working.
 
 **To change these, you use your passkey again,** unless you did in the last five
-minutes. The page then brings you back: press the button again.
+minutes. The page then brings you back: press the button again. With your account at
+the provider linked, you can sign in there again instead.
 
 ### Link your account at the provider
 
@@ -179,16 +180,21 @@ opens your account, with the same budgets and apps.
 - **Unlink it** once you have a passkey. It signs you out everywhere else, and that
   account then opens nothing here. Link it again whenever you like.
 
-**Two accounts that both have budgets or connected apps are never joined.** Sign in
-with the other one first, and remove its budgets or disconnect its apps. An account
-that someone else here has linked, that an admin stopped, or that is in the
-principals file can't be linked either.
+**Two accounts with budgets or connected apps are never joined.** If the one at the
+provider already has some here, it can't be linked to another: keep using it, and
+**Add a passkey** there. An account that someone else here has linked, that an admin
+stopped, or that is in the principals file can't be linked either. And someone who
+came from the provider can link again only the account they came with.
+
+**Someone in the [principals file](principals.md) can't add a passkey:** the file
+says what they have. Someone who had one before you put them in the file keeps it,
+and it opens the same budgets.
 
 **Your last way in can't be removed.** With your account linked, you can remove your
 only passkey: its recovery codes are deleted with it.
 
 **If you lost your passkey,** sign in at the provider. Where the page asks for the
-passkey again, choose **I can't use my passkey: sign in again instead**. Then remove
+passkey again, choose **Can't use your passkey? Sign in again instead**. Then remove
 the old one, and add another.
 
 ### Use a recovery code
@@ -278,8 +284,8 @@ passkeys](#with-passkeys), and says how each user signs in. Also:
   admin** takes back only that, and not what their group gives.
 - **Disable** and **Remove** hold for both ways. Someone you remove can come back
   while the provider's rule still lets them in: disable them instead.
-- **A reset is for someone with a passkey.** It leaves their account at the provider
-  linked.
+- **Reset sign-in** is for whoever can't sign in either way. It disconnects their
+  account at the provider too.
 
 > [!WARNING]
 > **Taking a user out of the group, or deleting their account at the provider,
@@ -289,16 +295,27 @@ passkeys](#with-passkeys), and says how each user signs in. Also:
 
 ### Reset someone's sign-in
 
-Only for a user who can't use any passkey and has no recovery codes.
+Only for a user who can't use any passkey and has no recovery codes. With a provider
+too, only if they can't sign in there either, as when they lost that account.
 
 1. In **Users**, choose **Reset sign-in** beside them, and **Create the link**.
 2. Send them the link privately. It works once, for a day. Nothing changes until
    it is used.
 3. They open it on their own device, and create a new passkey at once. **Their old
    passkeys, recovery codes and saved Actual keys are then deleted, and their apps
-   are disconnected:** they connect their budgets and apps again.
+   are disconnected:** they connect their budgets and apps again. So is their
+   account at the provider, if there is one: to sign in with it again, they
+   [link it](#link-your-account-at-the-provider).
 
-Their keys are deleted so that an admin can't use the link to read their budgets.
+All of it goes so that an admin can't use the link to read their budgets: neither the
+ones they have, nor the ones they would add later by signing in at the provider.
+
+**If someone is told that their account isn't linked any more, and they created no
+new passkey,** somebody else used the link. Reset their sign-in again, and send them
+the new link: the other passkey then stops working.
+
+Someone who is in the [principals file](principals.md) and has no passkey has nothing
+to reset.
 
 ## Added apps
 
@@ -710,16 +727,17 @@ with a `code`, and the user's id once they are known:
 | `recovery-code-refused` | nobody here has that code, or it was used |
 | `last-passkey`, `last-admin` | the only one can't be removed: add another first |
 | `last-way-in` | they have no passkey, so the account at the provider can't be unlinked: they add one first |
-| `account-unlinked` | they signed in at the provider with an account that they unlinked: they use their passkey, and can link it again |
+| `account-unlinked` | they signed in at the provider with an account that they unlinked, or that a reset disconnected: they use their passkey, and can link it again. If they created no passkey, [reset their sign-in again](#reset-someones-sign-in) |
 | `link-has-budgets`, `link-has-apps`, `link-in-use` | the account they were linking is already used here: [why](#link-your-account-at-the-provider) |
 | `link-of-another`, `link-disabled`, `link-in-the-file` | the account they were linking is linked to another user, was disabled, or is in the principals file |
+| `link-not-the-same` | they came from the provider, and were linking another account than the one they came with |
 | `already-linked`, `not-linked` | they changed it meanwhile, in another window |
 | `linked-and-in-the-file` | the account they signed in with is linked to one here and is in the principals file too: take it out of the file, or have them unlink it |
-| `link-damaged` | the row that links their account was changed outside the server, or damaged: they sign in with their passkey or, without one, you remove them in **Users** |
+| `link-damaged` | the row that links their account was changed outside the server, or damaged: they sign in with their passkey or, without one, you reset their sign-in in **Users** |
 | `confirm-other-account` | asked to sign in again, they did with another account |
-| `sign-in-time-missing` | the provider doesn't say when users sign in (`auth_time`), which [both](auth/oauth.md#have-both) needs |
+| `sign-in-time-missing` | the provider doesn't say when users sign in (`auth_time`), which [both](auth/oauth.md#have-both) needs to add a passkey or link an account |
 | `sign-in-time-old` | the provider brought them back without asking them to sign in: they sign out there, and try again |
-| `no-passkey-to-reset` | they sign in only at the provider |
+| `reset-in-the-file` | their access is set in the principals file: take them out of it first |
 | `not-to-yourself` | an admin can't change their own role or reset their own sign-in |
 | `no-such-passkey`, `no-such-invitation` | it was removed or used meanwhile: they reload the page |
 | `bad-form-token` | the page was open since before they signed in again: they reload it, and do it again |

@@ -79,6 +79,7 @@ export function startPasskeysPage(
   const holders = accountHolders({
     accounts: kept.accounts,
     people: deps.people,
+    file: deps.file,
     providerLinks: too === null ? null : kept.providerLinks,
   });
   const providerAccounts: ProviderAccounts | null =

@@ -50,7 +50,7 @@ after the last is removed.
 | --- | --- | --- | --- |
 | the first admin | the command, while there is no admin | an hour | an account, as an admin |
 | an invitation | an admin | a day | an account |
-| a reset | an admin | a day | a new passkey for someone; all they had goes |
+| a reset | an admin | a day | a new passkey for someone; all they had goes, and the link to a provider |
 | a new passkey for an admin | the command | an hour | a new passkey; all they had stays |
 
 - **Its secret is after the `#`,** which no browser sends, so no proxy's log has
@@ -157,7 +157,8 @@ issuer, the claim, its value, and whose account it opens. A link to another issu
 or by another claim, counts for nothing.
 
 **Linking needs both proofs, in one session:** signed in here, with a passkey used in
-the last five minutes, and then signed in at the provider, asked with `prompt=login`.
+the last five minutes, and then signed in at the provider, asked with `prompt=login`
+and a `max_age`, and no longer ago than that by its `auth_time`.
 Never a name or an email address. The provider may bring back whoever used that
 browser last, so the page names both accounts and links nothing until the person says
 so.
@@ -171,9 +172,23 @@ person is refused, never moved. What can give way is an account with no budget, 
 app, no passkey and no admin's mark: the one someone got by signing in at the
 provider once, before linking. It is removed, and its sessions end.
 
+**An account that came from the provider links only to who it is there.** Otherwise
+someone the rule stopped would sign in by a colleague's account, whom the rule allows,
+and be let in again under their own name. An account of an invitation, or of a provider
+set before, can link any that nobody else has.
+
 **An account at the provider that was unlinked opens nothing.** It isn't given a new
 account either: who it is there is a person here already, and the page says to sign in
 with the passkey and link it again.
+
+**A reset takes the link away,** in the same transaction as the keys, the apps, the
+passkeys and the codes. With the link left, an admin could use the reset's link
+themselves, and have a passkey on an account whose owner goes on signing in at the
+provider and pastes their key again. Without it, the owner is refused there, and is
+told what it means; a second reset puts the other passkey out. So a reset is for
+everyone, also for someone who only had the provider and lost that account. The
+command's link for an admin is the server admin's, who can read the budgets anyway: it
+keeps the budgets, and the link.
 
 **The last way in stays.** Unlinking needs a passkey, and the only passkey can be
 removed only with an account linked. Its recovery codes go with it, as a code makes a
@@ -206,12 +221,27 @@ person:
 So disabling someone here is what stops them, by both ways at once. The page and the
 docs say so.
 
+**With passkeys alone afterwards, there is no provider to ask.** So the first start
+disables everyone who came by the rule and was refused when last heard of, or of whom
+no answer can be read, and the log says how many. Otherwise their passkey would let
+them in again. It is noted beside that answer, so that it is done once and an admin's
+Enable lasts; a new answer from the provider starts it over.
+
 **Someone who isn't allowed gets no account,** and nothing of them is kept. Nor does
-someone in the principals file, whose access is set there. An account at the provider
-that is in the file, and linked to another person, is refused: it would be two people.
+someone in the principals file, whose access is set there: they are a guest, who can
+add no passkey, also if they had an account before. Someone who had a passkey before
+they were put in the file keeps it, as it opens the same person. An account at the
+provider that is in the file, and linked to another person, is refused: it would be two
+people.
+
+**Someone who enrolled while who they are there was linked to another account** has
+budgets that no sign-in opens: it can happen by going from `both` to `provider` and
+back. They are neither joined nor guessed at: the start warns, and once the account is
+unlinked, the next start gives them one.
 
 **An admin is one by the mark on their account, however they sign in, or by their
-group,** only in a session that began at the provider, while it is linked. A passkey
+group,** only in a session that began at the provider, while it is linked and no newer answer
+says otherwise. A passkey
 says nothing of a group. Another admin can give them the mark too, and take it back,
 which leaves what the group gives. An admin by the group alone isn't the admin who always
 stays, as this server hears of the group only when they sign in.
@@ -258,4 +288,5 @@ and the accounts unlinked since. The docs on backups say to look at them.
 - With `both`, whoever has someone's account at the provider can sign in as them, add
   a passkey and take the old one away. So could they with a provider alone. Unlinking
   it is how a person closes that door.
-- A provider that sends no `auth_time` can't be used to add a passkey, nor to confirm.
+- A provider that sends no `auth_time` can't be used to add a passkey, to link an
+  account, nor to confirm.

@@ -113,23 +113,36 @@ page](../enrolling.md#with-a-provider-and-passkeys).
 
 > [!IMPORTANT]
 > **The provider has to say when users sign in,** with `auth_time` in the ID token,
-> and ask again when this server tells it to (`prompt=login`). Without that, those
-> who sign in there can't add a passkey, and the page says why.
+> and ask again when this server tells it to (`prompt=login` and `max_age`). Without
+> that, those who sign in there can't add a passkey, nobody can link an account
+> there, and the page says why.
 
-**To add passkeys to a server with a provider:**
+#### Add passkeys to a server with a provider
+
+**The server has to be in the `oauth` mode first.** In the `oidc` mode, AI apps sign
+in at the provider themselves: [turn this mode on](#turn-it-on) before. It also
+has to be over HTTPS, at a name that will stay: a passkey works only at the name it
+was made for.
 
 1. [Back up the database](../enrolling.md#backing-up).
 2. In `compose.yaml`, under `environment`, add `ACTUAL_ENROLL_SIGN_IN: both`. The
    other settings stay as they are.
 3. Run `docker compose up -d`. Everyone stays enrolled, with their budgets, their
    apps, and whether you disabled them.
-4. Tell your users that they can add a passkey, in **How you sign in**.
+4. Tell your users that they can add a passkey, in **How you sign in**. Those in the
+   principals file can't: it says what they have.
 
-Going back to `provider` changes nothing for them either. Those you invited
-meanwhile can't sign in, and their apps are refused, until you have `both` again:
-the log says how many (`passkeys-off`).
+**If you go back to `provider`,** they keep all that too. Two kinds of users don't
+sign in as before:
 
-**To add a provider to a server with passkeys:**
+- **Those you invited** can't sign in, and their apps are refused, until you have
+  `both` again: the log says how many (`passkeys-off`).
+- **Someone who linked or unlinked an account** is, at the provider, who that account
+  was here at first, without the budgets they added with the other. If they then add
+  budgets or connect apps, having `both` again doesn't join the two, and the log says
+  how many there are (`enrolled-and-linked`). [What to do](../troubleshooting.md).
+
+#### Add a provider to a server with passkeys
 
 1. At the provider, make a client for the page, with the redirect address
    `https://mcp.example.com/enroll/callback`, and a group for who may enroll.
@@ -138,15 +151,27 @@ the log says how many (`passkeys-off`).
    `ACTUAL_ENROLL_ADMINS`. [Settings](../settings.md) has the others that your
    provider may need.
 3. Run `docker compose up -d`. Passkeys work as before.
+4. Tell your users to sign in with their passkey, and to choose **Link my account**
+   in **How you sign in**. If they start with **Sign in another way**, they get a
+   second account.
 
-**To go from a provider to passkeys alone,** have both first:
+#### Go from a provider to passkeys alone
 
-1. With `both`, wait until each user has a passkey: **Users** says how each signs
-   in. Where it says "By their group at the sign-in service", have another admin
-   choose **Make admin**, as the group won't count.
-2. Set `ACTUAL_ENROLL_SIGN_IN` to `passkeys`, and take out the provider's settings
+Have both first:
+
+1. With `both`, have each user add a passkey, and wait until all have one: **Users**
+   says how each signs in.
+2. In **Users**, where it says "By their group at the sign-in service", have another
+   admin choose **Make admin**. Do it before anything else: the group counts only
+   while someone is signed in at the provider, and won't count at all afterwards.
+3. Disable whoever the provider no longer lets in. This server knows only what the
+   provider said when they last signed in there. The start with passkeys alone
+   disables those it had refused, as there is no provider to ask any more, and the log
+   says how many (`not-allowed-turned-off`). An admin can enable them in **Users**,
+   and then it stays so.
+4. Set `ACTUAL_ENROLL_SIGN_IN` to `passkeys`, and take out the provider's settings
    and `ACTUAL_PRINCIPALS_FILE`.
-3. If no admin is left, as when you were the only one and by your group, make one
+5. If no admin is left, as when you were the only one and by your group, make one
    [with the command](../setup/passkeys.md#6-create-your-passkey). It is a new
    account: with it, make your own an admin. Then, from your own, remove the new
    one.
@@ -158,8 +183,9 @@ back to `both` until they have one, or remove them in **Users**.
 ## Connect an app
 
 Users give their app the server's address, `https://mcp.example.com/mcp`, and
-nothing else. Their browser opens, they sign in, and this page asks (with
-passkeys, in a full browser: the window that some apps open can't use one):
+nothing else. Their browser opens, they sign in, and this page asks. The window that
+some apps open can't use a passkey: with passkeys alone, connect those in a full
+browser. With [both](#have-both), **Sign in another way** works there too.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/allow-an-app-dark.png">

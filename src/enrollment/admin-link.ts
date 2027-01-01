@@ -102,6 +102,7 @@ export function makeAdminLink(
       return { kind: "other-key" };
     }
     const admins = accountHolders({
+      file: null,
       accounts: kept.accounts,
       people,
       providerLinks: null,

@@ -16,6 +16,7 @@ import type { KeptPasskeys } from "../passkeys/kept.js";
 import type { Provider, ProviderLink } from "../passkeys/provider-links.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { AccountHolders } from "./account-holders.js";
+import { isInFile } from "./in-file.js";
 import { type People, personId, type Who } from "./people.js";
 import type { RulesVisitor } from "./rule.js";
 import type { Visitor } from "./visitor.js";
@@ -37,6 +38,9 @@ export type NotArrived =
 export type NotLinked =
   | "already-linked"
   | "link-in-the-file"
+  /** The account came from the provider set now, as somebody else there. */
+  | "link-not-the-same"
+  | "link-damaged"
   | "link-of-another"
   | "link-disabled"
   | "link-has-budgets"
@@ -69,7 +73,10 @@ export interface ProviderAccountsDeps {
   /** The people of the principals file. */
   readonly file: Pick<PeopleList, "find">;
   readonly connections: Pick<Connections, "listOf"> | null;
-  readonly holders: Pick<AccountHolders, "visitorOf" | "isDisabled">;
+  readonly holders: Pick<
+    AccountHolders,
+    "visitorOf" | "isDisabled" | "isByFile"
+  >;
   readonly provider: Provider;
 }
 
@@ -79,10 +86,10 @@ export function createProviderAccounts(
   const { people, holders, provider } = deps;
   const { accounts, links, providerLinks, database } = deps.kept;
 
-  const isInFile = ({ issuer, claim, identity }: Who) =>
-    deps.file.find({ issuer, claim, value: identity }).kind !== "none";
-
-  /** Someone with no account: in the file, or whom the rule doesn't allow. */
+  /**
+   * Someone with no account, or none that is used: in the file, or whom the rule
+   * doesn't allow.
+   */
   const guest = ({ visitor }: ProviderPerson): Visitor | NotArrived => {
     const id = personId(visitor.who);
     if (holders.isDisabled(id)) return "person-disabled";
@@ -126,30 +133,46 @@ export function createProviderAccounts(
     const own = personId(who);
     const link = providerLinks.by(who);
     if (link === "broken") return "link-damaged";
+    // They would be one person by the file, and another by the account.
+    if (link !== null && link.personId !== own && isInFile(deps.file, who)) {
+      return "linked-and-in-the-file";
+    }
+    if (holders.isByFile(who)) return guest(they);
     if (link === null) {
       // It was theirs until it was unlinked, or it is damaged: nobody new.
       if (accounts.isTaken(own)) return "account-unlinked";
-      return isInFile(who) || !they.visitor.mayEnroll
-        ? guest(they)
-        : heard(added(they), they);
+      return they.visitor.mayEnroll ? heard(added(they), they) : guest(they);
     }
     const account = accounts.byId(link.personId);
     if (account === null) return "link-damaged";
-    // They would be one person by the file, and another by the account.
-    if (link.personId !== own && isInFile(who)) return "linked-and-in-the-file";
     if (holders.isDisabled(link.personId)) return "person-disabled";
     return heard(account, they);
+  };
+
+  /**
+   * Whether an account is who somebody is at the provider set now. It links to
+   * that alone: by a colleague's, someone the rule stopped would be let in again
+   * under their own name.
+   */
+  const isOfProvider = (id: string) => {
+    const account = accounts.byId(id);
+    return (
+      account === null ||
+      (account.issuer === provider.issuer && account.claim === provider.claim)
+    );
   };
 
   const whyNotToLink = (id: string, { visitor }: ProviderPerson) => {
     const { who } = visitor;
     const own = personId(who);
     if (providerLinks.of(id, provider) !== null) return "already-linked";
-    if (isInFile(who)) return "link-in-the-file";
-    const link = providerLinks.by(who);
-    if (link === "broken" || (link !== null && link.personId !== own)) {
-      return "link-of-another";
+    if (own !== id) {
+      if (isOfProvider(id)) return "link-not-the-same";
+      if (isInFile(deps.file, who)) return "link-in-the-file";
     }
+    const link = providerLinks.by(who);
+    if (link === "broken") return "link-damaged";
+    if (link !== null && link.personId !== own) return "link-of-another";
     if (own === id) return null;
     if (holders.isDisabled(own)) return "link-disabled";
     if ((people.byId(own)?.budgets.length ?? 0) > 0) return "link-has-budgets";
@@ -178,6 +201,8 @@ export function createProviderAccounts(
         const { who, isAdmin } = they.visitor;
         const own = personId(who);
         const isReplaced = own !== id && accounts.remove(own);
+        // Who made them is nobody now, whether it was an account or a guest.
+        if (own !== id) links.cancelMadeBy(own);
         providerLinks.add({
           ...who,
           personId: id,

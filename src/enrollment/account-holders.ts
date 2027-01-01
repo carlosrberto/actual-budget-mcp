@@ -9,7 +9,9 @@ import {
   LOCAL_ISSUER,
 } from "../passkeys/accounts.js";
 import type { ProviderLinks } from "../passkeys/provider-links.js";
-import type { People } from "./people.js";
+import type { PeopleList } from "../principals/directory.js";
+import { isInFile } from "./in-file.js";
+import { type People, personId, type Who } from "./people.js";
 import type { Visitor } from "./visitor.js";
 
 export interface AccountHolders {
@@ -18,22 +20,36 @@ export interface AccountHolders {
   /** The same person as they are now; null once stopped, or removed. */
   asNow(visitor: Visitor, personId: string): Visitor | null;
   isDisabled(personId: string): boolean;
+  /**
+   * Whether the principals file alone says what someone has: they are there and
+   * have no passkey. They are a guest then, though they had an account before.
+   */
+  isByFile(who: Who): boolean;
   /** Admins whom nobody stopped. */
   admins(): readonly Account[];
 }
 
 export function accountHolders(deps: {
-  readonly accounts: Pick<Accounts, "byId" | "all" | "isTaken">;
+  readonly accounts: Pick<
+    Accounts,
+    "byId" | "all" | "isTaken" | "hasAnyPasskey"
+  >;
   readonly people: Pick<People, "byId">;
   /** Who people are at the provider; null where they sign in at none. */
   readonly providerLinks: Pick<ProviderLinks, "by" | "isAllowed"> | null;
+  /** The people of the principals file; null where it has none. */
+  readonly file: Pick<PeopleList, "find"> | null;
 }): AccountHolders {
   const { accounts, people, providerLinks } = deps;
   const isDisabled = (id: string) => people.byId(id)?.disabled === true;
 
+  const isByFile = (who: Who) =>
+    isInFile(deps.file, who) && !accounts.hasAnyPasskey(personId(who));
+
   /**
    * Whether their group makes them an admin: in a session that began at the
-   * provider, and while that is still linked to them.
+   * provider, while that is still linked to them, and while the provider hasn't
+   * said otherwise since, in another session.
    */
   const isAdminThere = (
     personId: string,
@@ -41,7 +57,12 @@ export function accountHolders(deps: {
   ): boolean => {
     if (cameAs?.isAdmin !== true) return false;
     const link = providerLinks?.by(cameAs.who) ?? null;
-    return link !== null && link !== "broken" && link.personId === personId;
+    return (
+      link !== null &&
+      link !== "broken" &&
+      link.personId === personId &&
+      link.isAdminThere
+    );
   };
 
   const visitorOf: AccountHolders["visitorOf"] = (account, cameAs) => {
@@ -62,24 +83,27 @@ export function accountHolders(deps: {
     };
   };
 
-  /** Still nobody's account, here or by a link. */
-  const guestAsNow = (visitor: Visitor, personId: string) =>
-    accounts.isTaken(personId) ||
-    (providerLinks?.by(visitor.who) ?? null) !== null ||
-    isDisabled(personId)
-      ? null
-      : visitor;
+  /** Still nobody's account, here or by a link; or still the file's. */
+  const guestAsNow = (visitor: Visitor, personId: string) => {
+    if (isDisabled(personId)) return null;
+    const link = providerLinks?.by(visitor.who) ?? null;
+    const isNobodys = isByFile(visitor.who)
+      ? link === null || (link !== "broken" && link.personId === personId)
+      : link === null && !accounts.isTaken(personId);
+    return isNobodys ? visitor : null;
+  };
 
   return {
     visitorOf,
     asNow(visitor, personId) {
       if (visitor.isGuest) return guestAsNow(visitor, personId);
       const account = accounts.byId(personId);
-      return account === null || isDisabled(personId)
+      return account === null || isDisabled(personId) || isByFile(account)
         ? null
         : visitorOf(account, visitor.cameAs);
     },
     isDisabled,
+    isByFile,
     admins: () =>
       accounts
         .all()

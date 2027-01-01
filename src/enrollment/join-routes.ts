@@ -79,13 +79,14 @@ interface Opened {
 
 export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
   const { asking, holders, sentForms } = deps;
-  const { accounts, codes, database, links } = deps.kept;
+  const { accounts, codes, database, links, providerLinks } = deps.kept;
   const note = accountNote(deps.log);
 
   /** Someone with an account, as they are now; or why they don't get in. */
   const letIn = (personId: string): Account | RefusalCode => {
     const account = accounts.byId(personId);
-    if (account === null) return "link-over";
+    // In the file by now: a passkey would be another way in beside it.
+    if (account === null || holders.isByFile(account)) return "link-over";
     return holders.isDisabled(personId) ? "person-disabled" : account;
   };
 
@@ -169,8 +170,13 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
         );
       const { personId } = account;
       if (link.kind === "reset") {
-        // So that an admin can't use the link to read their budgets.
+        // So that an admin can't use the link to read their budgets: neither
+        // those there are, nor those they add again by signing in at the
+        // provider, to an account that the admin's passkey opens.
         deps.people.leave(personId);
+        providerLinks.remove(personId);
+        // Their group there says nothing of them any more.
+        if (!account.isAdmin) links.cancelMadeBy(personId);
       }
       if (link.kind === "reset" || how.removesOld) {
         accounts.removePasskeys(personId);

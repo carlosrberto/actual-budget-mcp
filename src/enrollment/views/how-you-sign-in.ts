@@ -114,10 +114,11 @@ export function noAccountPage(
   layout: Layout,
   { isInFile }: { readonly isInFile: boolean },
 ): Html {
-  const ask =
-    isInFile && layout.signedIn?.isAdmin !== true
-      ? html`<p>To change it, ask the server admin.</p>`
-      : null;
+  const ask = isInFile
+    ? layout.signedIn?.isAdmin === true
+      ? null
+      : html`<p>To change it, ask the server admin.</p>`
+    : html`<p>Ask the server admin to let you in.</p>`;
   return page(
     layout,
     "howYouSignIn",

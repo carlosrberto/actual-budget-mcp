@@ -266,6 +266,7 @@ export function passkeysPageTests() {
       dropped,
       now,
       file,
+      provider,
       wait(ms: number) {
         at += ms;
         provider?.pass(ms);
