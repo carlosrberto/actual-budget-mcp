@@ -16,9 +16,12 @@
 // - A challenge given as a text would be encoded once more: it is given as bytes.
 // - They let an answer from a frame of another site by when the browser doesn't
 //   name that site (helpers/verifyTopOrigin.js). Here none is good.
-// - An attestation with a certificate has it parsed, where all three of the
-//   library's advisories were. None is asked for, so one that has any is refused
-//   before the library looks at it.
+// - An attestation with certificates has them parsed, where all three of the
+//   library's advisories were. They aren't always in `x5c`: those of
+//   "android-safetynet" are in the header of the JWS in `response`. None is
+//   asked for, so only the two forms with no certificate reach the library:
+//   "none", and "packed" signed with the passkey's own key. Any other is
+//   refused before, one that a later version adds too.
 // - Its metadata services start disabled, and are never turned on: it asks
 //   nothing of the network.
 
@@ -144,10 +147,15 @@ function objectFrom(text: string): Record<string, unknown> | null {
 const isFramed = (clientDataJSON: string) =>
   decodeClientDataJSON(clientDataJSON).crossOrigin === true;
 
-function hasCertificate(attestationObject: string): boolean {
+/** Whether its maker's statement is one that can have no certificate. */
+function isPlain(attestationObject: string): boolean {
   const decoded = decodeAttestationObject(bytesOf(attestationObject));
+  const format: unknown = decoded.get("fmt");
   const statement: unknown = decoded.get("attStmt");
-  return !(statement instanceof Map) || statement.has("x5c");
+  if (!(statement instanceof Map)) return false;
+  return format === "none"
+    ? statement.size === 0
+    : format === "packed" && !statement.has("x5c");
 }
 
 export function createWebauthn(relyingParty: RelyingParty): Webauthn {
@@ -198,7 +206,7 @@ export function createWebauthn(relyingParty: RelyingParty): Webauthn {
           typeof verifyRegistrationResponse
         >[0]["response"];
         const { clientDataJSON, attestationObject } = response.response;
-        if (isFramed(clientDataJSON) || hasCertificate(attestationObject)) {
+        if (isFramed(clientDataJSON) || !isPlain(attestationObject)) {
           return null;
         }
         const { verified, registrationInfo } = await verifyRegistrationResponse(
