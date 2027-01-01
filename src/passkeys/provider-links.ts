@@ -54,7 +54,15 @@ export interface ProviderLinks {
   countElsewhere(provider: Provider): number;
   /** Whether the rule allowed them, when last heard of; false if never. */
   isAllowed(personId: string): boolean;
+  /** What the provider says now; whoever it stops isn't turned off for it yet. */
   setAllowed(personId: string, isAllowed: boolean): void;
+  /**
+   * Whether they were turned off for the last thing it said, by a start with no
+   * provider to ask. Kept, so that it is done once and an admin can undo it.
+   */
+  wasTurnedOff(personId: string): boolean;
+  /** They were, as it doesn't allow them, or said nothing that can be read. */
+  noteTurnedOff(personId: string): void;
 }
 
 const LINK_COLUMNS = [
@@ -67,7 +75,12 @@ const LINK_COLUMNS = [
   "is_admin_there",
   "linked_at",
 ] as const;
-const ADMISSION_COLUMNS = ["person_id", "is_allowed", "heard_at"] as const;
+const ADMISSION_COLUMNS = [
+  "person_id",
+  "is_allowed",
+  "was_turned_off",
+  "heard_at",
+] as const;
 
 type LinkRow = SealedRow<(typeof LINK_COLUMNS)[number]>;
 
@@ -128,6 +141,22 @@ export function createProviderLinks(deps: ProviderLinksDeps): ProviderLinks {
   const remove = (personId: string) =>
     links.remove("person_id = :personId", { personId }) > 0;
 
+  const admissionOf = (personId: string) =>
+    admissions.one("person_id = :personId", { personId });
+  const admit = (
+    personId: string,
+    what: { readonly isAllowed: boolean; readonly wasTurnedOff: boolean },
+  ) => {
+    // By id alone: one that isn't whole gives way too.
+    admissions.remove("person_id = :personId", { personId });
+    admissions.add({
+      person_id: personId,
+      is_allowed: what.isAllowed ? 1 : 0,
+      was_turned_off: what.wasTurnedOff ? 1 : 0,
+      heard_at: secondsOf(now()),
+    });
+  };
+
   return {
     of(personId, provider) {
       const link = linkOf(links.one("person_id = :personId", { personId }));
@@ -149,17 +178,12 @@ export function createProviderLinks(deps: ProviderLinksDeps): ProviderLinks {
     countElsewhere: (provider) =>
       all().filter((link) => !isOf(link, provider)).length,
 
-    isAllowed: (personId) =>
-      admissions.one("person_id = :personId", { personId })?.is_allowed === 1,
-    setAllowed(personId, isAllowed) {
-      // By id alone: one that isn't whole gives way too.
-      admissions.remove("person_id = :personId", { personId });
-      admissions.add({
-        person_id: personId,
-        is_allowed: isAllowed ? 1 : 0,
-        heard_at: secondsOf(now()),
-      });
-    },
+    isAllowed: (personId) => admissionOf(personId)?.is_allowed === 1,
+    setAllowed: (personId, isAllowed) =>
+      admit(personId, { isAllowed, wasTurnedOff: false }),
+    wasTurnedOff: (personId) => admissionOf(personId)?.was_turned_off === 1,
+    noteTurnedOff: (personId) =>
+      admit(personId, { isAllowed: false, wasTurnedOff: true }),
   };
 }
 

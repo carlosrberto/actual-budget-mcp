@@ -545,7 +545,12 @@ describe("the start", () => {
         keptOf(both)
           .accounts.all()
           .map(({ personId: id }) => id),
-      ).toEqual(people.map(({ id }) => id));
+        // The file says what this one has: no account beside it.
+      ).toEqual(
+        people
+          .map(({ id }) => id)
+          .filter((id) => id !== idOf("subject-writes")),
+      );
       expect(both.people.all()).toEqual(people);
       expect(both.kept?.connections.all()).toEqual(apps);
       expect(both.list.byId(idOf("subject-stopped"))).toEqual({
@@ -563,6 +568,93 @@ describe("the start", () => {
       expect(after.logged.map(({ code }) => code)).not.toContain(
         "passkeys-off",
       );
+    });
+
+    it("gives no account to someone who is in the file too", () => {
+      const path = withUserA();
+      const { passkeys } = openBoth(path, {
+        principals: [{ id: "user-a", budgets: [], oidcIdentity: "subject-a" }],
+      });
+      expect(passkeys?.accounts.all()).toEqual([]);
+      expect(passkeys?.providerLinks.all()).toEqual([]);
+    });
+
+    it("warns of someone with a budget whose account there is now another's", () => {
+      const first = openBoth();
+      const alex = keptOf(first).accounts.addLocal("Alex", false);
+      keptOf(first).providerLinks.add({
+        ...A,
+        personId: alex.personId,
+        label: "a",
+        isAdminThere: false,
+      });
+      first.close();
+      // With the provider alone again, they enroll as who they are there.
+      const alone = setup(first.path);
+      alone.people.enroll(A, ENROLLMENT);
+      alone.close();
+      const { logged, passkeys } = openBoth(first.path);
+      expect(logged).toEqual([
+        expect.objectContaining({
+          level: "warn",
+          code: "enrolled-and-linked",
+          count: 1,
+        }),
+      ]);
+      expect(passkeys?.accounts.byId(ID_A)).toBeNull();
+      // Once it is unlinked, the next start gives them theirs.
+      keptOf({ passkeys }).providerLinks.remove(alex.personId);
+      open.at(-1)?.close();
+      expect(keptOf(openBoth(first.path)).accounts.byId(ID_A)).not.toBeNull();
+    });
+
+    it("turns off, once, whoever the provider refused last, for passkeys alone", () => {
+      const first = openBoth();
+      const { accounts, providerLinks } = keptOf(first);
+      const ids = [A, B].map((one) => accounts.addOf(one, "A user").personId);
+      const invited = accounts.addLocal("Alex", false).personId;
+      for (const id of [...ids, invited]) {
+        accounts.addPasskey(somePasskey(id, `passkey of ${id}`));
+      }
+      first.people.enroll(A, ENROLLMENT);
+      connect(first, ID_A, A);
+      providerLinks.setAllowed(ID_A, false);
+      providerLinks.setAllowed(ids[1] ?? "", true);
+      first.close();
+
+      const alone = setup(first.path, WITH_BOTH);
+      expect(alone.logged).toEqual([
+        expect.objectContaining({
+          level: "warn",
+          code: "not-allowed-turned-off",
+          count: 1,
+        }),
+      ]);
+      const off = () =>
+        [...ids, invited].map((id) => alone.people.byId(id)?.disabled ?? false);
+      expect(off()).toEqual([true, false, false]);
+      expect(alone.kept?.connections.listOf(ID_A)).toEqual([]);
+      expect(alone.people.byId(ID_A)?.budgets).toHaveLength(1);
+      // An admin lets them back in, and the next start leaves it so.
+      alone.people.enable(ID_A);
+      alone.close();
+      const again = setup(first.path, WITH_BOTH);
+      expect(again.people.byId(ID_A)?.disabled).toBe(false);
+      expect(again.logged).toEqual([]);
+      again.close();
+      // With the provider again, it still says no until it says yes.
+      const both = openBoth(first.path);
+      expect(keptOf(both).providerLinks.isAllowed(ID_A)).toBe(false);
+    });
+
+    it("turns off whoever has no answer that can be read", () => {
+      const first = openBoth();
+      const { accounts } = keptOf(first);
+      accounts.addOf(A, "User A");
+      accounts.addPasskey(somePasskey(ID_A));
+      first.close();
+      const { people } = setup(first.path, WITH_BOTH);
+      expect(people.byId(ID_A)?.disabled).toBe(true);
     });
 
     it("warns of links to another provider, which open nothing", () => {
@@ -610,9 +702,10 @@ describe("the start", () => {
     it("goes on to passkeys alone once whoever has something has one", () => {
       const path = withUserA();
       const first = openBoth(path);
-      const { accounts } = keptOf(first);
+      const { accounts, providerLinks } = keptOf(first);
       // Nothing of theirs: only an account, from having signed in.
-      accounts.addOf(B, "User B");
+      const { personId: idOfB } = accounts.addOf(B, "User B");
+      providerLinks.setAllowed(idOfB, true);
       first.close();
       expect(refusal(path, WITH_BOTH)).toMatch(/can't be passkeys yet: 1 of/);
       const again = openBoth(path);

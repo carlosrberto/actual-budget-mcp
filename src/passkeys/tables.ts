@@ -89,6 +89,7 @@ export const PROVIDER_LINK_TABLES = `CREATE TABLE provider_links (
     person_id TEXT NOT NULL PRIMARY KEY
       REFERENCES accounts (person_id) ON DELETE CASCADE,
     is_allowed INTEGER NOT NULL CHECK (is_allowed IN (0, 1)),
+    was_turned_off INTEGER NOT NULL CHECK (was_turned_off IN (0, 1)),
     heard_at INTEGER NOT NULL,
     key_id TEXT NOT NULL,
     mac BLOB NOT NULL

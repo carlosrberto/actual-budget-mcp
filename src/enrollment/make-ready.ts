@@ -6,12 +6,12 @@
 import type { ProviderConfig } from "../auth/oidc-config.js";
 import type { Kept } from "../connections/kept.js";
 import type { Log } from "../log/index.js";
-import { LOCAL_ISSUER } from "../passkeys/accounts.js";
+import { type Account, LOCAL_ISSUER } from "../passkeys/accounts.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import type { Provider } from "../passkeys/provider-links.js";
 import type { PrincipalMap } from "../principals/map.js";
 import { ConfigError } from "../variables.js";
-import { type People, personId } from "./people.js";
+import { type EnrolledPerson, type People, personId } from "./people.js";
 import { providerIn, shownName } from "./rule.js";
 import { ENROLL_ENV } from "./variables.js";
 
@@ -41,8 +41,12 @@ export function makeReady(
   if (passkeys !== null) {
     if (auth.issuer === undefined) {
       stopForLockedOut(people, passkeys, kept, log);
+      turnOffNotAllowed(people, passkeys, log);
     } else {
-      giveAccounts(people, passkeys, providerIn(auth), log);
+      const provider = providerIn(auth);
+      giveAccounts(people, passkeys, { provider, file });
+      warnOfEnrolledAndLinked(people, passkeys, kept, provider, log);
+      warnOfAnotherProvider(passkeys, provider, log);
       warnOfLinkedInFile(passkeys, auth, file, log);
     }
     warnOfElsewhere(passkeys, log);
@@ -101,26 +105,85 @@ function stopForLockedOut(
 }
 
 /**
- * With a provider and passkeys, everyone has an account. Whoever enrolled
- * while there was only the provider gets theirs now, as who they are there, and
- * linked to it: their budgets, their apps and whether they are disabled stay.
+ * With passkeys alone there is no provider to ask, and the passkey of someone
+ * its rule had stopped would let them in again. So whoever came by the rule, and
+ * was refused when last heard of, is disabled: an admin sees them so, and can
+ * enable them. Once for each thing the provider said, or that wouldn't last.
+ */
+function turnOffNotAllowed(
+  people: People,
+  { accounts, links, providerLinks, database }: KeptPasskeys,
+  log: Log,
+): void {
+  const isToTurnOff = ({ issuer, personId: id }: Account) =>
+    issuer !== LOCAL_ISSUER &&
+    !providerLinks.isAllowed(id) &&
+    !providerLinks.wasTurnedOff(id);
+  const count = database.transaction(() => {
+    let turnedOff = 0;
+    for (const account of accounts.all().filter(isToTurnOff)) {
+      const { personId: id } = account;
+      providerLinks.noteTurnedOff(id);
+      const row = people.byId(id);
+      if (row?.disabled === true) continue;
+      if (row === null) people.stop(account, account.name);
+      // For one without budgets too, so that the apps they connected go.
+      people.disable(id);
+      links.cancelMadeBy(id);
+      turnedOff += 1;
+    }
+    return turnedOff;
+  });
+  if (count === 0) return;
+  log.write({
+    level: "warn",
+    event: "start",
+    code: "not-allowed-turned-off",
+    count,
+    message:
+      "The provider's rule didn't let these people in when they last signed in there, and there is no provider to ask now, so they were disabled and their apps disconnected. An admin can enable any of them on the Users page.",
+  });
+}
+
+/** Whoever enrolled at the provider of now, and has no account. */
+function withoutAccount(
+  people: People,
+  { accounts }: Pick<KeptPasskeys, "accounts">,
+  { issuer, claim }: Provider,
+): readonly EnrolledPerson[] {
+  return people.all().filter(
+    (person) =>
+      person.issuer === issuer &&
+      person.claim === claim &&
+      // A row given another id is nobody's (list.ts).
+      person.id === personId(person) &&
+      !accounts.isTaken(person.id),
+  );
+}
+
+/**
+ * With a provider and passkeys, everyone has an account but those of the
+ * principals file. Whoever enrolled while there was only the provider gets
+ * theirs now, as who they are there, and linked to it: their budgets, their
+ * apps and whether they are disabled stay.
  */
 function giveAccounts(
   people: People,
-  { accounts, providerLinks, database }: KeptPasskeys,
-  provider: Provider,
-  log: Log,
+  passkeys: KeptPasskeys,
+  {
+    provider,
+    file,
+  }: { readonly provider: Provider; readonly file: PrincipalMap },
 ): void {
+  const { accounts, providerLinks, database } = passkeys;
   const { issuer, claim } = provider;
+  const inFile = new Set(
+    file.principals.map(({ oidcIdentity }) => oidcIdentity),
+  );
   database.transaction(() => {
-    for (const person of people.all()) {
+    for (const person of withoutAccount(people, passkeys, provider)) {
       const { id, identity } = person;
-      const isTheirs =
-        person.issuer === issuer &&
-        person.claim === claim &&
-        // A row given another id is nobody's (list.ts).
-        id === personId(person);
-      if (!isTheirs || accounts.isTaken(id)) continue;
+      if (inFile.has(identity)) continue;
       const who = { issuer, claim, identity };
       if (providerLinks.by(who) !== null) continue;
       const label = person.label || shownName(identity);
@@ -130,6 +193,40 @@ function giveAccounts(
       providerLinks.setAllowed(id, true);
     }
   });
+}
+
+/**
+ * Someone enrolled with the provider alone, while who they are there was linked
+ * to another account from before. Whose it all is isn't guessed.
+ */
+function warnOfEnrolledAndLinked(
+  people: People,
+  passkeys: KeptPasskeys,
+  { connections }: Kept,
+  provider: Provider,
+  log: Log,
+): void {
+  const count = withoutAccount(people, passkeys, provider).filter(
+    (person) =>
+      passkeys.providerLinks.by(person) !== null &&
+      (person.budgets.length > 0 || connections.listOf(person.id).length > 0),
+  ).length;
+  if (count === 0) return;
+  log.write({
+    level: "warn",
+    event: "start",
+    code: "enrolled-and-linked",
+    count,
+    message:
+      "These people have budgets or apps from when they signed in at the provider alone, and their account there is linked to another user's account here, so signing in doesn't open them. Nothing was joined. Have them sign in, add a passkey and unlink that account in How you sign in, then start the server again.",
+  });
+}
+
+function warnOfAnotherProvider(
+  { providerLinks }: KeptPasskeys,
+  provider: Provider,
+  log: Log,
+): void {
   const count = providerLinks.countElsewhere(provider);
   if (count === 0) return;
   log.write({
@@ -138,7 +235,7 @@ function giveAccounts(
     code: "links-of-another-provider",
     count,
     message:
-      "These accounts are linked to another provider, or by another claim, and can't be signed in to at the one of now. Put the settings back, or have each person sign in with their passkey and link their account again.",
+      "These accounts are linked to another provider, or by another claim, and those links don't work with the provider set now. Put the settings back, or have each person with a passkey sign in with it and link their account again, and reset the sign-in of the others.",
   });
 }
 
@@ -162,7 +259,7 @@ function warnOfLinkedInFile(
       principal: id,
       ids: [link.personId],
       message:
-        "This person is in the principals file, and the same account at the provider is linked to another one here, so signing in with it is refused. Take them out of the file, or have them unlink it.",
+        "This person is in the principals file, and their account at the provider is linked to another user's account here, so signing in with it is refused. Take them out of the file, or have it unlinked.",
     });
   }
 }
