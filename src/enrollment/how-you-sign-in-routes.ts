@@ -7,6 +7,7 @@
 import type { Log } from "../log/index.js";
 import type { NewCodes } from "../passkeys/codes.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
+import type { ProviderLink } from "../passkeys/provider-links.js";
 import { accountNote } from "./account-log.js";
 import type { Confirm } from "./confirm-routes.js";
 import { ACCOUNTS_LINKED, PASSKEY_MADE, PATHS } from "./links.js";
@@ -42,14 +43,16 @@ export interface HowYouSignInDeps extends StandingDeps {
   readonly makeCodes: () => Promise<NewCodes | null>;
   readonly sentForms: SentForms;
   /** Who people are at the provider; null where they sign in at none. */
-  readonly atProvider: Pick<ProviderAccounts, "linkOf" | "unlink"> | null;
+  readonly providerAccounts: Pick<ProviderAccounts, "unlink"> | null;
+  /** Someone's link there; null for none, and where there is no provider. */
+  readonly linkOf: (personId: string) => ProviderLink | null;
   readonly sessions: Pick<Sessions, "endOthersOf" | "isOn">;
   readonly now: () => Date;
   readonly log: Log;
 }
 
 export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
-  const { site, asking, atProvider, confirm, sentForms } = deps;
+  const { site, asking, providerAccounts, confirm, sentForms, linkOf } = deps;
   const { accounts, codes, database } = deps.kept;
   const { links } = site;
   const back: Reply = { kind: "go", to: links.howYouSignIn };
@@ -67,8 +70,6 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
   const write = accountNote(deps.log);
   const note = (code: string, { personId }: Session) =>
     write(code, { principal: personId });
-
-  const linkOf = (personId: string) => atProvider?.linkOf(personId) ?? null;
 
   /** What they come from having done, by the address, if it is so. */
   const justDone = (query: URLSearchParams, personId: string) => {
@@ -136,8 +137,8 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
                 once: sentForms.fresh(),
                 justDone: justDone(request.query, personId),
                 passkeys: accounts.passkeysOf(personId),
-                service:
-                  atProvider === null
+                provider:
+                  providerAccounts === null
                     ? null
                     : { label: linkOf(personId)?.label ?? null },
                 codesLeft: codes.countOf(personId),
@@ -261,10 +262,10 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
         post: {
           fields: [],
           run({ session }) {
-            if (atProvider === null) return back;
+            if (providerAccounts === null) return back;
             const first = confirm.first(session, { to: "passkeys" });
             if (first !== null) return first;
-            const unlinked = atProvider.unlink(session.personId);
+            const unlinked = providerAccounts.unlink(session.personId);
             if (unlinked !== "ok") return refused(unlinked);
             // Whoever has that account may be signed in with it.
             deps.sessions.endOthersOf(session);

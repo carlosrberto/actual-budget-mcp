@@ -13,9 +13,9 @@ import { ACCOUNTS_LINKED, type Links, PATHS } from "./links.js";
 import { PENDING_MS } from "./pending-sign-in.js";
 import { personId } from "./people.js";
 import type {
-  AtProvider,
   NotLinked,
   ProviderAccounts,
+  ProviderPerson,
 } from "./provider-accounts.js";
 import { startSignIn } from "./provider-method.js";
 import type { Claims, ProviderTrip } from "./provider-trip.js";
@@ -54,7 +54,7 @@ export interface ProviderRoutesDeps {
 
 /** An account at the provider that someone may link, until they answer. */
 interface Offer {
-  readonly they: AtProvider;
+  readonly they: ProviderPerson;
   readonly at: number;
 }
 
@@ -78,14 +78,14 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
       : { kind: "go", to: left.to, cookies: [left.cookie] };
   };
 
-  const offerOf = (session: Session): AtProvider | null => {
+  const offerOf = (session: Session): ProviderPerson | null => {
     const offer = offers.get(session);
     return offer !== undefined && deps.now().getTime() - offer.at < PENDING_MS
       ? offer.they
       : null;
   };
 
-  const cannotLink = (why: NotLinked, { label }: AtProvider): Reply =>
+  const cannotLink = (why: NotLinked, { label }: ProviderPerson): Reply =>
     why === "link-has-budgets" ||
     why === "link-has-apps" ||
     why === "link-in-use"
@@ -100,7 +100,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
   const signedIn = (
     visit: Visit,
     next: Next,
-    they: AtProvider,
+    they: ProviderPerson,
     claims: Claims,
   ): Promise<Reply> | Reply => {
     const visitor = accounts.arrive(they);
@@ -116,7 +116,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
   const confirmed = (
     session: Session,
     goal: Extract<Goal, { kind: "confirm" }>,
-    they: AtProvider,
+    they: ProviderPerson,
     claims: Claims,
   ): Reply => {
     const must = accounts.identityOf(session.visitor, session.personId);
@@ -132,7 +132,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
     return { kind: "go", to: addressOf(links, goal.back) };
   };
 
-  const offered = (session: Session, they: AtProvider): Reply => {
+  const offered = (session: Session, they: ProviderPerson): Reply => {
     const why = accounts.whyNotToLink(session.personId, they);
     if (why !== null) return cannotLink(why, they);
     offers.set(session, { they, at: deps.now().getTime() });
@@ -166,7 +166,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
   };
 
   return new Map<string, Route>([
-    [PATHS.signInService, { get: { run: startSignIn(trip) } }],
+    [PATHS.signInAtProvider, { get: { run: startSignIn(trip) } }],
     [
       PATHS.callback,
       {
@@ -179,7 +179,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
       },
     ],
     [
-      PATHS.confirmService,
+      PATHS.confirmAtProvider,
       {
         get: {
           run({ request, session }) {
@@ -201,7 +201,7 @@ export function providerRoutes(deps: ProviderRoutesDeps): Map<string, Route> {
       },
     ],
     [
-      PATHS.linkService,
+      PATHS.linkAtProvider,
       {
         get: {
           run({ session }) {

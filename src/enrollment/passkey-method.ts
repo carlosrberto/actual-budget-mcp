@@ -27,7 +27,7 @@ export interface PasskeyMethodDeps {
   readonly holders: Pick<AccountHolders, "visitorOf">;
   readonly done: SignInDone;
   /** Where to sign in at the provider instead; null where there is none. */
-  readonly atProvider: SignInAddress | null;
+  readonly providerSignIn: SignInAddress | null;
 }
 
 export function passkeyMethod(deps: PasskeyMethodDeps): SignInMethod {
@@ -45,10 +45,10 @@ export function passkeyMethod(deps: PasskeyMethodDeps): SignInMethod {
     });
     // Someone signed in already is here to use another account.
     const how = visit.session === null ? "start" : "startAsAnother";
-    const atProvider = deps.atProvider?.[how](next) ?? null;
+    const providerAddress = deps.providerSignIn?.[how](next) ?? null;
     return {
       kind: "page",
-      page: signInPage(links, { ask, problem, atProvider }),
+      page: signInPage(links, { ask, problem, providerAddress }),
       problem,
       cookies: [cookie],
       ...onTheWay(next),

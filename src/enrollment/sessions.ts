@@ -6,8 +6,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { ListedBudget } from "../actual/types.js";
 import { budgetId } from "../principals/budget-names.js";
 import type { RandomBytes } from "../storage/key-file.js";
-import type { Visitor } from "./rule.js";
 import type { PersonLookup } from "./sign-in.js";
+import type { Visitor } from "./visitor.js";
 
 export const IDLE_MS = 15 * 60_000;
 export const LIFE_MS = 60 * 60_000;

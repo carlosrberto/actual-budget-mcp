@@ -511,14 +511,14 @@ async function pagesOf(
   };
   const { fetch } = globalThis;
   const { passkeys, provider: settings } = enrollment;
-  const atProvider =
+  const withProvider =
     provider === null || settings === null ? null : { provider, settings };
   if (passkeys === null) {
-    if (atProvider === null) throw new Error("the page needs a provider");
+    if (withProvider === null) throw new Error("the page needs a provider");
     const { startPage } = await import("./enrollment/start-page.js");
     return startPage(
-      { ...enrollment, provider: atProvider.settings },
-      atProvider.provider,
+      { ...enrollment, provider: withProvider.settings },
+      withProvider.provider,
       { ...common, fetch },
     );
   }
@@ -528,7 +528,7 @@ async function pagesOf(
   }
   const { publicUrl } = config.auth;
   const withAccounts = { ...common, publicUrl, kept: enrolled.passkeys };
-  if (atProvider === null) {
+  if (withProvider === null) {
     const { startPasskeysPage } = await import(
       "./enrollment/start-passkeys-page.js"
     );
@@ -536,8 +536,8 @@ async function pagesOf(
   }
   const { startBothPage } = await import("./enrollment/start-both-page.js");
   return startBothPage(
-    { ...enrollment, passkeys, provider: atProvider.settings },
-    atProvider.provider,
+    { ...enrollment, passkeys, provider: withProvider.settings },
+    withProvider.provider,
     { ...withAccounts, fetch },
   );
 }

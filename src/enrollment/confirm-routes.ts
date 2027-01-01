@@ -16,7 +16,7 @@ import type { PasskeyChecks } from "./passkey-checks.js";
 import type { RefusalCode } from "./refusals.js";
 import type { Reply, Route, SignedInVisit } from "./router.js";
 import type { Session, Sessions } from "./sessions.js";
-import { confirmPage, confirmServicePage } from "./views/passkeys.js";
+import { confirmAtProviderPage, confirmPage } from "./views/passkeys.js";
 
 export interface Confirm {
   readonly routes: ReadonlyMap<string, Route>;
@@ -44,7 +44,7 @@ export function confirmRoutes(deps: {
   readonly passkeys: PasskeyChecks;
   readonly sessions: Pick<Sessions, "hasProved" | "prove">;
   /** Whether someone signed in can also do it at the provider. */
-  readonly canAtProvider: (session: Session) => boolean;
+  readonly canUseProvider: (session: Session) => boolean;
 }): Confirm {
   const { links, asking, sessions } = deps;
 
@@ -55,15 +55,15 @@ export function confirmRoutes(deps: {
   ): Promise<Reply> => {
     const { personId, formToken } = visit.session;
     const have = deps.kept.accounts.passkeysOf(personId);
-    const atProvider = deps.canAtProvider(visit.session)
-      ? `${links.confirmService}?${queryOf(back)}`
+    const providerAddress = deps.canUseProvider(visit.session)
+      ? `${links.confirmAtProvider}?${queryOf(back)}`
       : null;
     const common = {
       isOfOthers: isOfOthers(back),
       cancel: addressOf(links, cancelTo(back)),
     };
-    if (have.length === 0 && atProvider !== null) {
-      const page = confirmServicePage(links, { ...common, atProvider });
+    if (have.length === 0 && providerAddress !== null) {
+      const page = confirmAtProviderPage(links, { ...common, providerAddress });
       return { kind: "page", page };
     }
     const { ask, cookie } = await asking.toUse(
@@ -78,7 +78,7 @@ export function confirmRoutes(deps: {
         ask,
         formToken,
         problem,
-        atProvider,
+        providerAddress,
       }),
       problem,
       cookies: [cookie],

@@ -17,8 +17,8 @@ import {
 } from "./links.js";
 import type { People, Who } from "./people.js";
 import type { Reply, Route, Visit } from "./router.js";
-import type { Visitor } from "./rule.js";
 import type { Sessions } from "./sessions.js";
+import { isRefusedNow, type Visitor } from "./visitor.js";
 
 /** Where someone goes on to. Never an address, which could be anyone's. */
 export type Next =
@@ -140,7 +140,7 @@ export function createSignInDone(deps: {
     if (row !== null && row.label !== visitor.label) {
       people.relabel(id, visitor.label);
     }
-    if (!visitor.mayEnroll && !visitor.isOfBefore) await endApps(id);
+    if (isRefusedNow(visitor)) await endApps(id);
     // Whoever this browser was before.
     if (visit.session !== null) sessions.end(visit.session);
     const cookie = sessions.begin(visitor, provedAt);

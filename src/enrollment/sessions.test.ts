@@ -3,7 +3,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { personId } from "./people.js";
-import type { Visitor } from "./rule.js";
 import {
   createSessions,
   IDLE_MS,
@@ -11,6 +10,7 @@ import {
   LIFE_MS,
   MAX_PER_PERSON,
 } from "./sessions.js";
+import type { Visitor } from "./visitor.js";
 
 const visitor = (identity: string): Visitor => ({
   who: { issuer: "i", claim: "sub", identity },

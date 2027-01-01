@@ -18,8 +18,8 @@ import { createAsking, type Purpose } from "./passkey-asking.js";
 import { createPasskeyChecks } from "./passkey-checks.js";
 import { passkeyMethod } from "./passkey-method.js";
 import {
+  createProviderAccounts,
   type ProviderAccounts,
-  providerAccounts,
 } from "./provider-accounts.js";
 import {
   type Goal,
@@ -81,16 +81,17 @@ export function startPasskeysPage(
     people: deps.people,
     providerLinks: too === null ? null : kept.providerLinks,
   });
-  const atProvider: ProviderAccounts | null =
+  const providerAccounts: ProviderAccounts | null =
     too === null
       ? null
-      : providerAccounts({
+      : createProviderAccounts({
           ...deps,
           kept,
           holders,
           connections: deps.apps?.connections ?? null,
           provider: too.provider,
         });
+  const linkOf = (id: string) => providerAccounts?.linkOf(id) ?? null;
   const asking = createAsking({ asked: createAsked<Purpose>(deps), webauthn });
   const gate = createGate(MAX_CHECKS);
   const passkeys = createPasskeyChecks({
@@ -121,19 +122,20 @@ export function startPasskeysPage(
         holders,
         sentForms,
         makeCodes,
-        atProvider,
+        providerAccounts,
+        linkOf,
       };
       const confirm = confirmRoutes({
         ...common,
-        canAtProvider: ({ visitor, personId }: Session) =>
-          (atProvider?.identityOf(visitor, personId) ?? null) !== null,
+        canUseProvider: ({ visitor, personId }: Session) =>
+          (providerAccounts?.identityOf(visitor, personId) ?? null) !== null,
       });
       const method = passkeyMethod({
         ...common,
-        atProvider:
+        providerSignIn:
           too === null
             ? null
-            : signInAddress({ signIn: kit.links.signInService }),
+            : signInAddress({ signIn: kit.links.signInAtProvider }),
       });
       return {
         firstPage: method.firstPage,
@@ -143,12 +145,12 @@ export function startPasskeysPage(
           ...recoverRoutes({ ...common, codesLine: createLine(CODES_LINE) }),
           ...confirm.routes,
           ...howYouSignInRoutes({ ...common, confirm }),
-          ...(too === null || atProvider === null
+          ...(too === null || providerAccounts === null
             ? []
             : providerRoutes({
                 ...common,
                 ...too,
-                accounts: atProvider,
+                accounts: providerAccounts,
                 confirm,
               })),
         ]),
@@ -157,10 +159,7 @@ export function startPasskeysPage(
           origin: config.passkeys.origin,
           confirm,
           hasProvider: too !== null,
-          users: accountPeople({
-            ...common,
-            linkOf: (id) => atProvider?.linkOf(id) ?? null,
-          }),
+          users: accountPeople(common),
         }),
       };
     },

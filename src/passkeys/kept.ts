@@ -53,13 +53,13 @@ export function openPasskeyRows(
   const { accounts, passkeys } = accountTables(deps);
   const codes = codesTable(deps);
   const links = linksTable(deps);
-  const atProvider = providerLinkTables(deps);
+  const ofProvider = providerLinkTables(deps);
   const plain = [
     accounts,
     passkeys,
     codes,
-    atProvider.links,
-    atProvider.admissions,
+    ofProvider.links,
+    ofProvider.admissions,
   ];
   return {
     keyIds: () => [

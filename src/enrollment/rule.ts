@@ -3,33 +3,22 @@
 // may enroll, and whether they are an admin.
 
 import { type ClaimPath, claimName, claimValueOf } from "../auth/claim.js";
+import type { Provider } from "../passkeys/provider-links.js";
 import { isIdentity } from "../principals/map.js";
 import type { RuleConfig } from "./config.js";
 import type { Who } from "./people.js";
 
-/** Someone who signed in to the page. */
-export interface Visitor {
+/** What the rule says of someone; of a visitor of the page, among the rest. */
+export interface RulesVisitor {
   readonly who: Who;
   /** What to call them; never compared with anything. */
   readonly label: string;
   readonly mayEnroll: boolean;
   readonly isAdmin: boolean;
-  /**
-   * `mayEnroll` is what a provider said some time ago, and not now: it lets
-   * them do no more, and ends nothing.
-   */
-  readonly isOfBefore?: true;
-  /**
-   * Who they are at the provider, and whether it makes them an admin, where the
-   * session began there and who they are here is an account.
-   */
-  readonly atProvider?: { readonly who: Who; readonly isAdmin: boolean };
-  /** They have no account, where people do: all that is known is `who`. */
-  readonly isGuest?: true;
 }
 
 export type Judged =
-  | { readonly kind: "visitor"; readonly visitor: Visitor }
+  | { readonly kind: "visitor"; readonly visitor: RulesVisitor }
   | { readonly kind: "refused"; readonly code: JudgedRefusal };
 
 export type JudgedRefusal =
@@ -41,6 +30,15 @@ export type JudgedRefusal =
   | "identity-not-plain-text";
 
 type Claims = Readonly<Record<string, unknown>>;
+
+/** The provider as who someone is there has it. */
+export const providerIn = ({
+  issuer,
+  claim,
+}: {
+  readonly issuer: string;
+  readonly claim: ClaimPath;
+}): Provider => ({ issuer, claim: claimName(claim) });
 
 /** `identity` is the `oidc` mode's: the same person as at `/mcp`. */
 export function judge(
@@ -61,11 +59,7 @@ export function judge(
   return {
     kind: "visitor",
     visitor: {
-      who: {
-        issuer: identity.issuer,
-        claim: claimName(identity.claim),
-        identity: said.value,
-      },
+      who: { ...providerIn(identity), identity: said.value },
       label: labelOf(claims),
       mayEnroll: rule.allowed.some((value) => values.includes(value)),
       isAdmin: rule.admins.some((value) => values.includes(value)),

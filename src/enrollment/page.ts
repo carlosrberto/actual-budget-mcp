@@ -21,7 +21,6 @@ import {
   type Route,
   type SignedInVisit,
 } from "./router.js";
-import type { Visitor } from "./rule.js";
 import { createSessions, type Sessions } from "./sessions.js";
 import {
   createSignInDone,
@@ -38,6 +37,7 @@ import { ICON } from "./views/icon.js";
 import type { Site } from "./views/layout.js";
 import { SCRIPT } from "./views/script.js";
 import { STYLE } from "./views/style.js";
+import type { Visitor } from "./visitor.js";
 
 /** How many keys and budgets are checked at once, for everyone. */
 const MAX_CHECKS = 4;

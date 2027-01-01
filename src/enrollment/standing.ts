@@ -5,7 +5,7 @@
 import type { Found, PeopleList } from "../principals/directory.js";
 import { refusalOf } from "./list.js";
 import type { EnrolledPerson, People } from "./people.js";
-import type { Visitor } from "./rule.js";
+import type { Visitor } from "./visitor.js";
 
 /** What the principals file says of someone it doesn't call "nobody". */
 export type InFile = Exclude<Found["kind"], "none">;

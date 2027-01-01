@@ -10,11 +10,11 @@ import {
 } from "../passkeys/accounts.js";
 import type { ProviderLinks } from "../passkeys/provider-links.js";
 import type { People } from "./people.js";
-import type { Visitor } from "./rule.js";
+import type { Visitor } from "./visitor.js";
 
 export interface AccountHolders {
-  /** `atProvider`: as the provider said of them, when they signed in there. */
-  visitorOf(account: Account, atProvider?: Visitor["atProvider"]): Visitor;
+  /** `cameAs`: as the provider said of them, when they signed in there. */
+  visitorOf(account: Account, cameAs?: Visitor["cameAs"]): Visitor;
   /** The same person as they are now; null once stopped, or removed. */
   asNow(visitor: Visitor, personId: string): Visitor | null;
   isDisabled(personId: string): boolean;
@@ -37,14 +37,14 @@ export function accountHolders(deps: {
    */
   const isAdminThere = (
     personId: string,
-    atProvider: Visitor["atProvider"],
+    cameAs: Visitor["cameAs"],
   ): boolean => {
-    if (atProvider?.isAdmin !== true) return false;
-    const link = providerLinks?.by(atProvider.who) ?? null;
+    if (cameAs?.isAdmin !== true) return false;
+    const link = providerLinks?.by(cameAs.who) ?? null;
     return link !== null && link !== "broken" && link.personId === personId;
   };
 
-  const visitorOf: AccountHolders["visitorOf"] = (account, atProvider) => {
+  const visitorOf: AccountHolders["visitorOf"] = (account, cameAs) => {
     const { issuer, claim, identity, name, personId } = account;
     // Whoever was invited was let in by an admin, and the others by the
     // provider's rule: its last word holds for their passkey too.
@@ -56,9 +56,9 @@ export function accountHolders(deps: {
       who: { issuer, claim, identity },
       label: name,
       mayEnroll,
-      isAdmin: account.isAdmin || isAdminThere(personId, atProvider),
-      ...(mayEnroll || atProvider !== undefined ? {} : { isOfBefore: true }),
-      ...(atProvider === undefined ? {} : { atProvider }),
+      isAdmin: account.isAdmin || isAdminThere(personId, cameAs),
+      ...(mayEnroll || cameAs !== undefined ? {} : { isOfBefore: true }),
+      ...(cameAs === undefined ? {} : { cameAs }),
     };
   };
 
@@ -77,7 +77,7 @@ export function accountHolders(deps: {
       const account = accounts.byId(personId);
       return account === null || isDisabled(personId)
         ? null
-        : visitorOf(account, visitor.atProvider);
+        : visitorOf(account, visitor.cameAs);
     },
     isDisabled,
     admins: () =>

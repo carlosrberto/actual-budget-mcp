@@ -17,11 +17,12 @@ import type { Provider, ProviderLink } from "../passkeys/provider-links.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { AccountHolders } from "./account-holders.js";
 import { type People, personId, type Who } from "./people.js";
-import type { Visitor } from "./rule.js";
+import type { RulesVisitor } from "./rule.js";
+import type { Visitor } from "./visitor.js";
 
 /** Someone as the provider just said who they are. */
-export interface AtProvider {
-  readonly visitor: Visitor;
+export interface ProviderPerson {
+  readonly visitor: RulesVisitor;
   /** What it calls them, such as their email address. */
   readonly label: string;
 }
@@ -46,15 +47,15 @@ export type NotUnlinked = "not-linked" | "last-way-in";
 
 export interface ProviderAccounts {
   /** Who they are here, once signed in; what the provider said is kept. */
-  arrive(they: AtProvider): Visitor | NotArrived;
+  arrive(they: ProviderPerson): Visitor | NotArrived;
   linkOf(personId: string): ProviderLink | null;
   /** Who someone signed in has to be at the provider, to show it is them. */
   identityOf(visitor: Visitor, personId: string): Who | null;
-  whyNotToLink(personId: string, they: AtProvider): NotLinked | null;
+  whyNotToLink(personId: string, they: ProviderPerson): NotLinked | null;
   /** `replaced`: the account with nothing in it that gave way, if one did. */
   link(
     personId: string,
-    they: AtProvider,
+    they: ProviderPerson,
   ): { readonly replaced: string | null } | NotLinked;
   unlink(personId: string): "ok" | NotUnlinked;
 }
@@ -72,7 +73,9 @@ export interface ProviderAccountsDeps {
   readonly provider: Provider;
 }
 
-export function providerAccounts(deps: ProviderAccountsDeps): ProviderAccounts {
+export function createProviderAccounts(
+  deps: ProviderAccountsDeps,
+): ProviderAccounts {
   const { people, holders, provider } = deps;
   const { accounts, links, providerLinks, database } = deps.kept;
 
@@ -80,7 +83,7 @@ export function providerAccounts(deps: ProviderAccountsDeps): ProviderAccounts {
     deps.file.find({ issuer, claim, value: identity }).kind !== "none";
 
   /** Someone with no account: in the file, or whom the rule doesn't allow. */
-  const guest = ({ visitor }: AtProvider): Visitor | NotArrived => {
+  const guest = ({ visitor }: ProviderPerson): Visitor | NotArrived => {
     const id = personId(visitor.who);
     if (holders.isDisabled(id)) return "person-disabled";
     // Links that an admin made end with their role.
@@ -88,7 +91,7 @@ export function providerAccounts(deps: ProviderAccountsDeps): ProviderAccounts {
     return { ...visitor, isGuest: true };
   };
 
-  const added = ({ visitor, label }: AtProvider): Account => {
+  const added = ({ visitor, label }: ProviderPerson): Account => {
     const account = accounts.addOf(visitor.who, visitor.label || label);
     providerLinks.add({
       ...visitor.who,
@@ -100,7 +103,10 @@ export function providerAccounts(deps: ProviderAccountsDeps): ProviderAccounts {
   };
 
   /** Writes what the provider said of someone with an account, who comes in. */
-  const heard = (account: Account, { visitor, label }: AtProvider): Visitor => {
+  const heard = (
+    account: Account,
+    { visitor, label }: ProviderPerson,
+  ): Visitor => {
     const { who, isAdmin } = visitor;
     const { personId: id } = account;
     providerLinks.hear(who, { label, isAdminThere: isAdmin });
@@ -115,7 +121,7 @@ export function providerAccounts(deps: ProviderAccountsDeps): ProviderAccounts {
     return holders.visitorOf(accounts.byId(id) ?? account, { who, isAdmin });
   };
 
-  const arrive = (they: AtProvider): Visitor | NotArrived => {
+  const arrive = (they: ProviderPerson): Visitor | NotArrived => {
     const { who } = they.visitor;
     const own = personId(who);
     const link = providerLinks.by(who);
@@ -135,7 +141,7 @@ export function providerAccounts(deps: ProviderAccountsDeps): ProviderAccounts {
     return heard(account, they);
   };
 
-  const whyNotToLink = (id: string, { visitor }: AtProvider) => {
+  const whyNotToLink = (id: string, { visitor }: ProviderPerson) => {
     const { who } = visitor;
     const own = personId(who);
     if (providerLinks.of(id, provider) !== null) return "already-linked";

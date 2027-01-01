@@ -279,7 +279,7 @@ export function passkeysPageTests() {
        * Goes to the provider from an address of the page, and comes back with
        * what it says of them: signed in just now, unless the claims say.
        */
-      async atProvider(
+      async goToProvider(
         using: PageBrowser,
         from: string,
         claims: JWTPayload = {},

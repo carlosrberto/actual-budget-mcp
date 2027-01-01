@@ -11,8 +11,8 @@ import type {
 } from "../connections/connections.js";
 import { identityKey } from "../connections/holder.js";
 import type { PeopleList } from "../principals/directory.js";
-import type { Visitor } from "./rule.js";
 import type { PersonLookup } from "./sign-in.js";
+import type { Visitor } from "./visitor.js";
 
 export interface PageApps {
   readonly server: Pick<

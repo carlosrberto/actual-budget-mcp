@@ -27,7 +27,7 @@ export interface HowYouSignIn {
    * The account they have at the provider, as it calls them, or none that is
    * linked; null where people sign in at no provider.
    */
-  readonly service: { readonly label: string | null } | null;
+  readonly provider: { readonly label: string | null } | null;
   readonly codesLeft: number;
   readonly now: Date;
 }
@@ -45,13 +45,13 @@ export function howYouSignInPage(
     once,
     justDone,
     passkeys,
-    service,
+    provider,
     codesLeft,
     now,
   }: HowYouSignIn,
 ): Html {
   const { links } = layout;
-  const isLinked = service !== null && service.label !== null;
+  const isLinked = provider !== null && provider.label !== null;
   return page(
     layout,
     "howYouSignIn",
@@ -74,9 +74,9 @@ ${passkeys.map((one, index) =>
     html`
 <p class="next"><a class="button" href="${links.addPasskey}">Add a passkey</a></p>
 `,
-    service === null
+    provider === null
       ? null
-      : serviceSection(links, formToken, service.label, passkeys.length > 0),
+      : providerSection(links, formToken, provider.label, passkeys.length > 0),
     passkeys.length === 0
       ? null
       : html`<h2>Recovery codes</h2>
@@ -86,7 +86,7 @@ ${form(links.newCodes, formToken, html`${onceField(once)}<button class="quiet">C
   );
 }
 
-function serviceSection(
+function providerSection(
   links: Links,
   token: string,
   label: string | null,
@@ -95,7 +95,7 @@ function serviceSection(
   if (label === null) {
     return html`<h2>Sign-in service</h2>
 <p>If you also have an account there, link it to sign in either way. You keep the same budgets and apps.</p>
-<p><a class="button quiet" href="${links.linkService}">Link my account</a></p>
+<p><a class="button quiet" href="${links.linkAtProvider}">Link my account</a></p>
 `;
   }
   return hasPasskey

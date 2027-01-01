@@ -63,12 +63,12 @@ export function signInPage(
   {
     ask,
     problem,
-    atProvider,
+    providerAddress,
   }: {
     readonly ask: Ask;
     readonly problem?: RefusalCode | undefined;
     /** Where to sign in at the provider; null where there is none. */
-    readonly atProvider: string | null;
+    readonly providerAddress: string | null;
   },
 ): Html {
   return box(
@@ -76,24 +76,24 @@ export function signInPage(
     null,
     html`<p>Sign in to connect a budget, or to manage the ones your AI app can already use.</p>
 ${problemNote(problem)}${passkeyForm(links.signIn, ask, "Sign in with a passkey")}
-${atProvider === null ? null : another(atProvider)}<p><a href="${links.recover}">I can't use my passkey</a></p>
+${providerAddress === null ? null : another(providerAddress)}<p><a href="${links.recover}">I can't use my passkey</a></p>
 ${
-  atProvider === null
+  providerAddress === null
     ? html`<p class="hint">New here? Ask the server admin for an invitation.</p>
 `
     : null
 }<template data-no-passkeys>${
-      atProvider === null
+      providerAddress === null
         ? NO_PASSKEYS
         : html`<h1>Passkeys don't work in this window</h1>
 <p>Your app opened a window that can't use passkeys. You can still sign in another way.</p>
-${another(atProvider)}`
+${another(providerAddress)}`
     }</template>`,
   );
 }
 
-const another = (atProvider: string) =>
-  html`<p><a class="button quiet" href="${atProvider}">Sign in another way</a></p>
+const another = (providerAddress: string) =>
+  html`<p><a class="button quiet" href="${providerAddress}">Sign in another way</a></p>
 `;
 
 const NO_PASSKEYS = html`<h1>You can't sign in from this window</h1>
@@ -104,14 +104,14 @@ const aboutTo = (isOfOthers: boolean) =>
   html`You're about to change ${isOfOthers ? "someone's access" : "how you sign in"}.`;
 
 /** For someone without a passkey. */
-export const confirmServicePage = (
+export const confirmAtProviderPage = (
   links: Links,
   {
-    atProvider,
+    providerAddress,
     isOfOthers,
     cancel,
   }: {
-    readonly atProvider: string;
+    readonly providerAddress: string;
     readonly isOfOthers: boolean;
     readonly cancel: string;
   },
@@ -120,7 +120,7 @@ export const confirmServicePage = (
     links,
     "Confirm it's you",
     html`<p>${aboutTo(isOfOthers)} Sign in again to go on.</p>
-<div class="answers"><a class="button" href="${atProvider}">Sign in again</a><a class="button quiet" href="${cancel}">Cancel</a></div>`,
+<div class="answers"><a class="button" href="${providerAddress}">Sign in again</a><a class="button quiet" href="${cancel}">Cancel</a></div>`,
   );
 
 export function confirmPage(
@@ -131,10 +131,10 @@ export function confirmPage(
     problem,
     isOfOthers,
     cancel,
-    atProvider,
+    providerAddress,
   }: {
     /** Where to do it at the provider instead; null for who can't. */
-    readonly atProvider: string | null;
+    readonly providerAddress: string | null;
     readonly ask: Ask;
     readonly formToken: string;
     readonly problem?: RefusalCode | undefined;
@@ -154,9 +154,9 @@ export function confirmPage(
       "Use my passkey",
       html`<input type="hidden" name="form_token" value="${formToken}">`,
     ),
-    atProvider === null
+    providerAddress === null
       ? null
-      : html`<p><a href="${atProvider}">I can't use my passkey: sign in again instead</a></p>`,
+      : html`<p><a href="${providerAddress}">I can't use my passkey: sign in again instead</a></p>`,
     html`<div class="answers"><a class="button quiet" href="${cancel}">Cancel</a></div>`,
   );
 }

@@ -3,7 +3,6 @@
 // server should know. Loaded only when the page is on, as it loads
 // `node:sqlite`.
 
-import { claimName } from "../auth/claim.js";
 import type { ProviderConfig } from "../auth/oidc-config.js";
 import { type Kept, openKept } from "../connections/kept.js";
 import {
@@ -36,7 +35,7 @@ import type { EnrollConfig } from "./config.js";
 import { enrolledList } from "./list.js";
 import { MIGRATIONS } from "./migrations.js";
 import { createPeople, type People, personId } from "./people.js";
-import { shownName } from "./rule.js";
+import { providerIn, shownName } from "./rule.js";
 import type { Sealer } from "./seal.js";
 import { ENROLL_ENV } from "./variables.js";
 
@@ -263,11 +262,6 @@ function sealAccountsAgain(rows: PasskeyRows, log: Log): void {
   });
 }
 
-const providerIn = ({ issuer, claim }: ProviderConfig): Provider => ({
-  issuer,
-  claim: claimName(claim),
-});
-
 /**
  * With passkeys alone, someone who signed in at a provider and has no passkey
  * has no way in, and their apps would stop. So it refuses, and says what to do:
@@ -432,15 +426,14 @@ function warnOfOtherServers(people: People, serverUrl: string, log: Log): void {
 /** Whoever is in both is refused, and the others aren't (decision 0025). */
 function warnOfBoth(
   people: People,
-  { issuer, claim }: ProviderConfig,
+  provider: ProviderConfig,
   file: PrincipalMap,
   log: Log,
 ): void {
   for (const { id, oidcIdentity } of file.principals) {
     if (oidcIdentity === undefined) continue;
     const other = people.find({
-      issuer,
-      claim: claimName(claim),
+      ...providerIn(provider),
       identity: oidcIdentity,
     });
     if (other === null) continue;

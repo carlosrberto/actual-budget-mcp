@@ -48,7 +48,7 @@ const BUDGET = {
 function setup() {
   const t = setupWith(key);
   const signInThere = async (claims: JWTPayload, using = t.browser()) => {
-    const { answer, sent } = await t.atProvider(using, SERVICE, claims);
+    const { answer, sent } = await t.goToProvider(using, SERVICE, claims);
     const home = await using.get("/enroll");
     return { browser: using, answer, sent, home };
   };
@@ -75,7 +75,7 @@ function setup() {
   };
   /** Goes to link an account, up to the page that asks. */
   const toLink = async (using: PageBrowser, claims: JWTPayload) =>
-    (await t.atProvider(using, `${HOW}/service`, claims)).answer;
+    (await t.goToProvider(using, `${HOW}/service`, claims)).answer;
   /** All of it. */
   const link = async (using: PageBrowser, claims: JWTPayload) => {
     await toLink(using, claims);
@@ -117,7 +117,7 @@ describe("signing in at the provider", () => {
       `href="${SERVICE}?request=a-request">Sign in another way`,
     );
     expect(shown.body).not.toContain("New here?");
-    const { answer } = await t.atProvider(
+    const { answer } = await t.goToProvider(
       t.browser(),
       `${SERVICE}?request=a-request`,
       kim(),
@@ -595,7 +595,11 @@ describe("an answer from the provider", () => {
   it("is used once", async () => {
     const t = setup();
     const alex = await t.firstAdmin();
-    const { back } = await t.atProvider(alex.browser, `${HOW}/service`, kim());
+    const { back } = await t.goToProvider(
+      alex.browser,
+      `${HOW}/service`,
+      kim(),
+    );
     expect((await alex.browser.get(`/enroll/callback?${back}`)).status).toBe(
       403,
     );
@@ -620,7 +624,7 @@ describe("showing that it's them, at the provider", () => {
     expect(shown.body).toContain("Sign in again to go on.");
     expect(shown.body).not.toContain("data-passkey");
     expect(shown.body).toContain(`href="${HOW}">Cancel`);
-    const { sent, answer } = await t.atProvider(browser, CONFIRM, kim());
+    const { sent, answer } = await t.goToProvider(browser, CONFIRM, kim());
     const asked = new URL(sent.location ?? "").searchParams;
     expect(asked.get("prompt")).toBe("login");
     expect(asked.get("max_age")).toBe("300");
@@ -635,7 +639,11 @@ describe("showing that it's them, at the provider", () => {
     const { t, browser } = await silently();
     const auth_time =
       ago === undefined ? undefined : t.now().getTime() / 1000 - ago;
-    const { answer } = await t.atProvider(browser, CONFIRM, kim({ auth_time }));
+    const { answer } = await t.goToProvider(
+      browser,
+      CONFIRM,
+      kim({ auth_time }),
+    );
     expect(answer.status).toBe(403);
     expect(answer.body).toContain(says);
     expect((await browser.get(`${HOW}/add`)).location).toContain("/confirm");
@@ -643,7 +651,7 @@ describe("showing that it's them, at the provider", () => {
 
   it("is refused for another account there", async () => {
     const { t, browser } = await silently();
-    const { answer } = await t.atProvider(
+    const { answer } = await t.goToProvider(
       browser,
       CONFIRM,
       kim({ sub: "someone-else" }),
@@ -657,7 +665,7 @@ describe("showing that it's them, at the provider", () => {
   it("is good for five minutes from when they signed in there", async () => {
     const { t, browser } = await silently();
     const auth_time = t.now().getTime() / 1000 - 4 * 60;
-    await t.atProvider(browser, CONFIRM, kim({ auth_time }));
+    await t.goToProvider(browser, CONFIRM, kim({ auth_time }));
     expect((await browser.get(`${HOW}/add`)).status).toBe(200);
     t.wait(MINUTE_MS);
     expect((await browser.get(`${HOW}/add`)).location).toContain("/confirm");
@@ -688,7 +696,7 @@ it("lets someone who lost their passkey replace it, by the provider alone", asyn
   // The passkey first, and the provider under it.
   expect(shown.body).toContain("Use my passkey");
   expect(shown.body).toContain("/enroll/confirm/service?to=passkeys");
-  const confirmed = await t.atProvider(
+  const confirmed = await t.goToProvider(
     browser,
     "/enroll/confirm/service?to=passkeys",
     kim(),
