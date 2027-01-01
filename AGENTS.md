@@ -334,7 +334,7 @@ its paranoid mode does mise ask for `mise trust` first.
 pnpm install     install, from the lockfile, and turn the git hooks on
 pnpm lint        Biome: lint and format check; warnings fail too
 pnpm typecheck   tsc, strict, no emit
-pnpm test        Vitest, once: unit and end-to-end; needs Docker
+pnpm test        Vitest, once: unit and end-to-end; needs Docker and Chrome
 pnpm test:unit   the unit tests only, no Docker
 pnpm test:image  the smoke test of the image named by IMAGE
 pnpm test:package  the smoke test of the tarball named by PACKAGE; no Docker
