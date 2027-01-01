@@ -135,13 +135,22 @@ function turnOffNotAllowed(
     return turnedOff;
   });
   if (count === 0) return;
+  const hasAdmin = accounts
+    .all()
+    .some(
+      ({ isAdmin, personId: id }) =>
+        isAdmin && people.byId(id)?.disabled !== true,
+    );
   log.write({
     level: "warn",
     event: "start",
     code: "not-allowed-turned-off",
     count,
-    message:
-      "The provider's rule didn't let these people in when they last signed in there, and there is no provider to ask now, so they were disabled and their apps disconnected. An admin can enable any of them on the Users page.",
+    message: `The provider's rule didn't let these people in when they last signed in there, and there is no provider to ask now, so they were disabled and their apps disconnected. An admin can enable any of them on the Users page.${
+      hasAdmin
+        ? ""
+        : " No admin is left: make one with the command `enrollment admin-link`."
+    }`,
   });
 }
 

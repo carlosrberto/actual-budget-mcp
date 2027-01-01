@@ -186,8 +186,15 @@ with the passkey and link it again.
 **A reset takes the link away,** in the same transaction as the keys, the apps, the
 passkeys and the codes. With the link left, an admin could use the reset's link
 themselves, and have a passkey on an account whose owner goes on signing in at the
-provider and pastes their key again. Without it, the owner is refused there, and is
-told what it means; a second reset puts the other passkey out. So a reset is for
+provider and pastes their key again. Without it, no sign-in there opens that account:
+
+- **An account that came from the provider:** its owner is refused there, and is told
+  what it means.
+- **An account of an invitation:** who its owner is at the provider is nobody here any
+  more. If the rule allows them, they get a new, empty account, which that passkey
+  doesn't open. The page doesn't say why it is empty; the docs do.
+
+A second reset puts the other passkey out. So a reset is for
 everyone, also for someone who only had the provider and lost that account. The
 command's link for an admin is the server admin's, who can read the budgets anyway: it
 keeps the budgets, and the link.
@@ -228,6 +235,11 @@ disables everyone who came by the rule and was refused when last heard of, or of
 no answer can be read, and the log says how many. Otherwise their passkey would let
 them in again. It is noted beside that answer, so that it is done once and an admin's
 Enable lasts; a new answer from the provider starts it over.
+
+This is the one exception to "an admin who can sign in always stays": the last admin
+with the mark is disabled too, if the rule refused them. Letting them in because nobody
+else is an admin would be to guess. The log then says that no admin is left, and the
+command makes the first admin again, who can enable the others.
 
 **Someone who isn't allowed gets no account,** and nothing of them is kept. Nor does
 someone in the principals file, whose access is set there: they are a guest, who can

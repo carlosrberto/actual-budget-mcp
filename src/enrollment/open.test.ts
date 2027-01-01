@@ -647,6 +647,24 @@ describe("the start", () => {
       expect(keptOf(both).providerLinks.isAllowed(ID_A)).toBe(false);
     });
 
+    it.each([
+      ["another is", true],
+      ["nobody is", false],
+    ])("turns off an admin too, and says when %s left", (_what, isLeft) => {
+      const first = openBoth();
+      const { accounts, providerLinks } = keptOf(first);
+      accounts.addOf(A, "User A");
+      accounts.setAdmin(ID_A, true);
+      accounts.addPasskey(somePasskey(ID_A));
+      providerLinks.setAllowed(ID_A, false);
+      accounts.addLocal("Alex", isLeft);
+      first.close();
+      const { people, logged } = setup(first.path, WITH_BOTH);
+      expect(people.byId(ID_A)?.disabled).toBe(true);
+      expect(logged).toHaveLength(1);
+      expect(logged[0]?.message?.includes("No admin is left")).toBe(!isLeft);
+    });
+
     it("turns off whoever has no answer that can be read", () => {
       const first = openBoth();
       const { accounts } = keptOf(first);

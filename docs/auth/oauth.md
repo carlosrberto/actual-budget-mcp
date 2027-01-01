@@ -168,13 +168,15 @@ Have both first:
    provider said when they last signed in there. The start with passkeys alone
    disables those it had refused, as there is no provider to ask any more, and the log
    says how many (`not-allowed-turned-off`). An admin can enable them in **Users**,
-   and then it stays so.
+   and then it stays so. It disables the last admin too, if the provider had refused
+   them: the log says so, and step 5 is the way back.
 4. Set `ACTUAL_ENROLL_SIGN_IN` to `passkeys`, and take out the provider's settings
    and `ACTUAL_PRINCIPALS_FILE`.
-5. If no admin is left, as when you were the only one and by your group, make one
+5. If no admin is left, as when you were the only one and by your group, or were
+   disabled, make one
    [with the command](../setup/passkeys.md#6-create-your-passkey). It is a new
-   account: with it, make your own an admin. Then, from your own, remove the new
-   one.
+   account: with it, enable your own if it is disabled, and make it an admin. Then,
+   from your own, remove the new one.
 
 The server refuses to start with `passkeys` while someone with a budget or a
 connected app has no passkey: they couldn't sign in, and their apps would stop. Go

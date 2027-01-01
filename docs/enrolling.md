@@ -310,9 +310,18 @@ too, only if they can't sign in there either, as when they lost that account.
 All of it goes so that an admin can't use the link to read their budgets: neither the
 ones they have, nor the ones they would add later by signing in at the provider.
 
-**If someone is told that their account isn't linked any more, and they created no
-new passkey,** somebody else used the link. Reset their sign-in again, and send them
-the new link: the other passkey then stops working.
+**If they created no new passkey, somebody else may have used the link.** They notice
+when they sign in at the provider:
+
+- **They came from the provider:** the page says that their account isn't linked any
+  more.
+- **They were invited, and had linked their account there:** their page is empty, as
+  they get a new account. Tell them not to add a budget to it, and to ask an admin for
+  another reset first.
+
+Reset the sign-in of the account they had again, and send them the new link: the other
+passkey then stops working. Once they have a passkey, they can link their account at
+the provider again, and the empty one goes.
 
 Someone who is in the [principals file](principals.md) and has no passkey has nothing
 to reset.
