@@ -48,37 +48,27 @@ You should see `Added http MCP server actual-budget-mcp`. Now
 
 ## With sign-in
 
-You need the server's address and, usually, a client ID, which names Claude
-Code to your sign-in provider. In the guide it is `claude-code`, with the port
-3118. With a provider of your own, [register that
-client](../auth/oidc.md#register-each-app) there once, with this redirect
-address, on a port you choose:
-
-```text
-http://localhost:3118/callback
-```
-
-Then:
+With the server's address in it:
 
 ```sh
 claude mcp add --transport http --scope user \
-  --client-id claude-code --callback-port 3118 \
   actual-budget-mcp https://mcp.example.com/mcp
 claude mcp login actual-budget-mcp
 ```
 
-- Your browser opens at the provider, or at the server's own page if it [makes its own
-  tokens](../auth/oauth.md): sign in **as yourself**. On a machine
+- Your browser opens: sign in **as yourself**, and choose **Allow**. On a machine
   without one, add `--no-browser` to the last command. It prints an address.
   Open it in any browser and sign in. The browser ends on a page that fails to
   load: copy that page's address from the address bar, and paste it in the
   terminal ([its
   docs](https://code.claude.com/docs/en/mcp#authenticate-from-the-command-line)).
-- If the client has a secret, add `--client-secret`, with nothing after it:
-  it asks for it.
-- A provider that takes clients it doesn't know needs neither
-  `--client-id` nor `--callback-port`. Nor does a server that [makes its own
-  tokens](../auth/oauth.md).
+- **Only if your server is in the [`oidc` mode](../auth/oidc.md),** [register a
+  client](../auth/oidc.md#register-each-app) for Claude Code at the provider once,
+  with the redirect address `http://localhost:3118/callback`, on a port you
+  choose. Then add `--client-id` with its ID and `--callback-port 3118` to the
+  first command. If it has a secret, add `--client-secret`, with nothing after
+  it: it asks for it. A provider that takes clients it doesn't know needs none of
+  this.
 - Don't also give an `Authorization` header: Claude Code would use that and
   not sign in.
 

@@ -21,10 +21,9 @@ With a provider, this is how the mode differs from `oidc`:
 | needs [the enrollment page](../enrolling.md) | yes | no |
 | a user taken out of the group at the provider | [goes on until their connection ends](#when-access-ends) | stops when their token can't be renewed, if the provider checks |
 
-**Use it when** the provider disconnects apps too often, or can't give tokens
-for this server alone, or you don't want to register each app.
+**Use this one,** unless you need what only [`oidc`](oidc.md) does.
 
-- [Turn it on](#turn-it-on), with a provider
+- [Turn it on](#turn-it-on), on a server in the `oidc` mode
 - [Passkeys or a provider](#passkeys-or-a-provider), or [both](#have-both)
 - [Connect an app](#connect-an-app)
 - [Which addresses have to be public](#which-addresses-have-to-be-public)
@@ -35,8 +34,9 @@ for this server alone, or you don't want to register each app.
 
 ## Turn it on
 
-For a server made with [the guide](../setup/sign-in.md), or any with sign-in
-and the enrollment page. Run the commands in the folder of `compose.yaml`.
+For a server in the [`oidc` mode](oidc.md), with the enrollment page. A new server
+has this mode from the start, [with a provider](../setup/sign-in.md) or [with
+passkeys](../setup/passkeys.md). Run the commands in the folder of `compose.yaml`.
 
 Users stay enrolled, with their budgets. **Every app has to be added again,**
 since the provider's tokens stop working here.

@@ -10,7 +10,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
-import type { Details } from "../src/enrollment/details.js";
 import { linksOf } from "../src/enrollment/links.js";
 import type {
   EnrolledBudget,
@@ -110,25 +109,6 @@ const USERS = [
   ]),
 ];
 
-// As in the guide's connection-details.json (docs/setup/sign-in.md).
-const toCopy = (label: string, value: string) => ({
-  label,
-  value,
-  secret: false,
-  note: false,
-});
-const DETAILS: Details = [
-  {
-    client: "Claude Code",
-    details: [
-      toCopy("Client ID", "claude-code"),
-      toCopy("Callback port", "3118"),
-    ],
-  },
-  { client: "Claude", details: [toCopy("Client ID", "claude")] },
-  { client: "ChatGPT", details: [toCopy("Client ID", "chatgpt")] },
-];
-
 const home = {
   formToken,
   mayEnroll: true,
@@ -222,7 +202,7 @@ const PICTURES = {
   },
   "connect-an-app": {
     width: 1040,
-    page: connectPage(ADMIN, ADDRESS, { details: DETAILS, added: [] }),
+    page: connectPage(ADMIN, ADDRESS, { details: [], added: [] }),
   },
   "allow-an-app": {
     width: 720,

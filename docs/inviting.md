@@ -109,11 +109,11 @@ I run a server that lets an AI app answer questions about your budget.
    with the password I send you separately. Paste the key on that page, and
    nowhere else. Then pick your budget.
 3. Add the server to your AI app. "Connect an app", on the page, shows the
-   address and the client ID to type. The steps for each app:
-   Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/setup/sign-in/#claude-code
+   address. The steps for each app:
+   Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/setup/sign-in/#9-connect-an-app
    claude.ai: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude/#signing-in-with-oauth
    ChatGPT: https://actual-budget-mcp.carlosroberto.dev/docs/clients/chatgpt/#connect-it
-   Sign in there with the same account.
+   Sign in with the same account, and choose Allow.
 4. Ask "What are my account balances?", and check that they are yours.
 
 I run the server, so I could read and change your budget: do this only if you are
@@ -125,13 +125,8 @@ Once they have added their budget, they appear in **Users**, on
 it, turn on the switch beside it there, after you both read [what to know
 first](writes.md#before-you-turn-it-on).
 
-**If the server [makes its own tokens](auth/oauth.md),** there is no client ID to
-type: take that out of the message, and "Sign in there" becomes "Sign in and
-choose Allow". The next paragraph isn't for you either.
-
-**If they use ChatGPT,** they first tell you the redirect address it shows
-them. If Keycloak doesn't have that one yet, [add
-it](#another-redirect-address-for-chatgpt).
+**If your server is in the [`oidc` mode](auth/oidc.md),** they also type a client
+ID, which **Connect an app** shows, and there is no **Allow**.
 
 ### 3. Remove the administrator's session
 
@@ -140,22 +135,6 @@ When you have finished with `kc`:
 ```sh
 docker compose exec -T keycloak rm -f /tmp/kcadm.config
 ```
-
-### Another redirect address for ChatGPT
-
-`kc` is from [step 1](#1-make-their-account). This replaces the full list of
-addresses for the client `chatgpt`, so include them all:
-
-```sh
-{
-  chatgpt="$(kc get clients -r people -q clientId=chatgpt --fields id --format csv --noquotes)"
-  kc update "clients/$chatgpt" -r people \
-    -s 'redirectUris=["https://chatgpt.com/connector/oauth/the-first","https://chatgpt.com/connector/oauth/the-second"]'
-}
-```
-
-Then remove [the administrator's
-session](#3-remove-the-administrators-session).
 
 ## With access tokens
 
@@ -259,10 +238,10 @@ To stop someone for a while, turn off their switch under **State** instead.
 
 1. On `https://mcp.example.com/enroll`, open **Users** and choose **Remove**
    beside them. Their AI app stops at once, and their key is deleted.
-2. Remove their account at Keycloak. This step alone isn't enough, as their
-   app's current token works until it expires, and with [this server's own
-   tokens](auth/oauth.md#when-access-ends) the app stays connected for months.
-   If `kc` isn't found, define it [as above](#1-make-their-account).
+2. Remove their account at Keycloak. Alone it isn't enough: their app [stays
+   connected](auth/oauth.md#when-access-ends) for months, as this server asks
+   Keycloak only when someone signs in. If `kc` isn't found, define it [as
+   above](#1-make-their-account).
 
    ```sh
    {

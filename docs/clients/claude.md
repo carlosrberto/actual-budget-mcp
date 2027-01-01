@@ -29,11 +29,9 @@ connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in total.
 
 ## Signing in with OAuth
 
-You need the server's address and, usually, a client ID, which names Claude to
-your sign-in provider. In the guide it is `claude`, with no secret. With a
-provider of your own, [register it](#register-claude-at-your-provider) first. A
-server with passkeys, or that [makes its own tokens](../auth/oauth.md), needs only
-the address.
+You need only the server's address. If your server is in the [`oidc`
+mode](../auth/oidc.md), you also need the client ID that [you registered for
+Claude](#register-claude-at-your-provider).
 
 **With passkeys, do this in a browser,** not in the phone app: the window it opens
 may not be able to use one. The connector then works in the app too. If the server
@@ -51,15 +49,15 @@ also has a sign-in provider, **Sign in another way** works in that window.
    **Add custom connector**.
 2. Enter the server's address, `/mcp` included, such as
    `https://mcp.example.com/mcp`, and choose **Continue**.
-3. Choose **OAuth** (or **Sign in now**). Under **OAuth client**, if you
-   registered a client, choose **Your own OAuth client** and enter its ID; if
-   not, keep what Claude chose.
-4. Choose **Add**, then **Connect**, and sign in **as yourself**. Claude sees
-   the budget of the account you sign in with.
+3. Choose **OAuth** (or **Sign in now**). Under **OAuth client**, keep what
+   Claude chose. Only in the `oidc` mode, choose **Your own OAuth client** and
+   enter its ID.
+4. Choose **Add**, then **Connect**. Sign in **as yourself**, and choose
+   **Allow**. Claude sees the budget of the account you sign in with.
 
 ### Register Claude at your provider
 
-Only with a provider of your own, and once: register a client for Claude, with
+Only in the [`oidc` mode](../auth/oidc.md), and once: register a client for Claude, with
 this redirect address ([Anthropic's
 docs](https://claude.com/docs/connectors/building/authentication.md#callback-urls)):
 

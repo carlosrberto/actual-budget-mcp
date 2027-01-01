@@ -117,18 +117,19 @@ names.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/connect-an-app-dark.png">
-  <img alt="The page Connect an app: the address of the server, and a client ID for each AI app, each with a button to copy it" src="images/connect-an-app-light.png">
+  <img alt="The page Connect an app: the address of the server, with a button to copy it" src="images/connect-an-app-light.png">
 </picture>
 
 It shows what to type in your AI app, with buttons to copy it: the server's
-address, and what you put in [the details file](#the-details-file), such as a
-client ID. The steps in each app are in its own guide: [Claude
+address, which is enough for Claude, Claude Code and ChatGPT. The steps in each
+app are in its own guide: [Claude
 Code](clients/claude-code.md#with-sign-in), [claude.ai and the Claude
 apps](clients/claude.md#signing-in-with-oauth) or
 [ChatGPT](clients/chatgpt.md#connect-it).
 
-With [this server's own tokens](auth/oauth.md), the address is enough for these
-three. The page also has the client ID of each app in [Added apps](#added-apps).
+The page also has the client ID of each app in [Added apps](#added-apps). In the
+[`oidc` mode](auth/oidc.md), it has what you put in [the details
+file](#the-details-file) instead, such as the client ID of each app.
 
 ## Connected apps
 

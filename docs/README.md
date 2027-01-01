@@ -25,8 +25,8 @@ New here? [Run it locally](setup/on-your-computer.md), in three steps.
 | [principals.md](principals.md) | The server's users, and several budgets for one user. |
 | [settings.md](settings.md) | Every environment variable the server reads. |
 | [auth/tokens.md](auth/tokens.md) | Making and revoking access tokens, the reverse proxy, and how it works. |
-| [auth/oidc.md](auth/oidc.md) | OAuth and OpenID Connect (OIDC): provider requirements, every setting, and how it works. |
-| [auth/oauth.md](auth/oauth.md) | Sign-in where this server gives AI apps its own tokens: turning it on, passkeys, a provider or both, what has to be public, and when access ends. |
+| [auth/oauth.md](auth/oauth.md) | Sign-in, as the guides set it up (`oauth`): passkeys, a provider (OpenID Connect) or both, what has to be public, and when access ends. |
+| [auth/oidc.md](auth/oidc.md) | Sign-in where the provider gives AI apps their tokens (`oidc`): when to use it, what the provider must do, and how it works. |
 | [install.md](install.md) | Updating it on your computer, with Homebrew or npm, and choosing a version. |
 | [container.md](container.md) | Updating the container, what it needs, and running it without compose. |
 | [how-it-works.md](how-it-works.md) | How a question is handled, and where secrets are kept. |

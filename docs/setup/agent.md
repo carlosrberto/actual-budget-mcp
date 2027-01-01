@@ -165,8 +165,8 @@ changes in each step.
 | step | who | how to know it worked |
 | --- | --- | --- |
 | 1. Make the folder | you | `ls ~/actual-budget-mcp-files` shows `config`, `data` and `keycloak` |
-| 2. Make the passwords and the sealing key | you: the blocks show none of them | `ls keycloak` shows the two files, and `wc -c` on the sealing key says `44` |
-| 3 and 4. Write `people-realm.json`, `connection-details.json` and `compose.yaml` | you | `docker compose config --quiet` prints nothing |
+| 2. Make the passwords and the keys | you: the blocks show none of them | `ls keycloak` shows the two files, and `wc -c` says `44` for the sealing key, and over `200` for the other |
+| 3 and 4. Write `people-realm.json` and `compose.yaml` | you | `docker compose config --quiet` prints nothing |
 | 5. The DNS records and the ports | the user | both names lead to this machine |
 | 5. Write `Caddyfile`, and start both | you | the user opens the address in that step on a phone on mobile data, and sees Keycloak's `issuer`. A `curl` from this machine may fail even when all is well |
 | 6. Make the account | you | `Created new user with id` |
@@ -174,8 +174,7 @@ changes in each step.
 | 6. Save the page's secret | you: the block shows only its length | a number above `30` |
 | 7. Start it | you | `(healthy)`, and `"event":"start","outcome":"ok"`. Then the user opens the address in that step, as in step 5 |
 | 8. Connect the budget | **the user,** in Actual and on the page: they paste the key there, never here | the page says **You are connected** |
-| 9. Connect Claude Code, or claude.ai | the user: they sign in, in a browser | the app says it is connected |
-| 9. Connect ChatGPT | in turns. **The user** starts adding the server in ChatGPT and gives you the redirect address it shows, which isn't a secret; **you** add the client in Keycloak with it; **the user** enters the client ID `chatgpt` and signs in | `Created new client with id`, and then ChatGPT says it is connected |
+| 9. Connect an app | the user: they sign in, in a browser, and choose **Allow** | the app says it is connected |
 | 10. Ask | the user, in a new chat | the balances are the ones in Actual |
 | 10. Remove the administrator's session | you, last of all | the command prints nothing |
 

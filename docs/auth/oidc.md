@@ -1,24 +1,31 @@
-# Sign-in reference
+# Sign-in with the provider's tokens
 
-Reference for servers with sign-in, which use OAuth 2.1 and OpenID Connect
-(OIDC): `ACTUAL_AUTH_MODE=oidc`. **To set one up,
-follow [the guide](../setup/sign-in.md),** with Keycloak or [your own
-provider](../setup/own-provider.md).
+Reference for `ACTUAL_AUTH_MODE=oidc`. Users sign in with their browser at a
+**sign-in provider** of your choice, with OAuth 2.1 and OpenID Connect (OIDC). **The
+provider gives their AI app its tokens:** short-lived ones, which the app sends with
+every request. The server checks the token and looks up the user. It never sees
+their password, and there are no [access tokens](tokens.md) to create or hand out.
 
-Users sign in with their browser at a **sign-in provider** of your choice,
-where they have an account. The provider gives their app a short-lived token,
-and the app sends it with every request. The server checks the token and looks
-up the user. It never sees their password, and there are no [access
-tokens](tokens.md) to create or hand out.
+**For a new server, use the [`oauth` mode](oauth.md) instead,** which [the
+guide](../setup/sign-in.md) sets up. Users sign in at the same provider, and this
+server makes the apps' tokens: you register no app, and the provider has less to
+do. [How the two differ](oauth.md).
 
-**Use it when** an app can only sign in with OAuth
-([ChatGPT](../clients/chatgpt.md), or [Claude on a Team or Enterprise
-plan](../clients/claude.md)), or when your users already have accounts at a
-provider. Otherwise, [access tokens](tokens.md) are simpler.
+**Use this one when:**
 
-**If the provider disconnects apps too often,** or can't do all of what is below,
-[this server can make the tokens](oauth.md), and the provider only signs users
-in.
+- the provider has to be able to end an app's access by itself, as when someone
+  leaves it;
+- a group shares one budget, with [the claim `groups`](#identifying-users);
+- you want no [enrollment page](../enrolling.md), and so no database.
+
+**To set it up,** follow [the guide](../setup/sign-in.md) up to its step 8, then, in
+`compose.yaml`:
+
+1. Set `ACTUAL_AUTH_MODE: oidc`, take out `ACTUAL_OAUTH_SIGNING_KEY_FILE`, and add
+   `ACTUAL_OIDC_SCOPES: openid offline_access`.
+2. [Register each app](#register-each-app) at the provider.
+3. [Give your users the client IDs](../enrolling.md#5-add-the-connection-details),
+   and run `docker compose up -d`.
 
 ## Provider requirements
 
@@ -37,9 +44,8 @@ Any OpenID Connect (OIDC) provider works if it:
 - **knows the app:** you register it as a *client* or, if the provider supports
   Client ID Metadata Documents or dynamic registration, it does so by itself.
 
-If yours can't, [have this server make the tokens](oauth.md): the provider then only
-signs users in. To [have passkeys too](oauth.md#have-both), it also has to say when
-they signed in. Or put [a proxy](#using-an-oauth-proxy-instead) in front.
+If yours can't, use the [`oauth` mode](oauth.md), where the provider only signs
+users in, or put [a proxy](#using-an-oauth-proxy-instead) in front.
 
 ## Using an OAuth proxy instead
 
@@ -106,6 +112,38 @@ authorization code flow, PKCE, and the app's redirect address:
 - **Check who can sign up.** Anyone who can make an account can get a good
   token. They are still refused here unless you list them, or let them use the
   enrollment page.
+
+For example, this is a client for Claude in Keycloak, in the list `clients` of the
+guide's `people-realm.json`. The others are the same, with their own `clientId` and
+redirect address:
+
+```json
+{
+  "clientId": "claude",
+  "publicClient": true,
+  "standardFlowEnabled": true,
+  "directAccessGrantsEnabled": false,
+  "redirectUris": ["https://claude.ai/api/mcp/auth_callback"],
+  "attributes": { "pkce.code.challenge.method": "S256" },
+  "protocolMappers": [
+    {
+      "name": "for this server",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": {
+        "included.custom.audience": "https://mcp.example.com/mcp",
+        "access.token.claim": "true",
+        "id.token.claim": "false"
+      }
+    }
+  ]
+}
+```
+
+Keycloak reads that file only the first time it starts. Afterwards, add the client
+with its own command, with `kc` from [step 6 of the
+guide](../setup/sign-in.md#6-make-your-account) and the client in a file:
+`kc create clients -r people -f - < claude-client.json`.
 
 ## The audience
 
@@ -299,7 +337,7 @@ each means.
 ## Removing a user
 
 [Remove someone](../inviting.md#remove-someone-with-sign-in) has each command,
-for a server made with the guide. In this order:
+with the guide's Keycloak. In this order:
 
 1. **[Remove them](../enrolling.md#users) on the enrollment page,** with
    no restart. If they are in the principals file instead, take them off it,

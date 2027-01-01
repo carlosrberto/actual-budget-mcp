@@ -2,13 +2,13 @@
 
 For ChatGPT on the web, claude.ai and the Claude apps, phones included. Claude
 Code works too. The server runs at an address of your own, and you sign in with
-your browser.
+your browser, at a *sign-in provider*: the service in charge of your users'
+accounts.
 
-This is the longest setup, because it adds a *sign-in provider*, the service
-in charge of user accounts. The app signs you in there with OAuth 2.1 and OpenID
-Connect (OIDC). **Without a provider, [passkeys](passkeys.md) are simpler,** and
-work with the same apps. A server can also [have
-both](../auth/oauth.md#add-passkeys-to-a-server-with-a-provider).
+**Choose this if your users have accounts at a provider,** or you want one for
+other services too. **Without one, [passkeys](passkeys.md) are simpler,** and work
+with the same apps. A server can also [have
+both](../auth/oauth.md#have-both).
 
 This guide sets the server up just for you. You can [invite
 others](../inviting.md) once it works.
@@ -31,11 +31,10 @@ flowchart TD
     S -- "with your Actual key" --> A
 ```
 
-**There is a second way,** where this server gives the apps its own tokens, and
-the provider only signs you in. It starts from the server this guide makes:
-[which to use](../auth/oauth.md).
+The provider only signs your users in. This server then gives their AI apps
+access, with OAuth 2.1, so you register no app at the provider.
 
-**Any OpenID Connect provider works.** This guide uses
+**Any OpenID Connect (OIDC) provider works.** This guide uses
 [Keycloak](https://www.keycloak.org) as an example: it is free and runs on
 your machine. If you already have a provider, read [Use your own sign-in
 provider](own-provider.md) first: it says which steps change.
@@ -49,8 +48,9 @@ provider](own-provider.md) first: it says which steps change.
 - **A domain name you own.** You need two names in it: one for this server,
   such as `mcp.example.com`, and one for the sign-in provider, such as
   `id.example.com`.
-- **Ports 80 and 443 open to the internet** on that machine, for both names.
-  claude.ai and ChatGPT connect to both from their own servers.
+- **Ports 80 and 443 open to the internet** on that machine. claude.ai and
+  ChatGPT connect to this server from their own, and your browser opens both
+  names.
 - **An Actual server,** version 26.12 or later, reachable from this machine.
 - **For ChatGPT, an account that can add a server.** Before you start, open
   [ChatGPT Plugins](https://chatgpt.com/plugins), choose the plus button, and
@@ -91,22 +91,21 @@ it contains:
 
 ```
 actual-budget-mcp-files/
-├── compose.yaml                  what runs
-├── Caddyfile                     the reverse proxy
+├── compose.yaml            what runs
+├── Caddyfile               the reverse proxy
 ├── config/
-│   ├── connection-details.json   what to type in each AI app
-│   └── secrets/                  made by steps 2 and 6
-├── data/                         your Actual key, encrypted
+│   └── secrets/            made by steps 2 and 6
+├── data/                   your Actual key, encrypted
 └── keycloak/
-    ├── people-realm.json         Keycloak's first settings
-    ├── keycloak-passwords        made by step 2
-    └── postgres-password         made by step 2
+    ├── people-realm.json   Keycloak's first settings
+    ├── keycloak-passwords  made by step 2
+    └── postgres-password   made by step 2
 ```
 
 To write a file here, run `nano` with its name, such as `nano compose.yaml`,
 paste the text, and save with Ctrl+O, Enter and Ctrl+X.
 
-## 2. Make the passwords and the sealing key
+## 2. Make the passwords and the keys
 
 Keycloak needs one for its database and one for its administrator. This creates
 two random passwords, without showing them:
@@ -129,16 +128,21 @@ You should see the two files, `keycloak-passwords` and `postgres-password`.
 > their budget. You won't need to type it: the commands below read it from the
 > file.
 
-The server keeps your Actual key encrypted, with a *sealing key*. This makes
-it:
+The server needs two keys. The *sealing key* encrypts the Actual keys that it
+keeps. The *signing key* signs what it gives your AI app. This makes both, without
+showing them:
 
 ```sh
-(umask 077; set -C; docker run --rm ghcr.io/carlosrberto/actual-budget-mcp:0.10 \
-  enrollment new-key > config/secrets/sealing-key)
-wc -c < config/secrets/sealing-key
+(
+  umask 077; set -C
+  image=ghcr.io/carlosrberto/actual-budget-mcp:0.10
+  docker run --rm "$image" enrollment new-key > config/secrets/sealing-key
+  docker run --rm "$image" enrollment new-signing-key > config/secrets/signing-key
+)
+wc -c config/secrets/*
 ```
 
-You should see `44`.
+You should see `44` for the sealing key, and over `200` for the signing key.
 
 If either block says `cannot overwrite existing file`, you ran it before. Keep
 the files it made.
@@ -150,9 +154,9 @@ the files it made.
 
 ## 3. Write Keycloak's first settings
 
-Save this as `keycloak/people-realm.json`. It lists the apps allowed to use
-the sign-in. It contains no passwords or secrets. **Replace `mcp.example.com`
-in it, three times.**
+Save this as `keycloak/people-realm.json`. It has the two groups that say who may
+use the server, and lets the server's own page sign users in. It contains no
+passwords or secrets. **Replace `mcp.example.com` in it, once.**
 
 ```json
 {
@@ -169,54 +173,6 @@ in it, three times.**
     }
   ],
   "clients": [
-    {
-      "clientId": "claude-code",
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": [
-        "http://localhost:3118/callback"
-      ],
-      "attributes": {
-        "pkce.code.challenge.method": "S256"
-      },
-      "protocolMappers": [
-        {
-          "name": "for this server",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "config": {
-            "included.custom.audience": "https://mcp.example.com/mcp",
-            "access.token.claim": "true",
-            "id.token.claim": "false"
-          }
-        }
-      ]
-    },
-    {
-      "clientId": "claude",
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": [
-        "https://claude.ai/api/mcp/auth_callback"
-      ],
-      "attributes": {
-        "pkce.code.challenge.method": "S256"
-      },
-      "protocolMappers": [
-        {
-          "name": "for this server",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "config": {
-            "included.custom.audience": "https://mcp.example.com/mcp",
-            "access.token.claim": "true",
-            "id.token.claim": "false"
-          }
-        }
-      ]
-    },
     {
       "clientId": "enrollment-page",
       "publicClient": false,
@@ -255,22 +211,9 @@ chmod 644 keycloak/people-realm.json
 Keycloak reads the file **only the first time it starts**. To change a name in
 it later, see [below](#if-something-goes-wrong).
 
-## 4. Write the server's files
+## 4. Write the server's file
 
-First, `config/connection-details.json`. The server has a page where you add
-your budget, and the page shows these when you connect your AI app. Save it as
-it is:
-
-```json
-[
-  { "client": "Claude Code", "label": "Client ID", "value": "claude-code" },
-  { "client": "Claude Code", "label": "Callback port", "value": "3118" },
-  { "client": "Claude", "label": "Client ID", "value": "claude" },
-  { "client": "ChatGPT", "label": "Client ID", "value": "chatgpt" }
-]
-```
-
-Then `compose.yaml`, with your own values in it:
+Save this as `compose.yaml`, with your own values in it:
 
 ```yaml
 services:
@@ -283,18 +226,17 @@ services:
       TZ: Etc/UTC
       # The name users reach this server by.
       ACTUAL_HTTP_ALLOWED_HOSTS: mcp.example.com
-      # Users sign in at Keycloak, below.
-      ACTUAL_AUTH_MODE: oidc
-      ACTUAL_OIDC_ISSUER: https://id.example.com/realms/people
       ACTUAL_PUBLIC_URL: https://mcp.example.com/mcp
-      ACTUAL_OIDC_SCOPES: openid offline_access
+      # Users sign in at Keycloak, below. This server gives their AI apps access.
+      ACTUAL_AUTH_MODE: oauth
+      ACTUAL_OAUTH_SIGNING_KEY_FILE: /config/secrets/signing-key
+      ACTUAL_OIDC_ISSUER: https://id.example.com/realms/people
       # The page where users add their budgets: /enroll.
       ACTUAL_ENROLL_SERVER_URL: https://actual.example.com
       ACTUAL_ENROLL_DATABASE: /data/people.sqlite
       ACTUAL_ENROLL_KEY_FILE: /config/secrets/sealing-key
       ACTUAL_ENROLL_CLIENT_ID: enrollment-page
       ACTUAL_ENROLL_CLIENT_SECRET_FILE: /config/secrets/page-client-secret
-      ACTUAL_ENROLL_DETAILS_FILE: /config/connection-details.json
       # Keycloak's groups: who may use the page, and who manages the users.
       ACTUAL_ENROLL_ALLOWED: budgets
       ACTUAL_ENROLL_ADMINS: admins
@@ -389,7 +331,7 @@ mcp.example.com {
 }
 
 id.example.com {
-	# What users and their apps need. Keycloak's administration stays inside.
+	# What signing in needs. Keycloak's administration stays inside.
 	@people path /realms/people/* /resources/* /.well-known/*
 	handle @people {
 		reverse_proxy keycloak:8080
@@ -491,12 +433,10 @@ that the server can't read Keycloak's address: see
 Then check its address as in step 5, from outside your network:
 
 ```text
-https://mcp.example.com/.well-known/oauth-protected-resource/mcp
+https://mcp.example.com/.well-known/oauth-authorization-server
 ```
 
-You should see this server's address, and Keycloak's in
-`authorization_servers`. This is how an AI app learns where to send you to
-sign in.
+You should see a text with `"issuer":"https://mcp.example.com"`.
 
 ## 8. Connect your budget
 
@@ -530,82 +470,28 @@ page](../enrolling.md#the-menu) says what each is for.
 
 ## 9. Connect an app
 
-**Connect an app,** in the page's menu, has the address and the client IDs to
-copy:
+Your app needs the server's address, `https://mcp.example.com/mcp`, and nothing
+else. Your browser opens. Sign in **as yourself** if you aren't signed in, and
+choose **Allow**.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/connect-an-app-dark.png">
-  <img alt="The page Connect an app: the address of the server, and a client ID for each AI app, each with a button to copy it" src="../images/connect-an-app-light.png">
-</picture>
+- **Claude Code,** in a terminal on your own computer:
 
-Go to your app: [Claude Code](#claude-code), [claude.ai and the Claude
-apps](#claudeai-and-the-claude-apps) or [ChatGPT](#chatgpt).
+  ```sh
+  claude mcp add --transport http --scope user \
+    actual-budget-mcp https://mcp.example.com/mcp
+  claude mcp login actual-budget-mcp
+  ```
 
-### Claude Code
+  On a machine without a browser, [do
+  this](../clients/claude-code.md#with-sign-in).
+- **claude.ai and the Claude apps:** [add a
+  connector](../clients/claude.md#signing-in-with-oauth), and keep the OAuth
+  client that Claude chose.
+- **ChatGPT:** [add the server](../clients/chatgpt.md#connect-it) with **OAuth**
+  and a Client ID Metadata Document.
 
-In a terminal, on your own computer:
-
-```sh
-claude mcp add --transport http --scope user \
-  --client-id claude-code --callback-port 3118 \
-  actual-budget-mcp https://mcp.example.com/mcp
-claude mcp login actual-budget-mcp
-```
-
-A browser opens at Keycloak. Sign in **as yourself**, and the terminal should
-say `Authenticated with "actual-budget-mcp"`.
-
-**On a machine without a browser,** add `--no-browser` to the last command. It
-prints an address. Open it in any browser and sign in. The browser ends on a
-page that fails to load: copy that page's address from the address bar, and
-paste it in the terminal.
-
-Then, in a folder where you already use Claude Code,
-`claude mcp get actual-budget-mcp` should say `Status: ✔ Connected`.
-
-### claude.ai and the Claude apps
-
-[Add a connector](../clients/claude.md#signing-in-with-oauth) with the address
-`https://mcp.example.com/mcp`, **Your own OAuth client**, and the client ID
-`claude`. There is no secret.
-
-### ChatGPT
-
-1. **In ChatGPT,** [start adding the
-   server](../clients/chatgpt.md#connect-it), with the address
-   `https://mcp.example.com/mcp` and **OAuth**. It shows a redirect address,
-   such as `https://chatgpt.com/connector/oauth/…`. Copy it. It isn't a
-   secret.
-2. **On the server,** run this with that address in `redirectUris`, and your
-   server's name further down. If `kc` isn't found, run the first block of
-   step 6 again.
-
-   ```sh
-   printf '%s' '{
-     "clientId": "chatgpt",
-     "publicClient": true,
-     "standardFlowEnabled": true,
-     "directAccessGrantsEnabled": false,
-     "redirectUris": ["https://chatgpt.com/connector/oauth/the-rest-of-it"],
-     "attributes": { "pkce.code.challenge.method": "S256" },
-     "protocolMappers": [
-       {
-         "name": "for this server",
-         "protocol": "openid-connect",
-         "protocolMapper": "oidc-audience-mapper",
-         "config": {
-           "included.custom.audience": "https://mcp.example.com/mcp",
-           "access.token.claim": "true",
-           "id.token.claim": "false"
-         }
-       }
-     ]
-   }' | kc create clients -r people -f -
-   ```
-
-   You should see `Created new client with id '…'`.
-3. **Back in ChatGPT,** enter the client ID `chatgpt`, with no secret, finish
-   adding it, and sign in as yourself.
+An app stays connected for up to 180 days, and then asks you again. To disconnect
+one before, use **Connected apps**, in the page's menu.
 
 ## 10. Ask your first question
 
@@ -632,13 +518,11 @@ each request it refused.
 | you see | what to do |
 | --- | --- |
 | `provider-unreachable` | Keycloak hasn't started yet, or the server can't reach `https://id.example.com`. Wait two minutes after the first start, then open the address of step 5 again. |
-| `no-token` and nothing after it | Every sign-in starts with this line. If nothing follows it, the app can't reach `id.example.com`, or its client ID isn't one of the realm's. |
-| `wrong-audience` | The address in `people-realm.json` wasn't exactly `https://mcp.example.com/mcp`, with your name. Correct it as below. |
-| `unknown-identity` | You signed in with an account that has no budget yet. Do step 8 with that account. |
+| `no-token` and nothing after it | Every connection starts with this line. If nothing follows it, the app can't read this server's addresses: open the one of step 7 again, from outside your network. |
 | `not-allowed`, on the page | The account isn't in the group `budgets`: see step 6. |
 | `client-refused`, on the page | `config/secrets/page-client-secret` isn't the page's secret. Run the last block of step 6 again, and restart the server. |
 | `actual-unreachable`, on the page | The server can't reach Actual at `ACTUAL_ENROLL_SERVER_URL`. [Is it on the same machine?](#if-actual-runs-on-the-same-machine) |
-| "Invalid parameter: redirect_uri", at Keycloak | The app's own address isn't the one in the realm. For Claude Code, use the port 3118. For ChatGPT, [add the one it shows](../inviting.md#another-redirect-address-for-chatgpt). |
+| "Invalid parameter: redirect_uri", at Keycloak | The address in `people-realm.json` wasn't exactly `https://mcp.example.com/enroll/callback`, with your name. Correct it as below. |
 | `network-failure`, `budget-not-found`, `invalid-connection` | The server knows you, and can't open your budget: [what each means](../troubleshooting.md#when-a-budget-doesnt-open). |
 | `port is already allocated`, or `address already in use` | Another program is using that port. For 8080, change the left side in `compose.yaml`, as in `"127.0.0.1:8081:8080"`, and use 8081 in your own proxy, if you have one. For 80 or 443, you probably have a reverse proxy already: [use it](#if-you-already-have-a-reverse-proxy), and leave Caddy out. |
 
@@ -658,14 +542,7 @@ while you are setting up:
 Then do step 6 again, which saves the new secret too, and restart the server
 with `docker compose restart actual-budget-mcp`. Your account is a new one, so
 add your budget again in step 8. In **Users**, on the page, remove the old
-account. For ChatGPT, add its client again in step 9.
-
-### If you have to sign in again too often
-
-In this guide Keycloak makes the apps' tokens, so it also decides how long an app
-stays connected. This server can make them itself: an app then stays connected
-for up to 180 days, and you add it with the server's address alone. [Turn it
-on](../auth/oauth.md#turn-it-on), on the server you made here.
+account.
 
 ### If Actual runs on the same machine
 
@@ -720,10 +597,12 @@ there. It has to:
   tools](../writes.md#on-a-server-with-passkeys-or-sign-in)
 - [Add another budget](../enrolling.md#add-a-budget), on the same page
 - [Invite someone](../inviting.md#with-sign-in)
+- **Let users sign in with a passkey too:** [have
+  both](../auth/oauth.md#add-passkeys-to-a-server-with-a-provider)
 - **Back up** `config`, `keycloak`, Docker's volume `keycloak-db`, which has
   the accounts, and [the server's database](../enrolling.md#backing-up). **Keep
-  the sealing key (`config/secrets/sealing-key`) apart from the database:**
-  together they open the budgets.
+  the two keys in `config/secrets` apart from the database:** together they open
+  the budgets.
 - [Update it](../container.md#update-it), after a backup
-- [The enrollment page](../enrolling.md) and the [sign-in
-  reference](../auth/oidc.md) have the details
+- [The enrollment page](../enrolling.md) and [the `oauth`
+  mode](../auth/oauth.md) have the details

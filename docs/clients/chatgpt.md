@@ -20,16 +20,12 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
    button, then **Add custom MCP server**.
 2. Give it a name, and under **Connection** enter the server's address,
    the `/mcp` path included, such as `https://mcp.example.com/mcp`.
-3. Choose **OAuth**. It shows a redirect address: copy it, and [tell Keycloak
-   about it](../setup/sign-in.md#chatgpt) or [your own
-   provider](#register-chatgpt-at-your-provider). Then enter the client ID you
-   made for ChatGPT (`chatgpt`, in the guide), and its secret if it has one.
-   It identifies ChatGPT, not you. If the server uses passkeys, or [makes its own
-   tokens](../auth/oauth.md), there is nothing to copy or enter: choose a Client
-   ID Metadata Document.
+3. Choose **OAuth**, with a Client ID Metadata Document. There is nothing to copy
+   or type. Only if your server is in the [`oidc` mode](../auth/oidc.md), use the
+   client ID that [you registered for ChatGPT](#register-chatgpt-at-your-provider).
 4. Read the risk warning, select **I understand and want to continue**, then
-   **Create as a plugin**, and sign in **as yourself**. ChatGPT sees the
-   budget of the account you sign in with.
+   **Create as a plugin**. Sign in **as yourself**, and choose **Allow**. ChatGPT
+   sees the budget of the account you sign in with.
 
 **To show this server's logo in ChatGPT,** [download
 it](../../website/static/apple-touch-icon.png), then change the logo from the
@@ -39,9 +35,9 @@ can, and ChatGPT doesn't always offer it.
 
 ### Register ChatGPT at your provider
 
-Register a client for ChatGPT, with PKCE, as for [any
-app](../auth/oidc.md#register-each-app). With the guide's provider, that is
-[one command](../setup/sign-in.md#chatgpt).
+Only in the [`oidc` mode](../auth/oidc.md): register a client for ChatGPT, with
+PKCE, as for [any app](../auth/oidc.md#register-each-app). In step 3 above, enter
+its ID, and its secret if it has one. It identifies ChatGPT, not you.
 
 - **The redirect address** is the one ChatGPT shows as you add the server,
   `https://chatgpt.com/connector/oauth/…`; copy it exactly. [For some
