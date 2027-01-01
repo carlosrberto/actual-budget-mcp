@@ -72,8 +72,6 @@ export interface Links {
   cancelMadeBy(personId: string): void;
   /** All that would let this person in. */
   cancelFor(personId: string): void;
-  keyIds(): readonly string[];
-  resealAll(): number;
 }
 
 export interface LinksDeps {
@@ -100,9 +98,12 @@ type Row = SealedRow<(typeof COLUMNS)[number]>;
 const hashOf = (secret: string) =>
   createHash("sha256").update(secret).digest("base64url");
 
+export const linksTable = (deps: Pick<LinksDeps, "database" | "sealer">) =>
+  sealedTable("links", COLUMNS, deps);
+
 export function createLinks(deps: LinksDeps): Links {
   const { random, now } = deps;
-  const links = sealedTable("links", COLUMNS, deps);
+  const links = linksTable(deps);
   const nowS = () => secondsOf(now());
 
   const good = (row: Row | null): Link | null => {
@@ -162,9 +163,6 @@ export function createLinks(deps: LinksDeps): Links {
       links.remove("made_by = :personId", { personId });
     },
     cancelFor,
-
-    keyIds: links.keyIds,
-    resealAll: links.resealAll,
   };
 }
 

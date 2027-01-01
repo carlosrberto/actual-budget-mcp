@@ -14,7 +14,12 @@ import {
 } from "../connections/terms.js";
 import type { Log } from "../log/index.js";
 import { LOCAL_ISSUER } from "../passkeys/accounts.js";
-import { type KeptPasskeys, openKeptPasskeys } from "../passkeys/kept.js";
+import {
+  type KeptPasskeys,
+  openKeptPasskeys,
+  openPasskeyRows,
+  type PasskeyRows,
+} from "../passkeys/kept.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
 import {
@@ -104,19 +109,23 @@ export function openEnrolled(
       now,
     });
     sealRowsAgain(kept, log);
-    const passkeys = openKeptPasskeys({
-      database,
-      sealer: config.rowSealer,
-      rpId: config.passkeys?.id ?? new URL(auth.publicUrl).hostname,
-      personIdOf: personId,
-      random,
-      now,
-    });
     // Whatever people sign in with now: else a key's line, taken out
     // meanwhile, would take the accounts with it.
-    refuseUnknownRowKeys(passkeys, config.rowSealer);
-    sealAccountsAgain(passkeys, log);
-    if (config.passkeys !== undefined) {
+    const rows = openPasskeyRows({ database, sealer: config.rowSealer });
+    refuseUnknownRowKeys(rows, config.rowSealer);
+    sealAccountsAgain(rows, log);
+    const passkeys =
+      config.passkeys === undefined
+        ? null
+        : openKeptPasskeys({
+            database,
+            sealer: config.rowSealer,
+            rpId: config.passkeys.id,
+            personIdOf: personId,
+            random,
+            now,
+          });
+    if (passkeys !== null) {
       refuseLockedOut(people, passkeys);
       warnOfElsewhere(passkeys, log);
     }
@@ -128,7 +137,7 @@ export function openEnrolled(
       people,
       list,
       kept: auth.lifetimes === undefined ? null : kept,
-      passkeys: config.passkeys === undefined ? null : passkeys,
+      passkeys,
       close: () => database.close(),
     };
   } catch (thrown) {
@@ -208,15 +217,15 @@ function sealRowsAgain({ connections, appRows }: Kept, log: Log): void {
 }
 
 /** As with the people's keys: without it, nobody could sign in. */
-function refuseUnknownRowKeys(passkeys: KeptPasskeys, sealer: RowSealer): void {
-  if (passkeys.keyIds().every((id) => sealer.knows(id))) return;
+function refuseUnknownRowKeys(rows: PasskeyRows, sealer: RowSealer): void {
+  if (rows.keyIds().every((id) => sealer.knows(id))) return;
   throw new ConfigError(
     `${ENROLL_ENV.keyFile} is wrong. It doesn't have the key that sealed the accounts of users with a passkey; put back the line that was taken out, or the right file.`,
   );
 }
 
-function sealAccountsAgain(passkeys: KeptPasskeys, log: Log): void {
-  const count = passkeys.resealAll();
+function sealAccountsAgain(rows: PasskeyRows, log: Log): void {
+  const count = rows.resealAll();
   if (count === 0) return;
   log.write({
     level: "warn",
@@ -224,7 +233,7 @@ function sealAccountsAgain(passkeys: KeptPasskeys, log: Log): void {
     code: "account-seal-broken",
     count,
     message:
-      "These rows of accounts, passkeys, recovery codes or links aren't as this server wrote them, and let no one in: make a new link for whoever can't sign in. Keep the old key's line in the file.",
+      "These rows of accounts, passkeys, recovery codes or links aren't as this server wrote them, and let no one in: make a new link for whoever can't sign in. If you changed the sealing key, keep the old key's line in the file.",
   });
 }
 

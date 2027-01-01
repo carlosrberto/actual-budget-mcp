@@ -53,8 +53,6 @@ export interface Codes {
   replace(personId: string, hashes: readonly string[]): void;
   /** Uses one up; false when it isn't there any more. */
   spend(hash: string): boolean;
-  keyIds(): readonly string[];
-  resealAll(): number;
 }
 
 export interface CodesDeps {
@@ -76,13 +74,12 @@ function codeFrom(typed: string): string | null {
   return CODE.test(code) ? code : null;
 }
 
+export const codesTable = (deps: Pick<CodesDeps, "database" | "sealer">) =>
+  sealedTable("recovery_codes", ["hash", "person_id", "created_at"], deps);
+
 export function createCodes(deps: CodesDeps): Codes {
   const { database, random, now } = deps;
-  const codes = sealedTable(
-    "recovery_codes",
-    ["hash", "person_id", "created_at"],
-    deps,
-  );
+  const codes = codesTable(deps);
 
   /** Made with the first code. It is no secret, and has no seal: with another
    * in its place no code works, which lets nobody in. */
@@ -140,7 +137,5 @@ export function createCodes(deps: CodesDeps): Codes {
     },
 
     spend: (hash) => codes.remove("hash = :hash", { hash }) > 0,
-    keyIds: codes.keyIds,
-    resealAll: codes.resealAll,
   };
 }

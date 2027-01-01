@@ -88,8 +88,6 @@ export interface Accounts {
     id: string,
     now: { readonly counter: number; readonly backedUp: boolean },
   ): void;
-  keyIds(): readonly string[];
-  resealAll(): number;
 }
 
 const ACCOUNT_COLUMNS = [
@@ -133,10 +131,16 @@ export interface AccountsDeps {
 const IDENTITY_BYTES = 16;
 const HANDLE_BYTES = 32;
 
+export const accountTables = (
+  deps: Pick<AccountsDeps, "database" | "sealer">,
+) => ({
+  accounts: sealedTable("accounts", ACCOUNT_COLUMNS, deps),
+  passkeys: sealedTable("passkeys", PASSKEY_COLUMNS, deps),
+});
+
 export function createAccounts(deps: AccountsDeps): Accounts {
   const { database, rpId, now } = deps;
-  const accounts = sealedTable("accounts", ACCOUNT_COLUMNS, deps);
-  const passkeys = sealedTable("passkeys", PASSKEY_COLUMNS, deps);
+  const { accounts, passkeys } = accountTables(deps);
 
   /** An id that isn't of who the row is of is no one's (enrollment/list.ts). */
   const accountOf = (row: AccountRow | null): Account | null => {
@@ -238,9 +242,6 @@ export function createAccounts(deps: AccountsDeps): Accounts {
     countUse(id, { counter, backedUp }) {
       change(id, { counter, backedUp, usedAt: secondsOf(now()) });
     },
-
-    keyIds: () => [...accounts.keyIds(), ...passkeys.keyIds()],
-    resealAll: () => accounts.resealAll() + passkeys.resealAll(),
   };
 }
 
