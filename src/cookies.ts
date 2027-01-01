@@ -15,6 +15,12 @@ export const SIGN_IN_COOKIE = "__Host-abm-sign-in";
  */
 export const BROWSER_COOKIE = "__Host-abm-connect";
 
+/**
+ * What binds a question for a passkey to the browser that was asked
+ * (passkeys/asked.ts): random, and nobody's name.
+ */
+export const PASSKEY_COOKIE = "__Host-abm-passkey";
+
 const ATTRIBUTES = "Path=/; Secure; HttpOnly; SameSite=Lax";
 
 /** One that goes when the browser closes, or after `maxAgeMs`. */

@@ -42,6 +42,12 @@ export type RefusalCode =
   | "method-not-allowed"
   | "sign-in-not-started"
   | "too-many-sign-ins"
+  | "passkey-refused"
+  | "passkey-not-made"
+  | "passkey-not-kept"
+  | "passkey-not-asked"
+  | "link-over"
+  | "name-missing"
   | "enrollment-unreadable"
   | PageRefusal
   | "no-such-connection"
@@ -117,6 +123,36 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     status: 503,
     title: "Too many people at once",
     text: "A lot of people are signing in right now. Try again in a few seconds.",
+  },
+  "passkey-refused": {
+    status: 403,
+    title: "That passkey doesn't work here",
+    text: "That passkey doesn't work here. It may have been removed. Try another one.",
+  },
+  "passkey-not-made": {
+    status: 403,
+    title: "The passkey wasn't created",
+    text: "The passkey wasn't created, or this server can't use it. Try again, or use another device or password manager.",
+  },
+  "passkey-not-kept": {
+    status: 409,
+    title: "The passkey wasn't saved",
+    text: "This server has that passkey already, or you have as many as it keeps for one person. Nothing was changed.",
+  },
+  "passkey-not-asked": {
+    status: 403,
+    title: "The passkey wasn't created",
+    text: "It took too long, or was started in another window. Open your link again.",
+  },
+  "link-over": {
+    status: 403,
+    title: "This link doesn't work",
+    text: "It was already used, or it's too old. Ask the server admin for a new one.",
+  },
+  "name-missing": {
+    status: 422,
+    title: "Type your name",
+    text: "Type your name, so that the server admin knows who you are.",
   },
   "client-refused": PROVIDER_AWAY,
   "provider-unreachable": PROVIDER_AWAY,

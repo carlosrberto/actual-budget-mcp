@@ -112,7 +112,7 @@ export interface FakeChecks extends Pick<BudgetChecks, "list" | "open"> {
   failure: Error | undefined;
 }
 
-function fakeChecks(): FakeChecks {
+export function fakeChecks(): FakeChecks {
   const checks: FakeChecks = {
     keys: new Map([
       ["key-home", [HOME]],

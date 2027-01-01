@@ -71,7 +71,7 @@ export interface Sessions {
 }
 
 interface Kept {
-  readonly session: Session;
+  readonly session: Session & { visitor: Visitor };
   readonly begunAt: number;
   usedAt: number;
   waitsFor: string | null;
@@ -85,6 +85,13 @@ export function createSessions(deps: {
   readonly random: RandomBytes;
   readonly now: () => Date;
   readonly personOf: PersonLookup["personOf"];
+  /**
+   * Who they are now, asked at each request, where that can change while they
+   * are signed in; null when they aren't anyone here any more.
+   */
+  readonly asNow?:
+    | ((visitor: Visitor, personId: string) => Visitor | null)
+    | undefined;
 }): Sessions {
   /** By the cookie's hash, the oldest first. */
   const kept = new Map<string, Kept>();
@@ -104,6 +111,18 @@ export function createSessions(deps: {
   const keptOf = (session: Session) => {
     purge();
     return [...kept.values()].find((one) => one.session === session);
+  };
+
+  /** Whether the session goes on, its visitor as they are now. */
+  const isStill = ({ session }: Kept): boolean => {
+    if (deps.asNow === undefined) return true;
+    const visitor = deps.asNow(session.visitor, session.personId);
+    if (visitor === null) {
+      endWhere((one) => one === session);
+      return false;
+    }
+    session.visitor = visitor;
+    return true;
   };
 
   const endWhere = (is: (session: Session) => boolean) => {
@@ -135,7 +154,7 @@ export function createSessions(deps: {
     find(cookie) {
       purge();
       const found = kept.get(hashOf(cookie));
-      if (found === undefined) return null;
+      if (found === undefined || !isStill(found)) return null;
       found.usedAt = deps.now().getTime();
       return found.session;
     },
@@ -144,7 +163,10 @@ export function createSessions(deps: {
       if (one !== undefined) one.waitsFor = requestId;
     },
     waitingFor: (session) => keptOf(session)?.waitsFor ?? null,
-    isOn: (session) => keptOf(session) !== undefined,
+    isOn(session) {
+      const one = keptOf(session);
+      return one !== undefined && isStill(one);
+    },
     keepKey(session, pasted) {
       const one = keptOf(session);
       if (one === undefined) return;

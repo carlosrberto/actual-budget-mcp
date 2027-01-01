@@ -8,6 +8,13 @@
 // Text for the browser, served as it is, and run before the page is drawn, so
 // that it never shows the other theme first. It asks nothing of the network,
 // and the page's policy would refuse it.
+//
+// Where people sign in to this server itself, it also does what only a browser
+// can (decision 0055): it asks for a passkey, with what the form says, and
+// sends the answer in that form; and it takes a link's secret off the address,
+// which a browser would keep, and sends it in a form too. The bytes are turned
+// to text here, as the browsers' own ways to do it are from 2025 (WebAuthn
+// Level 3, 5.1.8 to 5.1.10) and some password managers leave them out.
 
 export const SCRIPT = `"use strict";
 const KEY = "actual-budget-mcp-theme";
@@ -110,8 +117,129 @@ const addCopyButtons = () => {
   }
 };
 
+const bytesOf = (text) =>
+  Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (one) => one.charCodeAt(0));
+const textOf = (bytes) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/[+]/g, "-").replace(/[/]/g, "_").replace(/=+$/, "");
+const withBytes = (known) => known?.map((one) => ({ ...one, id: bytesOf(one.id) }));
+
+const createPasskey = async (options, name) => {
+  const user = { ...options.user, id: bytesOf(options.user.id) };
+  // As it is typed now: the options were made before.
+  if (name) user.name = user.displayName = name;
+  const made = await navigator.credentials.create({
+    publicKey: {
+      ...options,
+      user,
+      challenge: bytesOf(options.challenge),
+      excludeCredentials: withBytes(options.excludeCredentials),
+    },
+  });
+  const { clientDataJSON, attestationObject } = made.response;
+  return {
+    id: made.id,
+    rawId: made.id,
+    type: made.type,
+    response: {
+      clientDataJSON: textOf(clientDataJSON),
+      attestationObject: textOf(attestationObject),
+      transports: made.response.getTransports?.() ?? [],
+    },
+    clientExtensionResults: {},
+  };
+};
+
+const usePasskey = async (options) => {
+  const used = await navigator.credentials.get({
+    publicKey: {
+      ...options,
+      challenge: bytesOf(options.challenge),
+      allowCredentials: withBytes(options.allowCredentials),
+    },
+  });
+  const { clientDataJSON, authenticatorData, signature, userHandle } = used.response;
+  return {
+    id: used.id,
+    rawId: used.id,
+    type: used.type,
+    response: {
+      clientDataJSON: textOf(clientDataJSON),
+      authenticatorData: textOf(authenticatorData),
+      signature: textOf(signature),
+      ...(userHandle ? { userHandle: textOf(userHandle) } : {}),
+    },
+    clientExtensionResults: {},
+  };
+};
+
+const WHY_NOT = {
+  InvalidStateError: "This device or password manager already has a passkey of yours for this server. Use that one, or pick another place for the new one.",
+  NotAllowedError: "No passkey was used: it was cancelled, or took too long. Try again.",
+};
+
+const addPasskeys = () => {
+  const form = document.querySelector("form[data-passkey]");
+  if (!form) return;
+  const button = form.querySelector("button");
+  const said = document.querySelector("[data-said]");
+  const say = (text) => {
+    said.textContent = text;
+    said.hidden = text === "";
+  };
+  if (!window.PublicKeyCredential) {
+    const instead = document.querySelector("template[data-no-passkeys]");
+    if (instead) document.querySelector("main").replaceChildren(document.querySelector("main .mark"), instead.content);
+    else say("This browser can't use passkeys. Open the page in another one.");
+    return;
+  }
+  const options = JSON.parse(form.dataset.options);
+  const ask = form.dataset.passkey === "create" ? createPasskey : usePasskey;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    say("");
+    try {
+      const answer = await ask(options, form.elements.name?.value.trim());
+      form.elements.answer.value = JSON.stringify(answer);
+      form.submit();
+    } catch (error) {
+      say(WHY_NOT[error?.name] ?? "The passkey didn't work in this browser. Try again, or use another browser.");
+      button.disabled = false;
+    }
+  });
+  button.disabled = false;
+  // Back from the next page: it may be shown as it was left.
+  addEventListener("pageshow", ({ persisted }) => {
+    if (persisted) location.reload();
+  });
+};
+
+const openLink = () => {
+  const form = document.querySelector("form[data-secret]");
+  if (!form) return;
+  form.elements.secret.value = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname);
+  form.submit();
+};
+
+const addCopyCodes = () => {
+  const button = document.querySelector("[data-copy-codes]");
+  if (!button || !navigator.clipboard) return;
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    const codes = [...document.querySelectorAll(".codes code")].map((code) => code.textContent);
+    navigator.clipboard.writeText(codes.join("\\n")).then(
+      () => { button.textContent = "Copied"; },
+      () => { button.textContent = "Not copied"; },
+    );
+  });
+};
+
 document.addEventListener("DOMContentLoaded", () => {
   addThemeSwitch();
   addCopyButtons();
+  addPasskeys();
+  addCopyCodes();
+  openLink();
 });
 `;

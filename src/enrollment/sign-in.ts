@@ -24,6 +24,8 @@ export const HOME: Next = { kind: "home" };
 export interface SignInMethod {
   /** Its own pages, by the path this server sees. */
   readonly routes: ReadonlyMap<string, Route>;
+  /** What the page's own address shows whoever isn't signed in. */
+  firstPage(visit: Visit): Promise<Reply> | Reply;
   /** Where to send a browser that has to sign in. */
   start(next: Next): string;
   /** The same, for someone signed in who wants to use another account. */
@@ -32,6 +34,12 @@ export interface SignInMethod {
 
 /** The only way a method ends well. */
 export interface SignInDone {
+  /**
+   * Signs them in, and out whoever this browser was before; the session
+   * cookie's value.
+   */
+  begin(visit: Visit, visitor: Visitor): Promise<string>;
+  /** The same, and sends them on to where they were going. */
   signedIn(visit: Visit, visitor: Visitor, next: Next): Promise<Reply>;
 }
 
@@ -79,19 +87,25 @@ export function createSignInDone(deps: {
     await deps.drop(id);
   };
 
+  const begin: SignInDone["begin"] = async (visit, visitor) => {
+    const id = deps.lookup.personOf(visitor.who);
+    // First, as these may throw: nobody is then signed in, or out.
+    const row = people.byId(id);
+    if (row !== null && row.label !== visitor.label) {
+      people.relabel(id, visitor.label);
+    }
+    if (!visitor.mayEnroll) await endApps(id);
+    // Whoever this browser was before.
+    if (visit.session !== null) sessions.end(visit.session);
+    const cookie = sessions.begin(visitor);
+    done("signed-in", id);
+    return cookie;
+  };
+
   return {
+    begin,
     async signedIn(visit, visitor, next) {
-      const id = deps.lookup.personOf(visitor.who);
-      // First, as these may throw: nobody is then signed in, or out.
-      const row = people.byId(id);
-      if (row !== null && row.label !== visitor.label) {
-        people.relabel(id, visitor.label);
-      }
-      if (!visitor.mayEnroll) await endApps(id);
-      // Whoever this browser was before.
-      if (visit.session !== null) sessions.end(visit.session);
-      const cookie = sessions.begin(visitor);
-      done("signed-in", id);
+      const cookie = await begin(visit, visitor);
       return {
         kind: "go",
         to: next.kind === "home" ? links.home : askAt(links, next.id),

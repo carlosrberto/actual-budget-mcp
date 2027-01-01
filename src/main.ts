@@ -498,9 +498,7 @@ async function pagesOf(
   const { enrollment } = config;
   const provider = providerOf(config.auth);
   if (enrolled === null || enrollment === null) return undefined;
-  if (enrollment.passkeys !== undefined || provider === null) return undefined;
-  const { startPage } = await import("./enrollment/start-page.js");
-  return startPage(enrollment, provider, {
+  const common = {
     ...deps,
     browserUrl: config.auth.mode === "oauth" ? config.auth.browserUrl : null,
     people: enrolled.people,
@@ -508,9 +506,30 @@ async function pagesOf(
     fileIds: config.map.principals.map(({ id }) => id),
     drop: pool.drop,
     refresh: pool.refresh,
-    fetch: globalThis.fetch,
     random: randomBytes,
     now: () => new Date(),
+  };
+  if (enrollment.passkeys !== undefined) {
+    const { passkeys } = enrolled;
+    // The configuration has no such page in any other mode.
+    if (passkeys === null || config.auth.mode !== "oauth") {
+      throw new Error("the page needs accounts");
+    }
+    const { startPasskeysPage } = await import(
+      "./enrollment/start-passkeys-page.js"
+    );
+    const { publicUrl } = config.auth;
+    return startPasskeysPage(enrollment, {
+      ...common,
+      publicUrl,
+      kept: passkeys,
+    });
+  }
+  if (provider === null) throw new Error("the page needs a provider");
+  const { startPage } = await import("./enrollment/start-page.js");
+  return startPage(enrollment, provider, {
+    ...common,
+    fetch: globalThis.fetch,
   });
 }
 

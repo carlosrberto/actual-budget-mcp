@@ -340,4 +340,18 @@ td details button { margin-top: .5rem; }
   td { margin-top: .75rem; }
   td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .9rem; }
 }
+
+/* Before someone is signed in: a passkey, a link, the recovery codes. */
+.ask form { margin-bottom: 1rem; }
+.ask details { margin: 1rem 0 0; }
+.ask details .hint { margin-top: .25rem; }
+.ask .answers .button, .ask .answers button { margin-top: 0; }
+.ask form .answers { margin-top: 1rem; }
+.sign-in .answers .button { display: inline-block; }
+.codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .5rem; margin: 1.25rem 0; padding: 0; list-style: none; }
+.codes code { display: block; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: .4rem; font-size: 1.05rem; text-align: center; user-select: all; }
+.check { display: flex; gap: .6rem; align-items: center; margin: 0; }
+.check input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+main > .answers { margin-top: 1rem; }
+[hidden] { display: none !important; }
 `;

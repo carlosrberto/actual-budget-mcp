@@ -14,6 +14,8 @@ const PARTS = {
   signIn: "/sign-in",
   callback: "/callback",
   signOut: "/sign-out",
+  join: "/join",
+  createPasskey: "/create-passkey",
   key: "/key",
   budget: "/budget",
   connect: "/connect",

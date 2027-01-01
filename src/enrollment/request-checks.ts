@@ -57,13 +57,20 @@ export function checkOwnForm(
 
 export type Form = Readonly<Record<string, string>>;
 
-/** The fields expected, each of them once, and no other; or null. */
-export function formOf(body: string, fields: readonly string[]): Form | null {
+/**
+ * The fields expected, each of them once, and no other; or null. A browser
+ * leaves out a checkbox that isn't checked: such a one is in `optional`.
+ */
+export function formOf(
+  body: string,
+  fields: readonly string[],
+  optional: readonly string[] = [],
+): Form | null {
   const sent = [...new URLSearchParams(body)];
-  const names = sent.map(([name]) => name).sort();
-  const expected = [...fields].sort();
-  return names.length === expected.length &&
-    names.every((name, index) => name === expected[index])
+  const names = new Set(sent.map(([name]) => name));
+  return names.size === sent.length &&
+    fields.every((name) => names.has(name)) &&
+    [...names].every((name) => fields.includes(name) || optional.includes(name))
     ? Object.fromEntries(sent)
     : null;
 }

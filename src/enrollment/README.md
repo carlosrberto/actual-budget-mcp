@@ -47,6 +47,17 @@ folder uses both, and neither knows it.
     (`../auth/oidc-sign-in.ts`). `pending-sign-in.ts` seals what is
     remembered meanwhile in the visitor's cookie; `../cookies.ts` is every
     cookie.
+  - Only where people sign in to this server itself, over
+    [passkeys](../passkeys/README.md):
+    - `start-passkeys-page.ts` puts the page together, as `start-page.ts` does
+      with a provider.
+    - `passkey-asking.ts`: what a browser is asked, in the page's form, and the
+      cookie that binds it to this browser.
+    - `passkey-method.ts`: signing in, a method beside `provider-method.ts`.
+    - `join-routes.ts`: from a link to a passkey and the recovery codes. What a
+      link gives, and the link's end, are one transaction.
+    - `account-holders.ts`: what an account says of its person now. Whether
+      they are an admin is read at each request.
   - Only in the `oauth` mode
     ([decision 0054](../../docs/decisions/0054-the-server-gives-apps-its-own-tokens.md)):
     `connect-app-routes.ts` asks whether to let an app in, and

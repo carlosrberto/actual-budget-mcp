@@ -1,9 +1,7 @@
 // The page where people enroll themselves, put together: what the HTTP
 // transport asks for anything under its path.
 
-import type { ClaimPath } from "../auth/claim.js";
-import type { OidcSignIn } from "../auth/oidc-sign-in.js";
-import { createGate, createQuota } from "../limits.js";
+import { createQuota } from "../limits.js";
 import type { Log } from "../log/index.js";
 import type { BudgetChecks } from "../principals/budget-checks.js";
 import type { PeopleList } from "../principals/directory.js";
@@ -12,39 +10,34 @@ import type { Pages } from "../transport/pages.js";
 import { adminRoutes } from "./admin-routes.js";
 import { appsRoutes } from "./apps-routes.js";
 import { createCheckLimits } from "./check-limits.js";
-import type { RuleConfig } from "./config.js";
 import { connectAppRoutes, waitingApp } from "./connect-app-routes.js";
 import type { Details } from "./details.js";
 import { enrollRoutes } from "./enroll-routes.js";
-import { askAt, linksOf, PAGE_PATH, PATHS } from "./links.js";
+import { askAt, type Links, linksOf, PAGE_PATH, PATHS } from "./links.js";
 import type { PageApps } from "./page-apps.js";
-import { createPendingSeal } from "./pending-sign-in.js";
 import { type People, personId } from "./people.js";
-import { providerMethod } from "./provider-method.js";
 import {
   createRouter,
   layoutOf,
   type Route,
   type SignedInVisit,
 } from "./router.js";
-import { judge } from "./rule.js";
-import { createSessions } from "./sessions.js";
+import type { Visitor } from "./rule.js";
+import { createSessions, type Sessions } from "./sessions.js";
 import {
   createSignInDone,
-  HOME,
   type PersonLookup,
+  type SignInDone,
+  type SignInMethod,
   signOutRoutes,
 } from "./sign-in.js";
 import { isServed, notToEnroll, pagesFor, standingOf } from "./standing.js";
 import { connectPage } from "./views/connect.js";
 import { homePage, type Onward } from "./views/home.js";
 import { ICON } from "./views/icon.js";
-import { signedOutPage } from "./views/pages.js";
 import { SCRIPT } from "./views/script.js";
 import { STYLE } from "./views/style.js";
 
-/** How many codes are traded at once; each for 5 seconds at most. */
-const MAX_TRADES = 8;
 /** How many keys and budgets are checked at once, for everyone. */
 const MAX_CHECKS = 4;
 /** How many keys a person may have checked, and in how long. */
@@ -52,6 +45,21 @@ const MAX_KEYS = 5;
 const KEYS_MS = 10 * 60_000;
 /** How often what is over is forgotten, though nobody asks for it. */
 const PURGE_MS = 60_000;
+
+/** What the page has for whatever signs people in. */
+export interface PageKit {
+  readonly links: Links;
+  readonly sessions: Sessions;
+  readonly done: SignInDone;
+  /** Stops what a person has running, and waits for it. */
+  readonly drop: (id: string) => Promise<void>;
+}
+
+/** How people sign in, and the pages that come with it. */
+export interface WaysIn {
+  readonly signIn: SignInMethod;
+  readonly routes?: ReadonlyMap<string, Route>;
+}
 
 export interface PageDeps {
   /** This server's address, ending in MCP's path. */
@@ -62,10 +70,9 @@ export interface PageDeps {
   readonly apps: PageApps | null;
   /** This server's, for whoever may use it to read. */
   readonly version: string;
-  /** Who someone is, as at MCP's path: the `oidc` mode's. */
-  readonly identity: { readonly issuer: string; readonly claim: ClaimPath };
-  readonly rule: RuleConfig;
-  readonly signIn: OidcSignIn;
+  readonly waysIn: (kit: PageKit) => WaysIn;
+  /** See `createSessions`. */
+  readonly asNow?: (visitor: Visitor, personId: string) => Visitor | null;
   readonly people: People;
   /** The people of the principals file, who can't enroll as well. */
   readonly file: Pick<PeopleList, "find">;
@@ -101,17 +108,15 @@ export function createPage(given: PageDeps): EnrollmentPage {
       return given.drop(id);
     },
   };
-  const { publicUrl, identity, rule, people, apps, log } = deps;
+  const { publicUrl, people, apps, log } = deps;
   const { links, page } = linksOf(publicUrl, deps.browserUrl);
   const site = { links, version: deps.version, hasApps: apps !== null };
   const lookup: PersonLookup = { personOf: personId };
   const sessions = createSessions({ ...deps, ...lookup });
-  const signIn = providerMethod({
+  const { signIn, routes: more = new Map<string, Route>() } = deps.waysIn({
     links,
-    signIn: deps.signIn,
-    pending: createPendingSeal(deps),
-    trades: createGate(MAX_TRADES),
-    judge: (claims) => judge(claims, identity, rule),
+    sessions,
+    drop: deps.drop,
     done: createSignInDone({
       links,
       lookup,
@@ -146,10 +151,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
         get: {
           run: async ({ request, session }) => {
             if (session === null) {
-              return {
-                kind: "page",
-                page: signedOutPage({ links, signIn: signIn.start(HOME) }),
-              };
+              return signIn.firstPage({ request, session });
             }
             const onward = await goesOnTo({ request, session });
             const { visitor, formToken } = session;
@@ -196,6 +198,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
       },
     ],
     ...signIn.routes,
+    ...more,
     ...signOutRoutes({ links, sessions }),
     ...(apps === null
       ? []

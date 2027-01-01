@@ -34,6 +34,11 @@ export type Reply = {
       readonly kind: "page";
       readonly status?: number;
       readonly page: Html;
+      /**
+       * What the page itself says went wrong, for the log's line. Without a
+       * `status`, it is answered with the refusal's.
+       */
+      readonly problem?: RefusalCode | undefined;
       /** Where its form may end up besides here, as the policy says it. */
       readonly formGoesTo?: string;
     }
@@ -67,6 +72,19 @@ export interface PostRoute {
   run(visit: SignedInVisit, form: Form): Promise<Reply> | Reply;
 }
 
+/**
+ * A form that someone who isn't signed in sends. It has no session's token, so
+ * whatever it does is for the form's own fields to allow, bound to this browser
+ * (passkey-asking.ts) or a secret that only they have.
+ */
+export interface OpenPostRoute {
+  /** Each must be there, once. */
+  readonly fields: readonly string[];
+  /** Those that may be left out. */
+  readonly optional?: readonly string[];
+  run(visit: Visit, form: Form): Promise<Reply> | Reply;
+}
+
 export interface Route {
   /**
    * Someone who connects an app may have to come by here first, to add a
@@ -74,7 +92,9 @@ export interface Route {
    */
   readonly onTheWay?: true;
   readonly get?: GetRoute;
+  /** One or the other. */
   readonly post?: PostRoute;
+  readonly openPost?: OpenPostRoute;
 }
 
 export interface RouterDeps {
@@ -166,6 +186,20 @@ export function createRouter(
   const { site, log, routes, sessions } = deps;
   const { links } = site;
 
+  const openReply = async (
+    visit: Visit,
+    { fields, optional, run }: OpenPostRoute,
+  ): Promise<Reply> => {
+    const foreign = checkOwnForm(visit.request.headers, deps.page);
+    if (foreign !== null) return { kind: "refused", code: foreign };
+    const body = await visit.request.readBody(MAX_FORM_BYTES);
+    if (body === null) return { kind: "refused", code: "body-too-large" };
+    const form = formOf(body, fields, optional);
+    return form === null
+      ? { kind: "refused", code: "unexpected-field" }
+      : run(visit, form);
+  };
+
   const reply = async (
     request: PageRequest,
     route: Route,
@@ -173,6 +207,9 @@ export function createRouter(
   ): Promise<Reply> => {
     if (request.method === "GET" && route.get !== undefined) {
       return route.get.run({ request, session });
+    }
+    if (request.method === "POST" && route.openPost !== undefined) {
+      return openReply({ request, session }, route.openPost);
     }
     if (request.method !== "POST" || route.post === undefined) {
       return { kind: "refused", code: "method-not-allowed" };
@@ -199,6 +236,15 @@ export function createRouter(
     }
     return run({ request, session }, form);
   };
+
+  const noteRefusal = (code: RefusalCode, session: Session | null) =>
+    log.write({
+      level: code === "page-failed" ? "error" : "warn",
+      event: "enroll",
+      outcome: "failed",
+      code,
+      ...(session === null ? {} : { principal: session.personId }),
+    });
 
   const answerOf = (
     reply: Reply,
@@ -234,23 +280,21 @@ export function createRouter(
         return answer(200, reply.text, { "Content-Type": SVG_TYPE });
       case "script":
         return answer(200, reply.text, { "Content-Type": SCRIPT_TYPE });
-      case "page":
-        return answer(reply.status ?? 200, reply.page.text, {
+      case "page": {
+        const { problem } = reply;
+        if (problem !== undefined) noteRefusal(problem, session);
+        const status = problem === undefined ? 200 : refusalFor(problem).status;
+        return answer(reply.status ?? status, reply.page.text, {
           "Content-Type": HTML_TYPE,
           ...(reply.formGoesTo === undefined
             ? {}
             : { "Content-Security-Policy": policy(reply.formGoesTo) }),
         });
+      }
       case "refused": {
         const { code } = reply;
         const refusal = refusalFor(code);
-        log.write({
-          level: code === "page-failed" ? "error" : "warn",
-          event: "enroll",
-          outcome: "failed",
-          code,
-          ...(session === null ? {} : { principal: session.personId }),
-        });
+        noteRefusal(code, session);
         const { text } = refusalPage(layoutOf(site, session), refusal);
         return answer(refusal.status, text, { "Content-Type": HTML_TYPE });
       }

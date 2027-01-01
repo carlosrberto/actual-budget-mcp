@@ -25,6 +25,7 @@ import {
   type SignInDone,
   type SignInMethod,
 } from "./sign-in.js";
+import { signedOutPage } from "./views/pages.js";
 
 export interface ProviderMethodDeps {
   readonly links: Links;
@@ -105,6 +106,10 @@ export function providerMethod(deps: ProviderMethodDeps): SignInMethod {
       [PATHS.signIn, { get: { run: start } }],
       [PATHS.callback, { get: { run: finish } }],
     ]),
+    firstPage: () => ({
+      kind: "page",
+      page: signedOutPage({ links, signIn: startAt(HOME, {}) }),
+    }),
     start: (next) => startAt(next, {}),
     startAsAnother: (next) => startAt(next, { [ASK_WHO_FIELD]: "1" }),
   };

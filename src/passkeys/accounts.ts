@@ -62,8 +62,10 @@ export interface Accounts {
   byHandle(handle: string): Account | null;
   /** Those who came first before. */
   all(): readonly Account[];
+  /** For someone new: their first passkey is asked for before they are kept. */
+  newHandle(): string;
   /** Someone new, whom no provider knows. */
-  addLocal(name: string, isAdmin: boolean): Account;
+  addLocal(name: string, isAdmin: boolean, handle?: string): Account;
   setAdmin(personId: string, isAdmin: boolean): void;
   /** With their passkeys, codes and links; whether they were there. */
   remove(personId: string): boolean;
@@ -163,6 +165,8 @@ export function createAccounts(deps: AccountsDeps): Accounts {
     return true;
   };
 
+  const newHandle = () => deps.random(HANDLE_BYTES).toString("base64url");
+
   return {
     byId,
     byHandle: (handle) =>
@@ -173,7 +177,9 @@ export function createAccounts(deps: AccountsDeps): Accounts {
         .map(accountOf)
         .filter((account) => account !== null),
 
-    addLocal(name, isAdmin) {
+    newHandle,
+
+    addLocal(name, isAdmin, handle = newHandle()) {
       const who = {
         issuer: LOCAL_ISSUER,
         claim: LOCAL_CLAIM,
@@ -184,7 +190,7 @@ export function createAccounts(deps: AccountsDeps): Accounts {
         personId: deps.personIdOf(who),
         name,
         isAdmin,
-        handle: deps.random(HANDLE_BYTES).toString("base64url"),
+        handle,
         createdAt: secondsOf(now()),
       };
       accounts.add(accountRow(account));

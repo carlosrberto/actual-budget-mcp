@@ -75,9 +75,15 @@ function labelOf(claims: Claims): string {
   for (const name of ["name", "preferred_username", "email"]) {
     const value = claims[name];
     if (typeof value !== "string") continue;
-    // \p{C} has the marks that turn text around, too.
-    const seen = value.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").trim();
-    if (seen !== "") return [...seen].slice(0, MAX_LABEL).join("");
+    const seen = shownName(value);
+    if (seen !== "") return seen;
   }
   return "";
+}
+
+/** A name as one short line of what can be seen; empty for none. */
+export function shownName(name: string): string {
+  // \p{C} has the marks that turn text around, too.
+  const seen = name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").trim();
+  return [...seen].slice(0, MAX_LABEL).join("");
 }

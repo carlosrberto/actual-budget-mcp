@@ -21,6 +21,7 @@ know the page, the apps people connect, or anything of Actual. Built on
   - `kept.ts`: all of them, over one database.
 - `asked.ts`: what a browser was asked, kept in its own form and bound to it;
   only which were answered is in memory.
+- `browser-name.ts`: what a new passkey is called, until its person names it.
 - `kept-in.ts`: the password manager or device a passkey is in, by name, for its
   person to read.
 
