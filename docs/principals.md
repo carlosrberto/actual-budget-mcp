@@ -41,7 +41,7 @@ This page has every field.
 | `syncId` | yes | the budget's [Sync ID](actual-key.md#find-the-budgets-sync-id) |
 | `apiKeyFile` | yes | the path of the file with the key, and nothing else in it. Spaces and line breaks around the key are ignored |
 | `encryptionPasswordFile` | an encrypted budget | the path of the file with the encryption password. Only a final line break is dropped |
-| `oidcIdentity` | the [`oidc`](auth/oidc.md) mode | who the user is at the sign-in provider. The other modes don't read it |
+| `oidcIdentity` | the [`oidc`](auth/oidc.md) and [`oauth`](auth/oauth.md) modes | who the user is at the sign-in provider. The other modes don't read it |
 | `writes` | no | `true` lets this user [change their budget](writes.md) through the server; `false` if left out. Without quotes |
 | `budgets` | no | for a user with [more than one](#several-budgets-for-one-user) |
 
@@ -137,5 +137,5 @@ the budget, answers and ends, and removes its copy of the budget.
 [decision 0009](decisions/0009-no-free-text-from-the-library.md).
 
 **Instead of a list,** or beside it, users can [enroll
-themselves](enrolling.md) on a page, with the `oidc` mode. Each pastes their
+themselves](enrolling.md) on a page, with sign-in. Each pastes their
 own key, which the server keeps encrypted.

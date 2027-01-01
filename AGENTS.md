@@ -268,7 +268,7 @@ docs/install.md, docs/container.md
 docs/building.md  building it from source
 docs/settings.md, docs/principals.md
                   every variable; the file that lists several people
-docs/auth/        the reference of the two auth modes over HTTP
+docs/auth/        the reference of the three auth modes over HTTP
 docs/inviting.md  adding people to a server, and removing them
 docs/enrolling.md the page where people enroll: their budgets, its admins,
                   backups, changing the sealing key, setting it up

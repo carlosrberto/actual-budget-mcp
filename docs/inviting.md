@@ -82,6 +82,10 @@ Once they have added their budget, they appear in **Users**, on
 it, turn on the switch beside it there, after you both read [what to know
 first](writes.md#before-you-turn-it-on).
 
+**If the server [makes its own tokens](auth/oauth.md),** there is no client ID to
+type: take that out of the message, and "Sign in there" becomes "Sign in and
+choose Allow". The next paragraph isn't for you either.
+
 **If they use ChatGPT,** they first tell you the redirect address it shows
 them. If Keycloak doesn't have that one yet, [add
 it](#another-redirect-address-for-chatgpt).
@@ -202,8 +206,9 @@ cd "$HOME/actual-budget-mcp-files"
 1. On `https://mcp.example.com/enroll`, open **Users** and choose **Remove**
    beside them. Their AI app stops at once, and their key is deleted.
 2. Remove their account at Keycloak. This step alone isn't enough, as their
-   app's current token works until it expires. If `kc` isn't found, define it
-   [as above](#1-make-their-account).
+   app's current token works until it expires, and with [this server's own
+   tokens](auth/oauth.md#when-access-ends) the app stays connected for months.
+   If `kc` isn't found, define it [as above](#1-make-their-account).
 
    ```sh
    {

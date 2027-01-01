@@ -23,7 +23,9 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
    about it](../setup/sign-in.md#chatgpt) or [your own
    provider](#register-chatgpt-at-your-provider). Then enter the client ID you
    made for ChatGPT (`chatgpt`, in the guide), and its secret if it has one.
-   It identifies ChatGPT, not you.
+   It identifies ChatGPT, not you. If the server [makes its own
+   tokens](../auth/oauth.md), there is nothing to copy or enter: choose a Client
+   ID Metadata Document.
 4. Read the risk warning, select **I understand and want to continue**, then
    **Create as a plugin**, and sign in **as yourself**. ChatGPT sees the
    budget of the account you sign in with.

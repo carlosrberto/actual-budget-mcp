@@ -16,6 +16,10 @@ tokens](tokens.md) to create or hand out.
 plan](../clients/claude.md)), or when your users already have accounts at a
 provider. Otherwise, [access tokens](tokens.md) are simpler.
 
+**If the provider disconnects apps too often,** or can't do all of what is below,
+[this server can make the tokens](oauth.md), and the provider only signs users
+in.
+
 ## Provider requirements
 
 Any OpenID Connect (OIDC) provider works if it:
@@ -33,7 +37,9 @@ Any OpenID Connect (OIDC) provider works if it:
 - **knows the app:** you register it as a *client* or, if the provider supports
   Client ID Metadata Documents or dynamic registration, it does so by itself.
 
-If yours can't, there is [another way](#using-an-oauth-proxy-instead).
+If yours can't, [have this server make the tokens](oauth.md): of the provider it
+needs only that it signs users in. Or put [a
+proxy](#using-an-oauth-proxy-instead) in front.
 
 ## Using an OAuth proxy instead
 

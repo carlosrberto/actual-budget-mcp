@@ -52,6 +52,7 @@ page = [
   { file = "docs/settings.md", name = "Settings" },
   { file = "docs/auth/tokens.md", name = "Access tokens (Bearer)" },
   { file = "docs/auth/oidc.md", name = "Sign-in (OAuth and OIDC)" },
+  { file = "docs/auth/oauth.md", name = "Sign-in with its own tokens" },
   { file = "docs/install.md", name = "Homebrew and npm" },
   { file = "docs/container.md", name = "The container image" },
   { file = "docs/how-it-works.md", name = "How it works" },

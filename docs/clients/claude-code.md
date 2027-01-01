@@ -75,7 +75,8 @@ claude mcp login actual-budget-mcp
 - If the client has a secret, add `--client-secret`, with nothing after it:
   it asks for it.
 - A provider that takes clients it doesn't know needs neither
-  `--client-id` nor `--callback-port`.
+  `--client-id` nor `--callback-port`. Nor does a server that [makes its own
+  tokens](../auth/oauth.md).
 - Don't also give an `Authorization` header: Claude Code would use that and
   not sign in.
 

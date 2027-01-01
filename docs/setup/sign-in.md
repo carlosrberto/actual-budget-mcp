@@ -30,6 +30,10 @@ flowchart TD
     S -- "with your Actual key" --> A
 ```
 
+**There is a second way,** where this server gives the apps its own tokens, and
+the provider only signs you in. It starts from the server this guide makes:
+[which to use](../auth/oauth.md).
+
 **Any OpenID Connect provider works.** This guide uses
 [Keycloak](https://www.keycloak.org) as an example: it is free and runs on
 your machine. If you already have a provider, read [Use your own sign-in
@@ -654,6 +658,13 @@ Then do step 6 again, which saves the new secret too, and restart the server
 with `docker compose restart actual-budget-mcp`. Your account is a new one, so
 add your budget again in step 8. In **Users**, on the page, remove the old
 account. For ChatGPT, add its client again in step 9.
+
+### If you have to sign in again too often
+
+In this guide Keycloak makes the apps' tokens, so it also decides how long an app
+stays connected. This server can make them itself: an app then stays connected
+for up to 180 days, and you add it with the server's address alone. [Turn it
+on](../auth/oauth.md#turn-it-on), on the server you made here.
 
 ### If Actual runs on the same machine
 

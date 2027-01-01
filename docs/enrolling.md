@@ -7,7 +7,8 @@ key and pick their budget. Admins manage the users there too.
 **[The guide](setup/sign-in.md) sets it up.** This page covers the details:
 
 - [The menu](#the-menu): **Budgets**, **Add a budget**, **Connect an app** and,
-  for admins, **Users**. To add a user, see [Invite and remove
+  for admins, **Users**. With [this server's own tokens](auth/oauth.md), also
+  **Connected apps** and **Apps**. To add a user, see [Invite and remove
   users](inviting.md)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
@@ -35,7 +36,9 @@ by side.
 | [Budgets](#budgets) | see your budgets, rename or remove one | everyone who signs in |
 | [Add a budget](#add-a-budget) | paste a key, for another budget or to replace one | anyone with a budget here |
 | [Connect an app](#connect-an-app) | copy what to type in your AI app | anyone connected |
+| [Connected apps](#connected-apps) | see the apps you connected, or disconnect one | anyone connected, with [this server's own tokens](auth/oauth.md) |
 | [Users](#users) | stop a user, or allow changes to a budget | admins |
+| [Apps](#apps) | add an app that asks for a client ID | admins, with this server's own tokens |
 
 The first time, **Budgets** asks for your key: [the guide](setup/sign-in.md#8-connect-your-budget)
 goes through it. What you change on the page takes effect at your app's next
@@ -118,6 +121,23 @@ Code](clients/claude-code.md#with-sign-in), [claude.ai and the Claude
 apps](clients/claude.md#signing-in-with-oauth) or
 [ChatGPT](clients/chatgpt.md#connect-it).
 
+With [this server's own tokens](auth/oauth.md), the address is enough for these
+three. The page also has the client ID of each app in [Apps](#apps).
+
+## Connected apps
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/connected-apps-dark.png">
+  <img alt="The page Connected apps: Claude and Claude Code, each with its address, when it was connected and last renewed, and the button Disconnect" src="images/connected-apps-light.png">
+</picture>
+
+Only with [this server's own tokens](auth/oauth.md). It lists the apps you
+allowed: where each is, when you connected it, and when it last renewed its
+tokens, which an app in use does about once an hour.
+
+**Disconnect** stops an app at once. To use it again, connect it again from the
+app. If you don't know one of them, disconnect it.
+
 ## Users
 
 <picture>
@@ -157,6 +177,29 @@ someone](inviting.md#remove-someone-with-sign-in).
 An admin who signed in stays one until that session ends, an hour at most,
 whatever changes at the provider.
 
+## Apps
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/add-an-app-dark.png">
+  <img alt="The page Apps: an app that was added, with its client ID and return address, and the form Add an app, with a name, a return address and whether it has a client secret" src="images/add-an-app-light.png">
+</picture>
+
+Only with [this server's own tokens](auth/oauth.md), and only for admins. Claude,
+Claude Code and ChatGPT need nothing here. For an app that asks for a client ID:
+
+1. Type its **Name**, which users see when they are asked to let it in.
+2. Type its **Return address**, exactly as its documentation has it. It may call
+   it a redirect URI or a callback URL.
+3. Leave **Client secret** as **None**, unless the app asks for one. The page
+   shows a secret once: copy it then.
+4. Choose **Add the app**.
+
+Users find its client ID in **Connect an app**. You give them the secret, if there
+is one. Neither opens a budget: each user still signs in and allows the app.
+
+**Remove** disconnects it for everyone, at once. To change an app, remove it and
+add it again.
+
 ## Before upgrading
 
 **Back the database up first** ([below](#backing-up)). A new version may
@@ -190,6 +233,10 @@ of a change.
 IDs and the names they gave their budgets. With the sealing key beside it, it
 is everyone's budgets, so **keep the two apart.**
 
+With [this server's own tokens](auth/oauth.md), it also says which apps each user
+connected, and has no token. **Keep the signing key apart from it too:** with
+both, someone can make a token that opens a budget.
+
 ### Restore a backup
 
 1. Stop the server.
@@ -203,6 +250,10 @@ is everyone's budgets, so **keep the two apart.**
 5. Start the server.
 6. Look at **Users**. Changes made after the backup are undone: disabled
    or removed users are active again, and so are their old budgets and names.
+   With [this server's own tokens](auth/oauth.md), apps that were disconnected
+   since are connected again, even one that was ended because its token may have
+   been stolen: have each user look at **Connected apps**, and disconnect what
+   they don't use. Apps that renewed since the backup have to be connected again.
 
 A backup made by an older version is updated when the server starts on it
 ([before upgrading](#before-upgrading)).
@@ -226,13 +277,14 @@ key per line: the first encrypts, and all of them decrypt.
    ```
 2. Restart: `docker compose restart actual-budget-mcp`. Before it serves
    anyone, the server encrypts every key of every budget again with the new
-   one.
+   one, and seals the connected apps again. Nobody is disconnected.
 3. Take the old line out, and restart again. Backups made before need the old
    key: keep it with nothing else, or make a new backup and delete them.
 
 If the old line goes too early, the server refuses to start and says so; put
 it back. If someone may have had the database **and** the sealing key, changing
-it isn't enough: everyone has to revoke their key in Actual.
+it isn't enough: everyone has to revoke their key in Actual. With [this server's
+own tokens](auth/oauth.md), they also disconnect every app they don't know.
 
 ## How enrollment works
 
@@ -480,6 +532,13 @@ before), `budget-renamed`, `budget-removed` and `left` (also for the last
 budget removed) by the user; `disabled`, `enabled`, `removed`, `writes-on`
 and `writes-off` by an admin, whose id is in `by`. A line about one budget
 has its id in `budget`, never its name.
+
+With [this server's own tokens](auth/oauth.md), a line `"event":"connect"` says
+what happened to an app, with the id of the user: `allowed`, `connected`,
+`renewed`, `disconnected`, `ended` (the app itself left, or a token or a code was
+used twice) and, by an admin, `app-added` and `app-removed`. It never names the app.
+`apps-ended-not-allowed` is in an `"enroll"` line: someone signed in who is no
+longer allowed, and their apps were disconnected.
 
 At the start, `"event":"start"` with `database-updated` says the database was
 updated to this version's format ([before upgrading](#before-upgrading)).

@@ -5,7 +5,9 @@ an OpenID Connect provider, use it instead: do what is on this page first, then
 follow the guide with [these changes](#what-changes-in-the-guide).
 
 Check the [provider requirements](../auth/oidc.md#provider-requirements)
-first. Most OpenID Connect providers meet them.
+first. Most OpenID Connect providers meet them. One that can't give tokens for
+this server alone will do if [this server makes them](../auth/oauth.md): it then
+needs only the page's client, of those below.
 
 ## 1. Read its discovery document
 

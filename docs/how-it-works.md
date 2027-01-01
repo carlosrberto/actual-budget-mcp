@@ -26,6 +26,7 @@ flowchart TD
         A["auth<br/>whose token is it?"]
         P["principals<br/>is this user served?"]
         E["enrollment, if turned on<br/>the page where users enroll"]
+        O["connections, in the oauth mode<br/>gives AI apps their tokens"]
         M["tools, over this user's budget only"]
         Q["this user's queue<br/>one read or change at a time"]
     end
@@ -38,6 +39,9 @@ flowchart TD
     T2 --> A
     BR([a user's browser]) -- "/enroll" --> T2
     T2 -- "/enroll" --> E
+    T2 -- "/authorize, /token, /revoke" --> O
+    E -- "this user allows this app" --> O
+    O -- "is the app still connected?<br/>asked at each request" --> A
     E -- "who enrolled, asked at each request" --> P
     A -- "a user's name" --> P
     P --> M
@@ -63,6 +67,11 @@ flowchart TD
   stopped, and their next request finds them as they are now. To check a key
   or a budget it starts a worker too, as below
   ([drawn here](enrolling.md#how-enrollment-works)).
+- **Connections** is there only with the [`oauth`](auth/oauth.md) mode, where
+  this server gives AI apps its own tokens. It answers `/authorize`, `/token` and
+  `/revoke`, and keeps which app each user connected, in the same database. It is
+  told who a user is, and never how they signed in ([drawn
+  here](auth/oauth.md#how-a-connection-works)).
 - **Tools** get that one source. Those that change a budget exist only
   for a user whose writes are on. They can't name another user, or ask
   who is calling.
@@ -82,8 +91,8 @@ nothing. The HTTP checks, one by one, are in
   their app sends to get in: it leaves the server only to reach Actual.
 - **A server knows users in one way,** which the settings call the *auth
   mode*. With `ACTUAL_HTTP_PORT` set, `ACTUAL_AUTH_MODE` is `tokens`, the
-  default, or `oidc`. To have both, run two servers, on two names. Without
-  that port there is no mode: the server talks to the one app that started it,
+  default, `oidc` or `oauth`. To have two of them, run two servers, on two
+  names. Without that port there is no mode: the server talks to the one app that started it,
   over *stdio*, the program's own input and output.
 
 ## On your computer
@@ -331,6 +340,29 @@ expire by themselves, and there is no tokens file. The main process has the
 provider's public keys instead, which are no secret. This server has no secret
 of the provider's, unless it has the page below.
 
+With the `oauth` mode this server makes the tokens, and has a key of its own to
+sign them:
+
+```mermaid
+flowchart TD
+    TA["user A's AI app<br/>an access token and a refresh token"]
+    subgraph host [the server's machine]
+        GK[("signing key's file")]
+        SK[("sealing key's file")]
+        M["main process<br/>both keys; a token only<br/>while its request is checked"]
+        DB[("database<br/>each connection, sealed, and<br/>a hash of its refresh tokens")]
+    end
+    TA -- "access token, at /mcp" --> M
+    TA -- "refresh token, at /token" --> M
+    GK --> M
+    SK --> M
+    M <--> DB
+```
+
+Neither the database nor the signing key is enough to make a token that works:
+a token names a connection, and only the database has those
+([how it works](auth/oauth.md#how-a-connection-works)).
+
 With [the page](enrolling.md), the keys of those who enrolled are in a
 database, encrypted:
 
@@ -382,7 +414,10 @@ flowchart TD
 | the sealing key | a file of its own, not in the database's folder | the main process |
 | the page's client secret | a file of its own | the main process |
 | a session of the page | the user's browser, in a cookie; the server keeps a hash, in memory | the main process, while it checks a request |
-| a user's token | their AI app; the server keeps a hash (`tokens`), or nothing (`oidc`) | the main process, while it checks a request; no tool or worker sees it |
+| the signing key, in the [`oauth`](auth/oauth.md) mode | a file of its own, not in the database's folder | the main process |
+| the client secret of an app an admin added | that app; the server keeps a hash | the main process, while it checks a request, and as it is made |
+| a user's refresh token, in the `oauth` mode | their AI app; the server keeps a hash | the main process, while it renews |
+| a user's token | their AI app; the server keeps a hash (`tokens`), or nothing (`oidc`, `oauth`) | the main process, while it checks a request; no tool or worker sees it |
 | the decrypted budget | nowhere for good: a temporary folder for the length of a read, which also holds the key, as Actual's library saves it there | that user's worker |
 
 - **None of them is in the log,** which names the user, the tool and

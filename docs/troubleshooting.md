@@ -165,7 +165,7 @@ detail`.
 | `HTTP 401` | With a token: it is mistyped or revoked; [make another](auth/tokens.md#make-list-and-revoke-tokens). If you sign in: do it again, `claude mcp login actual-budget-mcp`. If it keeps happening, the server's log has [the reason](#requests-the-server-refused) |
 | `HTTP 403`, "This Host is not allowed" | add the name in the address to `ACTUAL_HTTP_ALLOWED_HOSTS`, and check that the reverse proxy passes `Host` on |
 | `HTTP 403`, "This server doesn't serve you" | With a token: its user was added to the principals file after the server started, which needs a restart. If you sign in: that account has no budget on this server yet. Add one at `/enroll`, or sign in with the other account |
-| `HTTP 503`, "can't check tokens now" | With a token: the server can't read its tokens file, or the file is malformed; `token list` on the server says which. If you sign in: it can't reach the provider. Your token may be fine |
+| `HTTP 503`, "can't check tokens now" | With a token: the server can't read its tokens file, or the file is malformed; `token list` on the server says which. If you sign in: it can't reach the provider or, with [its own tokens](#with-oauth), read its database. Your token may be fine |
 | `Unable to connect` | the server isn't running there, or a proxy or firewall is in the way |
 | `ENOTFOUND` | the name in the address doesn't exist: look for a typo |
 | "MCP endpoint not found" | the address must end in `/mcp`, with nothing after it |
@@ -237,6 +237,43 @@ The log has a line for each refused request, with `"event":"request"` and a
 | 503 | `key-not-known-yet` | the token names a key this server doesn't have and hasn't looked for yet: normal for up to 30 seconds after the provider changes its keys. If the provider has no such key, it becomes a 401 `unknown-key` at the next look |
 | at start | `in-file-and-database` | a warning: a user is in the principals file and has enrolled too, and is refused. [Take them off one of the two](enrolling.md#moving-a-user-from-the-principals-file) |
 | 503 | `enrollment-unreadable` | the database of those who enrolled can't be read, and the file doesn't have this user: check its folder, and the disk |
+
+### With `oauth`
+
+For [this server's own tokens](auth/oauth.md). At `/mcp`, the lines have
+`"event":"request"`:
+
+| status | `code` | what it means |
+| --- | --- | --- |
+| 401 | `no-token` | the app isn't connected yet. One of these starts every connection. If nothing follows, the app couldn't read the metadata: does the proxy pass [every public path](auth/oauth.md#which-addresses-have-to-be-public)? |
+| 401 | `expired-token` | normal: the app renews it. If it always says so, a clock is wrong |
+| 401 | `connection-ended` | the app was disconnected, or its user was stopped or removed: they connect it again |
+| 401 | `bad-signature` | signed with another key: normal once for each app after you [change the signing key](auth/oauth.md#the-signing-key) |
+| 401 | `wrong-issuer`, `wrong-audience` | a token made for another address: `ACTUAL_OIDC_PUBLIC_URL` was changed. Users connect their apps again |
+| 401 | `malformed-token`, `algorithm-not-allowed`, `wrong-token-type` | not a token of this server: often one of the provider's, from before you turned this mode on. Remove the server from the app, and add it again |
+| 403 | `server-changed`, `ambiguous-identity` | as [in `oidc`](#with-oidc) |
+| 503 | `connections-unavailable`, `enrollment-unreadable` | the database can't be read: check its folder, and the disk. Nobody is disconnected |
+
+While an app connects or renews, they have `"event":"connect"` and
+`"outcome":"failed"`:
+
+| `code` | what it means |
+| --- | --- |
+| `app-unknown` | the client ID isn't the address of a document, nor one from [**Apps**](enrolling.md#apps) |
+| `app-not-allowed` | the app isn't in `ACTUAL_OAUTH_APPS` |
+| `app-unreadable`, or one that starts with `document-` | this server couldn't read the app's document: can it reach `claude.ai` and `chatgpt.com`? `document-address-private` means that the name leads to a private network, here often because of a DNS server of your own. `document-host-unknown`, that your DNS servers don't know the name: `/etc/hosts` isn't read. It tries again after a minute |
+| `no-copy` | an app that nobody connected asked for a token. If one that was connected gets it, connect it once more: its document's copy in the database was lost or changed |
+| `too-many-documents` | many different apps asked within a minute: try again in a while |
+| `return-address-refused` | the app asked to be sent back to an address that isn't its own. For one an admin added, compare the return address in **Apps** |
+| `request-malformed` | the app's request lacks something, such as PKCE with `S256`, or is too long |
+| `request-over` | the user took over 15 minutes, finished in another browser, connected several apps at once, or the server restarted: they start again from the app |
+| `connection-ended` | it was ended while the app renewed |
+| `replaced-token-used` | [two went on with the same refresh token](auth/oauth.md#how-long-an-app-stays-connected), so the connection ended. It may have been stolen, or the app was restored from an old copy, or keeps two. The user connects it again |
+| `code-used-twice`, `code-expired`, `unknown-code` | the app used its code late, or twice: connect it again |
+| `refresh-token-expired`, `unknown-refresh-token` | the connection is over, or was ended: connect it again |
+| `app-refused` | the app's request for a token was wrong in another way, such as a mistyped client secret |
+| `connections-unavailable`, `unavailable` | the database can't be read or written. The app tries again, and stays connected |
+| `not-tidied` | connections that are over couldn't be removed from the database. They let nobody in |
 
 ## The `Origin` check
 

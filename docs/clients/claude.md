@@ -31,7 +31,8 @@ connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in total.
 
 You need the server's address and, usually, a client ID, which names Claude to
 your sign-in provider. In the guide it is `claude`, with no secret. With a
-provider of your own, [register it](#register-claude-at-your-provider) first.
+provider of your own, [register it](#register-claude-at-your-provider) first. A
+server that [makes its own tokens](../auth/oauth.md) needs only the address.
 
 **On a Team or Enterprise plan:**
 
