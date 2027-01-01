@@ -19,7 +19,7 @@ import type { Log } from "../log/index.js";
 import type { Account } from "../passkeys/accounts.js";
 import type { NewCodes } from "../passkeys/codes.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
-import type { Link, LinkKind } from "../passkeys/links.js";
+import { isWholeSecret, type Link, type LinkKind } from "../passkeys/links.js";
 import type { AccountHolders } from "./account-holders.js";
 import { accountNote } from "./account-log.js";
 import { allOrNothing, NotKept } from "./all-or-nothing.js";
@@ -252,6 +252,8 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
             const secret = form.secret ?? "";
             // The script took it off the address when it was opened first.
             if (secret === "") return refused("link-missing");
+            // A terminal or a message may break it in two, and open the first.
+            if (!isWholeSecret(secret)) return refused("link-cut");
             const found = opened(links.open(secret));
             return typeof found === "string"
               ? refused(found)

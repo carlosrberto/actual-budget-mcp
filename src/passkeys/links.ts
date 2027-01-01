@@ -83,6 +83,13 @@ export interface LinksDeps {
 
 const ID_BYTES = 12;
 const SECRET_BYTES = 32;
+/** 32 bytes in base64url. */
+const WHOLE_SECRET = /^[\w-]{43}$/;
+
+/** Whether it can be a link's secret at all, and not a part of one. */
+export const isWholeSecret = (secret: string): boolean =>
+  WHOLE_SECRET.test(secret);
+
 const COLUMNS = [
   "id",
   "hash",

@@ -112,13 +112,25 @@ describe("the first admin's link", () => {
     expect(t.accounts.all()).toEqual([]);
   });
 
+  it("says when only a part of the link came, and goes on with the whole", async () => {
+    const t = setup();
+    const { secret } = t.links.make({ kind: "first-admin" });
+
+    for (const part of [secret.slice(0, 26), `${secret}x`]) {
+      const shown = await t.openLink(part);
+      expect(shown.status).toBe(400);
+      expect(shown.body).toContain("Part of the link is missing");
+      expect(shown.body).not.toContain(part);
+    }
+    expect((await t.openLink(secret)).status).toBe(200);
+  });
+
   it("says nothing of a secret that is wrong, or isn't there", async () => {
     const t = setup();
-    for (const secret of ["x", "a".repeat(43)]) {
-      const shown = await t.openLink(secret);
-      expect(shown.status).toBe(403);
-      expect(shown.body).toContain("It was already used, or it's too old.");
-    }
+    const shown = await t.openLink("a".repeat(43));
+    expect(shown.status).toBe(403);
+    expect(shown.body).toContain("It was already used, or it's too old.");
+
     const waiting = await t.browser().get("/enroll/join");
     expect(waiting.body).toContain("data-secret");
     expect(waiting.headers["Referrer-Policy"]).toBe("same-origin");

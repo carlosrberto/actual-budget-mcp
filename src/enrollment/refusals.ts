@@ -60,6 +60,7 @@ export type RefusalCode =
   | "passkey-not-asked"
   | "link-over"
   | "link-missing"
+  | "link-cut"
   | "recovery-code-refused"
   | "no-such-passkey"
   | "last-passkey"
@@ -175,7 +176,12 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "link-missing": {
     status: 400,
     title: "Open your link again",
-    text: "Open the link from your message again.",
+    text: "Copy the whole link and open it again.",
+  },
+  "link-cut": {
+    status: 400,
+    title: "Part of the link is missing",
+    text: "Copy the whole link and open it again. It's long, so it may take up more than one line where you found it. Opening a part doesn't use it up.",
   },
   "link-over": {
     status: 403,

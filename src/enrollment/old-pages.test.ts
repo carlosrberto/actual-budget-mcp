@@ -241,7 +241,7 @@ it("says to open the link again, where its secret is gone", async () => {
   const t = setup();
   const shown = await t.openLink("");
   expect(shown.status).toBe(400);
-  expect(shown.body).toContain("Open the link from your message again.");
+  expect(shown.body).toContain("Copy the whole link and open it again.");
   expect(shown.body).not.toContain("already used");
 });
 

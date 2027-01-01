@@ -153,8 +153,8 @@ async function printAdminLink(
       out(`${link.address}\n`);
       err(
         link.admin === null
-          ? "Open it in your browser within an hour, and create your passkey: whoever opens it first becomes the admin. It works once.\n"
-          : `It lets ${link.admin.name} (${link.admin.id}) create a new passkey. It works once, for an hour. Their budgets and apps stay as they are.\n`,
+          ? "Open it in your browser within an hour, and create your passkey: whoever opens it first becomes the admin. It works once. If it takes up two lines here, copy both.\n"
+          : `It lets ${link.admin.name} (${link.admin.id}) create a new passkey. It works once, for an hour. Their budgets and apps stay as they are. If it takes up two lines here, copy both.\n`,
       );
       return 0;
   }

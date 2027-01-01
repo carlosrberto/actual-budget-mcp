@@ -732,6 +732,7 @@ with a `code`, and the user's id once they are known:
 | `passkey-not-made` | the browser's answer wasn't good: they try again |
 | `passkey-not-asked` | a page to create a passkey was open for a day, or was from another browser or before a restart: they start again, from the link or the recovery code |
 | `link-missing` | the page that a link opens was loaded again without the link: they open the link again |
+| `link-cut` | only a part of the link was opened, as when it was on two lines: they copy the whole link. Opening a part doesn't use it up |
 | `passkey-not-kept` | the passkey is here already, or they have 10 |
 | `link-over` | the link was used, cancelled or is too old, or the admin who made it is no longer one |
 | `recovery-code-refused` | nobody here has that code, or it was used |

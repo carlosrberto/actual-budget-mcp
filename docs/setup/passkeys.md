@@ -230,8 +230,9 @@ docker compose exec -T actual-budget-mcp \
 > Don't paste it in a chat. Open it on your own device, and finish at once: your
 > browser's history may keep it, and it stops working once used.
 
-1. **Open it in your browser,** on the device you want to sign in with. You
-   should see this page:
+1. **Open it in your browser,** on the device you want to sign in with. The link is
+   long: if your terminal shows it on two lines, copy both, as clicking it may open
+   only the first. You should see this page:
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="../images/set-up-this-server-dark.png">
@@ -310,6 +311,7 @@ each request it refused.
 | you see | what to do |
 | --- | --- |
 | "This browser can't use passkeys", or "You can't sign in from this window" | open the page in a full browser, such as Safari, Chrome, Edge or Firefox |
+| "Part of the link is missing" | your terminal broke it in two lines: copy both, and open it again |
 | "This link doesn't work" | it was used, or is over an hour old: make another as in [step 6](#6-create-your-passkey) |
 | `passkey-refused` | the passkey isn't one of this server's, or was made for another address: see [changing the address](#changing-the-servers-address) |
 | `host-not-public` | the page was opened by another name than `ACTUAL_PUBLIC_URL` has, or your proxy doesn't pass the original `Host` |
