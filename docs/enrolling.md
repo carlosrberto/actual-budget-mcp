@@ -231,8 +231,9 @@ above. Also:
 | **Remove** | deletes the user, their passkeys and their keys. They come back only with a new invitation |
 
 **Admins can't see anyone's budgets or keys.** The only admin can't be removed,
-disabled or made a user: make another one first. To make an admin or reset a
-sign-in, you use your passkey again, unless you did in the last five minutes.
+disabled or made a user: make another one first. To make an admin, change or stop
+one, or reset a sign-in, you use your passkey again, unless you did in the last
+five minutes. Stopping any other user takes one step.
 
 ### Reset someone's sign-in
 
@@ -642,13 +643,15 @@ with a `code`, and the user's id once they are known:
 | `client-refused` | the provider doesn't take the page's client ID or its secret |
 | `code-refused` | the provider doesn't take the code: it was used already, or the sign-in took too long |
 | `bad-id-token` | the ID token isn't for the page's client, or a clock is wrong |
-| `sign-in-not-started` | the sign-in took over 10 minutes, was finished in another browser or twice, or began before a restart |
+| `sign-in-not-started` | the sign-in took over 10 minutes, was finished in another browser or twice, or began before a restart. With passkeys, also creating one or confirming who they are; a page left open for about 5 minutes gives one too, as it starts anew |
 | `claim-missing`, `email-not-verified` | the ID token doesn't say who they are: check `ACTUAL_OIDC_CLAIM`, and `ACTUAL_ENROLL_SCOPES` |
 | `identity-is-a-list` | `ACTUAL_OIDC_CLAIM` is a list, such as `groups`: with the page it must be one user's |
 | `identity-not-plain-text` | the claim that says who they are has over 512 characters, or some that can't be printed: use another in `ACTUAL_OIDC_CLAIM` |
 | `too-many-sign-ins` | many were signing in at that moment: they try again in a few seconds |
 | `passkey-refused` | the passkey isn't one of this server's: it was removed, or was made for another address, or the device didn't check who was using it |
-| `passkey-not-made`, `passkey-not-asked` | the browser's answer wasn't good, or came after 10 minutes, twice, or from another browser: they try again |
+| `passkey-not-made` | the browser's answer wasn't good: they try again |
+| `passkey-not-asked` | a page to create a passkey was open for a day, or was from another browser or before a restart: they start again, from the link or the recovery code |
+| `link-missing` | the page that a link opens was loaded again without the link: they open the link again |
 | `passkey-not-kept` | the passkey is here already, or they have 10 |
 | `link-over` | the link was used, cancelled or is too old, or the admin who made it is no longer one |
 | `recovery-code-refused` | nobody here has that code, or it was used |

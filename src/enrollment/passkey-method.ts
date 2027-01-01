@@ -84,6 +84,9 @@ export function passkeyMethod(deps: PasskeyMethodDeps): SignInMethod {
                 return show(visit, HOME, "sign-in-not-started");
               }
               const { next } = answered.purpose;
+              if (answered.answer === null) {
+                return show(visit, next, "sign-in-not-started");
+              }
               const who = await deps.passkeys.whoIs(answered);
               if (typeof who === "string") return show(visit, next, who);
               const reply = await deps.done.signedIn(

@@ -225,6 +225,23 @@ it("the command gives an admin a new passkey, beside the server", async () => {
   expect(whoseAccounts(await readsOf(alexApp), userA, userB)).toBe("theirs");
 });
 
+it("a page left open asks no device, and one loaded again tells the truth", async () => {
+  await alex.changeDevice();
+  const { link } = await adminLink();
+  await alex.open(link);
+  await alex.sees("Remove my old passkeys");
+  // No form waits for a device that could answer too late.
+  await alex.leaveOpen(6 * 60_000);
+  await alex.press("Create a passkey");
+  await alex.sees("That took too long");
+  expect(await alex.passkeysOnDevice()).toBe(0);
+  await alex.press("Create a passkey");
+  await codesShown(alex);
+  expect(await alex.passkeysOnDevice()).toBe(1);
+  await alex.reload();
+  await alex.sees("Your passkey was created.");
+});
+
 it("a reset gives someone a new passkey, and takes their key and apps", async () => {
   await alex.open(page("/admin"));
   // Their own row has none.

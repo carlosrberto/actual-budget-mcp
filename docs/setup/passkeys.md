@@ -331,8 +331,10 @@ See [the page's own codes](../enrolling.md#error-codes) and
 
 ### Changing the server's address
 
-A passkey works only at the name it was made for. After you change the name in
-`ACTUAL_PUBLIC_URL`, nobody's passkey works, and the log says so at the start
+A passkey works only at the name it was made for: the one in
+`ACTUAL_PUBLIC_URL`, or in `ACTUAL_OAUTH_BROWSER_URL` [if you set
+it](../auth/oauth.md#which-addresses-have-to-be-public). After you change that
+name, nobody's passkey works, and the log says so at the start
 (`passkeys-of-another-address`). Each user then creates a new one with a recovery
 code, and an admin with the command of [step 6](#6-create-your-passkey). Every app
 has to be added again, with the new address.

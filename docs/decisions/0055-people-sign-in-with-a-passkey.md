@@ -67,6 +67,11 @@ sign-in page, and with challenges in memory a flood of them would push out those
 of people signing in. What is in memory is which were used, and an answer counts
 as used only once its signature is good: so a stranger can't fill that either.
 
+**It is good for ten minutes, and the page asks no device after about five,** as
+someone may take the rest to answer: a passkey would be made that this server
+doesn't take, and stay in their device. The form still says what it was for, for a
+day, in the same browser, so the page asks anew and nobody starts again.
+
 **The binding is what stops a forged sign-in:** without it, someone could have
 another person's browser send an answer of their own, and that person would add
 their Actual key to a stranger's account.
@@ -91,7 +96,8 @@ admin is read at each request, not when they signed in.
 
 **What changes who gets in takes the passkey again,** unless it was used in the
 last five minutes: adding or removing a passkey, new codes, a reset, an admin's
-role. So a session left open isn't an account taken over.
+role, stopping an admin. So a session left open isn't an account taken over.
+Stopping anyone else doesn't: it has to be quick.
 
 **Every row has a seal,** as the apps' rows have (0054): whoever can write to the
 file, and has no sealing key, can't add a passkey to someone's account.

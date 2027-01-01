@@ -9,6 +9,7 @@ import type { Links } from "../links.js";
 import { ANSWER_FIELD, ASKED_FIELD, type Ask } from "../passkey-asking.js";
 import { type RefusalCode, refusalFor } from "../refusals.js";
 import { document, mark, SERVER } from "./layout.js";
+import { timeOf } from "./times.js";
 
 /** A page of one thing to do. `title` is null for the server's own name. */
 export const box = (
@@ -33,7 +34,7 @@ ${body}
 export const problemNote = (problem: RefusalCode | undefined) =>
   problem === undefined
     ? null
-    : html`<p class="note problem">${refusalFor(problem).text}</p>`;
+    : html`<p class="note problem">${refusalFor(problem, { hasAccounts: true }).text}</p>`;
 
 /** What went wrong in the browser, which the script says. */
 const SAID = html`<p class="note problem" role="alert" data-said hidden></p>`;
@@ -44,11 +45,11 @@ const SAID = html`<p class="note problem" role="alert" data-said hidden></p>`;
  */
 export function passkeyForm(
   action: string,
-  { does, options, sealed }: Ask,
+  { does, options, sealed, goodForMs }: Ask,
   button: string,
   ...fields: Content[]
 ): Html {
-  return html`${SAID}<form method="post" action="${action}" data-passkey="${does}" data-options="${options}">
+  return html`${SAID}<form method="post" action="${action}" data-passkey="${does}" data-options="${options}" data-good-for="${goodForMs}">
 <input type="hidden" name="${ASKED_FIELD}" value="${sealed}">
 <input type="hidden" name="${ANSWER_FIELD}" value="">
 ${fields}
@@ -139,14 +140,19 @@ const WHAT_IS_IT = html`<details><summary>What is a passkey?</summary>
 const nameField = (name: string) => html`<label for="name">Your name</label>
 <input type="text" id="name" name="name" value="${name}" autocomplete="name" maxlength="100" required>`;
 
-/** Checked as it is shown: whoever lost a device should have to do nothing. */
-export const REMOVE_OLD = html`<p><label class="check"><input type="checkbox" name="remove" checked> Remove my old passkeys</label></p>
+/**
+ * Checked as it is first shown: whoever lost a device should have to do
+ * nothing. Shown again, it is as they left it.
+ */
+export const removeOld = (
+  isOn: boolean,
+) => html`<p><label class="check"><input type="checkbox" name="remove"${isOn ? html` checked` : null}> Remove my old passkeys</label></p>
 <p class="hint">Keep this on if you lost a device. Your budgets and connected apps stay as they are.</p>`;
 
 interface Words {
   readonly title: string;
   readonly says: Html;
-  readonly fields: (name: string) => Html | null;
+  readonly fields: (name: string, removesOld: boolean) => Html | null;
   readonly after: (name: string, link: Link) => Html;
 }
 
@@ -159,7 +165,7 @@ const WORDS: Readonly<Record<LinkKind, Words>> = {
     says: html`<p>Create a passkey to become the server admin. You'll sign in with it from now on.</p>`,
     fields: nameField,
     after: (_name, { endsAt }) =>
-      html`${WHAT_IS_IT}<p class="hint">This link works once, until ${timeOf(endsAt)} UTC.</p>`,
+      html`${WHAT_IS_IT}<p class="hint">This link works once, until ${timeOf(endsAt)}.</p>`,
   },
   invitation: {
     title: "You're invited",
@@ -178,7 +184,7 @@ const WORDS: Readonly<Record<LinkKind, Words>> = {
   "admin-recovery": {
     title: "Create a new passkey",
     says: html`<p>You'll sign in with this passkey from now on.</p>`,
-    fields: () => REMOVE_OLD,
+    fields: (_name, removesOld) => removeOld(removesOld),
     after: (name) =>
       html`<p class="hint">It's for <strong>${name}</strong>, an admin of this server.</p>`,
   },
@@ -188,12 +194,13 @@ const WORDS: Readonly<Record<LinkKind, Words>> = {
 export const signedInNote = (name: string | null) =>
   name === null
     ? null
-    : html`<p class="note">This browser is signed in as <strong>${name}</strong>. Creating this passkey signs them out of it.</p>`;
+    : html`<p class="note">This browser is signed in as <strong>${name}</strong>. Creating this passkey signs them out.</p>`;
 
 export interface CreatePasskey {
   readonly ask: Ask;
   readonly link: Link;
   readonly name: string;
+  readonly removesOld: boolean;
   readonly problem?: RefusalCode | undefined;
   /** Who is signed in to this browser now, when it is someone else. */
   readonly signedInAs: string | null;
@@ -201,7 +208,7 @@ export interface CreatePasskey {
 
 export function createPasskeyPage(
   links: Links,
-  { ask, link, name, problem, signedInAs }: CreatePasskey,
+  { ask, link, name, removesOld, problem, signedInAs }: CreatePasskey,
 ): Html {
   const { title, says, fields, after } = WORDS[link.kind];
   return box(
@@ -210,7 +217,12 @@ export function createPasskeyPage(
     says,
     signedInNote(signedInAs),
     problemNote(problem),
-    passkeyForm(links.createPasskey, ask, "Create a passkey", fields(name)),
+    passkeyForm(
+      links.createPasskey,
+      ask,
+      "Create a passkey",
+      fields(name, removesOld),
+    ),
     after(name, link),
   );
 }
@@ -228,7 +240,3 @@ export function codesPage(
 <div class="answers"><a class="button" href="${next}">I saved them</a><button type="button" class="quiet" data-copy-codes hidden>Copy the codes</button></div>`,
   );
 }
-
-/** To the minute, in UTC. */
-const timeOf = (seconds: number) =>
-  new Date(seconds * 1000).toISOString().slice(11, 16);

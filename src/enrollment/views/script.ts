@@ -173,9 +173,11 @@ const usePasskey = async (options) => {
 };
 
 const WHY_NOT = {
-  InvalidStateError: "This device or password manager already has a passkey of yours for this server. Use that one, or pick another place for the new one.",
-  NotAllowedError: "No passkey was used: it was cancelled, or took too long. Try again.",
+  InvalidStateError: "This device or password manager already has a passkey of yours for this server. Use that one, or save the new one somewhere else.",
+  NotAllowedError: "Nothing was done: it was cancelled, or took too long. Try again.",
 };
+/** For the answer to get there, and for a clock that isn't exact. */
+const MARGIN_MS = 30000;
 
 const addPasskeys = () => {
   const form = document.querySelector("form[data-passkey]");
@@ -194,10 +196,19 @@ const addPasskeys = () => {
   }
   const options = JSON.parse(form.dataset.options);
   const ask = form.dataset.passkey === "create" ? createPasskey : usePasskey;
+  // A device asked from then on might answer too late: a passkey would be made
+  // that this server doesn't take, and stay there.
+  const askBefore = Date.now() + Number(form.dataset.goodFor) - options.timeout - MARGIN_MS;
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     button.disabled = true;
     say("");
+    if (Date.now() > askBefore) {
+      // With no answer, the same page comes back, and asks anew.
+      form.elements.answer.value = "";
+      form.submit();
+      return;
+    }
     try {
       const answer = await ask(options, form.elements.name?.value.trim());
       form.elements.answer.value = JSON.stringify(answer);

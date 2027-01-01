@@ -10,9 +10,9 @@ import {
   setCookie,
 } from "../cookies.js";
 import type { Passkey } from "../passkeys/accounts.js";
-import { ASKED_MS, type Asked } from "../passkeys/asked.js";
+import { ASKED_MS, type Asked, REMEMBERED_MS } from "../passkeys/asked.js";
 import type { Options, Webauthn } from "../passkeys/webauthn.js";
-import type { Back } from "./confirm-routes.js";
+import type { Back } from "./back.js";
 import type { Form } from "./request-checks.js";
 import type { Visit } from "./router.js";
 import type { Next } from "./sign-in.js";
@@ -44,6 +44,8 @@ export interface Ask {
   /** As the script gives them to the browser, in JSON. */
   readonly options: string;
   readonly sealed: string;
+  /** How long an answer is taken, so that no device is asked for a late one. */
+  readonly goodForMs: number;
 }
 
 /** The form's fields: what was asked, and the answer the script puts there. */
@@ -63,6 +65,15 @@ export interface Answered<Kind extends Purpose["kind"]> {
   readonly answer: string;
 }
 
+/**
+ * What was asked, and is too old to be answered: sent late, or by the script
+ * before it asks a device. The page asks anew, for the same.
+ */
+export interface TooLate<Kind extends Purpose["kind"]> {
+  readonly purpose: Extract<Purpose, { kind: Kind }>;
+  readonly answer: null;
+}
+
 export interface Asking {
   toUse(
     visit: Visit,
@@ -78,12 +89,12 @@ export interface Asking {
       readonly have: readonly Passkey[];
     },
   ): Promise<AskedOf>;
-  /** Null for what wasn't asked, for this, in this browser, a while ago. */
+  /** Null for what wasn't asked, for this, in this browser. */
   answered<Kind extends Purpose["kind"]>(
     visit: Visit,
     form: Form,
     kind: Kind,
-  ): Answered<Kind> | null;
+  ): Answered<Kind> | TooLate<Kind> | null;
   /** Counts an answer that was good as used; false when it was before. */
   use(answered: { readonly challenge: string }): boolean;
   /** The cookie's end, once there is nothing left to answer. */
@@ -107,8 +118,13 @@ export function createAsking(deps: {
     const question = asked.ask(purpose, browserOf(visit));
     const options = JSON.stringify(await optionsFor(question.challenge));
     return {
-      ask: { does, options, sealed: question.sealed },
-      cookie: setCookie(PASSKEY_COOKIE, question.browser, ASKED_MS),
+      ask: {
+        does,
+        options,
+        sealed: question.sealed,
+        goodForMs: ASKED_MS,
+      },
+      cookie: setCookie(PASSKEY_COOKIE, question.browser, REMEMBERED_MS),
     };
   };
 
@@ -131,11 +147,12 @@ export function createAsking(deps: {
     ) {
       const found = asked.open(form[ASKED_FIELD] ?? "", browserOf(visit));
       if (found === null || found.purpose.kind !== kind) return null;
-      return {
-        challenge: found.challenge,
-        purpose: found.purpose as Extract<Purpose, { kind: Kind }>,
-        answer: form[ANSWER_FIELD] ?? "",
-      };
+      const { challenge } = found;
+      const purpose = found.purpose as Extract<Purpose, { kind: Kind }>;
+      const answer = form[ANSWER_FIELD] ?? "";
+      return challenge === null || answer === ""
+        ? { purpose, answer: null }
+        : { challenge, purpose, answer };
     },
     use: ({ challenge }) => asked.use(challenge),
     over: clearCookie(PASSKEY_COOKIE),

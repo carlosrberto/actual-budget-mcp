@@ -52,6 +52,15 @@ export interface PersonLookup {
 export const onTheWay = (next: Next): { readonly keepsOpener?: true } =>
   next.kind === "connect" ? { keepsOpener: true } : {};
 
+/** Who this browser is signed in as, for a page that would sign them out. */
+export const someoneElse = (
+  { session }: Visit,
+  personId: string | undefined,
+): string | null =>
+  session !== null && session.personId !== personId
+    ? session.visitor.label
+    : null;
+
 export function createSignInDone(deps: {
   readonly links: Links;
   readonly lookup: PersonLookup;

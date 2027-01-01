@@ -20,6 +20,12 @@ export interface PasskeyBrowser {
   press(label: string): Promise<void>;
   /** Waits until it is at an address that starts so. */
   isAt(start: string): Promise<URL>;
+  /** Loads the page again, sending its form again if one made it. */
+  reload(): Promise<void>;
+  /** The page's clock goes on by this much, as if it were left open. */
+  leaveOpen(ms: number): Promise<void>;
+  /** How many passkeys their device has. */
+  passkeysOnDevice(): Promise<number>;
   /** They have another device now, with no passkey yet. */
   changeDevice(): Promise<void>;
 }
@@ -115,6 +121,20 @@ export async function passkeyBrowser(chrome: Chrome): Promise<PasskeyBrowser> {
         const at = await run<string>("location.href");
         return at.startsWith(start) ? new URL(at) : false;
       }),
+    reload: async () => {
+      await send("Page.reload");
+    },
+    leaveOpen: (ms) =>
+      run(
+        `(() => { const now = Date.now; Date.now = () => now() + ${ms}; })()`,
+      ),
+    async passkeysOnDevice() {
+      const { credentials } = await send<{ credentials: unknown[] }>(
+        "WebAuthn.getCredentials",
+        { authenticatorId: device },
+      );
+      return credentials.length;
+    },
     async changeDevice() {
       await send("WebAuthn.removeVirtualAuthenticator", {
         authenticatorId: device,

@@ -637,7 +637,7 @@ function passkeysAloneFrom(env: Env, { name }: Mode): boolean {
   // The image sets it, so there it can only be emptied, not unset.
   if (isSet(env[ENV.principalsFile])) {
     throw new ConfigError(
-      `${ENV.principalsFile} can't be used with ${ENROLL_ENV.signIn}=passkeys: no one in it could sign in. Set it to "", as the image has one of its own, and invite each of them on the page.`,
+      `${ENV.principalsFile} can't be used with ${ENROLL_ENV.signIn}=passkeys: no one in it could sign in. Set it to "" (the container image sets it by default), and invite each of them on the page.`,
     );
   }
   return true;

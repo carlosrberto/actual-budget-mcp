@@ -2,6 +2,7 @@
 
 import { type Html, html } from "../html.js";
 import { form, type Layout, page } from "./layout.js";
+import { dayOf } from "./times.js";
 
 export interface AppsView {
   readonly formToken: string;
@@ -13,8 +14,6 @@ export interface AppsView {
     readonly lastUsed: Date;
   }[];
 }
-
-const day = (at: Date) => at.toISOString().slice(0, 10);
 
 export function appsPage(layout: Layout, { formToken, apps }: AppsView): Html {
   const { links } = layout;
@@ -31,12 +30,12 @@ ${apps.map(
   ({ id, appName, returnHost, since, lastUsed }, index) =>
     html`<li class="budget" aria-labelledby="app-${index + 1}">
 <div class="title"><h2 id="app-${index + 1}">${appName}</h2></div>
-<p class="hint">${returnHost}. Connected ${day(since)}, last renewed ${day(lastUsed)}.</p>
+<p class="hint">${returnHost}. Connected ${dayOf(since)}, last renewed ${dayOf(lastUsed)}.</p>
 ${form(
   links.disconnect,
   formToken,
   html`<input type="hidden" name="id" value="${id}">
-<button class="danger" aria-label="Disconnect ${appName}, connected ${day(since)}">Disconnect</button>`,
+<button class="danger" aria-label="Disconnect ${appName}, connected ${dayOf(since)}">Disconnect</button>`,
 )}
 </li>
 `,

@@ -3,7 +3,7 @@
 
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ASKED_MS, createAsked } from "./asked.js";
+import { ASKED_MS, createAsked, REMEMBERED_MS } from "./asked.js";
 
 function setup() {
   let at = Date.parse("2027-01-01T12:00:00Z");
@@ -49,10 +49,15 @@ describe("what a browser was asked", () => {
     const { asked, wait } = setup();
     const { sealed, browser } = asked.ask({ to: "sign in" }, null);
     wait(ASKED_MS - 1);
-    expect(asked.open(sealed, browser)).not.toBeNull();
+    expect(asked.open(sealed, browser)?.challenge).not.toBeNull();
     wait(1);
+    // No answer to it is taken, but the page knows what to ask anew.
+    const over = { challenge: null, purpose: { to: "sign in" } };
+    expect(asked.open(sealed, browser)).toEqual(over);
+    expect(asked.open(sealed, null)).toBeNull();
+    wait(REMEMBERED_MS - ASKED_MS);
     expect(asked.open(sealed, browser)).toBeNull();
-    wait(-ASKED_MS - 1);
+    wait(-REMEMBERED_MS - 1);
     expect(asked.open(sealed, browser)).toBeNull();
   });
 
@@ -60,11 +65,11 @@ describe("what a browser was asked", () => {
     const { asked } = setup();
     const { sealed, browser, challenge } = asked.ask({ to: "sign in" }, null);
     // An answer that isn't good counts nothing.
-    expect(asked.open(sealed, browser)).not.toBeNull();
-    expect(asked.open(sealed, browser)).not.toBeNull();
+    expect(asked.open(sealed, browser)?.challenge).toBe(challenge);
+    expect(asked.open(sealed, browser)?.challenge).toBe(challenge);
     expect(asked.use(challenge)).toBe(true);
     expect(asked.use(challenge)).toBe(false);
-    expect(asked.open(sealed, browser)).toBeNull();
+    expect(asked.open(sealed, browser)?.challenge).toBeNull();
   });
 
   it("isn't another server's, another run's, or made up", () => {

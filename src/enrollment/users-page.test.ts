@@ -4,7 +4,11 @@
 import { describe, expect, it } from "vitest";
 import { SERVER } from "../testing/page.js";
 import type { PageBrowser } from "../testing/page-browser.js";
-import { answerWith, passkeysPageTests } from "../testing/passkeys-page.js";
+import {
+  answerWith,
+  hiddenIn,
+  passkeysPageTests,
+} from "../testing/passkeys-page.js";
 
 const setup = passkeysPageTests();
 const MINUTE_MS = 60_000;
@@ -18,6 +22,18 @@ const BUDGET = {
 
 const secretIn = (body: string) =>
   /\/enroll\/join#([\w-]{43})</.exec(body)?.[1] ?? "";
+
+/** As from the page that asks first, whose form is good once. */
+async function invite(browser: PageBrowser, name: string) {
+  const path = `${USERS}/invite`;
+  const form = hiddenIn(await browser.get(path), path);
+  return browser.post(path, { ...form, name });
+}
+async function reset(browser: PageBrowser, id: string) {
+  const path = `${USERS}/reset`;
+  const form = hiddenIn(await browser.get(`${path}?id=${id}`), path);
+  return browser.post(path, form);
+}
 
 async function withSam() {
   const t = setup();
@@ -60,10 +76,10 @@ describe("the list", () => {
     }
     await sam.browser.get("/enroll");
     for (const [path, fields] of [
-      ["/invite", { name: "Eve" }],
+      ["/invite", { name: "Eve", once: "x" }],
       ["/invite/cancel", { id: "x" }],
       ["/role", { id: sam.id, role: "admin" }],
-      ["/reset", { id: alex.id }],
+      ["/reset", { id: alex.id, once: "x" }],
       ["/remove", { id: alex.id }],
       ["/disable", { id: alex.id }],
       ["/enable", { id: alex.id }],
@@ -82,9 +98,7 @@ describe("the list", () => {
 describe("an invitation", () => {
   it("is a link shown once, which lets one person in", async () => {
     const { t, alex } = await withSam();
-    const shown = await alex.browser.post(`${USERS}/invite`, {
-      name: "Robin Vale",
-    });
+    const shown = await invite(alex.browser, "Robin Vale");
     expect(shown.body).toContain("<h1>Send this link to Robin Vale</h1>");
     expect(shown.body).toContain("until 2027-01-02 12:00 UTC");
     const secret = secretIn(shown.body);
@@ -102,7 +116,7 @@ describe("an invitation", () => {
 
   it("can be cancelled, and then lets nobody in", async () => {
     const { t, alex } = await withSam();
-    const shown = await alex.browser.post(`${USERS}/invite`, { name: "Robin" });
+    const shown = await invite(alex.browser, "Robin");
     const [waiting] = t.links.invitations();
     const cancel = () =>
       alex.browser.post(`${USERS}/invite/cancel`, { id: waiting?.id ?? "" });
@@ -114,9 +128,7 @@ describe("an invitation", () => {
 
   it("needs a name", async () => {
     const { t, alex } = await withSam();
-    const answer = await alex.browser.post(`${USERS}/invite`, {
-      name: "\u200b",
-    });
+    const answer = await invite(alex.browser, "\u200b");
     expect(answer.status).toBe(422);
     expect(t.links.invitations()).toEqual([]);
   });
@@ -187,7 +199,7 @@ describe("an admin", () => {
     t.wait(5 * MINUTE_MS);
     for (const [path, fields] of [
       ["role", { id: sam.id, role: "admin" }],
-      ["reset", { id: sam.id }],
+      ["reset", { id: sam.id, once: "x" }],
     ] as const) {
       const asked = await alex.browser.post(`${USERS}/${path}`, fields);
       const to = `/enroll/confirm?to=${path}&id=${sam.id}`;
@@ -203,8 +215,7 @@ describe("an admin", () => {
     expect(t.accounts.byId(sam.id)?.isAdmin).toBe(false);
     // Inviting lets nobody into what is someone's already.
     await alex.browser.get(USERS);
-    const invited = await alex.browser.post(`${USERS}/invite`, { name: "Kim" });
-    expect(invited.status).toBe(200);
+    expect((await invite(alex.browser, "Kim")).status).toBe(200);
   });
 
   it("is never the last to go, nor left with one who can't sign in", async () => {
@@ -229,14 +240,14 @@ describe("an admin", () => {
       const { t, alex, sam } = await withSam();
       await setRole(alex.browser, sam.id, "admin");
       await sam.browser.get(USERS);
-      const made = await sam.browser.post(`${USERS}/invite`, { name: "Eve" });
-      const reset = await sam.browser.post(`${USERS}/reset`, { id: alex.id });
-      const own = await alex.browser.post(`${USERS}/invite`, { name: "Kim" });
+      const made = await invite(sam.browser, "Eve");
+      const other = await reset(sam.browser, alex.id);
+      const own = await invite(alex.browser, "Kim");
       await alex.browser.post(`${USERS}/${path}`, {
         id: sam.id,
         ...(path === "role" ? { role: "user" } : {}),
       });
-      for (const { body } of [made, reset]) {
+      for (const { body } of [made, other]) {
         expect(secretIn(body)).not.toBe("");
         expect((await t.openLink(secretIn(body))).status).toBe(403);
       }
@@ -251,7 +262,7 @@ describe("a reset", () => {
     t.people.enroll(sam.account, BUDGET);
     const asked = await alex.browser.get(`${USERS}/reset?id=${sam.id}`);
     expect(asked.body).toContain("their apps are disconnected");
-    const shown = await alex.browser.post(`${USERS}/reset`, { id: sam.id });
+    const shown = await reset(alex.browser, sam.id);
     expect(shown.body).toContain(
       "Nothing changes for Sam until it&#39;s used.",
     );
@@ -263,7 +274,12 @@ describe("a reset", () => {
     expect(t.people.byId(sam.id)).toBeNull();
     expect((await t.signIn(device)).answer.status).toBe(303);
     expect(
-      (await alex.browser.post(`${USERS}/reset`, { id: alex.id })).status,
+      (
+        await alex.browser.post(`${USERS}/reset`, {
+          id: alex.id,
+          once: "another",
+        })
+      ).status,
     ).toBe(409);
   });
 });

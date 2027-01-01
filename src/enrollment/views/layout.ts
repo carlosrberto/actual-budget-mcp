@@ -3,6 +3,7 @@
 
 import { type Content, type Html, html } from "../html.js";
 import type { Links } from "../links.js";
+import { ONCE_FIELD } from "../sent-forms.js";
 
 /** What this server calls itself, on every page. */
 export const SERVER = "Actual Budget MCP";
@@ -45,6 +46,10 @@ export interface SignedIn {
   /** The pages there are for them. */
   readonly menu: readonly MenuPage[];
 }
+
+/** In a form that is to do what it does once (sent-forms.ts). */
+export const onceField = (once: string): Html =>
+  html`<input type="hidden" name="${ONCE_FIELD}" value="${once}">`;
 
 /** `at`: the page of the menu this is, if it is one. */
 export function page(

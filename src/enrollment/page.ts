@@ -75,6 +75,8 @@ export interface PageDeps {
   /** This server's, for whoever may use it to read. */
   readonly version: string;
   readonly waysIn: (kit: PageKit) => WaysIn;
+  /** Whether people sign in to this server itself. */
+  readonly hasAccounts?: boolean;
   /** See `createSessions`. */
   readonly asNow?: (visitor: Visitor, personId: string) => Visitor | null;
   readonly people: People;
@@ -118,7 +120,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
     links,
     version: deps.version,
     hasApps: apps !== null,
-    hasAccounts: deps.asNow !== undefined,
+    hasAccounts: deps.hasAccounts,
   };
   const lookup: PersonLookup = { personOf: personId };
   const sessions = createSessions({ ...deps, ...lookup });

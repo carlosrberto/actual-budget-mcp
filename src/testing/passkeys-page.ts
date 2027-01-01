@@ -49,6 +49,23 @@ export function askedIn({ body }: Shown) {
   };
 }
 
+/** What the form that goes to this address sends by itself. */
+export function hiddenIn(
+  { body }: Shown,
+  action: string,
+): Readonly<Record<string, string>> {
+  const form = body
+    .split("<form ")
+    .find((text) => text.includes(`action="${action}"`))
+    ?.split("</form>")[0];
+  if (form === undefined) throw new Error(`no form goes to ${action}: ${body}`);
+  return Object.fromEntries(
+    [...form.matchAll(/type="hidden" name="([^"]+)" value="([^"]*)"/g)].map(
+      ([, name = "", value = ""]) => [name, unescaped(value)],
+    ),
+  );
+}
+
 /** Sends a form as someone who isn't signed in: without a session's token. */
 export const postOpen = (
   browser: PageBrowser,

@@ -16,6 +16,7 @@ import { createAsking, type Purpose } from "./passkey-asking.js";
 import { createPasskeyChecks } from "./passkey-checks.js";
 import { passkeyMethod } from "./passkey-method.js";
 import { recoverRoutes } from "./recover-routes.js";
+import { createSentForms } from "./sent-forms.js";
 import { usersRoutes } from "./users-routes.js";
 
 /**
@@ -28,7 +29,7 @@ const MAX_CODES = 2;
 
 export type StartPasskeysPageDeps = Omit<
   PageDeps,
-  "waysIn" | "asNow" | "serverUrl" | "details"
+  "waysIn" | "asNow" | "hasAccounts" | "serverUrl" | "details"
 > & { readonly kept: KeptPasskeys };
 
 export function startPasskeysPage(
@@ -49,10 +50,12 @@ export function startPasskeysPage(
     gate,
     holders,
   });
+  const sentForms = createSentForms(deps);
   return createPage({
     ...deps,
     serverUrl: config.serverUrl,
     details: config.details,
+    hasAccounts: true,
     asNow: holders.asNow,
     waysIn(kit) {
       const common = {
@@ -63,6 +66,7 @@ export function startPasskeysPage(
         asking,
         passkeys,
         holders,
+        sentForms,
       };
       const confirm = confirmRoutes(common);
       return {

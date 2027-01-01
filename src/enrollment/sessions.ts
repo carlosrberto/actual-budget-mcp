@@ -79,7 +79,9 @@ export interface Sessions {
 }
 
 interface Kept {
-  readonly session: Session & { visitor: Visitor };
+  readonly session: Session;
+  /** Who they are now: the session says it. */
+  visitor: Visitor;
   readonly begunAt: number;
   usedAt: number;
   provedAt: number;
@@ -123,14 +125,15 @@ export function createSessions(deps: {
   };
 
   /** Whether the session goes on, its visitor as they are now. */
-  const isStill = ({ session }: Kept): boolean => {
+  const isStill = (one: Kept): boolean => {
     if (deps.asNow === undefined) return true;
+    const { session } = one;
     const visitor = deps.asNow(session.visitor, session.personId);
     if (visitor === null) {
-      endWhere((one) => one === session);
+      endWhere((other) => other === session);
       return false;
     }
-    session.visitor = visitor;
+    one.visitor = visitor;
     return true;
   };
 
@@ -152,13 +155,21 @@ export function createSessions(deps: {
       }
       const cookie = token();
       const now = deps.now().getTime();
-      kept.set(hashOf(cookie), {
-        session: { visitor, personId: id, formToken: token() },
+      const one: Kept = {
+        visitor,
+        session: {
+          get visitor() {
+            return one.visitor;
+          },
+          personId: id,
+          formToken: token(),
+        },
         begunAt: now,
         usedAt: now,
         provedAt: now,
         waitsFor: null,
-      });
+      };
+      kept.set(hashOf(cookie), one);
       return cookie;
     },
     find(cookie) {
@@ -214,9 +225,9 @@ export function createSessions(deps: {
       if (one !== undefined) delete one.key;
     },
     end: (ended) => endWhere((session) => session === ended),
-    endOthersOf: (kept_) =>
+    endOthersOf: (stays) =>
       endWhere(
-        (session) => session !== kept_ && session.personId === kept_.personId,
+        (session) => session !== stays && session.personId === stays.personId,
       ),
     endAllOf: (id) => endWhere((session) => session.personId === id),
     purge,

@@ -5,8 +5,9 @@
 
 import type { Log } from "../log/index.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
+import { accountNote } from "./account-log.js";
 import type { Confirm } from "./confirm-routes.js";
-import { PATHS } from "./links.js";
+import { PASSKEY_MADE, PATHS } from "./links.js";
 import { ASKING_FIELDS, type Asking } from "./passkey-asking.js";
 import type { PasskeyChecks } from "./passkey-checks.js";
 import type { RefusalCode } from "./refusals.js";
@@ -17,7 +18,8 @@ import {
   type SignedInVisit,
 } from "./router.js";
 import { shownName } from "./rule.js";
-import type { Session, Sessions } from "./sessions.js";
+import { ONCE_FIELD, type SentForms } from "./sent-forms.js";
+import { LIFE_MS, type Session, type Sessions } from "./sessions.js";
 import { pagesFor, type StandingDeps, standingOf } from "./standing.js";
 import { addPasskeyPage, howYouSignInPage } from "./views/how-you-sign-in.js";
 import type { Site } from "./views/layout.js";
@@ -29,13 +31,14 @@ export interface HowYouSignInDeps extends StandingDeps {
   readonly asking: Asking;
   readonly passkeys: Pick<PasskeyChecks, "made">;
   readonly confirm: Pick<Confirm, "first">;
+  readonly sentForms: SentForms;
   readonly sessions: Pick<Sessions, "endOthersOf" | "isOn">;
   readonly now: () => Date;
   readonly log: Log;
 }
 
 export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
-  const { site, asking, confirm, log } = deps;
+  const { site, asking, confirm, sentForms } = deps;
   const { accounts, codes, database } = deps.kept;
   const { links } = site;
   const back: Reply = { kind: "go", to: links.howYouSignIn };
@@ -50,14 +53,18 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
     );
   };
 
+  const write = accountNote(deps.log);
   const note = (code: string, { personId }: Session) =>
-    log.write({
-      level: "info",
-      event: "enroll",
-      outcome: "ok",
-      code,
-      principal: personId,
-    });
+    write(code, { principal: personId });
+
+  /** They come from the page with their codes, and it is so. */
+  const justMade = (query: URLSearchParams, personId: string): boolean => {
+    const since = (deps.now().getTime() - LIFE_MS) / 1000;
+    return (
+      query.toString() === PASSKEY_MADE &&
+      accounts.passkeysOf(personId).some(({ createdAt }) => createdAt > since)
+    );
+  };
 
   const showAdd = async (
     visit: SignedInVisit,
@@ -87,13 +94,15 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
       PATHS.howYouSignIn,
       {
         get: {
-          run({ session }) {
+          run({ request, session }) {
             if (session === null) return { kind: "go", to: links.home };
             const { personId, formToken } = session;
             return {
               kind: "page",
               page: howYouSignInPage(layout(session), {
                 formToken,
+                once: sentForms.fresh(),
+                justMade: justMade(request.query, personId),
                 passkeys: accounts.passkeysOf(personId),
                 codesLeft: codes.countOf(personId),
                 now: deps.now(),
@@ -122,8 +131,11 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
             const first = confirm.first(session, { to: "add" });
             if (first !== null) return first;
             const answered = asking.answered(visit, form, "add");
-            if (answered?.purpose.personId !== session.personId) {
-              return showAdd(visit, "passkey-not-made");
+            if (
+              answered?.purpose.personId !== session.personId ||
+              answered.answer === null
+            ) {
+              return showAdd(visit, "sign-in-not-started");
             }
             const made = await deps.passkeys.made(visit, answered);
             // An admin may have stopped them meanwhile.
@@ -188,10 +200,13 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
       PATHS.newCodes,
       {
         post: {
-          fields: [],
-          async run({ session }) {
+          fields: [ONCE_FIELD],
+          async run({ session }, form) {
+            const once = form[ONCE_FIELD] ?? "";
+            if (sentForms.wasSent(once, session.personId)) return back;
             const first = confirm.first(session, { to: "passkeys" });
             if (first !== null) return first;
+            sentForms.note(once, session.personId);
             const fresh = await codes.make();
             if (!deps.sessions.isOn(session)) {
               return { kind: "go", to: links.home };

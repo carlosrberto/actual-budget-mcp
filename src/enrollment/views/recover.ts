@@ -8,7 +8,7 @@ import {
   box,
   passkeyForm,
   problemNote,
-  REMOVE_OLD,
+  removeOld,
   signedInNote,
 } from "./passkeys.js";
 
@@ -38,11 +38,13 @@ export const replacePasskeyPage = (
   {
     ask,
     problem,
+    removesOld,
     codesLeft,
     signedInAs,
   }: {
     readonly ask: Ask;
     readonly problem?: RefusalCode | undefined;
+    readonly removesOld: boolean;
     /** Once this one is used. */
     readonly codesLeft: number;
     readonly signedInAs: string | null;
@@ -54,5 +56,10 @@ export const replacePasskeyPage = (
     html`<p class="note good">Your code works. You'll have ${codesLeft} left after this.</p>`,
     signedInNote(signedInAs),
     problemNote(problem),
-    passkeyForm(links.replacePasskey, ask, "Create a passkey", REMOVE_OLD),
+    passkeyForm(
+      links.replacePasskey,
+      ask,
+      "Create a passkey",
+      removeOld(removesOld),
+    ),
   );

@@ -173,7 +173,7 @@ export function refusalOnTheWay(
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
 } {
-  const refusal = refusalFor(code);
+  const refusal = refusalFor(code, site);
   return {
     status: refusal.status,
     headers: { ...HEADERS, ...OPENER_STAYS, "Content-Type": HTML_TYPE },
@@ -294,7 +294,7 @@ export function createRouter(
       }
       case "refused": {
         const { code } = reply;
-        const refusal = refusalFor(code);
+        const refusal = refusalFor(code, site);
         noteRefusal(code, session);
         const { text } = refusalPage(layoutOf(site, session), refusal);
         return answer(refusal.status, text, { "Content-Type": HTML_TYPE });

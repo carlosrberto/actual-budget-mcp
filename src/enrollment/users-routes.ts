@@ -3,12 +3,14 @@
 // link for someone who can't sign in any more. What is the same with a provider
 // is in admin-routes.ts.
 //
-// Who is an admin, and a link into someone's account, take the admin's passkey
-// again (confirm-routes.ts).
+// Who is an admin, stopping one, and a link into someone's account take the
+// admin's passkey again (confirm-routes.ts). Stopping anyone else doesn't: it
+// has to be quick.
 
 import type { Log } from "../log/index.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import type { Link, LinkFor } from "../passkeys/links.js";
+import { accountNote } from "./account-log.js";
 import type {
   AccountChanged,
   AccountPeople,
@@ -23,6 +25,7 @@ import type { People } from "./people.js";
 import type { RefusalCode } from "./refusals.js";
 import { layoutOf, type Reply, type Route } from "./router.js";
 import { shownName } from "./rule.js";
+import { ONCE_FIELD, type SentForms } from "./sent-forms.js";
 import type { Session, Sessions } from "./sessions.js";
 import { pagesFor, type StandingDeps, standingOf } from "./standing.js";
 import type { Layout, Site } from "./views/layout.js";
@@ -43,6 +46,7 @@ export interface UsersRoutesDeps extends StandingDeps {
   readonly people: Pick<People, "find" | "byId" | "setWrites">;
   readonly kept: Pick<KeptPasskeys, "links">;
   readonly confirm: Pick<Confirm, "first">;
+  readonly sentForms: SentForms;
   readonly sessions: Pick<Sessions, "endAllOf">;
   /** Stops what a person has running, and waits for it. */
   readonly drop: (id: string) => Promise<void>;
@@ -58,7 +62,7 @@ const NOT_CHANGED: Readonly<
 };
 
 export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
-  const { site, users, log } = deps;
+  const { site, users, sentForms } = deps;
   const invitations = deps.kept.links;
   const { links } = site;
   const back: Reply = { kind: "go", to: links.admin };
@@ -74,12 +78,9 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
     joinedAt: account.createdAt,
   });
 
+  const write = accountNote(deps.log);
   const note = (code: string, by: Session, principal?: string) =>
-    log.write({
-      level: "info",
-      event: "enroll",
-      outcome: "ok",
-      code,
+    write(code, {
       ...(principal === undefined ? {} : { principal }),
       by: by.personId,
     });
@@ -110,16 +111,20 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
   const act = (
     code: string,
     change: (id: string) => AccountChanged,
-    signsOut: boolean,
+    stops: boolean,
   ): Route => ({
     post: {
       fields: ["id"],
       notFor: adminsOnly,
       async run({ session }, form) {
         const id = form.id ?? "";
+        if (stops && users.byId(id)?.account.isAdmin === true) {
+          const first = deps.confirm.first(session, { to: "users" });
+          if (first !== null) return first;
+        }
         const changed = change(id);
         if (changed !== "ok") return refused(NOT_CHANGED[changed]);
-        if (signsOut) deps.sessions.endAllOf(id);
+        if (stops) deps.sessions.endAllOf(id);
         note(code, session, id);
         await deps.drop(id);
         return back;
@@ -166,15 +171,18 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
         get: {
           run: ({ session }) =>
             show(session, (layout, { formToken }) =>
-              invitePage(layout, { formToken }),
+              invitePage(layout, { formToken, once: sentForms.fresh() }),
             ),
         },
         post: {
-          fields: ["name"],
+          fields: ["name", ONCE_FIELD],
           notFor: adminsOnly,
           run({ session }, form) {
+            const once = form[ONCE_FIELD] ?? "";
+            if (sentForms.wasSent(once, session.personId)) return back;
             const name = shownName(form.name ?? "");
             if (name === "") return refused("name-missing");
+            sentForms.note(once, session.personId);
             note("invited", session);
             return made(
               session,
@@ -243,18 +251,22 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
               const person = other(admin, request.query.get("id") ?? "");
               if (typeof person === "string") return person;
               const { formToken } = admin;
-              return resetPage(layout, { formToken, ...listed(person) });
+              const once = sentForms.fresh();
+              return resetPage(layout, { formToken, once, ...listed(person) });
             }),
         },
         post: {
-          fields: ["id"],
+          fields: ["id", ONCE_FIELD],
           notFor: adminsOnly,
           run({ session }, form) {
+            const once = form[ONCE_FIELD] ?? "";
+            if (sentForms.wasSent(once, session.personId)) return back;
             const id = form.id ?? "";
             const person = other(session, id);
             if (typeof person === "string") return refused(person);
             const first = deps.confirm.first(session, { to: "reset", id });
             if (first !== null) return first;
+            sentForms.note(once, session.personId);
             note("reset-link-made", session, id);
             return made(
               session,

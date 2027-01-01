@@ -5,8 +5,9 @@
 
 import { type Html, html } from "../html.js";
 import type { Links } from "../links.js";
-import { form, type Layout, page } from "./layout.js";
+import { form, type Layout, onceField, page } from "./layout.js";
 import { budgetsCell, type Listed, moved, toggle } from "./people.js";
+import { dayOf, momentOf } from "./times.js";
 
 export interface ListedUser {
   readonly id: string;
@@ -31,12 +32,6 @@ export interface UsersView {
     readonly endsAt: number;
   }[];
 }
-
-const dayOf = (seconds: number) =>
-  new Date(seconds * 1000).toISOString().slice(0, 10);
-/** To the minute. */
-const momentOf = (seconds: number) =>
-  `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 export function usersPage(
   layout: Layout,
@@ -116,7 +111,7 @@ ${form(links.adminRemove, token, hidden, html`<button class="danger">Remove this
 
 export const invitePage = (
   layout: Layout,
-  { formToken }: { readonly formToken: string },
+  { formToken, once }: { readonly formToken: string; readonly once: string },
 ): Html =>
   page(
     layout,
@@ -126,7 +121,7 @@ export const invitePage = (
     form(
       layout.links.invite,
       formToken,
-      html`<label for="name">Their name</label>
+      html`${onceField(once)}<label for="name">Their name</label>
 <input type="text" id="name" name="name" required maxlength="100" autocomplete="off" spellcheck="false">
 <p class="hint">They can change it.</p>
 ${answers(layout.links, "Create the link")}`,
@@ -190,7 +185,7 @@ ${answers(layout.links, isAdmin ? "Remove as admin" : "Make admin")}`,
 
 export const resetPage = (
   layout: Layout,
-  { formToken, id, name }: Asked,
+  { formToken, once, id, name }: Asked & { readonly once: string },
 ): Html =>
   page(
     layout,
@@ -201,7 +196,7 @@ export const resetPage = (
     form(
       layout.links.reset,
       formToken,
-      html`<input type="hidden" name="id" value="${id}">
+      html`${onceField(once)}<input type="hidden" name="id" value="${id}">
 ${answers(layout.links, "Create the link")}`,
     ),
     html`<p class="hint">Their keys are deleted so that an admin can't use the link to read their budgets.</p>`,

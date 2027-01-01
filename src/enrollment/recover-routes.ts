@@ -14,6 +14,7 @@ import type { Log } from "../log/index.js";
 import type { Account } from "../passkeys/accounts.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import type { AccountHolders } from "./account-holders.js";
+import { accountNote } from "./account-log.js";
 import { allOrNothing, NotKept } from "./all-or-nothing.js";
 import { type Links, PATHS } from "./links.js";
 import { ASKING_FIELDS, type Asking } from "./passkey-asking.js";
@@ -22,7 +23,7 @@ import type { RefusalCode } from "./refusals.js";
 import type { Form } from "./request-checks.js";
 import type { Reply, Route, Visit } from "./router.js";
 import type { Sessions } from "./sessions.js";
-import type { SignInDone } from "./sign-in.js";
+import { type SignInDone, someoneElse } from "./sign-in.js";
 import { recoverPage, replacePasskeyPage } from "./views/recover.js";
 
 export interface RecoverRoutesDeps {
@@ -39,8 +40,9 @@ export interface RecoverRoutesDeps {
 }
 
 export function recoverRoutes(deps: RecoverRoutesDeps): Map<string, Route> {
-  const { links, asking, holders, log } = deps;
+  const { links, asking, holders } = deps;
   const { accounts, codes, database } = deps.kept;
+  const note = accountNote(deps.log);
 
   const showAsk = (problem?: RefusalCode): Reply => ({
     kind: "page",
@@ -61,25 +63,23 @@ export function recoverRoutes(deps: RecoverRoutesDeps): Map<string, Route> {
     visit: Visit,
     hash: string,
     { name, handle, personId }: Account,
-    problem?: RefusalCode,
+    before?: { readonly problem: RefusalCode; readonly form: Form },
   ): Promise<Reply> => {
+    const problem = before?.problem;
     const { ask, cookie } = await asking.toCreate(
       visit,
       { kind: "recover", hash },
       // None to leave out: a device they lost may be the one they have again.
       { name, handle, have: [] },
     );
-    const { session } = visit;
     return {
       kind: "page",
       page: replacePasskeyPage(links, {
         ask,
         problem,
+        removesOld: before === undefined || before.form.remove !== undefined,
         codesLeft: codes.countOf(personId) - 1,
-        signedInAs:
-          session !== null && session.personId !== personId
-            ? session.visitor.label
-            : null,
+        signedInAs: someoneElse(visit, personId),
       }),
       problem,
       cookies: [cookie],
@@ -94,8 +94,11 @@ export function recoverRoutes(deps: RecoverRoutesDeps): Map<string, Route> {
     const { hash } = answered.purpose;
     const found = ownerOf(hash);
     if (typeof found === "string") return showAsk(found);
+    const again = (problem: RefusalCode) =>
+      showCreate(visit, hash, found, { problem, form });
+    if (answered.answer === null) return again("sign-in-not-started");
     const made = await deps.passkeys.made(visit, answered);
-    if (typeof made === "string") return showCreate(visit, hash, found, made);
+    if (typeof made === "string") return again(made);
     const account = allOrNothing(database, () => {
       const owner = ownerOf(hash);
       if (typeof owner === "string") throw new NotKept(owner);
@@ -108,13 +111,7 @@ export function recoverRoutes(deps: RecoverRoutesDeps): Map<string, Route> {
       return owner;
     });
     if (typeof account === "string") return showAsk(account);
-    log.write({
-      level: "info",
-      event: "enroll",
-      outcome: "ok",
-      code: "code-used",
-      principal: account.personId,
-    });
+    note("code-used", { principal: account.personId });
     // Whoever has a device of theirs is out.
     deps.sessions.endAllOf(account.personId);
     const session = await deps.done.begin(visit, holders.visitorOf(account));

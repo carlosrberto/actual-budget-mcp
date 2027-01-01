@@ -269,7 +269,13 @@ const PICTURES = {
   "set-up-this-server": {
     width: 720,
     page: createPasskeyPage(links, {
-      ask: { does: "create", options: "{}", sealed: "invented" },
+      ask: {
+        does: "create",
+        options: "{}",
+        sealed: "invented",
+        goodForMs: 600_000,
+      },
+      removesOld: true,
       link: {
         id: "invented",
         hash: "invented",
@@ -292,6 +298,8 @@ const PICTURES = {
         passkey("Safari on Mac", "iCloud Keychain", "2026-12-01", "2026-12-31"),
         passkey("Edge on Windows", "Windows Hello", "2026-12-14", "2026-12-30"),
       ],
+      once: "invented",
+      justMade: false,
       codesLeft: 7,
       now: new Date("2027-01-01T12:00:00Z"),
     }),

@@ -1,5 +1,5 @@
 // `enrollment new-key`, `enrollment new-signing-key`, `enrollment admin-link
-// [id]` and `enrollment backup <path>`: what whoever runs the server does by
+// [id]` and `enrollment backup <path>`: what the server admin does by
 // hand for the people who enroll themselves (decisions 0020 and 0021), for the
 // tokens of its own (0054), and for its admins (0055). A plain function over
 // what it is given, returning the exit code, so a test runs it without a
@@ -154,7 +154,7 @@ async function printAdminLink(
       err(
         link.admin === null
           ? "Open it in your browser within an hour, and create your passkey: whoever opens it first becomes the admin. It works once.\n"
-          : `It lets ${link.admin.name} (${link.admin.id}) create a new passkey, within an hour and once. Their budgets and apps stay as they are.\n`,
+          : `It lets ${link.admin.name} (${link.admin.id}) create a new passkey. It works once, for an hour. Their budgets and apps stay as they are.\n`,
       );
       return 0;
   }

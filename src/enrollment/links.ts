@@ -79,6 +79,9 @@ export function linksOf(
   return { links, page, redirectUri: `${page.origin}${links.callback}` };
 }
 
+/** What says, in the address of How you sign in, where someone comes from. */
+export const PASSKEY_MADE = "made=passkey";
+
 /** What names the request of an app that waits, in an address or a form. */
 export const REQUEST_FIELD = "request";
 

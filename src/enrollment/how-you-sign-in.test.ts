@@ -108,7 +108,7 @@ describe("how you sign in", () => {
   it("makes new codes, and the old ones are over", async () => {
     const t = setup();
     const alex = await t.firstAdmin();
-    const shown = await alex.browser.post(`${HOME}/new-codes`, {});
+    const shown = await alex.browser.post(`${HOME}/new-codes`, { once: "x" });
     const fresh = codesIn(shown);
     expect(fresh).toHaveLength(8);
     const found = async (code = "") =>
@@ -137,7 +137,7 @@ describe("the passkey, asked again", () => {
       id: first?.id ?? "",
     });
     expect(removed.location).toBe("/enroll/confirm?to=passkeys");
-    const codes = await alex.browser.post(`${HOME}/new-codes`, {});
+    const codes = await alex.browser.post(`${HOME}/new-codes`, { once: "x" });
     expect(codes.location).toBe("/enroll/confirm?to=passkeys");
     const adding = await alex.browser.get(`${HOME}/add`);
     expect(adding.location).toBe("/enroll/confirm?to=add");

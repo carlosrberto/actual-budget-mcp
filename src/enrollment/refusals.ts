@@ -47,6 +47,7 @@ export type RefusalCode =
   | "passkey-not-kept"
   | "passkey-not-asked"
   | "link-over"
+  | "link-missing"
   | "recovery-code-refused"
   | "no-such-passkey"
   | "last-passkey"
@@ -150,7 +151,12 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "passkey-not-asked": {
     status: 403,
     title: "The passkey wasn't created",
-    text: "It took too long, or was started in another window. Open your link again.",
+    text: "It took too long, or was started in another window. Start again, from your link or your recovery code.",
+  },
+  "link-missing": {
+    status: 400,
+    title: "Open your link again",
+    text: "Open the link from your message again.",
   },
   "link-over": {
     status: 403,
@@ -185,7 +191,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "no-such-role": {
     status: 400,
     title: "That isn't a role here",
-    text: "A user is an admin or not. Go back to the page, and press its button again.",
+    text: "Go back to the page, and press its button again.",
   },
   "no-such-invitation": {
     status: 409,
@@ -427,6 +433,24 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   },
 };
 
-export function refusalFor(code: RefusalCode): Refusal {
-  return REFUSALS[code];
+/** Where people sign in to this server itself, and no service is asked. */
+const WITH_ACCOUNTS: Partial<Readonly<Record<RefusalCode, Refusal>>> = {
+  "sign-in-not-started": {
+    status: 403,
+    title: "That took too long",
+    text: "That took too long, or was started in another window. Try again.",
+  },
+  // Who is one is asked at each request.
+  "admins-only": {
+    status: 403,
+    title: "Only for admins",
+    text: "You aren't an admin of this server. If you were just made one, reload the page.",
+  },
+};
+
+export function refusalFor(
+  code: RefusalCode,
+  { hasAccounts }: { readonly hasAccounts?: boolean | undefined } = {},
+): Refusal {
+  return (hasAccounts ? WITH_ACCOUNTS[code] : undefined) ?? REFUSALS[code];
 }

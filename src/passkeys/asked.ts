@@ -7,7 +7,8 @@
 //   cookie of that browser's. Otherwise someone could have another person's
 //   browser send an answer of their own, and sign them in to an account that
 //   isn't theirs, where they would paste their Actual key.
-// - It is good for 10 minutes, and once.
+// - It is good for 10 minutes, and once. After that, for a day, it still says
+//   what it was for, so that the page can ask anew for the same.
 //
 // Once: a challenge is counted as used when an answer to it was found good, and
 // not before. So only whoever has a passkey here takes room for it, and a
@@ -21,6 +22,8 @@ import type { RandomBytes } from "../storage/key-file.js";
 import { createTextSeal } from "../storage/text-seal.js";
 
 export const ASKED_MS = 10 * 60_000;
+/** How long what it was for is still told: as long as any link is good. */
+export const REMEMBERED_MS = 24 * 60 * 60_000;
 const MAX_USED = 10_000;
 /** As the specification asks: 16 bytes at least (WebAuthn Level 3, 13.4.3). */
 const CHALLENGE_BYTES = 32;
@@ -33,15 +36,18 @@ export interface Question {
   readonly browser: string;
 }
 
+/** What comes back; `challenge` is null for one that is used or too old. */
+export interface Reopened<Purpose> {
+  readonly challenge: string | null;
+  readonly purpose: Purpose;
+}
+
 /** `Purpose` is plain data: what the answer is for, and nothing secret. */
 export interface Asked<Purpose> {
   /** `browser` is what the browser's cookie has; null for none. */
   ask(purpose: Purpose, browser: string | null): Question;
-  /** Null when it isn't this run's, this browser's, or is used or too old. */
-  open(
-    sealed: string,
-    browser: string | null,
-  ): { readonly challenge: string; readonly purpose: Purpose } | null;
+  /** Null when it isn't this run's or this browser's, or is of another day. */
+  open(sealed: string, browser: string | null): Reopened<Purpose> | null;
   /** Counts it as used, once an answer was good; false when it was before. */
   use(challenge: string): boolean;
 }
@@ -88,10 +94,9 @@ export function createAsked<Purpose>(deps: {
         digest(browser),
         Buffer.from(bound, "base64url"),
       );
-      if (!isTheirs || age < 0 || age >= ASKED_MS || used.has(challenge)) {
-        return null;
-      }
-      return { challenge, purpose };
+      if (!isTheirs || age < 0 || age >= REMEMBERED_MS) return null;
+      const isGood = age < ASKED_MS && !used.has(challenge);
+      return { challenge: isGood ? challenge : null, purpose };
     },
 
     use(challenge) {

@@ -18,17 +18,24 @@ import type { NewCodes } from "../passkeys/codes.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import type { Link, LinkKind } from "../passkeys/links.js";
 import type { AccountHolders } from "./account-holders.js";
+import { accountNote } from "./account-log.js";
 import { allOrNothing, NotKept } from "./all-or-nothing.js";
-import { type Links, PATHS } from "./links.js";
-import { type Answered, ASKING_FIELDS, type Asking } from "./passkey-asking.js";
+import { type Links, PASSKEY_MADE, PATHS } from "./links.js";
+import {
+  type Answered,
+  ASKED_FIELD,
+  ASKING_FIELDS,
+  type Asking,
+} from "./passkey-asking.js";
 import type { NewPasskey, PasskeyChecks } from "./passkey-checks.js";
 import type { People } from "./people.js";
 import type { RefusalCode } from "./refusals.js";
 import type { Form } from "./request-checks.js";
 import type { Reply, Route, Visit } from "./router.js";
 import { shownName } from "./rule.js";
+import type { SentForms } from "./sent-forms.js";
 import type { Sessions } from "./sessions.js";
-import type { SignInDone } from "./sign-in.js";
+import { type SignInDone, someoneElse } from "./sign-in.js";
 import {
   codesPage,
   createPasskeyPage,
@@ -45,6 +52,7 @@ export interface JoinRoutesDeps {
   readonly people: Pick<People, "leave">;
   readonly sessions: Pick<Sessions, "endAllOf">;
   readonly done: SignInDone;
+  readonly sentForms: Pick<SentForms, "wasSent" | "note">;
   /** Stops what a person has running, and waits for it. */
   readonly drop: (id: string) => Promise<void>;
   readonly log: Log;
@@ -65,8 +73,9 @@ interface Opened {
 }
 
 export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
-  const { links, asking, holders, log } = deps;
-  const { accounts, codes, database, links: kept } = deps.kept;
+  const { asking, holders, sentForms } = deps;
+  const { accounts, codes, database, links } = deps.kept;
+  const note = accountNote(deps.log);
 
   /** What a link is good for as things stand now; or why it isn't. */
   const opened = (link: Link | null): Opened | RefusalCode => {
@@ -85,17 +94,26 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
 
   const refused = (code: RefusalCode): Reply =>
     code === "link-over"
-      ? { kind: "page", status: 403, page: linkOverPage(links), problem: code }
+      ? {
+          kind: "page",
+          status: 403,
+          page: linkOverPage(deps.links),
+          problem: code,
+        }
       : { kind: "refused", code };
 
-  /** The page to create the passkey on. `typed`: the name, if they did. */
+  /** The page to create the passkey on; again, it is as they left it. */
   const show = async (
     visit: Visit,
     { link, account }: Opened,
-    problem?: RefusalCode,
-    typed?: string,
+    before?: { readonly problem: RefusalCode; readonly form: Form },
   ): Promise<Reply> => {
-    const name = typed ?? account?.name ?? link.name ?? "";
+    const problem = before?.problem;
+    const typed = before?.form.name;
+    const name =
+      typed === undefined
+        ? (account?.name ?? link.name ?? "")
+        : shownName(typed);
     const handle = account?.handle ?? accounts.newHandle();
     const { ask, cookie } = await asking.toCreate(
       visit,
@@ -103,18 +121,15 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
       // None to leave out: a device they lost may be the one they have again.
       { name, handle, have: [] },
     );
-    const { session } = visit;
     return {
       kind: "page",
-      page: createPasskeyPage(links, {
+      page: createPasskeyPage(deps.links, {
         ask,
         link,
         name,
+        removesOld: before === undefined || before.form.remove !== undefined,
         problem,
-        signedInAs:
-          session !== null && session.personId !== account?.personId
-            ? session.visitor.label
-            : null,
+        signedInAs: someoneElse(visit, account?.personId),
       }),
       problem,
       cookies: [cookie],
@@ -132,10 +147,10 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
     },
   ): { readonly link: Link; readonly account: Account } | RefusalCode =>
     allOrNothing(database, () => {
-      const found = opened(kept.find(purpose.hash));
+      const found = opened(links.find(purpose.hash));
       if (typeof found === "string") throw new NotKept(found);
       const { link } = found;
-      if (!kept.spend(link.hash)) throw new NotKept("link-over");
+      if (!links.spend(link.hash)) throw new NotKept("link-over");
       const account =
         found.account ??
         accounts.addLocal(
@@ -159,46 +174,50 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
     });
 
   const create = async (visit: Visit, form: Form): Promise<Reply> => {
+    const sent = form[ASKED_FIELD] ?? "";
+    if (
+      visit.session !== null &&
+      sentForms.wasSent(sent, visit.session.personId)
+    ) {
+      // The page with their codes, loaded again: they aren't kept to be shown.
+      return { kind: "go", to: `${deps.links.howYouSignIn}?${PASSKEY_MADE}` };
+    }
     const answered = asking.answered(visit, form, "create");
     if (answered === null) {
       return { kind: "refused", code: "passkey-not-asked" };
     }
-    const found = opened(kept.find(answered.purpose.hash));
+    const found = opened(links.find(answered.purpose.hash));
     if (typeof found === "string") return refused(found);
-    const { account } = found;
-    const typed = shownName(form.name ?? "");
-    const again = (code: RefusalCode) => show(visit, found, code, typed);
-    if (account === null && typed === "") return again("name-missing");
+    const again = (problem: RefusalCode) =>
+      show(visit, found, { problem, form });
+    if (answered.answer === null) return again("sign-in-not-started");
+    const name = shownName(form.name ?? "");
+    if (found.account === null && name === "") return again("name-missing");
     const made = await deps.passkeys.made(visit, answered);
     if (typeof made === "string") return again(made);
     const fresh = await codes.make();
-    const kept_ = keep(answered, made, {
-      name: typed,
+    const result = keep(answered, made, {
+      name,
       removesOld: form.remove !== undefined,
       hashes: fresh.hashes,
     });
-    if (typeof kept_ === "string") return refused(kept_);
-    const { personId } = kept_.account;
-    log.write({
-      level: "info",
-      event: "enroll",
-      outcome: "ok",
-      code: GAVE[kept_.link.kind],
-      principal: personId,
-      ...(kept_.link.madeBy === null ? {} : { by: kept_.link.madeBy }),
-    });
-    if (account !== null) {
+    if (typeof result === "string") return refused(result);
+    const { link, account } = result;
+    const { personId } = account;
+    sentForms.note(sent, personId);
+    note(GAVE[link.kind], { principal: personId, by: link.madeBy });
+    if (found.account !== null) {
       // Whoever has a device of theirs is out.
       deps.sessions.endAllOf(personId);
-      if (kept_.link.kind === "reset") await deps.drop(personId);
+      if (link.kind === "reset") await deps.drop(personId);
     }
-    const session = await deps.done.begin(
-      visit,
-      holders.visitorOf(kept_.account),
-    );
+    const session = await deps.done.begin(visit, holders.visitorOf(account));
     return {
       kind: "page",
-      page: codesPage(links, { codes: fresh.codes, next: links.home }),
+      page: codesPage(deps.links, {
+        codes: fresh.codes,
+        next: deps.links.home,
+      }),
       cookies: [setCookie(SESSION_COOKIE, session), asking.over],
     };
   };
@@ -207,11 +226,14 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
     [
       PATHS.join,
       {
-        get: { run: () => ({ kind: "page", page: openingPage(links) }) },
+        get: { run: () => ({ kind: "page", page: openingPage(deps.links) }) },
         openPost: {
           fields: ["secret"],
           run(visit, form) {
-            const found = opened(kept.open(form.secret ?? ""));
+            const secret = form.secret ?? "";
+            // The script took it off the address when it was opened first.
+            if (secret === "") return refused("link-missing");
+            const found = opened(links.open(secret));
             return typeof found === "string"
               ? refused(found)
               : show(visit, found);

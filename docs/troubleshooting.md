@@ -253,7 +253,7 @@ For [this server's own tokens](auth/oauth.md). At `/mcp`, the lines have
 | 401 | `malformed-token`, `algorithm-not-allowed`, `wrong-token-type` | not a token of this server: often one of the provider's, from before you turned this mode on. Remove the server from the app, and add it again |
 | 403 | `server-changed`, `ambiguous-identity` | as [in `oidc`](#with-oidc) |
 | at start | `passkeys-of-another-address` | a warning: some passkeys were made for another name than `ACTUAL_PUBLIC_URL` has now, and don't work: [changing the address](setup/passkeys.md#changing-the-servers-address) |
-| at start | `account-seal-broken` | a warning: an account, a passkey, a code or a link was changed outside the server, or damaged, and is not used. Reset that user's sign-in, or invite them again |
+| at start | `account-seal-broken` | a warning: an account, a passkey, a code or a link was changed outside the server, or damaged, and is not used. Reset that user's sign-in, or invite them again. If you changed the sealing key, keep the old key's line in the file |
 | 403 | `provider-changed` | the app was connected with another `ACTUAL_OIDC_ISSUER` or `ACTUAL_OIDC_CLAIM`. If that was a mistake, put it right and the apps work again. If you moved to another provider, users remove the server from their app and add it again |
 | 503 | `connections-unavailable`, `enrollment-unreadable` | the database can't be read: check its folder, and the disk. Nobody is disconnected |
 

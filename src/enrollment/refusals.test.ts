@@ -25,3 +25,11 @@ describe("who a refusal says to ask", () => {
     expect(refusalFor(code).text).toBe(text);
   });
 });
+
+it("says to sign in again only where that is what makes someone an admin", () => {
+  expect(refusalFor("admins-only").text).toContain("sign out and sign in");
+  const { text } = refusalFor("admins-only", { hasAccounts: true });
+  expect(text).toBe(
+    "You aren't an admin of this server. If you were just made one, reload the page.",
+  );
+});

@@ -3,9 +3,10 @@
 // open on a desk isn't enough to take an account over.
 //
 // After it they are back at the page they came from, and press its button
-// again. That page is a name from a list here, never an address.
+// again (back.ts).
 
 import type { KeptPasskeys } from "../passkeys/kept.js";
+import { addressOf, type Back, backFrom, isOfOthers, queryOf } from "./back.js";
 import { type Links, PATHS } from "./links.js";
 import { ASKING_FIELDS, type Asking } from "./passkey-asking.js";
 import type { PasskeyChecks } from "./passkey-checks.js";
@@ -13,35 +14,6 @@ import type { RefusalCode } from "./refusals.js";
 import type { Reply, Route, SignedInVisit } from "./router.js";
 import type { Session, Sessions } from "./sessions.js";
 import { confirmPage } from "./views/passkeys.js";
-
-const PLACES = {
-  passkeys: "howYouSignIn",
-  add: "addPasskey",
-  role: "role",
-  reset: "reset",
-} as const satisfies Record<string, keyof Links>;
-
-type Place = keyof typeof PLACES;
-
-/** Where to go back to: a page, and the person it is about if it is of one. */
-export interface Back {
-  readonly to: Place;
-  readonly id?: string | undefined;
-}
-
-const isPersonId = (text: string) => /^u-[0-9a-f]{16}$/.test(text);
-
-const addressOf = (links: Links, { to, id }: Back): string =>
-  id === undefined ? links[PLACES[to]] : `${links[PLACES[to]]}?id=${id}`;
-
-function backFrom(query: URLSearchParams): Back {
-  const to = query.get("to") ?? "";
-  const id = query.get("id") ?? "";
-  return {
-    to: Object.hasOwn(PLACES, to) ? (to as Place) : "passkeys",
-    ...(isPersonId(id) ? { id } : {}),
-  };
-}
 
 export interface Confirm {
   readonly routes: ReadonlyMap<string, Route>;
@@ -75,7 +47,7 @@ export function confirmRoutes(deps: {
         ask,
         formToken,
         problem,
-        isOfOthers: back.to === "role" || back.to === "reset",
+        isOfOthers: isOfOthers(back),
         cancel: addressOf(links, back),
       }),
       problem,
@@ -86,11 +58,7 @@ export function confirmRoutes(deps: {
   return {
     first(session, back) {
       if (sessions.hasProved(session)) return null;
-      const query = new URLSearchParams({
-        to: back.to,
-        ...(back.id === undefined ? {} : { id: back.id }),
-      });
-      return { kind: "go", to: `${links.confirm}?${query}` };
+      return { kind: "go", to: `${links.confirm}?${queryOf(back)}` };
     },
     routes: new Map<string, Route>([
       [
@@ -112,6 +80,9 @@ export function confirmRoutes(deps: {
                 return show(visit, { to: "passkeys" }, "sign-in-not-started");
               }
               const { back } = answered.purpose;
+              if (answered.answer === null) {
+                return show(visit, back, "sign-in-not-started");
+              }
               const who = await deps.passkeys.whoIs(answered);
               if (typeof who === "string") return show(visit, back, who);
               if (who.personId !== session.personId) {
