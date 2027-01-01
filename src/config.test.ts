@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { OAUTH_ENV } from "./auth/oauth-mode.js";
 import { OIDC_ENV } from "./auth/oidc-mode.js";
 import { TOKENS_ENV } from "./auth/tokens-mode.js";
 import {
@@ -183,7 +184,7 @@ describe("forgetEnv", () => {
 describe("VARIABLES", () => {
   it("lists exactly the variables read", () => {
     expect(VARIABLES.map((v) => v.name).sort()).toEqual(
-      [ENV, TOKENS_ENV, OIDC_ENV, ENROLL_ENV]
+      [ENV, TOKENS_ENV, OIDC_ENV, OAUTH_ENV, ENROLL_ENV]
         .flatMap((names) => Object.values(names))
         .sort(),
     );
@@ -191,12 +192,14 @@ describe("VARIABLES", () => {
 
   it("has an auth mode's own as the mode describes them, a secret included", () => {
     const own = { name: "ACTUAL_X", what: "A password." };
-    expect(variableOf("x", { ...own, required: true, secret: true })).toEqual({
+    const needed = { ...own, required: true };
+    expect(variableOf(["x"], { ...needed, secret: true })).toEqual({
       ...own,
       required: "HTTP, `x`",
       secret: true,
     });
-    expect(variableOf("x", { ...own, required: false })).toEqual({
+    expect(variableOf(["x", "y"], needed).required).toBe("HTTP, `x` or `y`");
+    expect(variableOf(["x"], { ...own, required: false })).toEqual({
       ...own,
       required: "no",
       secret: false,
@@ -552,7 +555,7 @@ describe("serverConfigFromEnv over HTTP", () => {
     ).toMatchObject({ auth: { mode: "tokens" } });
     for (const mode of ["", "none", "toString"]) {
       expect(refusalOf({ ...HTTP_ENV, [ENV.authMode]: mode })).toBe(
-        `${ENV.authMode} is wrong. It must be one of: tokens, oidc.`,
+        `${ENV.authMode} is wrong. It must be one of: tokens, oidc, oauth.`,
       );
     }
   });
@@ -565,6 +568,7 @@ describe("serverConfigFromEnv over HTTP", () => {
     OIDC_ENV.oidcAudience,
     OIDC_ENV.oidcClaim,
     OIDC_ENV.oidcScopes,
+    ...Object.values(OAUTH_ENV),
     ENV.httpAddress,
     ENV.httpAllowedHosts,
     ENV.httpAllowedOrigins,
@@ -659,7 +663,7 @@ describe("serverConfigFromEnv over HTTP", () => {
         [OIDC_ENV.oidcIssuer]: "https://id.example.test",
       };
       expect(refusalOf(env)).toBe(
-        `${OIDC_ENV.oidcIssuer} can't be used with the tokens mode, only with oidc. Either set ${ENV.authMode} to oidc, or unset ${OIDC_ENV.oidcIssuer}.`,
+        `${OIDC_ENV.oidcIssuer} can't be used with the tokens mode, only with oidc or oauth. Either set ${ENV.authMode} to oidc or oauth, or unset ${OIDC_ENV.oidcIssuer}.`,
       );
     });
   });

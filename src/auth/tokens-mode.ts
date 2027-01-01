@@ -11,6 +11,7 @@ export const TOKENS_ENV = { tokensFile: "ACTUAL_TOKENS_FILE" } as const;
 export const TOKENS_MODE: AuthMode<TokensAuthConfig> = {
   name: "tokens",
   how: "by a token you made for them",
+  page: "never",
   variables: [
     {
       name: TOKENS_ENV.tokensFile,

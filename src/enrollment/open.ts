@@ -4,7 +4,14 @@
 // `node:sqlite`.
 
 import { claimName } from "../auth/claim.js";
-import type { OidcAuthConfig } from "../auth/oidc-config.js";
+import type { ProviderConfig } from "../auth/oidc-config.js";
+import { type Kept, openKept } from "../connections/kept.js";
+import {
+  DEFAULT_CONNECTION_DAYS,
+  DEFAULT_TOKEN_MINUTES,
+  type Lifetimes,
+  lifetimesOf,
+} from "../connections/terms.js";
 import type { Log } from "../log/index.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
@@ -22,9 +29,22 @@ export interface Enrolled {
   readonly people: People;
   /** The same people, for the directory. */
   readonly list: PeopleList;
+  /** The apps people connected; null in a mode with no tokens of our own. */
+  readonly kept: Kept | null;
   /** Closes the database, and lets another server have it. */
   close(): void;
 }
+
+/** The mode people sign in with; its tokens' lives, if they are our own. */
+export interface SignedInAuth extends ProviderConfig {
+  readonly lifetimes?: Lifetimes;
+}
+
+/** Only so that the rows can be read: they say nothing of when one is over. */
+const DEFAULT_LIFETIMES = lifetimesOf({
+  tokenMinutes: DEFAULT_TOKEN_MINUTES,
+  connectionDays: DEFAULT_CONNECTION_DAYS,
+});
 
 export interface OpenDeps {
   readonly log: Log;
@@ -45,7 +65,7 @@ const PROBLEMS: Record<DatabaseProblem, string> = {
 /** Opens it all, or throws a ConfigError that says what to do. */
 export function openEnrolled(
   config: EnrollConfig,
-  auth: OidcAuthConfig,
+  auth: SignedInAuth,
   file: PrincipalMap,
   { log, now, random }: OpenDeps,
 ): Enrolled {
@@ -65,11 +85,24 @@ export function openEnrolled(
     const people = createPeople({ database, sealer, now });
     refuseUnknownKeys(people, sealer);
     sealAgain(people, log);
+    const kept = openKept({
+      database,
+      sealer: config.rowSealer,
+      resource: auth.publicUrl,
+      lifetimes: auth.lifetimes ?? DEFAULT_LIFETIMES,
+      now,
+    });
+    sealRowsAgain(kept, log);
     warnOfOtherServers(people, config.serverUrl, log);
     warnOfBoth(people, auth, file, log);
     const { serverUrl } = config;
     const list = enrolledList({ people, sealer, serverUrl, log });
-    return { people, list, close: () => database.close() };
+    return {
+      people,
+      list,
+      kept: auth.lifetimes === undefined ? null : kept,
+      close: () => database.close(),
+    };
   } catch (thrown) {
     database.close();
     if (thrown instanceof ConfigError) throw thrown;
@@ -129,6 +162,23 @@ function sealAgain(people: People, log: Log): void {
   }
 }
 
+/**
+ * The connected apps' rows, whatever the mode: with another one now, they
+ * wait, and the old key's line may be taken out meanwhile.
+ */
+function sealRowsAgain({ connections, appRows }: Kept, log: Log): void {
+  const count = connections.resealAll() + appRows.resealAll();
+  if (count === 0) return;
+  log.write({
+    level: "warn",
+    event: "start",
+    code: "connection-seal-broken",
+    count,
+    message:
+      "These rows of connected apps aren't as this server wrote them, or their sealing key's line was taken out of the file too early. They let no one in: whose apps they were can connect them again.",
+  });
+}
+
 function warnOfOtherServers(people: People, serverUrl: string, log: Log): void {
   const count = people
     .all()
@@ -148,7 +198,7 @@ function warnOfOtherServers(people: People, serverUrl: string, log: Log): void {
 /** Whoever is in both is refused, and the others aren't (decision 0025). */
 function warnOfBoth(
   people: People,
-  { issuer, claim }: OidcAuthConfig,
+  { issuer, claim }: ProviderConfig,
   file: PrincipalMap,
   log: Log,
 ): void {

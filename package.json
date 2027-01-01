@@ -57,6 +57,7 @@
     "@commitlint/config-conventional": "21.3.0",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "26.6.12",
+    "@types/oidc-provider": "9.16.1",
     "husky": "9.1.7",
     "testcontainers": "11.14.0",
     "typescript": "7.1.2",
@@ -70,6 +71,7 @@
     "@modelcontextprotocol/server": "2.6.0",
     "jose": "6.3.1",
     "oauth4webapi": "3.8.9",
+    "oidc-provider": "9.16.4",
     "zod": "4.6.7"
   },
   "volta": {

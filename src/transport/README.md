@@ -27,6 +27,9 @@ Knows MCP, nothing about people or Actual.
   any (`src/enrollment/`): a request as plain data in, an answer out. They
   are asked after the `Host` and `Origin` checks, and everything else about
   who may ask is theirs.
+- `handed-over.ts`: requests that something else answers whole, when the
+  server is given it (`src/connections/`, which makes tokens): which ones,
+  and the handler. They are asked after the `Host` and `Origin` checks.
 - `answer.ts`: how a request whose body nobody used is answered.
 
 The checks of `http.ts`, in order; the first that fails is the answer:
@@ -39,7 +42,9 @@ flowchart TD
     O -- no --> E2[403]
     O -- yes --> G{path is the pages'?}
     G -- yes --> E9[the pages answer]
-    G -- no --> P{path is /mcp?}
+    G -- no --> X{one that is handed over?}
+    X -- yes --> E10[the maker of tokens answers]
+    X -- no --> P{path is /mcp?}
     P -- no --> D{GET of /health, or of a document the auth mode publishes?}
     D -- yes --> E3[200, the document]
     D -- no --> E4[404, not logged]
@@ -57,6 +62,8 @@ flowchart TD
   clients that aren't a browser send none. One is allowed by the
   server's own names, or by itself
   ([decision 0017](../../docs/decisions/0017-origins-have-their-own-setting.md)).
+  `/token` and `/revoke` take any: an app in a browser calls them from its
+  own site, and no cookie counts there.
 - The path: anything but `/mcp` is a 404, the one refusal not logged,
   unless it is a `GET` of a document the auth mode publishes, or of
   `/health` (`paths.ts`), which says only that the server answers.

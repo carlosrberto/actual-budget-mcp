@@ -1,21 +1,23 @@
 // The `oidc` mode, as the configuration and the server see it.
 
-import { ConfigError, ENV } from "../variables.js";
+import { ENV } from "../variables.js";
 import type { AuthMode } from "./mode.js";
 import { createOidcAuth } from "./oidc.js";
 import {
   type OidcAuthConfig,
-  OidcConfigError,
   type OidcSettings,
   oidcConfigFrom,
 } from "./oidc-config.js";
 import type { ProviderProblem } from "./provider-keys.js";
+import {
+  namingVariables,
+  PROVIDER_ENV,
+  PROVIDER_VARIABLES,
+} from "./provider-variables.js";
 
 export const OIDC_ENV = {
-  oidcIssuer: "ACTUAL_OIDC_ISSUER",
-  oidcPublicUrl: "ACTUAL_OIDC_PUBLIC_URL",
+  ...PROVIDER_ENV,
   oidcAudience: "ACTUAL_OIDC_AUDIENCE",
-  oidcClaim: "ACTUAL_OIDC_CLAIM",
   oidcScopes: "ACTUAL_OIDC_SCOPES",
 } as const;
 
@@ -39,36 +41,25 @@ const PROVIDER_HINT: Record<ProviderProblem, string> = {
 export const OIDC_MODE: AuthMode<OidcAuthConfig> = {
   name: "oidc",
   how: "by their signing in at your OAuth provider",
+  page: "optional",
   variables: [
-    {
-      name: OIDC_ENV.oidcIssuer,
-      required: true,
-      what: "The OAuth provider users sign in at: its issuer, exactly as its discovery document has it, with https://.",
-    },
-    {
-      name: OIDC_ENV.oidcPublicUrl,
-      required: true,
-      what: `This server's address as users give it to their AI app, such as https://mcp.example.com/mcp. Its name must be in ${ENV.httpAllowedHosts} too.`,
-    },
+    PROVIDER_VARIABLES.issuer,
+    PROVIDER_VARIABLES.publicUrl,
     {
       name: OIDC_ENV.oidcAudience,
       required: false,
       what: `With the \`oidc\` mode: what the provider puts in a token's \`aud\` for this server, and for nothing else; several are separated by commas. ${OIDC_ENV.oidcPublicUrl} by default.`,
     },
-    {
-      name: OIDC_ENV.oidcClaim,
-      required: false,
-      what: "With the `oidc` mode: the claim of a token that says who it is, compared with each user's `oidcIdentity` in the principals file. `sub` by default; a JSON Pointer, such as /federated_claims/user_id, for one inside another.",
-    },
+    PROVIDER_VARIABLES.claim,
     {
       name: OIDC_ENV.oidcScopes,
       required: false,
       what: "With the `oidc` mode: the scopes clients are told to ask the provider for, separated by spaces. `openid` by default; add those your claim or audience needs.",
     },
   ],
-  configure({ env, map, peopleMayEnroll, mcpPath, hostAllowed, whatOf }) {
-    try {
-      return oidcConfigFrom(
+  configure: ({ env, map, peopleMayEnroll, mcpPath, hostAllowed, whatOf }) =>
+    namingVariables(VARIABLE_OF, whatOf, () =>
+      oidcConfigFrom(
         {
           issuer: env[OIDC_ENV.oidcIssuer],
           publicUrl: env[OIDC_ENV.oidcPublicUrl],
@@ -82,13 +73,8 @@ export const OIDC_MODE: AuthMode<OidcAuthConfig> = {
           mcpPath,
           hostAllowed,
         },
-      );
-    } catch (thrown) {
-      if (!(thrown instanceof OidcConfigError)) throw thrown;
-      const name = VARIABLE_OF[thrown.setting];
-      throw new ConfigError(`${name} ${thrown.message} ${whatOf(name)}`);
-    }
-  },
+      ),
+    ),
   create(config, deps) {
     const { checkProvider, ...auth } = createOidcAuth(config, deps);
     return {

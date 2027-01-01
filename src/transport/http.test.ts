@@ -15,6 +15,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import type { RequestHeaders } from "../auth/types.js";
+import { takes } from "../connections/addresses.js";
 import { type LogEntry, silentLog } from "../log/index.js";
 import { DISCARD_BYTES, DISCARD_MS } from "./answer.js";
 import {
@@ -322,6 +323,67 @@ function everything(root: unknown): string {
   }
   return found.join("\n");
 }
+
+describe("requests that are handed over", () => {
+  const handed = async () => {
+    const taken: string[] = [];
+    const one = await setup(
+      { kind: "refused", code: "no-token", challenge: "Bearer" },
+      {
+        handedOver: {
+          takes,
+          async handle(incoming, response) {
+            taken.push(`${incoming.method} ${incoming.url}`);
+            response.end("theirs");
+          },
+        },
+      },
+    );
+    return { ...one, taken };
+  };
+  const headers = { Host: "mcp.example.com" };
+
+  it("are those of the maker of tokens, and nothing near them", async () => {
+    const { send, taken, asked } = await handed();
+    for (const [method, path] of [
+      ["GET", "/authorize?a=b"],
+      ["GET", "/authorize/an-id"],
+      ["POST", "/token"],
+      ["OPTIONS", "/token"],
+      ["POST", "/revoke"],
+    ] as const) {
+      expect((await send({ method, path, headers, body: "" })).body).toBe(
+        "theirs",
+      );
+    }
+    expect(taken).toHaveLength(5);
+    for (const [method, path] of [
+      ["POST", "/authorize"],
+      ["GET", "/token"],
+      ["DELETE", "/token"],
+      ["POST", "/token/more"],
+      ["GET", "/authorized"],
+      ["GET", "/jwks"],
+      ["GET", "/.well-known/openid-configuration"],
+    ] as const) {
+      const { status } = await send({ method, path, headers, body: "" });
+      expect([path, status]).toEqual([path, 404]);
+    }
+    expect(taken).toHaveLength(5);
+    expect(asked).toEqual([]);
+  });
+
+  it("come from any site only where no cookie counts, and for our name alone", async () => {
+    const { send, taken } = await handed();
+    const evil = { ...headers, Origin: "https://evil.example.com" };
+    expect((await send({ path: "/token", headers: evil })).status).toBe(200);
+    const page = { method: "GET", path: "/authorize", headers: evil, body: "" };
+    expect((await send(page)).status).toBe(403);
+    const other = { Host: "evil.example.com" };
+    expect((await send({ path: "/token", headers: other })).status).toBe(403);
+    expect(taken).toEqual(["POST /token"]);
+  });
+});
 
 describe("the MCP handler", () => {
   const VERSION = "2026-07-28";

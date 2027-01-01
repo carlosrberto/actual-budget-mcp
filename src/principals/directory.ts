@@ -61,6 +61,18 @@ export interface Person {
   readonly id: string;
   /** At least one. The pool refuses several that can't be told apart. */
   readonly budgets: readonly PersonBudget[];
+  /**
+   * Who they are at the provider, as their list has it; undefined when it
+   * doesn't say. What was given to someone by their id alone is theirs only
+   * while this is the same: an id of the principals file can be given to
+   * another person.
+   */
+  readonly identity?: PersonIdentity;
+}
+
+/** An identity that is one person's here: a group's name is, never a list. */
+export interface PersonIdentity extends Identity {
+  readonly value: string;
 }
 
 export type Found =
@@ -108,11 +120,24 @@ const FILE_STAMP = "file";
 /**
  * The people of the principals file (or the one person of the
  * environment). An entry says only the value of the claim: the issuer and
- * the claim are whichever the server is configured with. A list matches
- * whoever has one of its values, so an entry may be a group (decision
- * 0016).
+ * the claim are whichever the server is configured with, `provider` here. A
+ * list matches whoever has one of its values, so an entry may be a group
+ * (decision 0016).
  */
-export function fileList(map: PrincipalMap): PeopleList {
+export function fileList(
+  map: PrincipalMap,
+  provider?: Omit<Identity, "value">,
+): PeopleList {
+  const foundInFile = ({ id, budgets, oidcIdentity }: Principal): Found => ({
+    kind: "person",
+    person: {
+      id,
+      budgets: budgets.map(budgetInFile),
+      ...(provider === undefined || oidcIdentity === undefined
+        ? {}
+        : { identity: { ...provider, value: oidcIdentity } }),
+    },
+  });
   return {
     find({ value }) {
       const values = new Set(typeof value === "string" ? [value] : value);
@@ -130,13 +155,6 @@ export function fileList(map: PrincipalMap): PeopleList {
       if (answer.ok) return foundInFile(answer.principal);
       return { kind: answer.reason === "unknown" ? "none" : "several" };
     },
-  };
-}
-
-function foundInFile({ id, budgets }: Principal): Found {
-  return {
-    kind: "person",
-    person: { id, budgets: budgets.map(budgetInFile) },
   };
 }
 

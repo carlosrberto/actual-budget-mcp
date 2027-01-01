@@ -12,11 +12,12 @@
 // And two transports: stdio, for one person (with a principals file,
 // ACTUAL_PRINCIPAL names them), or HTTP when ACTUAL_HTTP_PORT is set,
 // for everyone in the principals file whom the auth mode recognises: by
-// a token of ours (decision 0011), or signed in at a provider (0016).
+// a token you made (decision 0011), signed in at a provider (0016), or by
+// the tokens this server gives the apps they allow (0054).
 // A variable of the transport or the auth mode not chosen is refused, not
 // ignored, but for one the container image sets (`mayBeLeftSet`).
 //
-// With the oidc mode, people may also enroll themselves on a page, which
+// With a provider, people may also enroll themselves on a page, which
 // ACTUAL_ENROLL_DATABASE turns on (enrollment/config.ts). The principals
 // file is then optional.
 //
@@ -42,7 +43,8 @@ import {
 } from "./actual/connection.js";
 import type { ActualConnection } from "./actual/types.js";
 import type { ModeVariable } from "./auth/mode.js";
-import { AUTH_MODES, type AuthConfig } from "./auth/modes.js";
+import { AUTH_MODES, type AuthConfig, providerOf } from "./auth/modes.js";
+import { OAUTH_ENV } from "./auth/oauth-mode.js";
 import {
   type EnrollConfig,
   enrollConfigFrom,
@@ -106,7 +108,9 @@ const ONE_PERSON_VARIABLES = [
 /** Read only when serving over HTTP. */
 const HTTP_VARIABLES = [
   ENV.authMode,
-  ...AUTH_MODES.flatMap(({ variables }) => variables.map(({ name }) => name)),
+  ...new Set(
+    AUTH_MODES.flatMap(({ variables }) => variables.map(({ name }) => name)),
+  ),
   ENV.httpAddress,
   ENV.httpAllowedHosts,
   ENV.httpAllowedOrigins,
@@ -119,15 +123,31 @@ const STDIO_VARIABLES = [ENV.principal, ENV.startTimeout] as const;
 /** Where HTTP listens by default: this machine only, as MCP asks of a local server. */
 const DEFAULT_HTTP_ADDRESS = "127.0.0.1";
 
-/** An auth mode's own variable, as one of the whole list. */
-export function variableOf(mode: string, variable: ModeVariable): Variable {
+/** A variable of one auth mode, or of several, as one of the whole list. */
+export function variableOf(
+  modes: readonly string[],
+  variable: ModeVariable,
+): Variable {
   const { name, required, secret = false, what } = variable;
   return {
     name,
-    required: required ? `HTTP, \`${mode}\`` : "no",
+    required: required ? `HTTP, \`${modes.join("` or `")}\`` : "no",
     secret,
     what,
   };
+}
+
+/** Each mode's variables, one that several have once, where it first comes. */
+function modeVariables(): readonly Variable[] {
+  const all = AUTH_MODES.flatMap(({ variables }) => variables);
+  return [...new Set(all)].map((variable) =>
+    variableOf(
+      AUTH_MODES.filter(({ variables }) => variables.includes(variable)).map(
+        ({ name }) => name,
+      ),
+      variable,
+    ),
+  );
 }
 
 const DEFAULT_AUTH_MODE = AUTH_MODES[0]?.name;
@@ -199,9 +219,7 @@ export const VARIABLES: readonly Variable[] = [
     secret: false,
     what: `Over HTTP: how the server knows who is asking: ${AUTH_MODES.map(({ name, how }) => `\`${name}\`, ${name === DEFAULT_AUTH_MODE ? "the default, " : ""}${how}`).join("; ")}.`,
   },
-  ...AUTH_MODES.flatMap(({ name, variables }) =>
-    variables.map((variable) => variableOf(name, variable)),
-  ),
+  ...modeVariables(),
   {
     name: ENV.httpAddress,
     required: "no",
@@ -579,16 +597,21 @@ function authModeFromEnv(raw: string | undefined): Mode {
 /** A variable of another mode means that this one wasn't meant. */
 function refuseOtherModes(env: Env, chosen: Mode): void {
   for (const mode of AUTH_MODES) {
-    if (mode === chosen) continue;
-    const set = mode.variables
-      .filter(
-        ({ name, mayBeLeftSet }) => !mayBeLeftSet && env[name] !== undefined,
-      )
+    const set = mode.variables.filter(
+      (variable) =>
+        !variable.mayBeLeftSet &&
+        !chosen.variables.includes(variable) &&
+        env[variable.name] !== undefined,
+    );
+    if (set.length === 0) continue;
+    const names = set.map(({ name }) => name).join(", ");
+    const theirs = AUTH_MODES.filter(({ variables }) =>
+      set.every((variable) => variables.includes(variable)),
+    )
       .map(({ name }) => name)
-      .join(", ");
-    if (set === "") continue;
+      .join(" or ");
     throw new ConfigError(
-      `${set} can't be used with the ${chosen.name} mode, only with ${mode.name}. Either set ${ENV.authMode} to ${mode.name}, or unset ${set}.`,
+      `${names} can't be used with the ${chosen.name} mode, only with ${theirs}. Either set ${ENV.authMode} to ${theirs}, or unset ${names}.`,
     );
   }
 }
@@ -606,10 +629,20 @@ function httpPrincipals(env: Env, files: ConfigFiles): PrincipalMap {
   return { principals: [] };
 }
 
-const pageNeedsOidc = (mode: string) =>
-  new ConfigError(
-    `${ENROLL_ENV.database} can't be used with the ${mode} mode: people sign in to the page, so ${ENV.authMode} must be oidc.`,
-  );
+/** Before the mode's own settings, which would be asked for in vain. */
+function checkPageUse(env: Env, { name, page }: Mode): void {
+  if (page === "never" && enrollmentAsked(env)) {
+    const others = AUTH_MODES.filter((mode) => mode.page !== "never");
+    throw new ConfigError(
+      `${ENROLL_ENV.database} can't be used with the ${name} mode: people sign in to the page, so ${ENV.authMode} must be ${others.map((mode) => mode.name).join(" or ")}.`,
+    );
+  }
+  if (page === "required" && !enrollmentAsked(env)) {
+    throw new ConfigError(
+      `${ENROLL_ENV.database} is not set, and the ${name} mode needs it: the apps people connect are kept there, and they allow each one on the page it turns on. ${whatOf(ENROLL_ENV.database)}`,
+    );
+  }
+}
 
 /** The page's settings; null when it is off, and then none may be set. */
 function enrollmentFromEnv(
@@ -625,10 +658,15 @@ function enrollmentFromEnv(
     );
     return null;
   }
-  if (auth.mode !== "oidc") throw pageNeedsOidc(auth.mode);
+  const provider = providerOf(auth);
+  if (provider === null) throw new Error("the page needs a provider");
   return enrollConfigFrom({
     env,
-    auth,
+    auth: provider,
+    secretFiles:
+      auth.mode === "oauth"
+        ? [{ name: OAUTH_ENV.signingKeyFile, path: auth.signingKeyPath }]
+        : [],
     readFileOf: (name) => readFileOf(env, name, files),
     readText: (path) => files.readText(path),
     realPath: files.realPath,
@@ -650,10 +688,7 @@ function httpConfig(
   const allowedOrigins = allowedOriginsFromEnv(env[ENV.httpAllowedOrigins]);
   const mode = authModeFromEnv(env[ENV.authMode]);
   refuseOtherModes(env, mode);
-  // Before the mode's own settings, which would be asked for in vain.
-  if (mode.name !== "oidc" && enrollmentAsked(env)) {
-    throw pageNeedsOidc(mode.name);
-  }
+  checkPageUse(env, mode);
   const map = httpPrincipals(env, files);
   const auth = mode.configure({
     env,

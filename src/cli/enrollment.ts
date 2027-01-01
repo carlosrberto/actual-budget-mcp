@@ -5,6 +5,8 @@
 import { randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
+import { OAUTH_ENV } from "../auth/oauth-mode.js";
+import { newSigningKey } from "../connections/signing-key.js";
 import { newSealingKey } from "../enrollment/key-file.js";
 import { isBesideKey } from "../enrollment/place.js";
 import { ENROLL_ENV } from "../enrollment/variables.js";
@@ -16,13 +18,15 @@ export function enrollmentMain(args: readonly string[]): Promise<number> {
     const path = process.env[name]?.trim();
     return path === undefined || path === "" ? undefined : resolve(path);
   };
-  const keyPath = pathIn(ENROLL_ENV.keyFile);
+  const keyPaths = [ENROLL_ENV.keyFile, OAUTH_ENV.signingKeyFile]
+    .map(pathIn)
+    .filter((path) => path !== undefined);
   return runEnrollmentCommand(args, {
     newKey: () => newSealingKey(randomBytes),
+    newSigningKey,
     databasePath: pathIn(ENROLL_ENV.database),
     isBesideKey: (path) =>
-      keyPath !== undefined &&
-      isBesideKey(resolve(path), keyPath, realpathSync),
+      keyPaths.some((key) => isBesideKey(resolve(path), key, realpathSync)),
     backup: async (from, to) => {
       // Only now: it loads node:sqlite, which warns that it is new.
       const { backupDatabase } = await import("../enrollment/database.js");

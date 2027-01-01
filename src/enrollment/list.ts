@@ -74,10 +74,14 @@ export function enrolledList(deps: EnrolledListDeps): PeopleList {
     }
     const code = refusalOf(person, serverUrl);
     if (code !== null) return { kind: "refused", code };
-    const { id, budgets } = person;
+    const { id, budgets, issuer, claim, identity } = person;
     return {
       kind: "person",
-      person: { id, budgets: budgets.map((one) => budgetOf(person, one)) },
+      person: {
+        id,
+        budgets: budgets.map((one) => budgetOf(person, one)),
+        identity: { issuer, claim, value: identity },
+      },
     };
   };
 

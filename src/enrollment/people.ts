@@ -108,6 +108,7 @@ export interface People {
   /** One of their budgets goes. The last one is as `leave`. */
   removeBudget(id: string, syncId: string): Changed;
   setWrites(id: string, syncId: string, writes: boolean): Changed;
+  /** As with each way to go below, the apps they connected go too. */
   disable(id: string): Changed;
   /** Someone disabled who took their budgets away is no longer here after it. */
   enable(id: string): Changed;
@@ -267,7 +268,18 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
       personId,
     });
 
+  /**
+   * The apps they connected with this server's own tokens (decision 0054),
+   * in the same transaction as what ends their access: one never goes
+   * without the other.
+   */
+  const endConnections = (personId: string) =>
+    database.run("DELETE FROM connections WHERE person_id = :personId", {
+      personId,
+    });
+
   const removed = (id: string): Changed => {
+    endConnections(id);
     deleteBudgets(id);
     database.run("DELETE FROM people WHERE id = :id", { id });
     return "ok";
@@ -510,6 +522,7 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
 
     disable: (id) =>
       change(id, (person) => {
+        endConnections(id);
         touch(person, { disabled: true });
         return "ok";
       }),

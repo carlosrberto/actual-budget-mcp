@@ -16,6 +16,8 @@
  * - `tool`: one tool call; `sdk`: an MCP SDK warning;
  * - `transport`: the transport failed, or the SDK's HTTP handler
  *   refused or failed a request;
+ * - `connect`: an app was connected, renewed or disconnected (`ok`), or was
+ *   refused, or could not be answered now (`failed`): `code` says which;
  * - `enroll`: someone signed in to the page or changed something there, or
  *   an enrolled person's row didn't open;
  * - `request`: an HTTP request refused before any tool: `code` says why;
@@ -30,6 +32,7 @@ export type LogEvent =
   | "tool"
   | "write"
   | "sdk"
+  | "connect"
   | "enroll"
   | "transport"
   | "request"

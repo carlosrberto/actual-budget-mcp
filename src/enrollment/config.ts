@@ -1,13 +1,13 @@
 // The page's settings, and everything that refuses to start with it. Plain
 // functions over what they are given; a refusal names the variable and
-// never its value. The page asks the `oidc` mode for the rest: the issuer,
+// never its value. The page asks the auth mode for the rest: the issuer,
 // the claim that says who someone is, and this server's address (decision
 // 0026).
 
 import { dirname, resolve } from "node:path";
 import { serverUrlProblem } from "../actual/connection.js";
 import { type ClaimPath, claimPath } from "../auth/claim.js";
-import { isScope, type OidcAuthConfig } from "../auth/oidc-config.js";
+import { isScope, type ProviderConfig } from "../auth/oidc-config.js";
 import { ConfigError, type Env } from "../variables.js";
 import {
   type Details,
@@ -17,6 +17,7 @@ import {
 } from "./details.js";
 import { KeyFileError, type RandomBytes, sealingKeysFrom } from "./key-file.js";
 import { inRealFolder, isInside, namesOf, type RealPath } from "./place.js";
+import { createRowSealer, type RowSealer } from "./row-seal.js";
 import { createSealer, type Sealer } from "./seal.js";
 import { ENROLL_ENV, ENROLL_VARIABLES } from "./variables.js";
 
@@ -31,6 +32,8 @@ export interface EnrollConfig {
   readonly databasePath: string;
   /** With the keys of the key file, which nothing else here has. */
   readonly sealerWith: (random: RandomBytes) => Sealer;
+  /** With the same keys, for rows that hide nothing but mustn't be changed. */
+  readonly rowSealer: RowSealer;
   /** The Actual server of everyone who enrolls. */
   readonly serverUrl: string;
   readonly client: {
@@ -45,8 +48,13 @@ export interface EnrollConfig {
 
 export interface EnrollContext {
   readonly env: Env;
-  /** The mode the page signs people in with. */
-  readonly auth: OidcAuthConfig;
+  /** The provider the page signs people in at, as the mode has it. */
+  readonly auth: ProviderConfig;
+  /** The mode's own files with a secret, each by the variable that names it. */
+  readonly secretFiles: readonly {
+    readonly name: string;
+    readonly path: string;
+  }[];
   /** The file a variable names, or a ConfigError that names the variable. */
   readonly readFileOf: (name: string) => {
     readonly path: string;
@@ -84,16 +92,21 @@ export function enrollConfigFrom(context: EnrollContext): EnrollConfig {
   const clientSecret = clientSecretFrom(context);
   const secret = clientSecret?.secret;
   const sealing = sealerOf(context, databasePath);
+  for (const { name, path } of context.secretFiles) {
+    refuseBesideDatabase(context, name, path, databasePath);
+  }
   const own = ownFiles(context, [
     databasePath,
     // SQLite's own files beside it, with what the database holds.
     ...["-journal", "-wal", "-shm"].map((end) => databasePath + end),
     sealing.path,
+    ...context.secretFiles.map(({ path }) => path),
     ...(clientSecret === undefined ? [] : [clientSecret.path]),
   ]);
   return {
     databasePath,
     sealerWith: sealing.sealerWith,
+    rowSealer: sealing.rowSealer,
     serverUrl: serverUrlFrom(env),
     client: {
       id: clientIdFrom(env, auth),
@@ -129,15 +142,16 @@ function databasePathFrom({ env, realPath }: EnrollContext): string {
   }
 }
 
-function sealerOf(
-  { env, readFileOf, realPath }: EnrollContext,
+/**
+ * A key's file, by its real place and by its name: a link in the database's
+ * folder would do no harm, but isn't what anyone wants there.
+ */
+function refuseBesideDatabase(
+  { realPath }: Pick<EnrollContext, "realPath">,
+  name: string,
+  path: string,
   databasePath: string,
-): { sealerWith: EnrollConfig["sealerWith"]; path: string } {
-  const name = ENROLL_ENV.keyFile;
-  required(env, name);
-  const { path, text } = readFileOf(name);
-  // By its real place and by its name: a link in the database's folder
-  // would do no harm, but isn't what anyone wants there.
+): void {
   const folder = dirname(databasePath);
   const named = inRealFolder(path, realPath);
   if (isInside(realPath(path), folder) || isInside(named, folder)) {
@@ -146,9 +160,23 @@ function sealerOf(
       "It is in the database's folder, where one backup or one mount would take both; put it somewhere else.",
     );
   }
+}
+
+function sealerOf(
+  context: EnrollContext,
+  databasePath: string,
+): Pick<EnrollConfig, "sealerWith" | "rowSealer"> & { path: string } {
+  const name = ENROLL_ENV.keyFile;
+  required(context.env, name);
+  const { path, text } = context.readFileOf(name);
+  refuseBesideDatabase(context, name, path, databasePath);
   try {
     const keys = sealingKeysFrom(text);
-    return { sealerWith: (random) => createSealer(keys, random), path };
+    return {
+      sealerWith: (random) => createSealer(keys, random),
+      rowSealer: createRowSealer(keys),
+      path,
+    };
   } catch (thrown) {
     if (thrown instanceof KeyFileError) throw wrong(name, thrown.message);
     throw thrown;
@@ -166,7 +194,7 @@ function serverUrlFrom(env: Env): string {
 const isLine = (text: string) =>
   text !== "" && text.trim() === text && !/[\p{C}\p{Zl}\p{Zp}]/u.test(text);
 
-function clientIdFrom(env: Env, { audiences }: OidcAuthConfig): string {
+function clientIdFrom(env: Env, { audiences }: ProviderConfig): string {
   const id = required(env, ENROLL_ENV.clientId);
   if (!isLine(id)) {
     throw wrong(ENROLL_ENV.clientId, "It must be one line of text.");

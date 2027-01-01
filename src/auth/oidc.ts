@@ -23,10 +23,8 @@ import {
   type ProviderDeps,
   type ProviderProblem,
 } from "./provider-keys.js";
+import { resourceMetadata } from "./resource-metadata.js";
 import type { Authentication, HttpAuth } from "./types.js";
-
-/** RFC 9728, section 3.1: this goes between the address's host and its path. */
-const METADATA_PREFIX = "/.well-known/oauth-protected-resource";
 
 export interface OidcAuth extends HttpAuth {
   /** Reads the provider's keys as a first token would; why it can't, or null. */
@@ -59,14 +57,10 @@ export function createOidcAuth(
   deps: OidcDeps,
 ): OidcAuth {
   const { issuer, publicUrl, audiences, claim, scopes } = config;
-  const { origin, pathname } = new URL(publicUrl);
-  const metadataPath = `${METADATA_PREFIX}${pathname}`;
+  const resource = resourceMetadata({ publicUrl, issuer, scopes });
   const challenges = bearerChallenges(
     "The access token is malformed, expired or not for this server",
-    {
-      resource_metadata: `${origin}${metadataPath}`,
-      scope: scopes.join(" "),
-    },
+    { resource_metadata: resource.url, scope: scopes.join(" ") },
   );
   const keys = createProviderKeys(issuer, deps);
   const check = createTokenCheck({ issuer, audiences }, keys.find, deps.now);
@@ -102,18 +96,6 @@ export function createOidcAuth(
         }
       },
     },
-    publicDocuments: new Map([
-      [
-        metadataPath,
-        {
-          resource: publicUrl,
-          // Shown to whoever signs in (RFC 9728, section 2).
-          resource_name: "Actual Budget MCP server",
-          authorization_servers: [issuer],
-          scopes_supported: scopes,
-          bearer_methods_supported: ["header"],
-        },
-      ],
-    ]),
+    publicDocuments: new Map([[resource.path, resource.document]]),
   };
 }

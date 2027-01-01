@@ -218,6 +218,8 @@ src/
   auth/           a request to a principal or a refusal; one module per mode
   enrollment/     the page where people enroll themselves, and the database
                   that keeps them; optional, and nothing about MCP
+  connections/    the apps people connect and the tokens this server gives
+                  them, in the `oauth` mode; nothing about how one signs in
   principals/     the principal map, the pool, a worker process per person
   actual/         the Actual adapter: the only code that uses @actual-app/api
   tools/          the MCP tools: reads, and changes for whoever has writes
@@ -226,7 +228,7 @@ src/
   cli/            the `setup` command: connects a budget to an AI app on this
                   computer, and edits what it saved, with questions;
                   the `token` command: makes, lists and revokes tokens;
-                  `enrollment`: a new sealing key, and a backup;
+                  `enrollment`: a new sealing or signing key, and a backup;
                   and `health`, the image's health check
   log/            the log: JSON lines on stderr, typed fields only
   config.ts       configuration from the environment, read once; the
@@ -301,9 +303,10 @@ docs/decisions/   numbered decision records
 Each layer folder has a `README.md` saying what belongs in it and what
 it must not know. Unit tests sit next to the code as `*.test.ts`.
 
-Lint enforces two boundaries: only `src/actual/` may import
-`@actual-app/api`, and `src/tools/` may not import `auth/`
-(`biome.json` overrides). `console` is a lint error everywhere: over
+Lint enforces these boundaries: only `src/actual/` may import
+`@actual-app/api`, only `src/enrollment/database.ts` `node:sqlite`, only
+`src/connections/authorization-server.ts` `oidc-provider`, and
+`src/tools/` may not import `auth/` (`biome.json` overrides). `console` is a lint error everywhere: over
 stdio, stdout is the MCP channel, and the log (`src/log/`) writes to
 stderr.
 

@@ -136,12 +136,10 @@ export function pageTests() {
         ...config,
       },
       {
-        mode: "oidc",
         issuer: ISSUER,
         publicUrl,
         audiences: ["mcp-client"],
         claim: ["sub"],
-        scopes: ["openid"],
       },
       {
         version: VERSION,

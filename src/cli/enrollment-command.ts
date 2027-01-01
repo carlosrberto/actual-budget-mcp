@@ -1,9 +1,10 @@
-// `enrollment new-key` and `enrollment backup <path>`: what whoever runs
-// the server does by hand for the people who enroll themselves (decisions
-// 0020 and 0021). A plain function over what it is given, returning the
-// exit code, so a test runs it without a process.
+// `enrollment new-key`, `enrollment new-signing-key` and `enrollment backup
+// <path>`: what whoever runs the server does by hand for the people who
+// enroll themselves (decisions 0020 and 0021), and for the tokens of its own
+// (0054). A plain function over what it is given, returning the exit code,
+// so a test runs it without a process.
 //
-// A sealing key goes alone to stdout, once, so it can be put in a file;
+// A key goes alone to stdout, once, so it can be put in a file;
 // everything said to the person goes to stderr.
 
 import {
@@ -14,9 +15,11 @@ import { ENROLL_ENV } from "../enrollment/variables.js";
 
 export interface EnrollmentCommandDeps {
   readonly newKey: () => string;
+  /** As its file has it, its last line ended. */
+  readonly newSigningKey: () => string;
   /** The database's path, when the environment names one. */
   readonly databasePath: string | undefined;
-  /** Whether a path is in the folder of the sealing key's file. */
+  /** Whether a path is in the folder of the sealing key's, or the signing key's, file. */
   readonly isBesideKey: (path: string) => boolean;
   readonly backup: (from: string, to: string) => Promise<void>;
   readonly out: (text: string) => void;
@@ -24,8 +27,9 @@ export interface EnrollmentCommandDeps {
 }
 
 export const USAGE = `Usage:
-  enrollment new-key         print a new sealing key, for a line of the key file
-  enrollment backup <path>   copy the database to a new file, while the server runs
+  enrollment new-key           print a new sealing key, for a line of the key file
+  enrollment new-signing-key   print a new key that signs tokens, for its file
+  enrollment backup <path>     copy the database to a new file, while the server runs
 
 ${ENROLL_ENV.database} names the database.
 `;
@@ -47,6 +51,13 @@ export async function runEnrollmentCommand(
     );
     return 0;
   }
+  if (action === "new-signing-key" && path === undefined) {
+    deps.out(deps.newSigningKey());
+    deps.err(
+      "Keep it in a file that only the server can read, apart from the database and its backups: whoever has it and a copy of the database can make tokens. If it is lost, make another: each app renews with it by itself.\n",
+    );
+    return 0;
+  }
   // An option, which there are none of, isn't taken for a path.
   if (
     action !== "backup" ||
@@ -64,7 +75,7 @@ export async function runEnrollmentCommand(
   }
   if (deps.isBesideKey(path)) {
     return failed(
-      "That is in the sealing key's folder, where one copy would take both; nothing was written. Name a path somewhere else.",
+      "That is in the folder of the sealing key or the signing key, where one copy would take both; nothing was written. Name a path somewhere else.",
     );
   }
   try {

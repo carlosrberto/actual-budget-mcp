@@ -4,15 +4,20 @@
 
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { OAUTH_ENV } from "../auth/oauth-mode.js";
 import { OIDC_ENV } from "../auth/oidc-mode.js";
 import { TOKENS_ENV } from "../auth/tokens-mode.js";
 import { ConfigError, ENV, serverConfigFromEnv } from "../config.js";
+import { newSigningKey } from "../connections/signing-key.js";
 import { sealingKeysFrom } from "./key-file.js";
 import { ENROLL_ENV } from "./variables.js";
 
 const KEY_LINE = Buffer.alloc(32, 7).toString("base64url");
 const FILES: Record<string, string> = {
   "/keys/sealing": `${KEY_LINE}\n`,
+  "/keys/signing": newSigningKey(),
+  "/keys/signing.json": '[{"label":"Key","valueFile":"signing"}]',
+  "/data/signing": newSigningKey(),
   "/keys/bad": "a-short-key\n",
   "/keys/client-secret": "client secret\n",
   "/keys/empty": "\n",
@@ -113,6 +118,7 @@ describe("the page's settings", () => {
     expect(enrollmentOf()).toEqual({
       databasePath: "/data/people.sqlite",
       sealerWith: expect.any(Function),
+      rowSealer: expect.objectContaining({ seal: expect.any(Function) }),
       serverUrl: "https://actual.example.test",
       client: { id: "the-page" },
       scopes: ["openid", "profile", "email"],
@@ -295,6 +301,79 @@ describe("where there is no page", () => {
     ).toMatch(`${name} can't be used without ${ENROLL_ENV.database}`);
   });
 
+  describe("with the oauth mode", () => {
+    const OAUTH = {
+      [ENV.authMode]: "oauth",
+      [OIDC_ENV.oidcAudience]: undefined,
+      [OAUTH_ENV.signingKeyFile]: "/keys/signing",
+    };
+    const authOf = (change: Record<string, string | undefined> = {}) => {
+      const config = configOf({ ...OAUTH, ...change });
+      if (config.transport !== "http" || config.auth.mode !== "oauth") {
+        throw new Error("expected the oauth mode");
+      }
+      return config.auth;
+    };
+
+    it("takes the provider's settings, and its own by default", () => {
+      expect(authOf()).toMatchObject({
+        issuer: "https://id.example.test",
+        publicUrl: "https://mcp.example.com/mcp",
+        // So that no token of the provider's is one here.
+        audiences: [],
+        claim: ["sub"],
+        signingKeyPath: "/keys/signing",
+        allowedApps: null,
+        lifetimes: { accessTokenS: 3600, connectionS: 180 * 24 * 3600 },
+      });
+    });
+
+    it("takes its own as given", () => {
+      const auth = authOf({
+        [OAUTH_ENV.apps]:
+          "https://a.example.com/c.json, https://b.example.com/c",
+        [OAUTH_ENV.maxDays]: "30",
+        [OAUTH_ENV.tokenMinutes]: "1",
+      });
+      expect(auth).toMatchObject({
+        allowedApps: [
+          "https://a.example.com/c.json",
+          "https://b.example.com/c",
+        ],
+        lifetimes: { accessTokenS: 60, connectionS: 30 * 24 * 3600 },
+      });
+    });
+
+    it.each([
+      [OAUTH_ENV.signingKeyFile, undefined, "is not set"],
+      [OAUTH_ENV.signingKeyFile, "/keys/none", "could not be read"],
+      [OAUTH_ENV.signingKeyFile, "/keys/sealing", "has no signing key"],
+      [OAUTH_ENV.signingKeyFile, "/data/signing", "in the database's folder"],
+      [OAUTH_ENV.apps, "", "must be addresses"],
+      [OAUTH_ENV.apps, "https://a.example.com", "must be addresses"],
+      [OAUTH_ENV.apps, "http://a.example.com/c.json", "must be addresses"],
+      [OAUTH_ENV.maxDays, "0", "from 1 to 365"],
+      [OAUTH_ENV.maxDays, "366", "from 1 to 365"],
+      [OAUTH_ENV.maxDays, "", "from 1 to 365"],
+      [OAUTH_ENV.tokenMinutes, "61", "from 1 to 60"],
+      [OAUTH_ENV.tokenMinutes, "1.5", "from 1 to 60"],
+      [OIDC_ENV.oidcAudience, "mcp-client", "only with oidc"],
+      [OIDC_ENV.oidcScopes, "openid", "only with oidc"],
+      [OIDC_ENV.oidcIssuer, undefined, "is not set"],
+      [ENROLL_ENV.database, undefined, "the oauth mode needs it"],
+    ])("refuses to start with %s as %j", (name, value, why) => {
+      const message = refusalOf({ ...OAUTH, [name]: value });
+      expect(message).toMatch(new RegExp(`^${name} `));
+      expect(message).toContain(why);
+    });
+
+    it("lets no details file show the signing key", () => {
+      expect(
+        refusalOf({ ...OAUTH, [ENROLL_ENV.detailsFile]: "/keys/signing.json" }),
+      ).toMatch(new RegExp(`^${ENROLL_ENV.detailsFile} is wrong`));
+    });
+  });
+
   it("refuses the tokens mode, naming the one the page needs", () => {
     for (const mode of [undefined, "tokens"]) {
       const message = refusalOf({
@@ -307,7 +386,7 @@ describe("where there is no page", () => {
       expect(message).toMatch(
         `${ENROLL_ENV.database} can't be used with the tokens mode`,
       );
-      expect(message).toContain(`${ENV.authMode} must be oidc`);
+      expect(message).toContain(`${ENV.authMode} must be oidc or oauth`);
     }
   });
 

@@ -1,7 +1,7 @@
 // The page from the server's configuration and the outside world. Loaded
 // only when the page is on, as `open.ts` is.
 
-import type { OidcAuthConfig } from "../auth/oidc-config.js";
+import type { ProviderConfig } from "../auth/oidc-config.js";
 import { createOidcSignIn } from "../auth/oidc-sign-in.js";
 import type { EnrollConfig } from "./config.js";
 import { linksOf } from "./links.js";
@@ -23,7 +23,7 @@ export type PageSettings = Pick<
 
 export function startPage(
   { client, scopes, rule, serverUrl, details }: PageSettings,
-  { issuer, claim, publicUrl }: OidcAuthConfig,
+  { issuer, claim, publicUrl }: ProviderConfig,
   { fetch, ...deps }: StartPageDeps,
 ): EnrollmentPage {
   const { redirectUri } = linksOf(publicUrl);

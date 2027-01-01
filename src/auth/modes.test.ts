@@ -12,13 +12,13 @@ import {
 import { AUTH_MODES, createAuth } from "./modes.js";
 
 describe("the auth modes", () => {
-  it("have a name and variables of their own", () => {
+  it("have a name of their own, and share a variable only as one thing", () => {
     const names = AUTH_MODES.map(({ name }) => name);
-    expect(names).toEqual(["tokens", "oidc"]);
-    const variables = AUTH_MODES.flatMap((mode) =>
-      mode.variables.map(({ name }) => name),
-    );
-    expect(new Set(variables).size).toBe(variables.length);
+    expect(names).toEqual(["tokens", "oidc", "oauth"]);
+    // Two that differ and have one name would be two rows of the settings.
+    const variables = new Set(AUTH_MODES.flatMap((mode) => mode.variables));
+    const called = new Set([...variables].map(({ name }) => name));
+    expect(called.size).toBe(variables.size);
   });
 
   it("are made from the configuration each gave", async () => {

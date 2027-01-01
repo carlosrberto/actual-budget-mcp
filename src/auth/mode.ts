@@ -2,12 +2,13 @@
 // variables that are its own, and how it is configured and made.
 // `modes.ts` lists them; no mode knows another.
 
+import type { Connections } from "../connections/connections.js";
 import type { PeopleList } from "../principals/directory.js";
 import type { PrincipalMap } from "../principals/map.js";
 import type { Env } from "../variables.js";
 import type { HttpAuth } from "./types.js";
 
-/** A variable only this mode reads; set with another mode, the server refuses to start. */
+/** A variable this mode reads; set with a mode that doesn't, the server refuses to start. */
 export interface ModeVariable {
   readonly name: string;
   /** Whether the mode needs it. */
@@ -50,15 +51,26 @@ export interface AuthDeps {
   readonly fetch: typeof globalThis.fetch;
   readonly now: () => Date;
   /** For a mode that knows an identity: who here has it now. */
-  readonly people: Pick<PeopleList, "find">;
+  readonly people: Pick<PeopleList, "find" | "byId">;
+  /** The apps people connected; there only with a mode that needs the page. */
+  readonly connections?: Pick<Connections, "find"> | undefined;
 }
+
+/**
+ * Whether people may enroll themselves with a mode (the page): not without
+ * a provider to sign in at, and always where what they connect is kept in
+ * the page's database.
+ */
+export type PageUse = "never" | "optional" | "required";
 
 /** `Config` is plain data, so a test reads it. */
 export interface AuthMode<Config extends { readonly mode: string }> {
   readonly name: Config["mode"];
   /** How it knows who is asking, to follow its name in a list. */
   readonly how: string;
+  /** Some may be another mode's too, as the provider's are. */
   readonly variables: readonly ModeVariable[];
+  readonly page: PageUse;
   /** Reads the mode's variables; throws a ConfigError when one is wrong. */
   readonly configure: (context: ModeContext) => Config;
   readonly create: (config: Config, deps: AuthDeps) => HttpAuth;

@@ -23,8 +23,8 @@ import { sweepStaleCopies } from "./actual/copies.js";
 import { dayOf } from "./actual/days.js";
 import { ActualError } from "./actual/errors.js";
 import type { BudgetSource } from "./actual/types.js";
-import { createAuth } from "./auth/modes.js";
-import type { OidcAuthConfig } from "./auth/oidc-config.js";
+import { claimName } from "./auth/claim.js";
+import { createAuth, providerOf } from "./auth/modes.js";
 import type { HttpAuth } from "./auth/types.js";
 import {
   ConfigError,
@@ -37,8 +37,10 @@ import {
   unreadVariables,
 } from "./config.js";
 import { CONFIG_FILES } from "./config-files.js";
+import { addressesOf, takes } from "./connections/addresses.js";
 import type { EnrollConfig } from "./enrollment/config.js";
-import type { Enrolled } from "./enrollment/open.js";
+import { linksOf } from "./enrollment/links.js";
+import type { Enrolled, SignedInAuth } from "./enrollment/open.js";
 import { createAccess } from "./http-access.js";
 import { createDeferredSink } from "./log/deferred.js";
 import {
@@ -83,6 +85,7 @@ import {
   toolsOfSeveral,
   type UsedKeys,
 } from "./tools/index.js";
+import type { HandedOver } from "./transport/handed-over.js";
 import { createHttpHandler, serveOverHttp } from "./transport/http.js";
 import { createMcpServer } from "./transport/mcp-server.js";
 import type { Pages } from "./transport/pages.js";
@@ -112,7 +115,7 @@ export interface ConfigureDeps {
    */
   readonly openEnrolled: (
     config: EnrollConfig,
-    auth: OidcAuthConfig,
+    auth: SignedInAuth,
     file: PrincipalMap,
   ) => Promise<Enrolled>;
 }
@@ -178,7 +181,7 @@ export async function configure(
     );
   }
   const people = createDirectory([
-    fileList(config.map),
+    fileList(config.map, identityIn(config)),
     ...(enrolled === null ? [] : [enrolled.list]),
   ]);
   const pool = deps.createPool(config, people);
@@ -200,6 +203,14 @@ export async function configure(
   };
 }
 
+/** What an identity in the principals file is of: none without a provider. */
+function identityIn(config: ServerConfig) {
+  const provider = config.transport === "http" ? providerOf(config.auth) : null;
+  return provider === null
+    ? undefined
+    : { issuer: provider.issuer, claim: claimName(provider.claim) };
+}
+
 /** Read once: then the variables are gone, whatever they said. */
 function readConfig({ env, files }: ConfigureDeps): ServerConfig {
   try {
@@ -215,9 +226,10 @@ async function openPage(
 ): Promise<Enrolled | null> {
   if (config.transport !== "http" || config.enrollment === null) return null;
   const { auth, enrollment, map } = config;
+  const provider = providerOf(auth);
   // The configuration refuses the page with any other mode.
-  if (auth.mode !== "oidc") throw new Error("the page needs the oidc mode");
-  return openEnrolled(enrollment, auth, map);
+  if (provider === null) throw new Error("the page needs a provider");
+  return openEnrolled(enrollment, provider, map);
 }
 
 export interface LaunchDeps {
@@ -364,6 +376,8 @@ export interface LaunchHttpDeps {
   readonly auth: HttpAuth;
   /** Where people enroll themselves, when that is on. */
   readonly pages?: Pages | undefined;
+  /** What makes this server's own tokens, in the mode that has them. */
+  readonly handedOver?: HandedOver | undefined;
   readonly serve: typeof serveOverHttp;
 }
 
@@ -402,6 +416,7 @@ export async function launchHttp(
       access,
       publicDocuments: deps.auth.publicDocuments,
       ...(deps.pages === undefined ? {} : { pages: deps.pages }),
+      ...(deps.handedOver === undefined ? {} : { handedOver: deps.handedOver }),
       log,
     });
     log.write({ level: "info", event: "start", outcome: "ok" });
@@ -470,21 +485,57 @@ async function pagesOf(
     readonly log: Log;
   },
 ): Promise<Pages | undefined> {
-  const { auth, enrollment } = config;
-  if (enrolled === null || enrollment === null || auth.mode !== "oidc") {
+  const { enrollment } = config;
+  const provider = providerOf(config.auth);
+  if (enrolled === null || enrollment === null || provider === null) {
     return undefined;
   }
   const { startPage } = await import("./enrollment/start-page.js");
-  return startPage(enrollment, auth, {
+  return startPage(enrollment, provider, {
     ...deps,
     people: enrolled.people,
-    file: fileList(config.map),
+    file: fileList(config.map, identityIn(config)),
     fileIds: config.map.principals.map(({ id }) => id),
     drop: pool.drop,
     refresh: pool.refresh,
     fetch: globalThis.fetch,
     random: randomBytes,
     now: () => new Date(),
+  });
+}
+
+/** What makes this server's own tokens; null in a mode that has none. */
+async function tokenMakerOf(
+  { enrolled, config, people }: HttpConfigured,
+  log: Log,
+) {
+  const { auth } = config;
+  if (auth.mode !== "oauth") return null;
+  const kept = enrolled?.kept ?? null;
+  // The configuration refuses the mode without the page.
+  if (kept === null) throw new Error("the oauth mode needs the database");
+  // Only now: it loads oidc-provider.
+  const { startAuthorizationServer } = await import("./connections/start.js");
+  const { keepTidy } = await import("./connections/kept.js");
+  const { links } = linksOf(auth.publicUrl);
+  const { issuer, claim, signingKey: key, lifetimes, allowedApps } = auth;
+  keepTidy(kept, people, log);
+  return startAuthorizationServer({
+    ...kept,
+    addresses: addressesOf(auth.publicUrl, auth.browserUrl),
+    key,
+    lifetimes,
+    allowedApps,
+    holders: { people, provider: { issuer, claim: claimName(claim) } },
+    askAt: (id) => `${links.connectApp}?request=${encodeURIComponent(id)}`,
+    refusalPage: (code) => ({
+      status: 400,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      body: `The app can't be connected: ${code}.\n`,
+    }),
+    log,
+    now: () => new Date(),
+    random: randomBytes,
   });
 }
 
@@ -625,14 +676,18 @@ export async function main(): Promise<void> {
     now: () => new Date(),
   };
   if (configured.transport === "http") {
+    const tokenMaker = await tokenMakerOf(configured, log);
     started = await launchHttp(configured, {
       ...common,
       log,
+      handedOver:
+        tokenMaker === null ? undefined : { takes, handle: tokenMaker.handle },
       auth: createAuth(configured.config.auth, {
         readFile: (path) => readFile(path, "utf8"),
         fetch: globalThis.fetch,
         now: common.now,
         people: configured.people,
+        connections: configured.enrolled?.kept?.connections,
       }),
       pages:
         checks === null

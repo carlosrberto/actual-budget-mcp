@@ -6,15 +6,22 @@ import type { Principal } from "../principals/map.js";
 import { type ClaimPath, claimPath } from "./claim.js";
 import { secureUrl } from "./secure-url.js";
 
-export interface OidcAuthConfig {
-  readonly mode: "oidc";
+/** What each mode has whose people sign in at a provider. */
+export interface ProviderConfig {
   /** The provider's name for itself, compared exactly. */
   readonly issuer: string;
   /** This server's address as users give it to their AI app: the OAuth resource. */
   readonly publicUrl: string;
-  /** What a token's `aud` may say for this server. */
+  /**
+   * What the `aud` of a token of the provider's may say for this server;
+   * none when it takes only tokens of its own.
+   */
   readonly audiences: readonly string[];
   readonly claim: ClaimPath;
+}
+
+export interface OidcAuthConfig extends ProviderConfig {
+  readonly mode: "oidc";
   /** What clients are told to ask the provider for. */
   readonly scopes: readonly string[];
 }
@@ -53,15 +60,26 @@ export function oidcConfigFrom(
   settings: OidcSettings,
   deps: OidcConfigDeps,
 ): OidcAuthConfig {
-  const issuer = issuerFrom(settings.issuer);
-  const publicUrl = publicUrlFrom(settings.publicUrl, deps);
-  const config: OidcAuthConfig = {
+  const { issuer, publicUrl, claim } = providerFrom(settings, deps);
+  return {
     mode: "oidc",
     issuer,
     publicUrl,
     audiences: audiencesFrom(settings.audience) ?? [publicUrl],
-    claim: claimFrom(settings.claim),
+    claim,
     scopes: scopesFrom(settings.scopes),
+  };
+}
+
+/** The settings that every mode with a provider has. */
+export function providerFrom(
+  settings: Pick<OidcSettings, "issuer" | "publicUrl" | "claim">,
+  deps: OidcConfigDeps,
+): Omit<ProviderConfig, "audiences"> {
+  const config = {
+    issuer: issuerFrom(settings.issuer),
+    publicUrl: publicUrlFrom(settings.publicUrl, deps),
+    claim: claimFrom(settings.claim),
   };
   checkIdentities(deps.principals, deps.peopleMayEnroll);
   return config;

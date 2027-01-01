@@ -11,9 +11,11 @@
 // 2. Origin, when sent: the same names, or an origin allowed by itself
 //    (decision 0017), else 403. The MCP specification (2025-11-25 and
 //    2026-07-28, Transports, Security) requires this check and the 403.
-// 3. Path: `/mcp`, a document the auth mode publishes, `/health`, or one
-//    under the pages' own, which answer for themselves; else 404. So a client looking for OAuth metadata finds it only if
-//    there is any.
+//    Not where a token is asked for, which any site may (handed-over.ts).
+// 3. Path: `/mcp`, a document the auth mode publishes, `/health`, one that
+//    is handed over, or one under the pages' own, which answer for
+//    themselves; else 404. So a client looking for OAuth metadata finds it
+//    only if there is any.
 // 4. Access: 401 with a `WWW-Authenticate` challenge for a missing or
 //    bad token (Authorization, Error Handling), 403 for someone this
 //    server doesn't serve, 503 when it can't tell.
@@ -59,6 +61,7 @@ import {
 import type { RequestHeaders } from "../auth/types.js";
 import type { Log } from "../log/index.js";
 import { answerText } from "./answer.js";
+import type { HandedOver } from "./handed-over.js";
 import { isUnder, type Pages, servePage } from "./pages.js";
 import { HEALTH_PATH, MCP_PATH } from "./paths.js";
 import { sdkLogger } from "./sdk-logger.js";
@@ -174,6 +177,8 @@ export interface HttpDeps {
   readonly publicDocuments: ReadonlyMap<string, unknown>;
   /** Pages for a browser, when there are any (pages.ts). */
   readonly pages?: Pages;
+  /** Requests someone else answers whole, when there are any. */
+  readonly handedOver?: HandedOver;
   readonly log: Log;
   readonly limits?: ReceiveLimits;
 }
@@ -250,10 +255,16 @@ function createListener(deps: HttpDeps) {
     if (!HOST.test(host ?? "") || !validateHostHeader(host, hosts).ok) {
       return refused(403, "host-not-allowed", "This Host is not allowed.");
     }
-    if (origin !== undefined && !originAllowed(origin)) {
+    const path = (request.url ?? "").split("?", 1)[0] ?? "";
+    const taken = deps.handedOver?.takes(request.method ?? "", path) ?? null;
+    if (
+      origin !== undefined &&
+      taken?.anyOrigin !== true &&
+      !originAllowed(origin)
+    ) {
       return refused(403, "origin-not-allowed", "This Origin is not allowed.");
     }
-    const path = (request.url ?? "").split("?", 1)[0] ?? "";
+    if (taken !== null) return deps.handedOver?.handle(request, response);
     if (deps.pages !== undefined && isUnder(deps.pages.prefix, path)) {
       return servePage(deps.pages, request, response);
     }

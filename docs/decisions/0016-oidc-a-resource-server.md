@@ -2,6 +2,9 @@
 
 Date: 2026-12-22
 Status: accepted
+"A resource server only" superseded by
+[0054](0054-the-server-gives-apps-its-own-tokens.md), for a mode of its
+own: the `oidc` mode stays as it is here.
 
 Builds on [0012](0012-stateless-http-on-node-http.md), which left the
 mode its place, and stands beside

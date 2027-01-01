@@ -21,6 +21,9 @@ arguments.
 - `seal.ts`: a credential sealed to its person, its budget and the budget's
   name, and opened
   ([decision 0021](../../docs/decisions/0021-keys-at-rest-are-sealed.md)).
+- `row-seal.ts`: a mark on a row with nothing to hide that lets someone in, so
+  that whoever can write to the file can't add or change one
+  ([decision 0054](../../docs/decisions/0054-the-server-gives-apps-its-own-tokens.md)).
 - `key-file.ts`: the sealing keys, one a line, each known by its id.
   `place.ts`: whether a file is in the same folder as they are.
 - `list.ts`: the enrolled people as one of the directory's lists

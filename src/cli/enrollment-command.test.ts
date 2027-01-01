@@ -19,6 +19,7 @@ async function run(args: string[], more: Partial<EnrollmentCommandDeps> = {}) {
   const backups: string[][] = [];
   const code = await runEnrollmentCommand(args, {
     newKey: () => "a-new-key",
+    newSigningKey: () => "a-pem\n",
     databasePath: "/data/people.sqlite",
     isBesideKey: (path) => path.startsWith("/keys/"),
     backup: async (from, to) => {
@@ -44,6 +45,15 @@ describe("enrollment new-key", () => {
   });
 });
 
+describe("enrollment new-signing-key", () => {
+  it("prints a key alone on stdout, as its file has it", async () => {
+    const answer = await run(["new-signing-key"], { databasePath: undefined });
+    expect(answer).toMatchObject({ code: 0, out: "a-pem\n", backups: [] });
+    expect(answer.err).not.toContain("a-pem");
+    expect(answer.err).toContain("apart from the database");
+  });
+});
+
 describe("enrollment backup", () => {
   it("copies the database the environment names", async () => {
     const { code, out, backups } = await run(["backup", "copy.sqlite"]);
@@ -54,7 +64,7 @@ describe("enrollment backup", () => {
   it("isn't made in the sealing key's folder", async () => {
     const answer = await run(["backup", "/keys/copy.sqlite"]);
     expect(answer).toMatchObject({ code: 1, out: "", backups: [] });
-    expect(answer.err).toContain("in the sealing key's folder");
+    expect(answer.err).toContain("in the folder of the sealing key");
     expect(answer.err).not.toContain("/keys/");
   });
 

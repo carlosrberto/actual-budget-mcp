@@ -22,7 +22,7 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.database,
     required: false,
-    what: `Turns on the page where users enroll themselves, with the \`oidc\` mode: the path of the database it keeps them in, made if it isn't there, in a folder that is. ${ENV.principalsFile} may then be left out.`,
+    what: `Turns on the page where users enroll themselves, with the \`oidc\` or \`oauth\` mode: the path of the database it keeps them in, made if it isn't there, in a folder that is. ${ENV.principalsFile} may then be left out.`,
   },
   {
     name: ENROLL_ENV.keyFile,

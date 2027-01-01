@@ -17,6 +17,7 @@ const PARTS = {
   key: "/key",
   budget: "/budget",
   connect: "/connect",
+  connectApp: "/connect-app",
   rename: "/rename",
   removeBudget: "/remove-budget",
   remove: "/remove",

@@ -17,6 +17,7 @@ import { openDatabase } from "./database.js";
 import { type RandomBytes, sealingKeysFrom } from "./key-file.js";
 import { type Enrolled, openEnrolled } from "./open.js";
 import { personId, type Who } from "./people.js";
+import { createRowSealer } from "./row-seal.js";
 import { createSealer } from "./seal.js";
 import { ENROLL_ENV } from "./variables.js";
 
@@ -45,7 +46,10 @@ const sealerWith = (...bytes: number[]) => {
       .map((byte) => Buffer.alloc(32, byte).toString("base64url"))
       .join("\n"),
   );
-  return { sealerWith: (random: RandomBytes) => createSealer(keys, random) };
+  return {
+    sealerWith: (random: RandomBytes) => createSealer(keys, random),
+    rowSealer: createRowSealer(keys),
+  };
 };
 
 const newDir = tempDirs("abm-open-");
@@ -233,7 +237,7 @@ describe("the start", () => {
         event: "start",
         code: "database-updated",
         message: expect.stringMatching(
-          /from version 1 to 2 .*An older version of this server refuses it now: to go back to one, restore a backup made before\.$/,
+          /from version 1 to 3 .*An older version of this server refuses it now: to go back to one, restore a backup made before\.$/,
         ),
       },
     ]);

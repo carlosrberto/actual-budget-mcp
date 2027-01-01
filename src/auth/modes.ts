@@ -3,12 +3,14 @@
 // their table in docs/settings.md and what is refused with which follow.
 
 import type { AuthDeps, AuthMode } from "./mode.js";
+import { OAUTH_MODE } from "./oauth-mode.js";
+import type { ProviderConfig } from "./oidc-config.js";
 import { OIDC_MODE } from "./oidc-mode.js";
 import { TOKENS_MODE } from "./tokens-mode.js";
 import type { HttpAuth } from "./types.js";
 
 /** The first is the default. */
-const MODES = [TOKENS_MODE, OIDC_MODE] as const;
+const MODES = [TOKENS_MODE, OIDC_MODE, OAUTH_MODE] as const;
 
 /** What one of them is configured with, told apart by `mode`. */
 export type AuthConfig = ReturnType<(typeof MODES)[number]["configure"]>;
@@ -16,6 +18,10 @@ export type AuthConfig = ReturnType<(typeof MODES)[number]["configure"]>;
 /** The same list, for whoever treats every mode alike. */
 export const AUTH_MODES: readonly Omit<AuthMode<AuthConfig>, "create">[] =
   MODES;
+
+/** The provider people sign in at, in a mode that has one. */
+export const providerOf = (auth: AuthConfig): ProviderConfig | null =>
+  "issuer" in auth ? auth : null;
 
 export function createAuth(config: AuthConfig, deps: AuthDeps): HttpAuth {
   // Each mode's `create` takes its own configuration, which `mode` says
