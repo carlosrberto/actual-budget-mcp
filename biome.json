@@ -25,7 +25,9 @@
       "suspicious": {
         "noConsole": {
           "level": "error",
-          "options": { "allow": [] }
+          "options": {
+            "allow": []
+          }
         }
       }
     }
@@ -52,7 +54,9 @@
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
                   "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
-                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface.",
+                  "@simplewebauthn/server": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface.",
+                  "@simplewebauthn/server/helpers": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface."
                 },
                 "patterns": [
                   {
@@ -76,7 +80,9 @@
               "options": {
                 "paths": {
                   "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
-                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface.",
+                  "@simplewebauthn/server": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface.",
+                  "@simplewebauthn/server/helpers": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface."
                 }
               }
             }
@@ -101,7 +107,9 @@
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
                   "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
-                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface.",
+                  "@simplewebauthn/server": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface.",
+                  "@simplewebauthn/server/helpers": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface."
                 },
                 "patterns": [
                   {
@@ -109,8 +117,12 @@
                     "message": "Only src/actual/ uses Actual's API; go through the adapter."
                   },
                   {
-                    "group": ["**/connections/**", "**/enrollment/**"],
-                    "message": "What connections and enrollment share knows neither of them."
+                    "group": [
+                      "**/connections/**",
+                      "**/enrollment/**",
+                      "**/passkeys/**"
+                    ],
+                    "message": "What the layers above share knows none of them."
                   }
                 ]
               }
@@ -129,7 +141,9 @@
               "options": {
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
-                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface.",
+                  "@simplewebauthn/server": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface.",
+                  "@simplewebauthn/server/helpers": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface."
                 },
                 "patterns": [
                   {
@@ -137,8 +151,12 @@
                     "message": "Only src/actual/ uses Actual's API; go through the adapter."
                   },
                   {
-                    "group": ["**/connections/**", "**/enrollment/**"],
-                    "message": "What connections and enrollment share knows neither of them."
+                    "group": [
+                      "**/connections/**",
+                      "**/enrollment/**",
+                      "**/passkeys/**"
+                    ],
+                    "message": "What the layers above share knows none of them."
                   }
                 ]
               }
@@ -158,7 +176,9 @@
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
                   "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
-                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface.",
+                  "@simplewebauthn/server": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface.",
+                  "@simplewebauthn/server/helpers": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface."
                 },
                 "patterns": [
                   {
@@ -166,8 +186,8 @@
                     "message": "Only src/actual/ uses Actual's API; go through the adapter."
                   },
                   {
-                    "group": ["**/enrollment/**"],
-                    "message": "Connections know nothing of enrollment; enrollment uses them."
+                    "group": ["**/enrollment/**", "**/passkeys/**"],
+                    "message": "Connections know nothing of enrollment, nor of passkeys; enrollment uses them."
                   }
                 ]
               }
@@ -186,7 +206,9 @@
               "options": {
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
-                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface."
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
+                  "@simplewebauthn/server": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface.",
+                  "@simplewebauthn/server/helpers": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface."
                 },
                 "patterns": [
                   {
@@ -194,8 +216,68 @@
                     "message": "Only src/actual/ uses Actual's API; go through the adapter."
                   },
                   {
-                    "group": ["**/enrollment/**"],
-                    "message": "Connections know nothing of enrollment; enrollment uses them."
+                    "group": ["**/enrollment/**", "**/passkeys/**"],
+                    "message": "Connections know nothing of enrollment, nor of passkeys; enrollment uses them."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/passkeys/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface.",
+                  "@simplewebauthn/server": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface.",
+                  "@simplewebauthn/server/helpers": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface."
+                },
+                "patterns": [
+                  {
+                    "group": ["@actual-app/api/**"],
+                    "message": "Only src/actual/ uses Actual's API; go through the adapter."
+                  },
+                  {
+                    "group": ["**/connections/**", "**/enrollment/**"],
+                    "message": "Passkeys know nothing of enrollment, nor of connections; enrollment uses them."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/passkeys/webauthn.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
+                  "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                },
+                "patterns": [
+                  {
+                    "group": ["@actual-app/api/**"],
+                    "message": "Only src/actual/ uses Actual's API; go through the adapter."
+                  },
+                  {
+                    "group": ["**/connections/**", "**/enrollment/**"],
+                    "message": "Passkeys know nothing of enrollment, nor of connections; enrollment uses them."
                   }
                 ]
               }
@@ -215,7 +297,9 @@
                 "paths": {
                   "@actual-app/api": "Only src/actual/ uses Actual's API; go through the adapter.",
                   "node:sqlite": "Only src/storage/database.ts uses SQLite; go through its interface.",
-                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface."
+                  "oidc-provider": "Only src/connections/authorization-server.ts uses oidc-provider; go through its interface.",
+                  "@simplewebauthn/server": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface.",
+                  "@simplewebauthn/server/helpers": "Only src/passkeys/webauthn.ts uses the passkey library; go through its interface."
                 },
                 "patterns": [
                   {

@@ -220,6 +220,8 @@ src/
                   of them; optional, and nothing about MCP
   connections/    the apps people connect and the tokens this server gives
                   them, in the `oauth` mode; nothing about how one signs in
+  passkeys/       the accounts of people who sign in to this server itself, with
+                  a passkey; nothing about the page or the apps
   storage/        the database's file, and the sealing keys and seals; nothing
                   about whose tables are in it
   principals/     the principal map, the pool, a worker process per person
@@ -309,10 +311,12 @@ it must not know. Unit tests sit next to the code as `*.test.ts`.
 
 Lint enforces these boundaries: only `src/actual/` may import
 `@actual-app/api`, only `src/storage/database.ts` `node:sqlite`, only
-`src/connections/authorization-server.ts` `oidc-provider`, and
+`src/connections/authorization-server.ts` `oidc-provider`, only
+`src/passkeys/webauthn.ts` `@simplewebauthn/server`, and
 `src/tools/` may not import `auth/`. `src/storage/`, `src/cookies.ts` and
-`src/limits.ts` may import neither `connections/` nor `enrollment/`, and
-`src/connections/` not `enrollment/`, which may import them all
+`src/limits.ts` may import none of `connections/`, `passkeys/` and
+`enrollment/`, and `src/connections/` and `src/passkeys/` neither each other
+nor `enrollment/`, which may import them all
 (`biome.json` overrides; a later one replaces an earlier one's options for
 the same files, so it repeats what still holds). `console` is a lint error
 everywhere: over stdio, stdout is the MCP channel, and the log (`src/log/`)
