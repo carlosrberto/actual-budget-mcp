@@ -52,6 +52,9 @@ themselves.
   ([decision 0021](../../docs/decisions/0021-keys-at-rest-are-sealed.md));
   `new-signing-key` a key that signs tokens, the same way
   ([decision 0054](../../docs/decisions/0054-the-server-gives-apps-its-own-tokens.md));
+  `admin-link [id]` a link that makes the first admin, or a new passkey for an
+  admin, in one row beside a running server
+  ([decision 0055](../../docs/decisions/0055-people-sign-in-with-a-passkey.md));
   `backup <path>` copies the database to a new file while a server may be
   using it, and never into the folder of either key.
 - `enrollment.ts` wires them to the environment and the terminal.

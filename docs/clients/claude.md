@@ -8,11 +8,11 @@ A *connector* is how Claude reaches a server like this one. The web, the
 desktop app and the phone apps share one list of them, kept in your Claude
 account: add this server once, on the web, and it is in all of them.
 
-Finish a guide first: [on a server, with sign-in](../setup/sign-in.md), which
-fits every plan, or [with access tokens](../setup/tokens.md), for a personal
-plan only.
+Finish a guide first: on a server, [with passkeys](../setup/passkeys.md) or [with
+sign-in](../setup/sign-in.md), which fit every plan, or [with access
+tokens](../setup/tokens.md), for a personal plan only.
 
-| your plan | with sign-in | with an access token |
+| your plan | with passkeys or sign-in | with an access token |
 | --- | --- | --- |
 | Free, Pro, Max, Ultra | [yes](#signing-in-with-oauth) | [yes](#with-a-token-on-a-personal-plan) |
 | Team, Enterprise | [yes](#signing-in-with-oauth) | **no** |
@@ -32,7 +32,11 @@ connector](https://claude.com/docs/connectors/custom/add-unlisted.md) in total.
 You need the server's address and, usually, a client ID, which names Claude to
 your sign-in provider. In the guide it is `claude`, with no secret. With a
 provider of your own, [register it](#register-claude-at-your-provider) first. A
-server that [makes its own tokens](../auth/oauth.md) needs only the address.
+server with passkeys, or that [makes its own tokens](../auth/oauth.md), needs only
+the address.
+
+**With passkeys, do this in a browser,** not in the phone app: the window it opens
+may not be able to use one. The connector then works in the app too.
 
 **On a Team or Enterprise plan:**
 
@@ -129,8 +133,9 @@ the desktop app included. So:
   [the `Origin` check](#the-origin-check). Check this if the first try is
   refused.
 
-The guides take care of this: [with sign-in](../setup/sign-in.md), or [with
-access tokens](../setup/tokens.md). With sign-in, the provider has to be on the
+The guides take care of this: [with passkeys](../setup/passkeys.md), [with
+sign-in](../setup/sign-in.md), or [with access
+tokens](../setup/tokens.md). With sign-in, the provider has to be on the
 public internet too: Claude's servers [ask it
 directly](https://claude.com/docs/connectors/building/authentication.md), and
 give it 10 seconds to answer.

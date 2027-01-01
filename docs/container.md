@@ -1,7 +1,8 @@
 # The container image
 
-The server guides, [with access tokens](setup/tokens.md) or [with
-sign-in](setup/sign-in.md), already set this up. Use this page to [update
+The server guides, [with passkeys](setup/passkeys.md), [with
+sign-in](setup/sign-in.md) or [with access tokens](setup/tokens.md), already set
+this up. Use this page to [update
 it](#update-it), pick a version, or run it without compose.
 
 The image runs the server over HTTP, on port 8080. On your own computer you
@@ -24,7 +25,7 @@ configuration.
 
 | in the container | what | mount it |
 | --- | --- | --- |
-| `/config` | the secret files, with `principals.json` (access tokens) or the sealing key and the page's settings (sign-in) | read-only |
+| `/config` | the secret files, with `principals.json` (access tokens) or the sealing key and what else the page needs (passkeys, sign-in) | read-only |
 | `/data` | `tokens.json`, made by the `token` command; the database, with [the enrollment page](enrolling.md) on | the folder, writable: the command replaces the file |
 | `/tmp` | each read's copy of the budget, removed when it ends | in memory (`tmpfs`), so a budget is never on disk |
 
@@ -76,7 +77,7 @@ such as a wrong key, are in the log.
 1. Read the
    [releases](https://github.com/carlosrberto/actual-budget-mcp/releases),
    which say what is new.
-2. If your server uses sign-in, [back up its
+2. If your server uses passkeys or sign-in, [back up its
    database](enrolling.md#backing-up) first
    ([why](enrolling.md#before-upgrading)).
 3. If the minor version changed, change the tag in `compose.yaml`.

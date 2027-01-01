@@ -30,7 +30,7 @@ Follow the section for your setup, then [check it](#check-it):
 
 - [On your computer](#on-your-computer)
 - [On a server, with access tokens](#on-a-server-with-access-tokens)
-- [On a server, with sign-in](#on-a-server-with-sign-in)
+- [On a server, with passkeys or sign-in](#on-a-server-with-passkeys-or-sign-in)
 
 ### On your computer
 
@@ -71,7 +71,7 @@ instead.
    docker compose restart actual-budget-mcp
    ```
 
-### On a server, with sign-in
+### On a server, with passkeys or sign-in
 
 1. Open `/enroll` on your server, such as `https://mcp.example.com/enroll`, and
    sign in.

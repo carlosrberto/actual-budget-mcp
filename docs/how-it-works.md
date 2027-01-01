@@ -26,6 +26,7 @@ flowchart TD
         A["auth<br/>whose token is it?"]
         P["principals<br/>is this user served?"]
         E["enrollment, if turned on<br/>the page where users enroll"]
+        K["passkeys, if users sign in here<br/>their accounts"]
         O["connections, in the oauth mode<br/>gives AI apps their tokens"]
         M["tools, over this user's budget only"]
         Q["this user's queue<br/>one read or change at a time"]
@@ -40,6 +41,7 @@ flowchart TD
     BR([a user's browser]) -- "/enroll" --> T2
     T2 -- "/enroll" --> E
     T2 -- "/authorize, /token, /revoke" --> O
+    E -- "whose passkey is it?" --> K
     E -- "this user allows this app" --> O
     O -- "is the app still connected?<br/>asked at each request" --> A
     E -- "who enrolled, asked at each request" --> P
@@ -72,6 +74,10 @@ flowchart TD
   `/revoke`, and keeps which app each user connected, in the same database. It is
   told who a user is, and never how they signed in ([drawn
   here](auth/oauth.md#how-a-connection-works)).
+- **Passkeys** is there only where users [sign in to this server
+  itself](setup/passkeys.md). It keeps their accounts, passkeys, recovery codes
+  and links in the same database, and knows nothing about budgets or apps. The
+  enrollment page asks it who signed in.
 - **Tools** get that one source. Those that change a budget exist only
   for a user whose writes are on. They can't name another user, or ask
   who is calling.
@@ -412,7 +418,9 @@ flowchart TD
 | a user's Actual API key, and encryption password | a file of its own (principals file), or the AI app's configuration (one user) | that user's worker; the main process only in the one-user form, where it arrives with the environment |
 | the same, of a user who [enrolled](enrolling.md) | the database, encrypted | that user's worker; the main process while they enroll, 10 minutes at most, and for a moment as each worker starts |
 | the sealing key | a file of its own, not in the database's folder | the main process |
-| the page's client secret | a file of its own | the main process |
+| the page's client secret, with a provider | a file of its own | the main process |
+| a user's passkey | their device or password manager; the server keeps its public key, which is no secret | nobody else |
+| a recovery code, or a link that makes a passkey | whoever it was shown to; the server keeps a hash | the main process, as it makes one and while it checks one |
 | a session of the page | the user's browser, in a cookie; the server keeps a hash, in memory | the main process, while it checks a request |
 | the signing key, in the [`oauth`](auth/oauth.md) mode | a file of its own, not in the database's folder | the main process |
 | the client secret of an app an admin added | that app; the server keeps a hash | the main process, while it checks a request, and as it is made |

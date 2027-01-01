@@ -1,15 +1,17 @@
 # The enrollment page
 
-With sign-in, the server has a page at `/enroll`, such as
-`https://mcp.example.com/enroll`. There, users sign in, paste their Actual API
-key and pick their budget. Admins manage the users there too.
+The server has a page at `/enroll`, such as `https://mcp.example.com/enroll`.
+There, users sign in, paste their Actual API key and pick their budget. Admins
+manage the users there too.
 
-**[The guide](setup/sign-in.md) sets it up.** This page covers the details:
+**Users sign in with [a passkey](setup/passkeys.md), or at [a sign-in
+provider](setup/sign-in.md):** either guide sets the page up. This page covers the
+details:
 
 - [The menu](#the-menu): **Budgets**, **Add a budget**, **Connect an app** and,
   for admins, **Users**. With [this server's own tokens](auth/oauth.md), also
-  **Connected apps** and **Added apps**. To add a user, see [Invite and remove
-  users](inviting.md)
+  **Connected apps** and **Added apps**, and with passkeys, **How you sign in**.
+  To add a user, see [Invite and remove users](inviting.md)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
 - [When it refuses](#error-codes)
@@ -22,7 +24,9 @@ and **Connected**. A user who has one sees their budgets.
 
 The settings and the log call it *enrolling*. The page is optional: without it,
 you list each user in the [principals file](principals.md). The two work side
-by side.
+by side, except with passkeys: nobody in the file could sign in. A user of the
+file who signs in to the page sees that their budget is connected, and can
+connect an app.
 
 ## The menu
 
@@ -37,11 +41,13 @@ by side.
 | [Add a budget](#add-a-budget) | paste a key, for another budget or to replace one | anyone with a budget here |
 | [Connect an app](#connect-an-app) | copy what to type in your AI app | anyone connected |
 | [Connected apps](#connected-apps) | see the apps you connected, or disconnect one | anyone connected, with [this server's own tokens](auth/oauth.md) |
-| [Users](#users) | stop a user, or allow changes to a budget | admins |
+| [How you sign in](#how-you-sign-in) | add or remove a passkey, and make new recovery codes | everyone who signs in, with [passkeys](setup/passkeys.md) |
+| [Users](#users) | stop a user, or allow changes to a budget; with passkeys, also invite one | admins |
 | [Added apps](#added-apps) | add an app that asks for a client ID | admins, with this server's own tokens |
 
-The first time, **Budgets** asks for your key: [the guide](setup/sign-in.md#8-connect-your-budget)
-goes through it. What you change on the page takes effect at your app's next
+The first time, **Budgets** asks for your key: the guide goes through it ([with
+passkeys](setup/passkeys.md#7-connect-your-budget), [with
+sign-in](setup/sign-in.md#8-connect-your-budget)). What you change on the page takes effect at your app's next
 question.
 
 **The server's version** is at the bottom of the menu, for admins and anyone
@@ -138,6 +144,38 @@ tokens, which an app in use does about once an hour.
 **Disconnect** stops an app at once. To use it again, connect it again from the
 app. If you don't know one of them, disconnect it.
 
+## How you sign in
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/how-you-sign-in-dark.png">
+  <img alt="The page How you sign in: two passkeys, each with Rename and Remove, the button Add a passkey, and how many recovery codes are left" src="images/how-you-sign-in-light.png">
+</picture>
+
+Only with [passkeys](setup/passkeys.md).
+
+- **Add a passkey** for a device that can't use the ones you have. You can have
+  10. A passkey in a password manager works on every device that has it.
+- **Rename** one, to know which is which. It starts as the browser and the system
+  it was made in.
+- **Remove** one you no longer use, or whose device you lost. It signs you out
+  everywhere else. Your only passkey can't be removed: add another first. Delete
+  it in the device or password manager too.
+- **Create new codes,** if you lost the recovery codes or someone saw them. The
+  ones before stop working.
+
+**To change these, you use your passkey again,** unless you did in the last five
+minutes. The page then brings you back: press the button again.
+
+### Use a recovery code
+
+If you can't use your passkey, choose **I can't use my passkey** on the sign-in
+page, and type one of your codes. You then create a new passkey. Leave **Remove my
+old passkeys** on if you lost a device. Your budgets and apps stay as they are,
+and that code is used up.
+
+Without a code, ask an admin to [reset your sign-in](#reset-someones-sign-in). An
+admin can also [use the command](setup/passkeys.md#if-you-cant-sign-in).
+
 ## Users
 
 <picture>
@@ -145,8 +183,10 @@ app. If you don't know one of them, disconnect it.
   <img alt="The page Users: a table with each user's state, their budgets with a switch for the write tools, and Remove" src="images/users-light.png">
 </picture>
 
-Users whose group is in `ACTUAL_ENROLL_ADMINS`, such as you, are *admins*, and
-have **Users** in the menu. For each user who enrolled, it lists:
+**With [passkeys](setup/passkeys.md), the page has more:** see
+[below](#with-passkeys). With a provider, users whose group is in
+`ACTUAL_ENROLL_ADMINS`, such as you, are *admins*, and have **Users** in the menu.
+For each user who enrolled, it lists:
 
 - **User:** the name the provider gives, and their id in the server's log;
 - **State:** a switch, on while they are enrolled;
@@ -176,6 +216,36 @@ someone](inviting.md#remove-someone-with-sign-in).
 
 An admin who signed in stays one until that session ends, an hour at most,
 whatever changes at the provider.
+
+### With passkeys
+
+The list has everyone with an account, with a budget or not. The switches work as
+above. Also:
+
+| control | what it does |
+| --- | --- |
+| **Invite someone** | makes [a link to send them](inviting.md#with-passkeys), which works once, for a day |
+| **Cancel the invitation,** under **Waiting to join** | the link stops working |
+| **Make admin**, **Remove as admin** | takes effect at once. Links that someone made as an admin stop working when they no longer are one |
+| **Reset sign-in** | makes a link for someone who can't sign in: [below](#reset-someones-sign-in) |
+| **Remove** | deletes the user, their passkeys and their keys. They come back only with a new invitation |
+
+**Admins can't see anyone's budgets or keys.** The only admin can't be removed,
+disabled or made a user: make another one first. To make an admin or reset a
+sign-in, you use your passkey again, unless you did in the last five minutes.
+
+### Reset someone's sign-in
+
+Only for a user who can't use any passkey and has no recovery codes.
+
+1. In **Users**, choose **Reset sign-in** beside them, and **Create the link**.
+2. Send them the link privately. It works once, for a day. Nothing changes until
+   it is used.
+3. They open it and create a new passkey. **Their old passkeys, recovery codes and
+   saved Actual keys are then deleted, and their apps are disconnected:** they
+   connect their budgets and apps again.
+
+Their keys are deleted so that an admin can't use the link to read their budgets.
 
 ## Added apps
 
@@ -230,7 +300,8 @@ Don't copy the database yourself while the server runs: it may be in the middle
 of a change.
 
 **The keys in it are encrypted,** but it says who is enrolled, with their Sync
-IDs and the names they gave their budgets. With the sealing key beside it, it
+IDs and the names they gave their budgets, and with passkeys, which ones they
+have. None of that signs anyone in. With the sealing key beside it, it
 is everyone's budgets, so **keep the two apart.**
 
 With [this server's own tokens](auth/oauth.md), it also says which apps each user
@@ -254,6 +325,9 @@ both, someone can make a token that opens a budget.
    since are connected again, even one that was ended because its token may have
    been stolen: have each user look at **Connected apps**, and disconnect what
    they don't use. Apps that renewed since the backup have to be connected again.
+   With passkeys, those removed since work again, and so do the recovery codes
+   used since: have each user look at **How you sign in**, remove what they lost,
+   and make new codes.
 
 A backup made by an older version is updated when the server starts on it
 ([before upgrading](#before-upgrading)).
@@ -277,7 +351,8 @@ key per line: the first encrypts, and all of them decrypt.
    ```
 2. Restart: `docker compose restart actual-budget-mcp`. Before it serves
    anyone, the server encrypts every key of every budget again with the new
-   one, and seals the connected apps again. Nobody is disconnected.
+   one, and seals the connected apps and the passkeys again. Nobody is
+   disconnected.
 3. Take the old line out, and restart again. Backups made before need the old
    key: keep it with nothing else, or make a new backup and delete them.
 
@@ -287,6 +362,9 @@ it isn't enough: everyone has to revoke their key in Actual. With [this server's
 own tokens](auth/oauth.md), they also disconnect every app they don't know.
 
 ## How enrollment works
+
+With a sign-in provider. With a passkey, the first steps are one: the browser
+sends an answer that the passkey signed, for this server and this sign-in alone.
 
 ```mermaid
 sequenceDiagram
@@ -322,8 +400,8 @@ sequenceDiagram
   is in memory, for 10 minutes at most, and it is never sent back to the
   browser.
 - **A user can have 5 keys checked in 10 minutes,** one at a time.
-- **The page runs one script of its own,** for the copy buttons and
-  the light or dark theme.
+- **The page runs one script of its own,** for the copy buttons, the light or dark
+  theme, and passkeys.
   Every change is a form that only the page itself can send.
 
 Why it is built this way: decisions
@@ -333,8 +411,8 @@ Why it is built this way: decisions
 
 ## Add the page to a server you have
 
-For a server with [sign-in](auth/oidc.md) whose users are in a [principals
-file](principals.md). A new server gets the page from [the
+For a server with [sign-in](auth/oidc.md) at a provider, whose users are in a
+[principals file](principals.md). A new server gets the page from [the
 guide](setup/sign-in.md). Run the commands in the folder of `compose.yaml`.
 
 ### 1. Make a client for the page
@@ -541,6 +619,13 @@ itself left, or a token or a code was used twice) and, by an admin, `app-added` 
 `apps-ended-not-allowed` is in an `"enroll"` line: someone signed in who is no
 longer allowed, and their apps were disconnected.
 
+Each sign-in is a `signed-in`. With [passkeys](setup/passkeys.md), there are also
+`first-admin`, `joined` (by an
+invitation), `passkey-added`, `passkey-removed`, `codes-made`, `code-used`,
+`passkey-created` (by the command's link) and `sign-in-reset`, by the user; and,
+by an admin, `invited`, `invitation-cancelled`, `made-admin`, `no-more-admin` and
+`reset-link-made`. No line has a link, a code or a name.
+
 At the start, `"event":"start"` with `database-updated` says the database was
 updated to this version's format ([before upgrading](#before-upgrading)).
 
@@ -562,6 +647,14 @@ with a `code`, and the user's id once they are known:
 | `identity-is-a-list` | `ACTUAL_OIDC_CLAIM` is a list, such as `groups`: with the page it must be one user's |
 | `identity-not-plain-text` | the claim that says who they are has over 512 characters, or some that can't be printed: use another in `ACTUAL_OIDC_CLAIM` |
 | `too-many-sign-ins` | many were signing in at that moment: they try again in a few seconds |
+| `passkey-refused` | the passkey isn't one of this server's: it was removed, or was made for another address, or the device didn't check who was using it |
+| `passkey-not-made`, `passkey-not-asked` | the browser's answer wasn't good, or came after 10 minutes, twice, or from another browser: they try again |
+| `passkey-not-kept` | the passkey is here already, or they have 10 |
+| `link-over` | the link was used, cancelled or is too old, or the admin who made it is no longer one |
+| `recovery-code-refused` | nobody here has that code, or it was used |
+| `last-passkey`, `last-admin` | the only one can't be removed: add another first |
+| `not-to-yourself` | an admin can't change their own role or reset their own sign-in |
+| `no-such-passkey`, `no-such-invitation` | it was removed or used meanwhile: they reload the page |
 | `bad-form-token` | the page was open since before they signed in again: they reload it, and do it again |
 | `no-such-person` | an admin changed someone who was removed meanwhile |
 | `not-allowed` | they aren't in `ACTUAL_ENROLL_ALLOWED`: check the claim, and that the provider puts it **in the ID token** |

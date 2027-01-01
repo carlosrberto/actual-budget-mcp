@@ -232,7 +232,8 @@ src/
   cli/            the `setup` command: connects a budget to an AI app on this
                   computer, and edits what it saved, with questions;
                   the `token` command: makes, lists and revokes tokens;
-                  `enrollment`: a new sealing or signing key, and a backup;
+                  `enrollment`: a new sealing or signing key, an admin's link,
+                  and a backup;
                   and `health`, the image's health check
   log/            the log: JSON lines on stderr, typed fields only
   config.ts       configuration from the environment, read once; the

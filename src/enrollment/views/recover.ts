@@ -14,7 +14,7 @@ import {
 
 /** What to do for an admin with no passkey and no codes. */
 const NEW_LINK =
-  "https://github.com/carlosrberto/actual-budget-mcp/blob/main/docs/passkeys.md#when-you-cant-sign-in";
+  "https://github.com/carlosrberto/actual-budget-mcp/blob/main/docs/setup/passkeys.md#if-you-cant-sign-in";
 
 export const recoverPage = (
   links: Links,

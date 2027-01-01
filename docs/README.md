@@ -8,7 +8,8 @@ New here? [Run it locally](setup/on-your-computer.md), in three steps.
 | [privacy.md](privacy.md) | Where your data goes, who can read your budget, and what write tools can change. |
 | [setup/](setup/README.md) | Self-hosting, for ChatGPT on the web, claude.ai and the Claude apps: what you need, and which guide to follow. |
 | [setup/tokens.md](setup/tokens.md) | Step by step: Claude Code on any computer, self-hosted, with access tokens (Bearer). |
-| [setup/sign-in.md](setup/sign-in.md) | Step by step: ChatGPT, claude.ai and the Claude apps, self-hosted, with OAuth and OpenID Connect (OIDC). |
+| [setup/passkeys.md](setup/passkeys.md) | Step by step: ChatGPT, claude.ai and the Claude apps, self-hosted, where you sign in to the server itself with a passkey. |
+| [setup/sign-in.md](setup/sign-in.md) | Step by step: the same apps, self-hosted, with a sign-in provider: OAuth and OpenID Connect (OIDC). |
 | [setup/own-provider.md](setup/own-provider.md) | With sign-in: using an OpenID Connect (OIDC) provider you already have, instead of Keycloak. |
 | [setup/agent.md](setup/agent.md) | A prompt for your AI agent, and the instructions it follows. |
 | [clients/claude-code.md](clients/claude-code.md) | Connecting Claude Code, and checking that it works. |
@@ -19,7 +20,7 @@ New here? [Run it locally](setup/on-your-computer.md), in three steps.
 | [writes.md](writes.md) | Enabling `writes` for a budget, and the risks. |
 | [troubleshooting.md](troubleshooting.md) | What each error means, and what to do. |
 | [inviting.md](inviting.md) | Adding someone to your server, and removing them. |
-| [enrolling.md](enrolling.md) | With sign-in: adding more budgets, managing users, backups, and every detail of the page. |
+| [enrolling.md](enrolling.md) | With passkeys or sign-in: adding more budgets, managing users, backups, and every detail of the page. |
 | [actual-key.md](actual-key.md) | Making an Actual API key, and finding the Sync ID. |
 | [principals.md](principals.md) | The server's users, and several budgets for one user. |
 | [settings.md](settings.md) | Every environment variable the server reads. |

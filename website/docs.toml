@@ -34,6 +34,7 @@ page = [
 title = "Advanced: self-hosting"
 page = [
   { file = "docs/setup/README.md", name = "When to self-host" },
+  { file = "docs/setup/passkeys.md", name = "On a server, with passkeys" },
   { file = "docs/setup/sign-in.md", name = "On a server, with sign-in" },
   { file = "docs/setup/own-provider.md", name = "Use your own sign-in provider" },
   { file = "docs/setup/tokens.md", name = "On a server, with access tokens" },

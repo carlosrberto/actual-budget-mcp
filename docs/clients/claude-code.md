@@ -6,6 +6,7 @@ Finish a guide first, then connect Claude Code:
 | --- | --- |
 | [on your computer](../setup/on-your-computer.md) | [the guide's own step](../setup/on-your-computer.md#claude-code) |
 | [on a server, with access tokens](../setup/tokens.md) | [with an access token](#with-an-access-token) |
+| [on a server, with passkeys](../setup/passkeys.md) | [the guide's own step](../setup/passkeys.md#8-connect-an-app) |
 | [on a server, with sign-in](../setup/sign-in.md) | [with sign-in](#with-sign-in) |
 
 Then [check that it works](#check-that-it-works).

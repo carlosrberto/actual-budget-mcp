@@ -1,8 +1,15 @@
 # Sign-in with this server's own tokens
 
-Reference for `ACTUAL_AUTH_MODE=oauth`. Users sign in at a sign-in provider of
-your choice, as in the [`oidc` mode](oidc.md), and then **this server gives
-their AI app its tokens**, instead of the provider.
+Reference for `ACTUAL_AUTH_MODE=oauth`. **This server gives your users' AI apps
+their tokens.** Users sign in to it in one of two ways, which
+`ACTUAL_ENROLL_SIGN_IN` chooses:
+
+- **`passkeys`:** to this server itself, with a passkey and no provider. [The
+  guide](../setup/passkeys.md) sets it up.
+- **`provider`,** the default: at a sign-in provider of your choice, as in the
+  [`oidc` mode](oidc.md).
+
+With a provider, this is how the mode differs from `oidc`:
 
 | | `oauth` | `oidc` |
 | --- | --- | --- |
@@ -17,7 +24,8 @@ their AI app its tokens**, instead of the provider.
 **Use it when** the provider disconnects apps too often, or can't give tokens
 for this server alone, or you don't want to register each app.
 
-- [Turn it on](#turn-it-on)
+- [Turn it on](#turn-it-on), with a provider
+- [Passkeys or a provider](#passkeys-or-a-provider)
 - [Connect an app](#connect-an-app)
 - [Which addresses have to be public](#which-addresses-have-to-be-public)
 - [How long an app stays connected](#how-long-an-app-stays-connected), and
@@ -78,10 +86,27 @@ used.
 Every setting of the mode is in [Settings](../settings.md): those that start with
 `ACTUAL_OAUTH_`.
 
+## Passkeys or a provider
+
+| | `passkeys` | `provider` |
+| --- | --- | --- |
+| who has the accounts | this server | the provider |
+| a new user | an admin sends them [a link](../inviting.md#with-passkeys) | you make an account at the provider |
+| who is an admin | whom another admin chooses, in [**Users**](../enrolling.md#with-passkeys) | whoever is in `ACTUAL_ENROLL_ADMINS` |
+| someone who can't sign in | uses a recovery code, or an admin resets their sign-in | asks the provider's administrator |
+| [the principals file](../principals.md) | can't be used | works beside the page |
+| settings of a provider | none may be set | `ACTUAL_OIDC_ISSUER`, and the page's client and claim |
+
+**A server uses one of them.** One whose users enrolled through a provider
+refuses to start with `passkeys`: none of them could sign in, and their apps would
+stop. Put the provider's settings back, or first remove those users on the
+page.
+
 ## Connect an app
 
 Users give their app the server's address, `https://mcp.example.com/mcp`, and
-nothing else. Their browser opens, they sign in, and this page asks:
+nothing else. Their browser opens, they sign in, and this page asks (with
+passkeys, in a full browser: the window that some apps open can't use one):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/allow-an-app-dark.png">
@@ -90,8 +115,9 @@ nothing else. Their browser opens, they sign in, and this page asks:
 
 It always asks, also when they are signed in already. Someone with no budget here
 yet adds one first, and then comes back to this page. **Use another account** asks
-the provider to have them sign in again (`prompt=login`). If the provider still
-brings them back as the same user, they sign out there first.
+for another passkey, or has the provider ask them to sign in again
+(`prompt=login`). If the provider still brings them back as the same user, they
+sign out there first.
 
 > [!WARNING]
 > **An app chooses its own name,** so look at the addresses, which it can't
@@ -141,7 +167,7 @@ opened only by your users' browsers:
 | `/token`, `/revoke` | the AI app | yes |
 | `/authorize`, and what is under it | a browser | no |
 | `/enroll`, and what is under it | a browser | no |
-| the sign-in provider | a browser, and this server | no |
+| the sign-in provider, if there is one | a browser, and this server | no |
 
 With one address for everything, pass all of them to this server.
 
@@ -164,6 +190,8 @@ or VPN reaches:
   address has neither it nor `/authorize` any more: both are a 404 there.
 - **At the provider,** change the redirect address of the page's client to
   `https://budgets.example.com/enroll/callback`.
+- **With passkeys,** choose it before anyone has one: a passkey works only at the
+  name it was made for, which is this one.
 - **In the proxy,** pass only the public paths of the table at
   `mcp.example.com`, and `/authorize` and `/enroll` at the other, with the
   original `Host`.
@@ -217,6 +245,7 @@ addresses.
 | --- | --- |
 | a user disconnects an app, in **Connected apps** | that app, at once |
 | an admin turns a user off or removes them, or they remove all their budgets | all their apps, at once |
+| with passkeys, someone uses the link of [a reset](../enrolling.md#reset-someones-sign-in) | all their apps, at once |
 | an admin removes an app, in **Added apps** | it, for everyone, at once |
 | you take a user out of the principals file | all their apps, at the restart |
 | someone signs in to the page, and is no longer allowed | all their apps |
@@ -287,8 +316,12 @@ sequenceDiagram
     Note over S: Reads the app's document.<br/>Is the return address one of its own?
     S-->>B: to the page
     opt not signed in to the page
-        B->>P: signs in
-        P-->>B: back to the page
+        alt with a provider
+            B->>P: signs in
+            P-->>B: back to the page
+        else with passkeys
+            B->>S: an answer signed by their passkey
+        end
     end
     B->>S: "Allow"
     S-->>B: to the app's return address, with a code
@@ -319,5 +352,6 @@ Who holds which secret is in [How it
 works](../how-it-works.md#where-secrets-are-kept). The codes in the log are in
 [Troubleshooting](../troubleshooting.md#with-oauth).
 
-Why it is built this way: [decision
-0054](../decisions/0054-the-server-gives-apps-its-own-tokens.md).
+Why it is built this way: decisions
+[0054](../decisions/0054-the-server-gives-apps-its-own-tokens.md) and, for
+passkeys, [0055](../decisions/0055-people-sign-in-with-a-passkey.md).

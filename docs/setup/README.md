@@ -16,20 +16,24 @@ on a server that they reach over the internet.
 
 ## How users sign in
 
-A server uses one of two methods, and your AI app decides which:
+A server uses one of these methods, and your AI app decides which will do:
 
 | method | technical name | works with |
 | --- | --- | --- |
+| [Passkeys](passkeys.md) | OAuth 2.1, from this server, and WebAuthn | ChatGPT, claude.ai, the Claude apps, Claude Code |
 | [Sign-in](sign-in.md) | OAuth 2.1, with an OpenID Connect (OIDC) provider | ChatGPT, claude.ai, the Claude apps, Claude Code |
 | [Access tokens](tokens.md) | Bearer tokens that you create | Claude Code, and claude.ai and the Claude apps on a personal plan |
 
 ## Set it up
 
-**Follow [On a server, with sign-in](sign-in.md).** It works with all of these
-apps. You sign in with your browser, with an account at a *sign-in provider*,
-and the guide sets one up too. If you already have one, [use
-yours](own-provider.md): any OpenID Connect provider that [meets the
-requirements](../auth/oidc.md#provider-requirements) works.
+**Follow [On a server, with passkeys](passkeys.md).** It works with all of these
+apps, and there is no other service to run: you sign in to the server itself,
+with your fingerprint, your face or your device's PIN.
+
+**If your users have accounts at a *sign-in provider*,** they can use those: see
+[On a server, with sign-in](sign-in.md). Any OpenID Connect provider that [meets
+the requirements](../auth/oidc.md#provider-requirements) works: [use the one you
+have](own-provider.md), or the one that the guide sets up.
 
 Then you can [invite others](../inviting.md). Users reach only their own
 budgets. The server holds their Actual keys, so [tell them](../privacy.md) that

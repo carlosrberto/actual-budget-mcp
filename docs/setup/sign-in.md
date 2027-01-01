@@ -6,8 +6,8 @@ your browser.
 
 This is the longest setup, because it adds a *sign-in provider*, the service
 in charge of user accounts. The app signs you in there with OAuth 2.1 and OpenID
-Connect (OIDC). If you only use Claude Code, [access
-tokens](tokens.md) are simpler.
+Connect (OIDC). **Without a provider, [passkeys](passkeys.md) are simpler,** and
+work with the same apps.
 
 This guide sets the server up just for you. You can [invite
 others](../inviting.md) once it works.
@@ -716,7 +716,7 @@ there. It has to:
 - [What you can ask](../examples.md), and [the tools](../tools.md)
 - **Allow changes to your budget:** read [what to know
   first](../writes.md), then [turn on its write
-  tools](../writes.md#on-a-server-with-sign-in)
+  tools](../writes.md#on-a-server-with-passkeys-or-sign-in)
 - [Add another budget](../enrolling.md#add-a-budget), on the same page
 - [Invite someone](../inviting.md#with-sign-in)
 - **Back up** `config`, `keycloak`, Docker's volume `keycloak-db`, which has

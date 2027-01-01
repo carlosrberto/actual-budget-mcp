@@ -21,12 +21,15 @@ import { appsPage } from "../src/enrollment/views/apps.js";
 import { connectPage } from "../src/enrollment/views/connect.js";
 import { askPage } from "../src/enrollment/views/connect-app.js";
 import { homePage } from "../src/enrollment/views/home.js";
+import { howYouSignInPage } from "../src/enrollment/views/how-you-sign-in.js";
 import { ICON } from "../src/enrollment/views/icon.js";
 import { addPage } from "../src/enrollment/views/key.js";
 import type { Layout, MenuPage } from "../src/enrollment/views/layout.js";
+import { createPasskeyPage } from "../src/enrollment/views/passkeys.js";
 import { type Listed, peoplePage } from "../src/enrollment/views/people.js";
 import { SCRIPT } from "../src/enrollment/views/script.js";
 import { STYLE } from "../src/enrollment/views/style.js";
+import type { Passkey } from "../src/passkeys/accounts.js";
 import { type Chrome, type Send, startChrome } from "../test/harness/chrome.js";
 
 const FOLDER = resolve(import.meta.dirname, "../docs/images");
@@ -160,6 +163,37 @@ const connected = (
 });
 
 /** By the file's name; `width` is the window's. */
+const PASSKEYS_ADMIN: Layout = {
+  ...layout("Alex Moreno", [
+    "home",
+    "key",
+    "connect",
+    "apps",
+    "howYouSignIn",
+    "admin",
+    "adminApps",
+  ]),
+  hasApps: true,
+};
+const passkey = (
+  name: string,
+  keptIn: string,
+  added: string,
+  used: string,
+): Passkey => ({
+  id: name,
+  personId: ALEX.id,
+  rpId: "mcp.example.com",
+  name,
+  keptIn,
+  publicKey: new Uint8Array(),
+  counter: 0,
+  transports: [],
+  backedUp: true,
+  createdAt: Date.parse(added) / 1000,
+  usedAt: Date.parse(used) / 1000,
+});
+
 const PICTURES = {
   "first-budget": {
     width: 1040,
@@ -230,6 +264,36 @@ const PICTURES = {
           secretHash: null,
         },
       ],
+    }),
+  },
+  "set-up-this-server": {
+    width: 720,
+    page: createPasskeyPage(links, {
+      ask: { does: "create", options: "{}", sealed: "invented" },
+      link: {
+        id: "invented",
+        hash: "invented",
+        kind: "first-admin",
+        personId: null,
+        name: null,
+        madeBy: null,
+        createdAt: Date.parse("2027-01-01T13:40:00Z") / 1000,
+        endsAt: Date.parse("2027-01-01T14:40:00Z") / 1000,
+      },
+      name: ALEX.label,
+      signedInAs: null,
+    }),
+  },
+  "how-you-sign-in": {
+    width: 1040,
+    page: howYouSignInPage(PASSKEYS_ADMIN, {
+      formToken,
+      passkeys: [
+        passkey("Safari on Mac", "iCloud Keychain", "2026-12-01", "2026-12-31"),
+        passkey("Edge on Windows", "Windows Hello", "2026-12-14", "2026-12-30"),
+      ],
+      codesLeft: 7,
+      now: new Date("2027-01-01T12:00:00Z"),
     }),
   },
   users: {

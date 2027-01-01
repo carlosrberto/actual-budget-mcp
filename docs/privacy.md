@@ -25,6 +25,11 @@ for each user:
   if it has one, encrypted with a key kept in another file;
 - **who they are at the sign-in provider:** its address, their id there, and
   the name it gives (their name, username or email address);
+- **with [passkeys](setup/passkeys.md), their account instead:** the name they
+  chose, whether they are an admin, and for each passkey its public key, its name,
+  where it is kept, and when it was added and last used. Your fingerprint and
+  your face never leave your device. Of a recovery code or a link there is only a
+  hash;
 - each budget's Sync ID, the name they gave it, whether write tools are on in
   it, and when they added it and last changed something.
 
@@ -37,7 +42,8 @@ for each user:
 
 **When a user removes a budget on the page, its key, name and Sync ID are
 deleted** at once. Removing all of them deletes everything, unless an
-admin disabled the user: then only the budgets go. A backup made before still
+admin disabled the user: then only the budgets go. With passkeys the account
+stays, until an admin removes the user. A backup made before still
 has it, encrypted, so they should revoke the key in Actual as well. The log
 has the id that the server made for them, and never their name or who they are
 at the provider.
@@ -137,6 +143,7 @@ what a rule says.
 | you, on a shared server | each user's whole budget, and you can change it, with their Actual key; so can anyone with a copy of your files |
 | anyone with a user's access token | that user's budget, through this server, [changes](#what-write-tools-can-change) too if writes are on for it, until you revoke the token. One got by signing in can't be revoked here: it works until it expires, or until you take the user off the server |
 | the sign-in provider's administrator, or anyone with a user's account there | that user's budget, through this server, changes too if writes are on for it: they can sign in as the user |
+| anyone who can use a user's passkey, or has one of their recovery codes | the same |
 | anyone with an Actual key | that budget, and they can change it, until the key is revoked |
 | the operator of an OAuth proxy in front | the answers that pass through it, and the tokens it holds |
 | the other users of the server | nothing of each other's: [how that is kept](how-it-works.md#where-secrets-are-kept). But where a budget is given to a group (below), everyone in it reads that budget, and changes it if writes are on for it |

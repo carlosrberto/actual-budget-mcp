@@ -1,8 +1,9 @@
 # ChatGPT
 
 ChatGPT on the web connects only to a server where you sign in. Set that up
-first, with [On a server, with sign-in](../setup/sign-in.md): this page is its
-last step. It doesn't work in ChatGPT's phone apps.
+first, [with passkeys](../setup/passkeys.md) or [with
+sign-in](../setup/sign-in.md): this page is the last step. It doesn't work in
+ChatGPT's phone apps.
 
 **Before you start the guide,** check that your ChatGPT account has **Add
 custom MCP server** (step 1 below): not every plan does.
@@ -23,7 +24,7 @@ server](https://developers.openai.com/api/docs/guides/custom-mcp-server.md):
    about it](../setup/sign-in.md#chatgpt) or [your own
    provider](#register-chatgpt-at-your-provider). Then enter the client ID you
    made for ChatGPT (`chatgpt`, in the guide), and its secret if it has one.
-   It identifies ChatGPT, not you. If the server [makes its own
+   It identifies ChatGPT, not you. If the server uses passkeys, or [makes its own
    tokens](../auth/oauth.md), there is nothing to copy or enter: choose a Client
    ID Metadata Document.
 4. Read the risk warning, select **I understand and want to continue**, then
@@ -86,7 +87,6 @@ The server's log says why it refused a request.
 look, and what each `code` means. For `origin-not-allowed`, there are [two ways
 to fix it](../troubleshooting.md#the-origin-check).
 
-**To add someone else,** see [Invite and remove
-users](../inviting.md#with-sign-in).
+**To add someone else,** see [Invite and remove users](../inviting.md).
 
 Next: [where your answers go](../privacy.md#chatgpt).

@@ -94,3 +94,4 @@ revisit it.
 | [0052](0052-a-rule-is-known-by-what-it-says.md) | A rule is known by what it says, in one line, and one that says more than the tools can write is read-only |
 | [0053](0053-payees-are-merged-by-how-many-transactions-move.md) | Payees are merged by saying how many transactions move; `merge` is a new verb (refines 0018) |
 | [0054](0054-the-server-gives-apps-its-own-tokens.md) | The server gives apps its own tokens, in the `oauth` mode; the provider only signs people in (supersedes part of 0016) |
+| [0055](0055-people-sign-in-with-a-passkey.md) | People can sign in to this server itself, with a passkey and no provider, in the `oauth` mode (supersedes part of 0026 and 0054) |

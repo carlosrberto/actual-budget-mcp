@@ -5,6 +5,7 @@ budgets.
 
 | your server is set up | invite | remove |
 | --- | --- | --- |
+| [with passkeys](setup/passkeys.md) | [send them a link](#with-passkeys) | [remove someone](#remove-someone-with-passkeys) |
 | [with sign-in](setup/sign-in.md) | [make an account and send a link](#with-sign-in) | [remove someone](#remove-someone-with-sign-in) |
 | [with access tokens](setup/tokens.md) | [add their key and a token](#with-access-tokens) | [remove someone](#remove-someone-with-access-tokens) |
 
@@ -15,6 +16,43 @@ budgets.
 > budget](privacy.md) has the details.
 
 In the examples, the new user is `user-b`.
+
+## With passkeys
+
+They add their own budget on the server's page, so you never handle their key,
+and nothing needs a restart.
+
+1. On `https://mcp.example.com/enroll`, open **Users** and choose **Invite
+   someone**. Type their name, and choose **Create the link**.
+2. **Copy the link.** The page shows it once. It works once, for a day, and
+   whoever opens it first can use it.
+3. **Send it to them privately,** with this message, where `THE-LINK` is:
+
+   ```text
+   I run a server that lets an AI app answer questions about your budget.
+
+   1. Open this link, in the browser you use every day, and create a passkey:
+      THE-LINK
+      Save the recovery codes it shows.
+   2. In Actual, open your own budget. In Settings, General, Security, API keys,
+      choose Add key, and copy the key. Paste it on the page, and nowhere else.
+      Then pick your budget.
+   3. Add the server to your AI app, in a browser. "Connect an app", on the page,
+      shows the address. The steps for each app:
+      Claude Code: https://actual-budget-mcp.carlosroberto.dev/docs/setup/passkeys/#8-connect-an-app
+      claude.ai: https://actual-budget-mcp.carlosroberto.dev/docs/clients/claude/#signing-in-with-oauth
+      ChatGPT: https://actual-budget-mcp.carlosroberto.dev/docs/clients/chatgpt/#connect-it
+      Sign in with the passkey, and choose Allow.
+   4. Ask "What are my account balances?", and check that they are yours.
+
+   I run the server, so I could read and change your budget: do this only if you are
+   fine with that. What the app reads also goes to the company behind it.
+   ```
+
+Until they use it, the invitation is under **Waiting to join**, where you can
+cancel it. Then they are in the list. Their budget starts read-only. To let their
+app change it, turn on the switch beside it, after you both read [what to know
+first](writes.md#before-you-turn-it-on).
 
 ## With sign-in
 
@@ -200,6 +238,17 @@ cd "$HOME/actual-budget-mcp-files"
    I run the server, so I could read and change your budget. What Claude Code reads
    also goes to the company whose model you use.
    ```
+
+## Remove someone, with passkeys
+
+1. On `https://mcp.example.com/enroll`, open **Users** and choose **Remove**
+   beside them. Their AI app stops at once, and their key and passkeys are
+   deleted.
+2. They [revoke the key in Actual](actual-key.md#keeping-the-key-safe), because
+   your server had it, remove the server from their AI app, and delete the passkey
+   from their device.
+
+To stop someone for a while, turn off their switch under **State** instead.
 
 ## Remove someone, with sign-in
 

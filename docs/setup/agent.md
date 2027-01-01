@@ -40,6 +40,9 @@ Read each command before you allow it, as with anything an agent runs.
    - `/tmp/kcadm.config` in Keycloak's container, the administrator's session;
    - Claude Code's own configuration, which may have a token or a key.
 
+   Nor run `enrollment admin-link`: it prints a link that makes whoever opens it
+   the admin.
+
    To check that one is there, count its characters with `wc -c`. Don't run
    `docker inspect`, or `docker compose config` without `--quiet`: they print
    the passwords.
@@ -61,7 +64,7 @@ AI app they want to use is. Take the first row that fits:
 | the answer | the guide |
 | --- | --- |
 | on this computer: Claude Code, Claude Desktop, Codex, the ChatGPT desktop app, Cursor, VS Code | [Running it locally](on-your-computer.md) |
-| ChatGPT on the web, claude.ai or the Claude apps, on any plan | [On a server, with sign-in](sign-in.md) |
+| ChatGPT on the web, claude.ai or the Claude apps, on any plan | [On a server, with passkeys](passkeys.md), or [with sign-in](sign-in.md) if they want their users to sign in at a provider, such as one they have |
 | Claude Code, on several computers | [On a server, with access tokens](tokens.md) |
 
 Set it up for the user alone, through to the first answer. If they want to
@@ -96,7 +99,7 @@ None of them is a secret. Ask for all of them at once.
 | whether the budget is end-to-end encrypted | no | with access tokens |
 | which app they use | Claude Code | all |
 | this server's name, in a domain of theirs | `mcp.example.com` | a server |
-| the name they want to sign in with | `user-a` | with sign-in |
+| the name they want to sign in with | `user-a` | with sign-in, not with passkeys |
 | whether they have a sign-in provider already, and its issuer | no | with sign-in |
 | the provider's name, without one | `id.example.com` | with sign-in |
 | whether they have a reverse proxy already | no | a server |
@@ -137,6 +140,22 @@ Every step is in [tokens.md](tokens.md).
 | 8. Connect Claude Code | **the user,** in a terminal on their computer: it waits for the token | `Status: ✔ Connected` |
 | 9. Ask | the user, in a new session | the balances are the ones in Actual |
 
+### On a server, with passkeys
+
+Every step is in [passkeys.md](passkeys.md).
+
+| step | who | how to know it worked |
+| --- | --- | --- |
+| 1. Make the folder | you | `ls ~/actual-budget-mcp-files` shows `config` and `data` |
+| 2. Make the two keys | you: the block shows neither | `wc -c` says `44` for the sealing key, and over `200` for the other |
+| 3. Write `compose.yaml` | you | `docker compose config --quiet` prints nothing |
+| 4. The DNS record and the ports | the user | the name leads to this machine |
+| 4 and 5. Write `Caddyfile`, and start it | you | `(healthy)`, and `"event":"start","outcome":"ok"`. Then the user opens the address of step 5 on a phone on mobile data. A `curl` from this machine may fail even when all is well |
+| 6. Create the passkey | **the user,** in their terminal, as the command prints a link to keep private, and in their browser | the page shows their recovery codes, which they save and don't paste here |
+| 7. Connect the budget | **the user,** in Actual and on the page: they paste the key there, never here | the page says **You are connected** |
+| 8. Connect an app | the user: they sign in, in a browser | the app says it is connected |
+| 9. Ask | the user, in a new chat | the balances are the ones in Actual |
+
 ### On a server, with sign-in
 
 Every step is in [sign-in.md](sign-in.md). If they have a provider already,
@@ -172,8 +191,8 @@ Tell the user:
 - that the server only reads;
 - that what it answers [goes to the company behind their AI
   app](../privacy.md);
-- with sign-in, to keep a copy of `config/secrets/sealing-key` apart from the
-  backups.
+- with passkeys or sign-in, to keep a copy of `config/secrets/sealing-key` apart
+  from the backups.
 
 ## Read the docs as text
 
