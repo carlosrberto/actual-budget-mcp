@@ -213,10 +213,44 @@ describe("an admin", () => {
       t.wait(5 * MINUTE_MS);
     }
     expect(t.accounts.byId(sam.id)?.isAdmin).toBe(false);
-    // Inviting lets nobody into what is someone's already.
-    await alex.browser.get(USERS);
+  });
+
+  it("is asked for it before inviting, and before a name is typed", async () => {
+    const { t, alex } = await withSam();
+    t.wait(5 * MINUTE_MS);
+    const to = "/enroll/confirm?to=invite";
+    const path = `${USERS}/invite`;
+    expect((await alex.browser.get(path)).location).toBe(to);
+    const sent = await alex.browser.post(path, { name: "Kim", once: "x" });
+    expect(sent.location).toBe(to);
+    expect(t.links.invitations()).toEqual([]);
+    const shown = await alex.browser.get(to);
+    expect(shown.body).toContain("change someone&#39;s access");
+    const back = await answerWith(alex.browser, shown, alex.device);
+    expect(back.location).toBe(path);
     expect((await invite(alex.browser, "Kim")).status).toBe(200);
   });
+
+  it.each(["enable", "remove"])(
+    "is asked for it, whoever it is about: %s",
+    async (path) => {
+      const { t, alex, sam } = await withSam();
+      if (path === "enable") t.people.stop(sam.account, "Sam");
+      t.wait(5 * MINUTE_MS);
+      await alex.browser.get(USERS);
+      const send = () => alex.browser.post(`${USERS}/${path}`, { id: sam.id });
+      const asked = await send();
+      expect(asked.location).toBe("/enroll/confirm?to=users");
+      expect(t.accounts.byId(sam.id)).not.toBeNull();
+      expect(t.people.byId(sam.id)?.disabled).toBe(
+        path === "enable" ? true : undefined,
+      );
+      const shown = await alex.browser.get(asked.location ?? "");
+      await answerWith(alex.browser, shown, alex.device);
+      expect((await send()).location).toBe(USERS);
+      expect(t.people.byId(sam.id)).toBeNull();
+    },
+  );
 
   it("is never the last to go, nor left with one who can't sign in", async () => {
     const { t, alex, sam } = await withSam();

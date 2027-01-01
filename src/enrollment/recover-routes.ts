@@ -9,7 +9,7 @@
 // (../passkeys/codes.ts).
 
 import { SESSION_COOKIE, setCookie } from "../cookies.js";
-import type { Gate } from "../limits.js";
+import type { Line } from "../limits.js";
 import type { Log } from "../log/index.js";
 import type { Account } from "../passkeys/accounts.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
@@ -31,8 +31,8 @@ export interface RecoverRoutesDeps {
   readonly kept: Pick<KeptPasskeys, "accounts" | "codes" | "database">;
   readonly asking: Asking;
   readonly passkeys: Pick<PasskeyChecks, "made">;
-  /** How many codes are checked at once: one of their own. */
-  readonly codesGate: Gate;
+  /** Where codes wait to be checked: one of their own. */
+  readonly codesLine: Line;
   readonly holders: Pick<AccountHolders, "isDisabled" | "visitorOf">;
   readonly sessions: Pick<Sessions, "endAllOf">;
   readonly done: Pick<SignInDone, "begin">;
@@ -130,11 +130,11 @@ export function recoverRoutes(deps: RecoverRoutesDeps): Map<string, Route> {
         openPost: {
           fields: ["code"],
           async run(visit, form) {
-            const checked = deps.codesGate.run(() =>
+            const checked = await deps.codesLine.run(() =>
               codes.hashOf(form.code ?? ""),
             );
             if (checked === null) return showAsk("too-many-sign-ins");
-            const hash = await checked;
+            const hash = checked.done;
             const found = ownerOf(hash);
             return hash === null || typeof found === "string"
               ? showAsk(

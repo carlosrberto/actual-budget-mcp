@@ -1,6 +1,7 @@
 // People with an account here, as the page sees them: what an account says of
-// its person now, and whether an admin stopped them. Whether they are an admin
-// is asked at each request, so that it is over at once when it is taken away.
+// its person now, and whether an admin stopped them. Both, and whether they are
+// an admin, are asked at each request, so that it is over at once when it is
+// taken away, whatever was under way.
 
 import type { Account, Accounts } from "../passkeys/accounts.js";
 import type { People } from "./people.js";
@@ -8,7 +9,7 @@ import type { Visitor } from "./rule.js";
 
 export interface AccountHolders {
   visitorOf(account: Account): Visitor;
-  /** The same person as they are now; null once their account is gone. */
+  /** The same person as they are now; null once stopped, or removed. */
   asNow(visitor: Visitor, personId: string): Visitor | null;
   isDisabled(personId: string): boolean;
   /** Admins whom nobody stopped. */
@@ -35,7 +36,9 @@ export function accountHolders(deps: {
     visitorOf,
     asNow(_visitor, personId) {
       const account = accounts.byId(personId);
-      return account === null ? null : visitorOf(account);
+      return account === null || isDisabled(personId)
+        ? null
+        : visitorOf(account);
     },
     isDisabled,
     admins: () =>

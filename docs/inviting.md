@@ -25,13 +25,14 @@ and nothing needs a restart.
 1. On `https://mcp.example.com/enroll`, open **Users** and choose **Invite
    someone**. Type their name, and choose **Create the link**.
 2. **Copy the link.** The page shows it once. It works once, for a day, and
-   whoever opens it first can use it.
+   whoever uses it first gets the account.
 3. **Send it to them privately,** with this message, where `THE-LINK` is:
 
    ```text
    I run a server that lets an AI app answer questions about your budget.
 
-   1. Open this link, in the browser you use every day, and create a passkey:
+   1. Open this link on your own device, in the browser you use every day, and
+      create a passkey at once. The link stops working once used:
       THE-LINK
       Save the recovery codes it shows.
    2. In Actual, open your own budget. In Settings, General, Security, API keys,

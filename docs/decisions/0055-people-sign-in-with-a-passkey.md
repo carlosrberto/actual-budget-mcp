@@ -55,6 +55,11 @@ after the last is removed.
 
 - **Its secret is after the `#`,** which no browser sends, so no proxy's log has
   it. Only its SHA-256 is kept.
+- **A browser may keep the whole address on disk,** in its history and in what it
+  restores its tabs from. The page takes the secret off the address and out of the
+  tab's history, and can't reach those files. What protects a link is that it works
+  once, and for a while. It isn't bound to the first browser that opens it: people
+  open one on a device and finish on another.
 - **Opening it uses nothing up.** Programs open links before people do. It is
   used in the transaction that keeps the passkey.
 - **The command needs the server's own files,** sealing key included: whoever can
@@ -85,6 +90,10 @@ nothing else.
 - **Nobody is locked out by wrong codes.** A count would have to be everyone's,
   and any stranger could then stop everyone from recovering. A guess has one
   chance in 2^60 for each code there is, and two are checked at once.
+- **A short line waits for those two places,** for a few seconds, so a burst stops
+  nobody. A flood that goes on does: it keeps the line full, and someone with a
+  good code is told to try again. This server sees one address for everyone, the
+  proxy's, so only the proxy can hold that back. Signing in isn't held up by it.
 
 **A reset deletes the person's Actual keys.** An admin makes the link, and could
 open it themselves: with the keys there, they would read that person's budget.
@@ -94,13 +103,33 @@ Recovery by the person's own code deletes nothing.
 or made a user, asked in the transaction that would do it. Whether someone is an
 admin is read at each request, not when they signed in.
 
-**What changes who gets in takes the passkey again,** unless it was used in the
-last five minutes: adding or removing a passkey, new codes, a reset, an admin's
-role, stopping an admin. So a session left open isn't an account taken over.
-Stopping anyone else doesn't: it has to be quick.
+**What lets someone in, or can't be undone, takes the passkey again,** unless it
+was used in the last five minutes; so does disabling an admin, and disabling
+anyone else doesn't, as it has to be quick and can be undone. So a session left
+open isn't an account taken over. It is asked for inviting, enabling, removing, a
+reset and a role, and for one's own passkeys and codes.
 
-**Every row has a seal,** as the apps' rows have (0054): whoever can write to the
-file, and has no sealing key, can't add a passkey to someone's account.
+**Someone stopped is out at their next request,** whatever was under way: whether
+they are is asked each time, as whether they are an admin is.
+
+**The library sees only a passkey's own statement.** What its maker says of it may
+have certificates, and parsing those is where the library's advisories were. None
+is asked for, so only the forms that have none are let through: `none`, and
+`packed` without `x5c`. Any other is refused before the library is called.
+
+**The rows of accounts, passkeys, codes and links have a seal,** as the apps' rows
+have (0054): whoever can write to the file, and has no sealing key, can't add a
+passkey to someone's account, nor make anyone an admin. They can still:
+
+- **let in someone an admin stopped:** `people.disabled` has no seal;
+- **put back a whole row as it was,** with its seal: an admin's from before they
+  were made a user, a passkey removed since, or a link already used, within its
+  day.
+
+**The command refuses another key file than the server's,** by the keys of all that
+is sealed. Before anything is, it can't know, and its link then has a key that the
+server doesn't: the server removes that link as it starts, and says so, rather
+than not starting for it.
 
 **With people of a provider enrolled, it doesn't start.** None of them could sign
 in, and their apps would stop. A warning in the log would be read after that.

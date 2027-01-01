@@ -134,6 +134,7 @@ export function passkeysPageTests() {
     const people = createPeople({ database, sealer, now });
     const logged: LogEntry[] = [];
     const dropped: string[] = [];
+    let whileDropping = () => {};
     const tokenMaker = fakeTokenMaker();
     const checks = fakeChecks();
     const page = startPasskeysPage(
@@ -159,6 +160,8 @@ export function passkeysPageTests() {
         checks,
         drop: async (id) => {
           dropped.push(id);
+          await null;
+          whileDropping();
         },
         refresh: async () => undefined,
         random: randomBytes,
@@ -234,6 +237,10 @@ export function passkeysPageTests() {
       invited,
       signIn,
       codesLogged: () => logged.map(({ code }) => code),
+      /** What happens while what someone has running is stopped. */
+      duringDrop(work: () => void) {
+        whileDropping = work;
+      },
     };
   };
 }

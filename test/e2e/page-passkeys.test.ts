@@ -22,7 +22,7 @@ import { createCleanup } from "../harness/cleanup.js";
 import { type HttpsFront, startHttpsFront } from "../harness/https-front.js";
 import { type PageFiles, pageFiles } from "./enrolled.js";
 import { context, tempRoot } from "./helpers.js";
-import { freePort, type HttpServer, startHttp } from "./http.js";
+import { freePort, type HttpServer, rawCall, startHttp } from "./http.js";
 import { leakedSecrets } from "./mcp.js";
 import { type PlayedApp, playedApp } from "./oauth-app.js";
 import { accountsOf, whoseAccounts } from "./page-enroll.js";
@@ -94,6 +94,34 @@ const connectApp = async (by: PasskeyBrowser) => {
 const allow = async (by: PasskeyBrowser, app: PlayedApp) => {
   await by.press("Allow");
   await app.finish(await by.isAt(app.returnAddress));
+};
+
+/** Sam's budget, which is encrypted. */
+const addSamsBudget = async () => {
+  await sam.sees("Your Actual key");
+  await sam.type("api_key", userB.apiKey);
+  await sam.press("Check the key");
+  await sam.type("encryption_password", userB.encryptionPassword ?? "");
+  await sam.press("Use this budget");
+  await sam.sees("Connect an app");
+};
+
+/** What its token gets at `/mcp`. */
+const statusOf = async (app: PlayedApp) =>
+  (
+    await rawCall(`${front.origin}/mcp`, {
+      Authorization: `Bearer ${app.tokens().access_token}`,
+    })
+  ).status;
+
+/** Alex turns Sam's switch, and sees it turned. */
+const turnSam = async (to: "Enabled" | "Disabled") => {
+  await alex.press("Access of Sam Okafor");
+  await expect
+    .poll(() => alex.textsOf('td[data-label="State"] span'), {
+      timeout: 20_000,
+    })
+    .toEqual(["Enabled", to]);
 };
 
 const readsOf = async (app: PlayedApp) => {
@@ -185,13 +213,34 @@ it("someone invited joins, and reads their own budget alone", async () => {
   await sam.press("Create a passkey");
   await codesShown(sam);
   await sam.press("I saved them");
-  await sam.sees("Your Actual key");
-  await sam.type("api_key", userB.apiKey);
-  await sam.press("Check the key");
-  await sam.type("encryption_password", userB.encryptionPassword ?? "");
-  await sam.press("Use this budget");
-  await sam.sees("Connect an app");
+  await addSamsBudget();
   samApp = await connectApp(sam);
+  await allow(sam, samApp);
+  expect(whoseAccounts(await readsOf(samApp), userB, userA)).toBe("theirs");
+});
+
+it("someone stopped is out at once, and so is an app on its way", async () => {
+  expect(await statusOf(samApp)).toBe(200);
+  // One that they allowed, and that hasn't come for its token.
+  const allowed = await connectApp(sam);
+  await sam.press("Allow");
+  const at = await sam.isAt(allowed.returnAddress);
+  // And one that waits for them to say so.
+  const asking = await connectApp(sam);
+  await sam.sees("Allow");
+  await alex.open(page("/admin"));
+  await turnSam("Disabled");
+  expect(await statusOf(samApp)).toBe(401);
+  await sam.press("Allow");
+  await sam.press("Sign in with a passkey");
+  await sam.sees("An admin of this server stopped it.");
+  await turnSam("Enabled");
+  // Being let back in brings none of them back.
+  expect(await statusOf(samApp)).toBe(401);
+  await expect(allowed.finish(at)).rejects.toThrow();
+  expect([...allowed.given, ...asking.given]).toEqual([]);
+  samApp = await connectApp(sam);
+  await sam.press("Sign in with a passkey");
   await allow(sam, samApp);
   expect(whoseAccounts(await readsOf(samApp), userB, userA)).toBe("theirs");
 });
@@ -257,8 +306,27 @@ it("a reset gives someone a new passkey, and takes their key and apps", async ()
   await codesShown(sam);
   await sam.press("I saved them");
   await sam.sees("You aren't connected yet.");
+  expect(await statusOf(samApp)).toBe(401);
   await expect(readsOf(samApp)).rejects.toThrow();
   expect(whoseAccounts(await readsOf(alexApp), userA, userB)).toBe("theirs");
+});
+
+it("someone removed is out at once", async () => {
+  await addSamsBudget();
+  samApp = await connectApp(sam);
+  await allow(sam, samApp);
+  expect(await statusOf(samApp)).toBe(200);
+  await alex.open(page("/admin"));
+  await alex.press("Remove this user", "Sam Okafor");
+  await expect
+    .poll(() => alex.textsOf('td[data-label="State"] span'), {
+      timeout: 20_000,
+    })
+    .toEqual(["Enabled"]);
+  expect(await statusOf(samApp)).toBe(401);
+  await sam.open(page());
+  await sam.press("Sign in with a passkey");
+  await sam.sees("That passkey");
 });
 
 it("the log has none of it", () => {

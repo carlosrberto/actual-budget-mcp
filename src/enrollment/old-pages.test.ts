@@ -268,13 +268,13 @@ describe("stopping an admin", () => {
     expect((await t.signIn(sam.device)).answer.status).toBe(403);
   });
 
-  it.each(["disable", "remove"])("is quick for a user: %s", async (how) => {
+  it("is quick for a user, as it can be undone", async () => {
     const t = setup();
     const alex = await t.firstAdmin();
     const sam = await t.invited(alex.id);
     t.wait(5 * MINUTE_MS);
     await alex.browser.get(USERS);
-    const answer = await alex.browser.post(`${USERS}/${how}`, { id: sam.id });
+    const answer = await alex.browser.post(`${USERS}/disable`, { id: sam.id });
     expect(answer.location).toBe(USERS);
     expect((await t.signIn(sam.device)).answer.status).toBe(403);
   });

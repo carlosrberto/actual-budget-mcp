@@ -16,8 +16,11 @@ export interface PasskeyBrowser {
   /** What is in the first of these, as HTML has it. */
   textsOf(selector: string): Promise<readonly string[]>;
   type(name: string, value: string): Promise<void>;
-  /** Presses the button or the link that says this. */
-  press(label: string): Promise<void>;
+  /**
+   * Presses the button or the link that says this, to the eye or to a screen
+   * reader; the one in the row of a table that has `beside`, if it is given.
+   */
+  press(label: string, beside?: string): Promise<void>;
   /** Waits until it is at an address that starts so. */
   isAt(start: string): Promise<URL>;
   /** Loads the page again, sending its form again if one made it. */
@@ -106,12 +109,15 @@ export async function passkeyBrowser(chrome: Chrome): Promise<PasskeyBrowser> {
           return true;
         })()`),
       ).then(() => undefined),
-    press: (label) =>
+    press: (label, beside) =>
       until(`could press "${label}"`, () =>
         run<true | false>(`(() => {
           if (document.readyState !== "complete") return false;
+          const label = ${JSON.stringify(label)};
+          const beside = ${JSON.stringify(beside ?? null)};
           const one = [...document.querySelectorAll("button, a, summary")]
-            .find((one) => one.textContent.trim() === ${JSON.stringify(label)} && !one.disabled);
+            .filter((one) => beside === null || one.closest("tr")?.textContent.includes(beside))
+            .find((one) => [one.textContent.trim(), one.getAttribute("aria-label")].includes(label) && !one.disabled);
           one?.click();
           return one !== undefined;
         })()`),

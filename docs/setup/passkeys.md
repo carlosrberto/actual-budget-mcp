@@ -226,8 +226,9 @@ docker compose exec -T actual-budget-mcp \
 ```
 
 > [!WARNING]
-> **Whoever opens the link first becomes the admin.** It works once, for an hour.
-> Don't paste it in a chat.
+> **Whoever uses the link first becomes the admin.** It works once, for an hour.
+> Don't paste it in a chat. Open it on your own device, and finish at once: your
+> browser's history may keep it, and it stops working once used.
 
 1. **Open it in your browser,** on the device you want to sign in with. You
    should see this page:

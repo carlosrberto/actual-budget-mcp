@@ -231,9 +231,11 @@ above. Also:
 | **Remove** | deletes the user, their passkeys and their keys. They come back only with a new invitation |
 
 **Admins can't see anyone's budgets or keys.** The only admin can't be removed,
-disabled or made a user: make another one first. To make an admin, change or stop
-one, or reset a sign-in, you use your passkey again, unless you did in the last
-five minutes. Stopping any other user takes one step.
+disabled or made a user: make another one first.
+
+**To invite, enable or remove someone, reset a sign-in or change who is an admin,
+you use your passkey again,** unless you did in the last five minutes. The same
+goes for disabling an admin. Disabling any other user takes one step.
 
 ### Reset someone's sign-in
 
@@ -242,9 +244,9 @@ Only for a user who can't use any passkey and has no recovery codes.
 1. In **Users**, choose **Reset sign-in** beside them, and **Create the link**.
 2. Send them the link privately. It works once, for a day. Nothing changes until
    it is used.
-3. They open it and create a new passkey. **Their old passkeys, recovery codes and
-   saved Actual keys are then deleted, and their apps are disconnected:** they
-   connect their budgets and apps again.
+3. They open it on their own device, and create a new passkey at once. **Their old
+   passkeys, recovery codes and saved Actual keys are then deleted, and their apps
+   are disconnected:** they connect their budgets and apps again.
 
 Their keys are deleted so that an admin can't use the link to read their budgets.
 

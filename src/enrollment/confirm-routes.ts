@@ -1,6 +1,6 @@
-// "Confirm it's you": before someone signed in changes who can sign in, they
-// use their passkey again, unless they did a few minutes ago. So a session left
-// open on a desk isn't enough to take an account over.
+// "Confirm it's you": before someone signed in lets anyone in, or does what
+// can't be undone, they use their passkey again, unless they did a few minutes
+// ago. So a session left open on a desk isn't enough to take an account over.
 //
 // After it they are back at the page they came from, and press its button
 // again (back.ts).

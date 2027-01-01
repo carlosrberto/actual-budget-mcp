@@ -3,9 +3,10 @@
 // link for someone who can't sign in any more. What is the same with a provider
 // is in admin-routes.ts.
 //
-// Who is an admin, stopping one, and a link into someone's account take the
-// admin's passkey again (confirm-routes.ts). Stopping anyone else doesn't: it
-// has to be quick.
+// What lets someone in, or can't be undone, takes the admin's passkey again
+// (confirm-routes.ts): inviting, enabling, removing, a reset and a role. So does
+// disabling an admin. Disabling anyone else doesn't: it has to be quick, and can
+// be undone.
 
 import type { Log } from "../log/index.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
@@ -107,18 +108,27 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
     return users.byId(id) ?? "no-such-person";
   };
 
+  const isAdmin = (id: string) => users.byId(id)?.account.isAdmin === true;
+
   /** Changes someone, and ends what they have running. */
   const act = (
     code: string,
     change: (id: string) => AccountChanged,
-    stops: boolean,
+    {
+      stops,
+      asksFirst,
+    }: {
+      readonly stops: boolean;
+      /** Whether it takes the admin's passkey again, by whom it is about. */
+      readonly asksFirst: (id: string) => boolean;
+    },
   ): Route => ({
     post: {
       fields: ["id"],
       notFor: adminsOnly,
       async run({ session }, form) {
         const id = form.id ?? "";
-        if (stops && users.byId(id)?.account.isAdmin === true) {
+        if (asksFirst(id)) {
           const first = deps.confirm.first(session, { to: "users" });
           if (first !== null) return first;
         }
@@ -161,18 +171,31 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
         },
       },
     ],
-    [PATHS.disable, act("disabled", users.disable, true)],
-    [PATHS.enable, act("enabled", users.enable, false)],
-    [PATHS.adminRemove, act("removed", users.remove, true)],
+    [
+      PATHS.disable,
+      act("disabled", users.disable, { stops: true, asksFirst: isAdmin }),
+    ],
+    [
+      PATHS.enable,
+      act("enabled", users.enable, { stops: false, asksFirst: () => true }),
+    ],
+    [
+      PATHS.adminRemove,
+      act("removed", users.remove, { stops: true, asksFirst: () => true }),
+    ],
     ...writesRoutes({ ...deps, links }),
     [
       PATHS.invite,
       {
         get: {
-          run: ({ session }) =>
-            show(session, (layout, { formToken }) =>
+          run({ session }) {
+            const shown = show(session, (layout, { formToken }) =>
               invitePage(layout, { formToken, once: sentForms.fresh() }),
-            ),
+            );
+            if (session === null || shown.kind !== "page") return shown;
+            // Before they type a name, which they would type again after it.
+            return deps.confirm.first(session, { to: "invite" }) ?? shown;
+          },
         },
         post: {
           fields: ["name", ONCE_FIELD],
@@ -180,6 +203,8 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
           run({ session }, form) {
             const once = form[ONCE_FIELD] ?? "";
             if (sentForms.wasSent(once, session.personId)) return back;
+            const first = deps.confirm.first(session, { to: "invite" });
+            if (first !== null) return first;
             const name = shownName(form.name ?? "");
             if (name === "") return refused("name-missing");
             sentForms.note(once, session.personId);
@@ -233,10 +258,10 @@ export function usersRoutes(deps: UsersRoutesDeps): Map<string, Route> {
             }
             const first = deps.confirm.first(session, { to: "role", id });
             if (first !== null) return first;
-            const isAdmin = form.role === "admin";
-            const changed = users.setAdmin(id, isAdmin);
+            const becomesOne = form.role === "admin";
+            const changed = users.setAdmin(id, becomesOne);
             if (changed !== "ok") return refused(NOT_CHANGED[changed]);
-            note(isAdmin ? "made-admin" : "no-more-admin", session, id);
+            note(becomesOne ? "made-admin" : "no-more-admin", session, id);
             return back;
           },
         },

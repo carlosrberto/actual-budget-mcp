@@ -4,6 +4,7 @@
 // out.
 
 import type { Log } from "../log/index.js";
+import type { NewCodes } from "../passkeys/codes.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import { accountNote } from "./account-log.js";
 import type { Confirm } from "./confirm-routes.js";
@@ -31,6 +32,8 @@ export interface HowYouSignInDeps extends StandingDeps {
   readonly asking: Asking;
   readonly passkeys: Pick<PasskeyChecks, "made">;
   readonly confirm: Pick<Confirm, "first">;
+  /** New recovery codes; null while too many others are made. */
+  readonly makeCodes: () => Promise<NewCodes | null>;
   readonly sentForms: SentForms;
   readonly sessions: Pick<Sessions, "endOthersOf" | "isOn">;
   readonly now: () => Date;
@@ -207,7 +210,8 @@ export function howYouSignInRoutes(deps: HowYouSignInDeps): Map<string, Route> {
             const first = confirm.first(session, { to: "passkeys" });
             if (first !== null) return first;
             sentForms.note(once, session.personId);
-            const fresh = await codes.make();
+            const fresh = await deps.makeCodes();
+            if (fresh === null) return refused("too-many-sign-ins");
             if (!deps.sessions.isOn(session)) {
               return { kind: "go", to: links.home };
             }

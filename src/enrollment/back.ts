@@ -8,6 +8,7 @@ const PLACES = {
   passkeys: "howYouSignIn",
   add: "addPasskey",
   users: "admin",
+  invite: "invite",
   role: "role",
   reset: "reset",
 } as const satisfies Record<string, keyof Links>;
@@ -23,7 +24,7 @@ const isPersonId = (text: string) => /^u-[0-9a-f]{16}$/.test(text);
 
 /** Whether it is about someone else's access, not how they sign in. */
 export const isOfOthers = ({ to }: Back): boolean =>
-  to === "users" || to === "role" || to === "reset";
+  ["users", "invite", "role", "reset"].includes(to);
 
 export const addressOf = (links: Links, { to, id }: Back): string =>
   id === undefined ? links[PLACES[to]] : `${links[PLACES[to]]}?id=${id}`;

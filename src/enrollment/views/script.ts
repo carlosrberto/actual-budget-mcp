@@ -11,8 +11,9 @@
 //
 // Where people sign in to this server itself, it also does what only a browser
 // can (decision 0055): it asks for a passkey, with what the form says, and
-// sends the answer in that form; and it takes a link's secret off the address,
-// which a browser would keep, and sends it in a form too. The bytes are turned
+// sends the answer in that form; and it takes a link's secret off the address
+// and the tab's history, and sends it in a form too. The browser's own files may
+// have kept it, which no script can undo (join-routes.ts). The bytes are turned
 // to text here, as the browsers' own ways to do it are from 2025 (WebAuthn
 // Level 3, 5.1.8 to 5.1.10) and some password managers leave them out.
 

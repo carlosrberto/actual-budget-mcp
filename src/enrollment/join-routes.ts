@@ -3,7 +3,10 @@
 // a link with the command (../passkeys/links.ts).
 //
 // The link's secret is after the `#`, which a browser sends to nobody: the
-// script puts it in a form, and takes it off the address. Opening a link uses
+// script puts it in a form, and takes it off the address and the tab's history.
+// The browser may still have the address it opened first in its own files, such
+// as its history on disk, which no page can prevent: what ends a link is that it
+// works once, and for a while. Opening a link uses
 // nothing up, so a program that looks at links before a person does no harm.
 // It is used up in the transaction that keeps the passkey, with all that it
 // gives.
@@ -52,6 +55,8 @@ export interface JoinRoutesDeps {
   readonly people: Pick<People, "leave">;
   readonly sessions: Pick<Sessions, "endAllOf">;
   readonly done: SignInDone;
+  /** New recovery codes; null while too many others are made. */
+  readonly makeCodes: () => Promise<NewCodes | null>;
   readonly sentForms: Pick<SentForms, "wasSent" | "note">;
   /** Stops what a person has running, and waits for it. */
   readonly drop: (id: string) => Promise<void>;
@@ -77,6 +82,13 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
   const { accounts, codes, database, links } = deps.kept;
   const note = accountNote(deps.log);
 
+  /** Someone with an account, as they are now; or why they don't get in. */
+  const letIn = (personId: string): Account | RefusalCode => {
+    const account = accounts.byId(personId);
+    if (account === null) return "link-over";
+    return holders.isDisabled(personId) ? "person-disabled" : account;
+  };
+
   /** What a link is good for as things stand now; or why it isn't. */
   const opened = (link: Link | null): Opened | RefusalCode => {
     if (link === null) return "link-over";
@@ -84,12 +96,9 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
       return "link-over";
     }
     if (link.personId === null) return { link, account: null };
-    const account = accounts.byId(link.personId);
-    if (account === null) return "link-over";
     // It stays, for when they are let in again.
-    return holders.isDisabled(account.personId)
-      ? "person-disabled"
-      : { link, account };
+    const account = letIn(link.personId);
+    return typeof account === "string" ? account : { link, account };
   };
 
   const refused = (code: RefusalCode): Reply =>
@@ -195,15 +204,16 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
     if (found.account === null && name === "") return again("name-missing");
     const made = await deps.passkeys.made(visit, answered);
     if (typeof made === "string") return again(made);
-    const fresh = await codes.make();
+    const fresh = await deps.makeCodes();
+    if (fresh === null) return again("too-many-sign-ins");
     const result = keep(answered, made, {
       name,
       removesOld: form.remove !== undefined,
       hashes: fresh.hashes,
     });
     if (typeof result === "string") return refused(result);
-    const { link, account } = result;
-    const { personId } = account;
+    const { link } = result;
+    const { personId } = result.account;
     sentForms.note(sent, personId);
     note(GAVE[link.kind], { principal: personId, by: link.madeBy });
     if (found.account !== null) {
@@ -211,6 +221,9 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
       deps.sessions.endAllOf(personId);
       if (link.kind === "reset") await deps.drop(personId);
     }
+    // An admin may have stopped them while what they had running ended.
+    const account = letIn(personId);
+    if (typeof account === "string") return refused(account);
     const session = await deps.done.begin(visit, holders.visitorOf(account));
     return {
       kind: "page",

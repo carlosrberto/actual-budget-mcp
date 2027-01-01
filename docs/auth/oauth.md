@@ -216,6 +216,10 @@ client address, such as 60 requests a minute to `/authorize`. Limit `/token` and
 `/mcp` with care: an AI app on the web asks for all its users from a few
 addresses.
 
+**With passkeys, limit `/enroll/recover` too,** such as to 10 requests a minute.
+Only a few recovery codes are checked at once, so while someone floods it, your
+users can't use theirs. Signing in with a passkey goes on.
+
 ## How long an app stays connected
 
 | what | how long | setting |

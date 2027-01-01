@@ -20,6 +20,56 @@ export function createGate(max: number): Gate {
   };
 }
 
+/** Runs up to so many at once; another waits its turn, for a while. */
+export interface Line {
+  /** Null, and nothing runs, when too many wait or its turn didn't come. */
+  run<T>(work: () => Promise<T>): Promise<{ readonly done: T } | null>;
+}
+
+export function createLine({
+  atOnce,
+  waiting,
+  waitMs,
+}: {
+  readonly atOnce: number;
+  /** How many wait, at most. */
+  readonly waiting: number;
+  /** How long each does, at most. */
+  readonly waitMs: number;
+}): Line {
+  let running = 0;
+  /** Each is told whether its turn came. The first in came first. */
+  const line: ((isTurn: boolean) => void)[] = [];
+
+  const turn = () =>
+    new Promise<boolean>((resolve) => {
+      const told = (isTurn: boolean) => {
+        clearTimeout(timer);
+        resolve(isTurn);
+      };
+      const timer = setTimeout(() => {
+        line.splice(line.indexOf(told), 1);
+        told(false);
+      }, waitMs);
+      line.push(told);
+    });
+
+  return {
+    async run(work) {
+      if (running < atOnce) running += 1;
+      else if (line.length >= waiting || !(await turn())) return null;
+      try {
+        return { done: await work() };
+      } finally {
+        // The place goes to the next, or is free.
+        const next = line.shift();
+        if (next === undefined) running -= 1;
+        else next(true);
+      }
+    },
+  };
+}
+
 /** So many in a while for each person, by id. */
 export interface Quota {
   /** Counts one more; false, and it isn't counted, when that is too many. */

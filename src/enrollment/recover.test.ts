@@ -120,11 +120,13 @@ describe("a recovery code", () => {
     expect((await use()).status).toBe(200);
   });
 
-  it("isn't checked while too many others are", async () => {
+  it("waits for its turn in a burst, and isn't checked when too many wait", async () => {
     const { t, use } = await withCode();
-    const answers = await Promise.all(Array.from({ length: 5 }, () => use()));
-    const statuses = answers.map(({ status }) => status).sort();
-    expect(statuses).toEqual([200, 200, 503, 503, 503]);
+    const answers = await Promise.all(Array.from({ length: 25 }, () => use()));
+    const count = (is: number) =>
+      answers.filter(({ status }) => status === is).length;
+    // Two are checked at once, and twenty wait.
+    expect([count(200), count(503)]).toEqual([22, 3]);
     // Signing in isn't held up by it.
     expect((await t.browser().get("/enroll/sign-in")).body).toContain(
       `<a href="${RECOVER}">I can't use my passkey</a>`,
