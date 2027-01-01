@@ -8,7 +8,7 @@ key and pick their budget. Admins manage the users there too.
 
 - [The menu](#the-menu): **Budgets**, **Add a budget**, **Connect an app** and,
   for admins, **Users**. With [this server's own tokens](auth/oauth.md), also
-  **Connected apps** and **Apps**. To add a user, see [Invite and remove
+  **Connected apps** and **Added apps**. To add a user, see [Invite and remove
   users](inviting.md)
 - [Before upgrading](#before-upgrading), [backups](#backing-up) and
   [changing the sealing key](#changing-the-sealing-key)
@@ -38,7 +38,7 @@ by side.
 | [Connect an app](#connect-an-app) | copy what to type in your AI app | anyone connected |
 | [Connected apps](#connected-apps) | see the apps you connected, or disconnect one | anyone connected, with [this server's own tokens](auth/oauth.md) |
 | [Users](#users) | stop a user, or allow changes to a budget | admins |
-| [Apps](#apps) | add an app that asks for a client ID | admins, with this server's own tokens |
+| [Added apps](#added-apps) | add an app that asks for a client ID | admins, with this server's own tokens |
 
 The first time, **Budgets** asks for your key: [the guide](setup/sign-in.md#8-connect-your-budget)
 goes through it. What you change on the page takes effect at your app's next
@@ -122,7 +122,7 @@ apps](clients/claude.md#signing-in-with-oauth) or
 [ChatGPT](clients/chatgpt.md#connect-it).
 
 With [this server's own tokens](auth/oauth.md), the address is enough for these
-three. The page also has the client ID of each app in [Apps](#apps).
+three. The page also has the client ID of each app in [Added apps](#added-apps).
 
 ## Connected apps
 
@@ -177,11 +177,11 @@ someone](inviting.md#remove-someone-with-sign-in).
 An admin who signed in stays one until that session ends, an hour at most,
 whatever changes at the provider.
 
-## Apps
+## Added apps
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/add-an-app-dark.png">
-  <img alt="The page Apps: an app that was added, with its client ID and return address, and the form Add an app, with a name, a return address and whether it has a client secret" src="images/add-an-app-light.png">
+  <img alt="The page Added apps: an app that was added, with its client ID and return address, and the form Add an app, with a name, a return address and whether it has a client secret" src="images/add-an-app-light.png">
 </picture>
 
 Only with [this server's own tokens](auth/oauth.md), and only for admins. Claude,

@@ -22,7 +22,7 @@ export function adminAppsPage(
   return page(
     layout,
     "adminApps",
-    "Apps",
+    "Added apps",
     html`<p>Most AI apps say who they are by themselves, and need nothing here: Claude, Claude Code
 and ChatGPT do. Add one only if it asks for a client ID. Your users then find the ID on
 the page Connect an app.</p>`,
@@ -87,5 +87,5 @@ export const addedAppPage = (
 <dt>Client ID</dt><dd><code>${id}</code></dd>
 <dt>Client secret</dt><dd><code>${secret}</code></dd>
 </dl>
-<p><a href="${layout.links.adminApps}">Back to the apps</a></p>`,
+<p><a href="${layout.links.adminApps}">Back to the added apps</a></p>`,
   );

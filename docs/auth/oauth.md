@@ -119,10 +119,10 @@ addresses of their documents in `ACTUAL_OAUTH_APPS`.
 
 ### An app that asks for a client ID
 
-An app with no such document is added by an admin, once, in **Apps** on the
+An app with no such document is added by an admin, once, in **Added apps** on the
 enrollment page: its name, and its return address as its documentation has it.
 Users then find its client ID in **Connect an app**. [The
-steps](../enrolling.md#apps).
+steps](../enrolling.md#added-apps).
 
 There is no dynamic registration: nobody but an admin can add an app.
 
@@ -215,7 +215,7 @@ addresses.
 | --- | --- |
 | a user disconnects an app, in **Connected apps** | that app, at once |
 | an admin turns a user off or removes them, or they remove all their budgets | all their apps, at once |
-| an admin removes an app, in **Apps** | it, for everyone, at once |
+| an admin removes an app, in **Added apps** | it, for everyone, at once |
 | you take a user out of the principals file | all their apps, at the restart |
 | someone signs in to the page, and is no longer allowed | all their apps |
 

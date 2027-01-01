@@ -260,12 +260,12 @@ While an app connects or renews, they have `"event":"connect"` and
 
 | `code` | what it means |
 | --- | --- |
-| `app-unknown` | the client ID isn't the address of a document, nor one from [**Apps**](enrolling.md#apps) |
+| `app-unknown` | the client ID isn't the address of a document, nor one from [**Added apps**](enrolling.md#added-apps) |
 | `app-not-allowed` | the app isn't in `ACTUAL_OAUTH_APPS` |
 | `app-unreadable`, or one that starts with `document-` | this server couldn't read the app's document: can it reach `claude.ai` and `chatgpt.com`? `document-address-private` means that the name leads to a private network, here often because of a DNS server of your own. `document-host-unknown`, that your DNS servers don't know the name: `/etc/hosts` isn't read. It tries again after a minute |
 | `no-copy` | an app that nobody connected asked for a token. If one that was connected gets it, connect it once more: its document's copy in the database was lost or changed |
 | `too-many-documents` | many different apps asked within a minute: try again in a while |
-| `return-address-refused` | the app asked to be sent back to an address that isn't its own. For one an admin added, compare the return address in **Apps** |
+| `return-address-refused` | the app asked to be sent back to an address that isn't its own. For one an admin added, compare the return address in **Added apps** |
 | `request-malformed` | the app's request lacks something, such as PKCE with `S256`, or is too long |
 | `request-over` | the user took over 15 minutes, finished in another browser, connected several apps at once, or the server restarted: they start again from the app |
 | `connection-ended` | it was ended while the app connected or renewed |

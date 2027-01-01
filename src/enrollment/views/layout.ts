@@ -14,7 +14,7 @@ const PAGES = {
   connect: "Connect an app",
   apps: "Connected apps",
   admin: "Users",
-  adminApps: "Apps",
+  adminApps: "Added apps",
 } as const;
 
 export type MenuPage = keyof typeof PAGES;
