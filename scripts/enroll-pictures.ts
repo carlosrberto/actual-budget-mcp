@@ -227,8 +227,18 @@ const PICTURES = {
     page: appsPage(APPS_ADMIN, {
       formToken,
       apps: [
-        connected("Claude", "claude.ai", "2026-12-14", "2026-12-31"),
-        connected("Claude Code", "localhost", "2026-12-20", "2026-12-30"),
+        connected(
+          "Claude",
+          "claude.ai",
+          "2026-12-14T09:42Z",
+          "2026-12-31T18:05Z",
+        ),
+        connected(
+          "Claude Code",
+          "localhost",
+          "2026-12-20T14:17Z",
+          "2026-12-30T20:31Z",
+        ),
       ],
     }),
   },
