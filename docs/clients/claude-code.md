@@ -67,7 +67,8 @@ claude mcp add --transport http --scope user \
 claude mcp login actual-budget-mcp
 ```
 
-- Your browser opens at the provider: sign in **as yourself**. On a machine
+- Your browser opens at the provider, or at the server's own page if it [makes its own
+  tokens](../auth/oauth.md): sign in **as yourself**. On a machine
   without one, add `--no-browser` to the last command. It prints an address.
   Open it in any browser and sign in. The browser ends on a page that fails to
   load: copy that page's address from the address bar, and paste it in the
@@ -140,8 +141,9 @@ claude mcp remove actual-budget-mcp --scope user
 
 To change anything, remove it and add it again. When you remove it for good,
 also [revoke the key](../actual-key.md#keeping-the-key-safe), or [revoke
-the token](../auth/tokens.md#make-list-and-revoke-tokens). If you signed in,
-the token expires by itself.
+the token](../auth/tokens.md#make-list-and-revoke-tokens). If you signed in at a
+provider, the token expires by itself. With [this server's own
+tokens](../auth/oauth.md), disconnect it in **Connected apps**.
 
 ## Connection problems
 

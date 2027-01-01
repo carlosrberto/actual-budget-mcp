@@ -11,7 +11,8 @@ user's budget reads them.
 [Running it locally](setup/on-your-computer.md), the `setup` command writes it,
 and [changes it](setup/on-your-computer.md#change-it-later) when you run it
 again. The guide [with access tokens](setup/tokens.md) writes one step by step.
-With sign-in, users are added on [the enrollment page](enrolling.md) instead.
+With sign-in or passkeys, users are added on [the enrollment page](enrolling.md)
+instead.
 This page has every field.
 
 ```json
@@ -60,8 +61,9 @@ This page has every field.
 ## Related settings
 
 Over HTTP, set `ACTUAL_PRINCIPALS_FILE` to the file's path. The server serves
-everyone in it, and [`tokens`](auth/tokens.md) or [`oidc`](auth/oidc.md) says
-who is asking.
+everyone in it, and [`tokens`](auth/tokens.md), [`oidc`](auth/oidc.md) or
+[`oauth`](auth/oauth.md) says who is asking. With passkeys alone there is no file, as
+nobody in it could sign in.
 
 On your computer, where the AI app starts the server (*stdio*), it serves one
 user: set `ACTUAL_PRINCIPAL` to their id too. Don't set `ACTUAL_SERVER_URL`,
@@ -137,5 +139,5 @@ the budget, answers and ends, and removes its copy of the budget.
 [decision 0009](decisions/0009-no-free-text-from-the-library.md).
 
 **Instead of a list,** or beside it, users can [enroll
-themselves](enrolling.md) on a page, with sign-in. Each pastes their
-own key, which the server keeps encrypted.
+themselves](enrolling.md) on a page, with sign-in or passkeys. Each pastes their own
+key, which the server keeps encrypted.

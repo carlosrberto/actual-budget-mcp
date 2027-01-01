@@ -36,7 +36,8 @@ server with passkeys, or that [makes its own tokens](../auth/oauth.md), needs on
 the address.
 
 **With passkeys, do this in a browser,** not in the phone app: the window it opens
-may not be able to use one. The connector then works in the app too.
+may not be able to use one. The connector then works in the app too. If the server
+also has a sign-in provider, **Sign in another way** works in that window.
 
 **On a Team or Enterprise plan:**
 
@@ -135,8 +136,9 @@ the desktop app included. So:
 
 The guides take care of this: [with passkeys](../setup/passkeys.md), [with
 sign-in](../setup/sign-in.md), or [with access
-tokens](../setup/tokens.md). With sign-in, the provider has to be on the
-public internet too: Claude's servers [ask it
+tokens](../setup/tokens.md). Where Claude signs in at the provider itself, in the
+[`oidc` mode](../auth/oidc.md), the provider has to be on the public internet too:
+Claude's servers [ask it
 directly](https://claude.com/docs/connectors/building/authentication.md), and
 give it 10 seconds to answer.
 

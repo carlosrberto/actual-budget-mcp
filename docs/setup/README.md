@@ -16,7 +16,8 @@ on a server that they reach over the internet.
 
 ## How users sign in
 
-A server uses one of these methods, and your AI app decides which will do:
+Your AI app decides which of these will do. A server uses one of them, or [the first
+two together](../auth/oauth.md#have-both):
 
 | method | technical name | works with |
 | --- | --- | --- |

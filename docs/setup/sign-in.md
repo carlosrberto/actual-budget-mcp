@@ -7,7 +7,8 @@ your browser.
 This is the longest setup, because it adds a *sign-in provider*, the service
 in charge of user accounts. The app signs you in there with OAuth 2.1 and OpenID
 Connect (OIDC). **Without a provider, [passkeys](passkeys.md) are simpler,** and
-work with the same apps.
+work with the same apps. A server can also [have
+both](../auth/oauth.md#add-passkeys-to-a-server-with-a-provider).
 
 This guide sets the server up just for you. You can [invite
 others](../inviting.md) once it works.

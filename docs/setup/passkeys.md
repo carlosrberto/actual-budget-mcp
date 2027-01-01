@@ -25,7 +25,7 @@ flowchart TD
 ```
 
 **Do your users have accounts at a sign-in provider already?** They can [sign in
-there instead](sign-in.md). A server uses one or the other.
+there instead](sign-in.md), or [have both](../auth/oauth.md#have-both).
 
 ## What you need
 

@@ -7,7 +7,9 @@ follow the guide with [these changes](#what-changes-in-the-guide).
 Check the [provider requirements](../auth/oidc.md#provider-requirements)
 first. Most OpenID Connect providers meet them. One that can't give tokens for
 this server alone will do if [this server makes them](../auth/oauth.md): it then
-needs only the page's client, of those below.
+needs only the page's client, of those below. To [add
+passkeys](../auth/oauth.md#add-passkeys-to-a-server-with-a-provider) to that, the
+provider also has to say when users sign in, with `auth_time` in the ID token.
 
 ## 1. Read its discovery document
 

@@ -37,10 +37,9 @@ Any OpenID Connect (OIDC) provider works if it:
 - **knows the app:** you register it as a *client* or, if the provider supports
   Client ID Metadata Documents or dynamic registration, it does so by itself.
 
-If yours can't, [have this server make the tokens](oauth.md): of the provider it
-needs only that it signs users in, and [when they
-did](oauth.md#have-both) if they can use passkeys too. Or put [a
-proxy](#using-an-oauth-proxy-instead) in front.
+If yours can't, [have this server make the tokens](oauth.md): the provider then only
+signs users in. To [have passkeys too](oauth.md#have-both), it also has to say when
+they signed in. Or put [a proxy](#using-an-oauth-proxy-instead) in front.
 
 ## Using an OAuth proxy instead
 

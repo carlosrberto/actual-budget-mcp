@@ -10,8 +10,8 @@ budgets.
 | [with access tokens](setup/tokens.md) | [add their key and a token](#with-access-tokens) | [remove someone](#remove-someone-with-access-tokens) |
 
 [With a provider and passkeys](auth/oauth.md#have-both), invite them either way. To
-remove them, do what both sections say: with the account at the provider left, they
-could come back.
+remove them, do what both sections say: if their account at the provider stays, they
+can come back.
 
 > [!IMPORTANT]
 > **You can read and change the budget of everyone you invite,** because the

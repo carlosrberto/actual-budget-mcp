@@ -57,8 +57,9 @@ flowchart TD
   about Actual. Over stdio there is no request to recognise: the settings name
   the user, and the server checks at start that they are in the principals
   file. How it recognises one is the auth mode: a token's hash in a file
-  ([drawn here](auth/tokens.md#how-a-request-is-handled)), or a provider's
-  signature ([drawn here](auth/oidc.md#how-a-connection-works)).
+  ([drawn here](auth/tokens.md#how-a-request-is-handled)), a provider's
+  signature ([drawn here](auth/oidc.md#how-a-connection-works)), or this server's own
+  ([drawn here](auth/oauth.md#how-a-connection-works)).
 - **Principals** turns the name into that user's own source of budget reads,
   or refuses it. A user with [several budgets](#a-user-with-several-budgets)
   has a source for each.
@@ -371,7 +372,9 @@ a token names a connection, and only the database has those
 ([how it works](auth/oauth.md#how-a-connection-works)).
 
 With [the page](enrolling.md), the keys of those who enrolled are in a
-database, encrypted:
+database, encrypted. With passkeys alone, there is no provider and no client secret,
+and the database has each user's passkeys instead, which are public keys; with both,
+it has all of this:
 
 ```mermaid
 flowchart TD
@@ -388,7 +391,7 @@ flowchart TD
     BA -- "over HTTPS" --> M
     SK --> M
     PS --> M
-    M -- "signing in" --> O
+    M -- "signing in, if there is a provider" --> O
     M <--> DB
     M -- "a private channel" --> WA
     WA -- "user A's key" --> A

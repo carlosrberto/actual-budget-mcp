@@ -23,14 +23,14 @@ for each user:
 
 - **their Actual key for each budget,** and the budget's encryption password
   if it has one, encrypted with a key kept in another file;
-- **who they are at the sign-in provider:** its address, their id there, and
-  the name it gives (their name, username or email address);
-- **with [passkeys](setup/passkeys.md), their account,** instead or, [with
-  both](auth/oauth.md#have-both), as well: the name they
-  chose, whether they are an admin, and for each passkey its public key, its name,
-  where it is kept, and when it was added and last used. Your fingerprint and
-  your face never leave your device. Of a recovery code or a link there is only a
-  hash;
+- **who they are at the sign-in provider,** if they sign in at one: its address, their
+  id there, and the name it gives (their name, username or email address);
+- **with [passkeys](setup/passkeys.md), their account:** the name they chose, whether
+  they are an admin, and for each passkey its public key, its name, where it is kept,
+  and when it was added and last used. Your fingerprint and your face never leave your
+  device. Of a recovery code or a link there is only a hash;
+- **with [both](auth/oauth.md#have-both),** the two, and whether the provider's rule
+  let them in when they last signed in there;
 - each budget's Sync ID, the name they gave it, whether write tools are on in
   it, and when they added it and last changed something.
 
@@ -142,7 +142,7 @@ what a rule says.
 | --- | --- |
 | the AI company | every answer a tool gave, and the conversation; with writes on, its model proposes the changes |
 | you, on a shared server | each user's whole budget, and you can change it, with their Actual key; so can anyone with a copy of your files |
-| anyone with a user's access token | that user's budget, through this server, [changes](#what-write-tools-can-change) too if writes are on for it, until you revoke the token. One got by signing in can't be revoked here: it works until it expires, or until you take the user off the server |
+| anyone with a user's access token | that user's budget, through this server, [changes](#what-write-tools-can-change) too if writes are on for it, until you revoke the token. One that the provider gave can't be revoked here: it works until it expires, or until you take the user off the server. One that [this server gave](auth/oauth.md) ends when its app is disconnected |
 | the sign-in provider's administrator, or anyone with a user's account there | that user's budget, through this server, changes too if writes are on for it: they can sign in as the user, unless the user unlinked that account |
 | anyone who can use a user's passkey, or has one of their recovery codes | the same |
 | anyone with an Actual key | that budget, and they can change it, until the key is revoked |
