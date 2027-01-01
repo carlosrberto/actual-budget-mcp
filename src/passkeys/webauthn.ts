@@ -85,10 +85,13 @@ export interface Webauthn {
   }): Promise<Options>;
   /** Null for an answer that isn't good, whatever is wrong with it. */
   made(answer: string, challenge: string): Promise<Made | null>;
-  /** Which passkey an answer says it is from, and whose: nothing is checked. */
+  /**
+   * Which passkey an answer says it is from, and whose, if it says: nothing is
+   * checked.
+   */
   saidBy(
     answer: string,
-  ): { readonly id: string; readonly handle: string } | null;
+  ): { readonly id: string; readonly handle: string | null } | null;
   /** The passkey's counter now; null for an answer that isn't good. */
   used(
     answer: string,
@@ -229,9 +232,10 @@ export function createWebauthn(relyingParty: RelyingParty): Webauthn {
       const response = said?.response as { userHandle?: unknown } | undefined;
       const handle = response?.userHandle;
       const id = said?.id;
-      // Who isn't known yet is known by it alone (7.2, step 6), so it is there.
-      return typeof id === "string" && typeof handle === "string"
-        ? { id, handle }
+      // Who isn't known yet is known by it alone (7.2, step 6): whoever asks
+      // one of those refuses an answer without it.
+      return typeof id === "string"
+        ? { id, handle: typeof handle === "string" ? handle : null }
         : null;
     },
 

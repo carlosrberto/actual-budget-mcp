@@ -35,6 +35,7 @@ import { isServed, notToEnroll, pagesFor, standingOf } from "./standing.js";
 import { connectPage } from "./views/connect.js";
 import { homePage, type Onward } from "./views/home.js";
 import { ICON } from "./views/icon.js";
+import type { Site } from "./views/layout.js";
 import { SCRIPT } from "./views/script.js";
 import { STYLE } from "./views/style.js";
 
@@ -49,6 +50,7 @@ const PURGE_MS = 60_000;
 /** What the page has for whatever signs people in. */
 export interface PageKit {
   readonly links: Links;
+  readonly site: Site;
   readonly sessions: Sessions;
   readonly done: SignInDone;
   /** Stops what a person has running, and waits for it. */
@@ -59,6 +61,8 @@ export interface PageKit {
 export interface WaysIn {
   readonly signIn: SignInMethod;
   readonly routes?: ReadonlyMap<string, Route>;
+  /** In place of the admin's view of who enrolled. */
+  readonly users?: ReadonlyMap<string, Route>;
 }
 
 export interface PageDeps {
@@ -110,11 +114,21 @@ export function createPage(given: PageDeps): EnrollmentPage {
   };
   const { publicUrl, people, apps, log } = deps;
   const { links, page } = linksOf(publicUrl, deps.browserUrl);
-  const site = { links, version: deps.version, hasApps: apps !== null };
+  const site: Site = {
+    links,
+    version: deps.version,
+    hasApps: apps !== null,
+    hasAccounts: deps.asNow !== undefined,
+  };
   const lookup: PersonLookup = { personOf: personId };
   const sessions = createSessions({ ...deps, ...lookup });
-  const { signIn, routes: more = new Map<string, Route>() } = deps.waysIn({
+  const {
+    signIn,
+    routes: more = new Map<string, Route>(),
+    users,
+  } = deps.waysIn({
     links,
+    site,
     sessions,
     drop: deps.drop,
     done: createSignInDone({
@@ -222,7 +236,7 @@ export function createPage(given: PageDeps): EnrollmentPage {
         keys: createQuota(MAX_KEYS, KEYS_MS, deps.now),
       }),
     }),
-    ...adminRoutes({ ...deps, site, sessions }),
+    ...(users ?? adminRoutes({ ...deps, site, sessions })),
   ]);
   const timer = setInterval(sessions.purge, PURGE_MS);
   timer.unref();

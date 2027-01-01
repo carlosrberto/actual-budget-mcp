@@ -56,6 +56,16 @@ folder uses both, and neither knows it.
     - `passkey-asking.ts`: what a browser is asked, in the page's form, and the
       cookie that binds it to this browser.
     - `passkey-method.ts`: signing in, a method beside `provider-method.ts`.
+    - `passkey-checks.ts`: whose passkey an answer is from.
+    - `confirm-routes.ts`: asks someone signed in for their passkey again,
+      before they change who can sign in, unless they used it in the last five
+      minutes.
+    - `how-you-sign-in-routes.ts`: their own passkeys and recovery codes.
+    - `users-routes.ts`: the admin's view, in place of that of
+      `admin-routes.ts`: everyone with an account, invitations, admins, and a
+      link for someone who can't sign in. `account-people.ts` is what an admin
+      does to an account and to what its person enrolled, in one transaction;
+      an admin who can sign in always stays.
     - `join-routes.ts`: from a link to a passkey and the recovery codes. What a
       link gives, and the link's end, are one transaction.
     - `account-holders.ts`: what an account says of its person now. Whether

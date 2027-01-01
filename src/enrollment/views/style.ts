@@ -308,7 +308,9 @@ th:last-child, td:last-child { padding-right: 0; }
 thead th { border-top: 0; color: var(--muted); font-size: .9rem; font-weight: 600; vertical-align: bottom; }
 tbody th { font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
 tbody th code { font-weight: 400; font-size: .8rem; white-space: nowrap; }
+.how { margin: .35rem 0 0; font-weight: 400; }
 .when { min-width: 7.25rem; }
+td p { margin: 0 0 .5rem; white-space: nowrap; }
 .switched { display: flex; gap: .65rem; align-items: center; }
 .switched form { flex: none; line-height: 0; }
 /* The knob is a border, which forced colors keep. */

@@ -44,7 +44,7 @@ export interface JoinRoutesDeps {
   readonly webauthn: Pick<Webauthn, "made">;
   readonly asking: Asking;
   /** How many answers are checked at once. */
-  readonly checks: Gate;
+  readonly gate: Gate;
   readonly holders: AccountHolders;
   readonly people: Pick<People, "leave">;
   readonly sessions: Pick<Sessions, "endAllOf">;
@@ -186,7 +186,7 @@ export function joinRoutes(deps: JoinRoutesDeps): Map<string, Route> {
     const typed = shownName(form.name ?? "");
     const again = (code: RefusalCode) => show(visit, found, code, typed);
     if (account === null && typed === "") return again("name-missing");
-    const checked = deps.checks.run(() =>
+    const checked = deps.gate.run(() =>
       deps.webauthn.made(answered.answer, answered.challenge),
     );
     if (checked === null) return again("too-many-sign-ins");

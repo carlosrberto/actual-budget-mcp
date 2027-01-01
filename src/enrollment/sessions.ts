@@ -11,6 +11,8 @@ import type { PersonLookup } from "./sign-in.js";
 
 export const IDLE_MS = 15 * 60_000;
 export const LIFE_MS = 60 * 60_000;
+/** How long someone who showed it is them needn't show it again. */
+export const PROVED_MS = 5 * 60_000;
 /** Of one person; the oldest goes first. */
 export const MAX_PER_PERSON = 5;
 
@@ -49,6 +51,10 @@ export interface Sessions {
   find(cookie: string): Session | null;
   /** Whether it hasn't ended, for whoever waited meanwhile. */
   isOn(session: Session): boolean;
+  /** Whether they showed it is them a short while ago, as by signing in. */
+  hasProved(session: Session): boolean;
+  /** They just did, again. */
+  prove(session: Session): void;
   /** Keeps a key that was checked, instead of the one before. */
   keepKey(session: Session, key: PastedKey): void;
   /** The budgets of the key kept, to pick from; null when there is none. */
@@ -64,6 +70,8 @@ export interface Sessions {
   countTry(session: Session): void;
   forgetKey(session: Session): void;
   end(session: Session): void;
+  /** Ends the same person's others. */
+  endOthersOf(session: Session): void;
   /** Ends all of one person's: an admin stopped them. */
   endAllOf(personId: string): void;
   /** Forgets those that are over. */
@@ -74,6 +82,7 @@ interface Kept {
   readonly session: Session & { visitor: Visitor };
   readonly begunAt: number;
   usedAt: number;
+  provedAt: number;
   waitsFor: string | null;
   key?: { readonly pasted: PastedKey; readonly at: number; tries: number };
 }
@@ -147,6 +156,7 @@ export function createSessions(deps: {
         session: { visitor, personId: id, formToken: token() },
         begunAt: now,
         usedAt: now,
+        provedAt: now,
         waitsFor: null,
       });
       return cookie;
@@ -166,6 +176,16 @@ export function createSessions(deps: {
     isOn(session) {
       const one = keptOf(session);
       return one !== undefined && isStill(one);
+    },
+    hasProved(session) {
+      const one = keptOf(session);
+      return (
+        one !== undefined && deps.now().getTime() - one.provedAt < PROVED_MS
+      );
+    },
+    prove(session) {
+      const one = keptOf(session);
+      if (one !== undefined) one.provedAt = deps.now().getTime();
     },
     keepKey(session, pasted) {
       const one = keptOf(session);
@@ -194,6 +214,10 @@ export function createSessions(deps: {
       if (one !== undefined) delete one.key;
     },
     end: (ended) => endWhere((session) => session === ended),
+    endOthersOf: (kept_) =>
+      endWhere(
+        (session) => session !== kept_ && session.personId === kept_.personId,
+      ),
     endAllOf: (id) => endWhere((session) => session.personId === id),
     purge,
   };

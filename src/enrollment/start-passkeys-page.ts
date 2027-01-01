@@ -6,11 +6,16 @@ import { createAsked } from "../passkeys/asked.js";
 import type { KeptPasskeys } from "../passkeys/kept.js";
 import { createWebauthn } from "../passkeys/webauthn.js";
 import { accountHolders } from "./account-holders.js";
+import { accountPeople } from "./account-people.js";
 import type { PasskeysEnrollConfig } from "./config.js";
+import { confirmRoutes } from "./confirm-routes.js";
+import { howYouSignInRoutes } from "./how-you-sign-in-routes.js";
 import { joinRoutes } from "./join-routes.js";
 import { createPage, type EnrollmentPage, type PageDeps } from "./page.js";
 import { createAsking, type Purpose } from "./passkey-asking.js";
+import { createPasskeyChecks } from "./passkey-checks.js";
 import { passkeyMethod } from "./passkey-method.js";
+import { usersRoutes } from "./users-routes.js";
 
 /**
  * How many passkeys are checked at once. It is no more than some arithmetic;
@@ -33,17 +38,45 @@ export function startPasskeysPage(
     people: deps.people,
   });
   const asking = createAsking({ asked: createAsked<Purpose>(deps), webauthn });
-  const checks = createGate(MAX_CHECKS);
+  const gate = createGate(MAX_CHECKS);
+  const passkeys = createPasskeyChecks({
+    kept,
+    webauthn,
+    asking,
+    gate,
+    holders,
+  });
   return createPage({
     ...deps,
     serverUrl: config.serverUrl,
     details: config.details,
     asNow: holders.asNow,
     waysIn(kit) {
-      const common = { ...kit, kept, webauthn, asking, checks, holders };
+      const common = {
+        ...deps,
+        ...kit,
+        serverUrl: config.serverUrl,
+        kept,
+        webauthn,
+        asking,
+        gate,
+        passkeys,
+        holders,
+      };
+      const confirm = confirmRoutes(common);
       return {
         signIn: passkeyMethod(common),
-        routes: joinRoutes({ ...common, people: deps.people, log: deps.log }),
+        routes: new Map([
+          ...joinRoutes(common),
+          ...confirm.routes,
+          ...howYouSignInRoutes({ ...common, confirm }),
+        ]),
+        users: usersRoutes({
+          ...common,
+          origin: config.passkeys.origin,
+          confirm,
+          users: accountPeople(common),
+        }),
       };
     },
   });

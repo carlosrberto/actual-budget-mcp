@@ -108,6 +108,8 @@ export interface People {
   /** One of their budgets goes. The last one is as `leave`. */
   removeBudget(id: string, syncId: string): Changed;
   setWrites(id: string, syncId: string, writes: boolean): Changed;
+  /** Someone with no row, and so nothing enrolled: one that is disabled. */
+  stop(who: Who, label: string): void;
   /** As with each way to go below, the apps they connected go too. */
   disable(id: string): Changed;
   /** Someone disabled who took their budgets away is no longer here after it. */
@@ -359,15 +361,20 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
     return { ...unsealed, sealed };
   };
 
-  /** The first budget of someone new; they are added with it. */
-  const enrollNew = (who: Who, enrollment: Enrollment): Changed => {
+  /** Someone new, with no budget yet. */
+  const added = (
+    { issuer, claim, identity }: Who,
+    label: string,
+    disabled: boolean,
+  ): EnrolledPerson => {
     const at = now();
+    const who = { issuer, claim, identity };
     const person: EnrolledPerson = {
       ...who,
       id: personId(who),
-      label: enrollment.label,
+      label,
       budgets: [],
-      disabled: false,
+      disabled,
       revision: at.getTime(),
       createdAt: at.toISOString(),
       changedAt: at.toISOString(),
@@ -375,7 +382,7 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
     database.run(
       `INSERT INTO people (id, issuer, claim, identity, label, disabled,
           revision, created_at, changed_at)
-        VALUES (:id, :issuer, :claim, :identity, :label, 0, :revision,
+        VALUES (:id, :issuer, :claim, :identity, :label, :disabled, :revision,
           :createdAt, :changedAt)`,
       {
         id: person.id,
@@ -383,14 +390,26 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
         claim: who.claim,
         identity: who.identity,
         label: person.label,
+        disabled: disabled ? 1 : 0,
         revision: person.revision,
         createdAt: person.createdAt,
         changedAt: person.changedAt,
       },
     );
+    return person;
+  };
+
+  /** The first budget of someone new; they are added with it. */
+  const enrollNew = (who: Who, enrollment: Enrollment): Changed => {
+    const person = added(who, enrollment.label, false);
     insertBudget(
       person.id,
-      newBudget(person, enrollment, enrollment.name ?? null, at),
+      newBudget(
+        person,
+        enrollment,
+        enrollment.name ?? null,
+        new Date(person.revision),
+      ),
     );
     return "ok";
   };
@@ -519,6 +538,10 @@ export function createPeople({ database, sealer, now }: PeopleDeps): People {
       changeBudget(id, syncId, (person, budget) =>
         changed(person, budget, { writes }),
       ),
+
+    stop(who, label) {
+      added(who, label, true);
+    },
 
     disable: (id) =>
       change(id, (person) => {

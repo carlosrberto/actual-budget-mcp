@@ -188,9 +188,12 @@ describe("using a passkey", () => {
     expect(await webauthn.used(answer, challenge, other.passkey)).toBeNull();
   });
 
-  it("knows no one by an answer that doesn't say whose it is", async () => {
-    const { device } = await withPasskey();
+  it("says so when an answer doesn't say whose it is", async () => {
+    const { device, passkey } = await withPasskey();
     const options = await webauthn.toUse({ challenge: newChallenge() });
-    expect(webauthn.saidBy(device.get(options, { handle: null }))).toBeNull();
+    expect(webauthn.saidBy(device.get(options, { handle: null }))).toEqual({
+      id: passkey.id,
+      handle: null,
+    });
   });
 });

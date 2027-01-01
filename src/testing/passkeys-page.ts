@@ -69,7 +69,14 @@ export function answerWith(
     does === "create"
       ? device.create(options, twist)
       : device.get(options, twist);
-  return postOpen(browser, action, { asked, answer, ...fields });
+  const token = /name="form_token" value="([^"]+)"/.exec(page.body)?.[1];
+  return postOpen(browser, action, {
+    asked,
+    answer,
+    // There is one where they are signed in already.
+    ...(token === undefined ? {} : { form_token: token }),
+    ...fields,
+  });
 }
 
 /** The recovery codes a page shows. */
@@ -161,6 +168,8 @@ export function passkeysPageTests() {
       const shown = await openLink(secret, using);
       const answer = await answerWith(using, shown, theirs, { name });
       const account = kept.accounts.all().at(-1);
+      // Its forms have the token that the next one sends.
+      await using.get("/enroll");
       if (answer.status !== 200 || account === undefined) {
         throw new Error(`they didn't join: ${answer.body}`);
       }
@@ -184,6 +193,7 @@ export function passkeysPageTests() {
     ) => {
       const shown = await using.get("/enroll/sign-in");
       const answer = await answerWith(using, shown, theirs, {}, twist);
+      if (answer.status === 303) await using.get("/enroll");
       return { browser: using, answer };
     };
 

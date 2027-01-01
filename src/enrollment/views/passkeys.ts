@@ -26,7 +26,7 @@ ${body}
 </main>`,
   );
 
-const problemNote = (problem: RefusalCode | undefined) =>
+export const problemNote = (problem: RefusalCode | undefined) =>
   problem === undefined
     ? null
     : html`<p class="note problem">${refusalFor(problem).text}</p>`;
@@ -69,6 +69,40 @@ ${problemNote(problem)}${passkeyForm(links.signIn, ask, "Sign in with a passkey"
 <template data-no-passkeys><h1>You can't sign in from this window</h1>
 <p>Your app opened a window that can't use passkeys.</p>
 <p>Connect the app in your browser instead. For Claude, go to <strong>claude.ai</strong>, add this server there, and it also works in the app on your phone.</p></template>`,
+  );
+}
+
+export function confirmPage(
+  links: Links,
+  {
+    ask,
+    formToken,
+    problem,
+    isOfOthers,
+    cancel,
+  }: {
+    readonly ask: Ask;
+    readonly formToken: string;
+    readonly problem?: RefusalCode | undefined;
+    /** It is about someone else's access, not how they sign in themselves. */
+    readonly isOfOthers: boolean;
+    readonly cancel: string;
+  },
+): Html {
+  return box(
+    links,
+    "Confirm it's you",
+    html`<p>You're about to change ${
+      isOfOthers ? "someone's access" : "how you sign in"
+    }. Use your passkey again to go on.</p>`,
+    problemNote(problem),
+    passkeyForm(
+      links.confirm,
+      ask,
+      "Use my passkey",
+      html`<input type="hidden" name="form_token" value="${formToken}">`,
+    ),
+    html`<p><a class="button quiet" href="${cancel}">Cancel</a></p>`,
   );
 }
 

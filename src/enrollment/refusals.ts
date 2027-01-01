@@ -47,6 +47,13 @@ export type RefusalCode =
   | "passkey-not-kept"
   | "passkey-not-asked"
   | "link-over"
+  | "no-such-passkey"
+  | "last-passkey"
+  | "last-admin"
+  | "not-to-yourself"
+  | "no-such-role"
+  | "no-such-invitation"
+  | "bad-passkey-name"
   | "name-missing"
   | "enrollment-unreadable"
   | PageRefusal
@@ -148,6 +155,41 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     status: 403,
     title: "This link doesn't work",
     text: "It was already used, or it's too old. Ask the server admin for a new one.",
+  },
+  "no-such-passkey": {
+    status: 409,
+    title: "That passkey isn't here any more",
+    text: "It was removed after the page was opened. Reload the page.",
+  },
+  "last-passkey": {
+    status: 409,
+    title: "This is your only passkey",
+    text: "Without it you couldn't sign in. Add another one first, then remove this one.",
+  },
+  "last-admin": {
+    status: 409,
+    title: "You're the only admin",
+    text: "Without an admin, nobody could invite or remove anyone. Make another user an admin first.",
+  },
+  "not-to-yourself": {
+    status: 409,
+    title: "You can't do that to your own account",
+    text: "Ask another admin. Your own passkeys and recovery codes are in How you sign in.",
+  },
+  "no-such-role": {
+    status: 400,
+    title: "That isn't a role here",
+    text: "A user is an admin or not. Go back to the page, and press its button again.",
+  },
+  "no-such-invitation": {
+    status: 409,
+    title: "That invitation isn't here any more",
+    text: "It was used or cancelled, or it's too old. Reload the page.",
+  },
+  "bad-passkey-name": {
+    status: 422,
+    title: "The passkey needs a name",
+    text: "Go back and type one, so that you can tell it from your others.",
   },
   "name-missing": {
     status: 422,

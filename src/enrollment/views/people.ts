@@ -87,7 +87,7 @@ ${fileIds.map((id) => html`<li><code>${id}</code></li>\n`)}</ul>`,
 }
 
 /** Which of their budgets has a key for the Actual server before. */
-function moved(budgets: Listed["budgets"]): Html {
+export function moved(budgets: Listed["budgets"]): Html {
   const away = budgets.filter(({ elsewhere }) => elsewhere);
   if (budgets.length <= 1) {
     return html`Refused: their key is for a different Actual server; they need to paste a new one`;
@@ -103,46 +103,53 @@ function moved(budgets: Listed["budgets"]): Html {
 const when = (at: string) => `${at.slice(0, 16).replace("T", " ")} UTC`;
 
 /** On or off, and pressed to send the form that makes it the other. */
-const toggle = (isOn: boolean, name: string) =>
+export const toggle = (isOn: boolean, name: string) =>
   html`<button class="switch" role="switch" aria-checked="${isOn ? "true" : "false"}" aria-label="${name}"></button>`;
+
+/** Their budgets, each with a switch for its write tools. */
+export function budgetsCell(
+  links: Links,
+  token: string,
+  id: string,
+  budgets: Listed["budgets"],
+  none: string,
+): Html {
+  if (budgets.length === 0) return html`${none}`;
+  return html`<ul class="writes" role="list">
+${budgets.map(
+  (budget) => html`<li><code>${budget.id}</code>
+<div class="switched">${form(
+    budget.writes ? links.writesOff : links.writesOn,
+    token,
+    html`<input type="hidden" name="id" value="${id}"><input type="hidden" name="budget" value="${budget.id}">`,
+    toggle(budget.writes, `Write tools for ${budget.id}`),
+  )} ${access(budget.writes)}</div></li>
+`,
+)}</ul>`;
+}
 
 function entry(links: Links, token: string, person: Listed): Html {
   const { id, label, state, budgets } = person;
-  const hidden = (more: Html | null = null) =>
-    html`<input type="hidden" name="id" value="${id}">${more}`;
+  const hidden = html`<input type="hidden" name="id" value="${id}">`;
   const isOn = state !== "person-disabled";
   return html`<tr>
 <th scope="row">${label === "" ? "(no name)" : label}<br><code>${id}</code></th>
 <td data-label="${STATE}"><div class="switched">${form(
     isOn ? links.disable : links.enable,
     token,
-    hidden(),
+    hidden,
     toggle(isOn, `Access of ${label === "" ? id : label}`),
   )} <span>${
     state === "server-changed" ? moved(budgets) : STATES[state]
   }${budgets.length > 0 ? null : ", and they removed their key"}</span></div></td>
-<td data-label="${BUDGETS}">${
-    budgets.length === 0
-      ? "None"
-      : html`<ul class="writes" role="list">
-${budgets.map(
-  (budget) => html`<li><code>${budget.id}</code>
-<div class="switched">${form(
-    budget.writes ? links.writesOff : links.writesOn,
-    token,
-    hidden(html`<input type="hidden" name="budget" value="${budget.id}">`),
-    toggle(budget.writes, `Write tools for ${budget.id}`),
-  )} ${access(budget.writes)}</div></li>
-`,
-)}</ul>`
-  }</td>
+<td data-label="${BUDGETS}">${budgetsCell(links, token, id, budgets, "None")}</td>
 <td class="when" data-label="${ENROLLED}">${when(person.createdAt)}</td>
 <td class="when" data-label="${CHANGED}">${when(person.changedAt)}</td>
 <td><details class="remove"><summary>Remove</summary>
 ${form(
   links.adminRemove,
   token,
-  hidden(),
+  hidden,
   html`<button class="danger">Remove this user</button>`,
 )}
 </details></td>

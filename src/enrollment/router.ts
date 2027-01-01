@@ -152,6 +152,7 @@ export function layoutOf(
   const all: readonly MenuPage[] = [
     "home",
     ...more,
+    ...(site.hasAccounts ? (["howYouSignIn"] as const) : []),
     ...(isAdmin ? (["admin", "adminApps"] as const) : []),
   ];
   const menu = site.hasApps

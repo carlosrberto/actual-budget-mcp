@@ -13,6 +13,7 @@ const PAGES = {
   key: "Add a budget",
   connect: "Connect an app",
   apps: "Connected apps",
+  howYouSignIn: "How you sign in",
   admin: "Users",
   adminApps: "Added apps",
 } as const;
@@ -28,6 +29,8 @@ export interface Site {
   readonly version: string;
   /** Whether it gives apps tokens of its own, and so knows which there are. */
   readonly hasApps: boolean;
+  /** Whether people sign in to this server itself. */
+  readonly hasAccounts?: boolean | undefined;
 }
 
 export interface Layout extends Site {
@@ -75,7 +78,8 @@ ${body}
  * is open to, so someone the server doesn't let in isn't told.
  */
 const knowsVersion = (signedIn: SignedIn | undefined): boolean =>
-  signedIn?.menu.some((part) => part !== "home") === true;
+  signedIn?.menu.some((part) => part !== "home" && part !== "howYouSignIn") ===
+  true;
 
 /** What is around the page's own parts. `looks`: the style sheet's name for it. */
 export function document(

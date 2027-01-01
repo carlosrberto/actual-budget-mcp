@@ -12,6 +12,7 @@ import {
 import type { Passkey } from "../passkeys/accounts.js";
 import { ASKED_MS, type Asked } from "../passkeys/asked.js";
 import type { Options, Webauthn } from "../passkeys/webauthn.js";
+import type { Back } from "./confirm-routes.js";
 import type { Form } from "./request-checks.js";
 import type { Visit } from "./router.js";
 import type { Next } from "./sign-in.js";
@@ -19,6 +20,14 @@ import type { Next } from "./sign-in.js";
 /** What an answer is for: plain data, sealed in the form with the challenge. */
 export type Purpose =
   | { readonly kind: "sign-in"; readonly next: Next }
+  /** Someone signed in, who is about to change who can sign in. */
+  | {
+      readonly kind: "confirm";
+      readonly personId: string;
+      readonly back: Back;
+    }
+  /** Another passkey for someone signed in. */
+  | { readonly kind: "add"; readonly personId: string }
   /** A new passkey, by what lets them have one. */
   | {
       readonly kind: "create";
