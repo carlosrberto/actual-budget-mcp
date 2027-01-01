@@ -160,6 +160,8 @@ describe("connecting an app", () => {
     const response = await browser.go(next ?? "");
     const back = new URL(response.headers.get("location") ?? "");
     expect(back.searchParams.get("error")).toBe("access_denied");
+    // The page's line says who it was; nothing failed.
+    expect(t.logged).toEqual([]);
     expect(back.searchParams.get("iss")).toBe("https://mcp.example.com");
     expect(holdersIn(t.connections)).toEqual([]);
   });
@@ -401,6 +403,16 @@ describe("a request someone else could send", () => {
       503,
       "<p>app-unreadable</p>",
     ]);
+    // Each once, and why it can't be read, as at `/token`.
+    expect(codes(t)).toEqual(["app-unknown", "document-unreachable"]);
+  });
+
+  it("says so in the log when the database can't be read", async () => {
+    const t = await start();
+    t.outage.on = true;
+    const { status } = await createBrowser(t).go(createApp(t).authorizeUrl());
+    expect(status).toBe(503);
+    expect(codes(t)).toEqual(["unavailable"]);
   });
 
   it("is refused for an app that isn't on the list, if there is one", async () => {
@@ -411,6 +423,7 @@ describe("a request someone else could send", () => {
       createApp(t, LOCAL_APP, LOCAL_BACK).authorizeUrl(),
     );
     expect(await other.text()).toBe("<p>app-not-allowed</p>");
+    expect(codes(t)).toEqual(["app-not-allowed"]);
     expect(t.read).toEqual([WEB_APP]);
   });
 
@@ -739,6 +752,7 @@ describe("someone who may do no more, before the app came", () => {
     if (!early) t.server.forget("person-a");
     const code = back.searchParams.get("code");
     expect(code === null).toBe(early);
+    if (early) expect(codes(t)).toEqual(["connection-ended"]);
     if (code !== null) {
       expect((await app.redeem(code)).body.error).toBe("invalid_grant");
     }

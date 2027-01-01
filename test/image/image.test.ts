@@ -6,17 +6,20 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { COPY_PREFIX } from "../../src/actual/copies.js";
-import { OIDC_ENV } from "../../src/auth/oidc-mode.js";
 import { ENV } from "../../src/config.js";
 import { ENROLL_ENV } from "../../src/enrollment/variables.js";
-import { connect, rawCall } from "../e2e/http.js";
+import { connect, getAs, rawCall } from "../e2e/http.js";
 import { leakedSecrets, logLines } from "../e2e/mcp.js";
+import {
+  checkOwnTokens,
+  ownTokensWith,
+  PAGE_SETTINGS,
+} from "../e2e/own-tokens.js";
 import { actualContainer } from "../harness/container.js";
 import {
   type Container,
   copiesIn,
   docker,
-  getAs,
   HARDENED,
   image,
   inspect,
@@ -35,6 +38,7 @@ const names = {
   server: `${run}-server`,
   stopped: `${run}-stopped`,
   page: `${run}-page`,
+  ownTokens: `${run}-own-tokens`,
   volume: `${run}-data`,
 };
 
@@ -63,6 +67,7 @@ afterAll(async () => {
   await docker("rm", "-f", names.server).catch(() => undefined);
   await docker("rm", "-f", names.stopped).catch(() => undefined);
   await docker("rm", "-f", names.page).catch(() => undefined);
+  await docker("rm", "-f", names.ownTokens).catch(() => undefined);
   await docker("volume", "rm", names.volume).catch(() => undefined);
   await place?.remove();
 });
@@ -212,32 +217,33 @@ describe("a new volume, as the image's own user", () => {
   });
 });
 
+/** `docker run` options: each setting, and the page's own. */
+const withPage = (database: string, more: Record<string, string>) =>
+  Object.entries({
+    ...PAGE_SETTINGS,
+    // The image names a file; empty, there is none.
+    [ENV.principalsFile]: "",
+    [ENROLL_ENV.database]: database,
+    [ENROLL_ENV.keyFile]: "/config/secrets/sealing-key",
+    ...more,
+  }).flatMap(([name, value]) => ["-e", `${name}=${value}`]);
+
+/** Made by the image's own command, and put where the settings say. */
+async function newKey(command: string, file: string): Promise<string> {
+  const { stdout } = await docker(
+    ...["run", "--rm", image(), "enrollment", command],
+  );
+  await place.write(`secrets/${file}`, stdout);
+  return stdout.trim();
+}
+
 describe("the page where people enroll", () => {
   it("is served, over a database only the server's user can read", async () => {
-    // Nobody signs in here (test/e2e/page-*.test.ts do), so the provider
-    // may be one that isn't there: the server starts without it.
-    const sealing = await docker(
-      ...["run", "--rm", image(), "enrollment", "new-key"],
-    );
-    await place.write("secrets/sealing-key", sealing.stdout);
-    const env = {
+    // Nobody signs in here: test/e2e/page-*.test.ts do.
+    const sealing = await newKey("new-key", "sealing-key");
+    const settings = withPage("/data/people.sqlite", {
       [ENV.authMode]: "oidc",
-      [ENV.httpAllowedHosts]: "mcp.example.com",
-      // The image names a file; empty, there is none.
-      [ENV.principalsFile]: "",
-      [OIDC_ENV.oidcIssuer]: "https://id.invalid",
-      [OIDC_ENV.oidcPublicUrl]: "https://mcp.example.com/mcp",
-      [ENROLL_ENV.database]: "/data/people.sqlite",
-      [ENROLL_ENV.keyFile]: "/config/secrets/sealing-key",
-      [ENROLL_ENV.serverUrl]: "https://actual.example.com",
-      [ENROLL_ENV.clientId]: "the-page",
-      [ENROLL_ENV.allowed]: "budgets",
-      [ENROLL_ENV.admins]: "admins",
-    };
-    const settings = Object.entries(env).flatMap(([name, value]) => [
-      "-e",
-      `${name}=${value}`,
-    ]);
+    });
     const page = await serve(names.page, [...options, ...settings]);
     const start = await getAs(page.origin, "mcp.example.com", "/enroll");
     expect(start.status).toBe(200);
@@ -252,7 +258,21 @@ describe("the page where people enroll", () => {
     // Every line is JSON: `logLines` fails on Node's own warning.
     const log = await page.log();
     expect(logLines(log).some(({ event }) => event === "start")).toBe(true);
-    expect(leakedSecrets(log, [sealing.stdout.trim()])).toEqual([]);
+    expect(leakedSecrets(log, [sealing])).toEqual([]);
+  });
+
+  it("has the library that makes this server's own tokens, and what it needs", async () => {
+    await newKey("new-key", "sealing-key");
+    await newKey("new-signing-key", "signing-key");
+    const settings = withPage(
+      "/data/own-tokens.sqlite",
+      ownTokensWith("/config/secrets/signing-key"),
+    );
+    const { origin, log } = await serve(names.ownTokens, [
+      ...options,
+      ...settings,
+    ]);
+    await checkOwnTokens(origin, log);
   });
 });
 

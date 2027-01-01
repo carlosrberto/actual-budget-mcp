@@ -439,7 +439,8 @@ the users are there, on a disk of this machine rather than a network share.
 
 If your users need to type a client ID or a secret in their AI app, **Connect
 an app** can show it to them. Save the details as
-`config/connection-details.json`. If they need none, leave
+`config/connection-details.json`. If they need none, or in the [`oauth`
+mode](auth/oauth.md), which refuses to start with it, leave
 `ACTUAL_ENROLL_DETAILS_FILE` out.
 
 ```json
@@ -534,9 +535,9 @@ and `writes-off` by an admin, whose id is in `by`. A line about one budget
 has its id in `budget`, never its name.
 
 With [this server's own tokens](auth/oauth.md), a line `"event":"connect"` says
-what happened to an app, with the id of the user: `allowed`, `connected`,
-`renewed`, `disconnected`, `ended` (the app itself left, or a token or a code was
-used twice) and, by an admin, `app-added` and `app-removed`. It never names the app.
+what happened to an app, with the id of the user: `allowed`, `declined` (they
+pressed **Don't allow**), `connected`, `renewed`, `disconnected`, `ended` (the app
+itself left, or a token or a code was used twice) and, by an admin, `app-added` and `app-removed`. It never names the app.
 `apps-ended-not-allowed` is in an `"enroll"` line: someone signed in who is no
 longer allowed, and their apps were disconnected.
 

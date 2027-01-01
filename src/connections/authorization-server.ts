@@ -186,6 +186,11 @@ const ALWAYS = {
   prompt: "consent",
 };
 
+/** What an app is told when its person presses "Don't allow". */
+const DECLINED = "The person did not allow it.";
+
+const isForApp = (path: string) => path === TOKEN_PATH || path === REVOKE_PATH;
+
 const RETRY_AFTER_S = 5;
 const ID_BYTES = 32;
 
@@ -361,17 +366,25 @@ export function createAuthorizationServer(
   (provider as EventEmitter).on("error", () => failed("unexpected"));
   provider.on("server_error", (ctx, error) => {
     causes.set(ctx, error);
+    // At the addresses an app asks at, `over` says it, with what it answers.
+    if (isForApp(ctx.path)) return;
+    failed(
+      error instanceof AppUnreadableError ? error.code : pageRefusalOf(error),
+    );
   });
   const refused = (_ctx: unknown, error: Error) => failed(whyOf(error));
   provider.on("grant.error", refused);
   provider.on("revocation.error", refused);
   provider.on("authorization.error", (ctx, error) => {
     causes.set(ctx, error);
-    failed(pageRefusalOf(error));
+    if (!(error instanceof errors.AccessDenied)) failed(pageRefusalOf(error));
+    // Else someone was asked. The page says who pressed "Don't allow", and
+    // without that it is that what they allowed is over (`forget`).
+    else if (error.error_description !== DECLINED) failed("connection-ended");
   });
 
   provider.use(async (ctx, next) => {
-    if (ctx.path !== TOKEN_PATH && ctx.path !== REVOKE_PATH) {
+    if (!isForApp(ctx.path)) {
       await next();
       // Its session cookie says nothing, and isn't wanted back.
       const cookies = [ctx.response.headers["set-cookie"] ?? []].flat();
@@ -547,7 +560,7 @@ export function createAuthorizationServer(
         ? null
         : finish(asked, {
             error: "access_denied",
-            error_description: "The person did not allow it.",
+            error_description: DECLINED,
           });
     },
 

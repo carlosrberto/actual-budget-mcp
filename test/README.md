@@ -179,7 +179,7 @@ It tests what only the image can get wrong, run as
 [docs/container.md](../docs/container.md) says to:
 its user, what is in it, its health check, the mounted files, the
 `token` command inside it, the page where people enroll (served, not signed
-in to), a stop during a read. The container reaches
+in to), the `oauth` mode up to where it needs a provider, a stop during a read. The container reaches
 Actual by its address on Docker's bridge network, not through the
 forwarder, which listens on this machine only. The read that gets
 stopped is held by pausing Actual's container, so nothing else can use
@@ -199,7 +199,8 @@ PACKAGE=package.tgz pnpm test:package
 It tests what only the package can get wrong: what is in the tarball, that
 its command runs by itself, the refusal on another Node, and that it serves
 over stdio with nothing but MCP on stdout, installed with npm and run with
-`npx` by its name.
+`npx` by its name. It also starts the `oauth` mode, up to where it needs a
+provider: nothing else loads `oidc-provider`.
 
 - **No Docker,** so that it runs wherever the package does:
   `actual-from-npm.ts` runs Actual's server from its own npm package, at the
@@ -224,7 +225,8 @@ ARCHIVE=archive.tar.gz pnpm test:archive
 ```
 
 It tests what only the archive can get wrong: what is in it, and that nothing
-the server loads was left out (`scripts/archive-files.ts` chooses). Like the
+the server loads was left out (`scripts/archive-files.ts` chooses), in the
+`oauth` mode either. Like the
 package's test it needs no Docker, and runs Actual from npm.
 
 **The formula isn't tested here,** as that takes Homebrew. After changing

@@ -6,6 +6,7 @@
 
 import { type ChildProcess, execFile } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
+import { get } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -171,6 +172,24 @@ export async function connect(
     }),
   );
   return client;
+}
+
+/** One GET, for a name that isn't where the server is. */
+export function getAs(
+  origin: string,
+  host: string,
+  path: string,
+): Promise<{ status: number | undefined; body: string }> {
+  return new Promise((resolve, reject) => {
+    get(`${origin}${path}`, { headers: { host } }, (answer) => {
+      let body = "";
+      answer.setEncoding("utf8");
+      answer.on("data", (chunk: string) => {
+        body += chunk;
+      });
+      answer.on("end", () => resolve({ status: answer.statusCode, body }));
+    }).on("error", reject);
+  });
 }
 
 /** An answer read whole. */

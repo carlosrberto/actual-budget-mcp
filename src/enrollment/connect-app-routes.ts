@@ -116,6 +116,15 @@ export function connectAppRoutes(
     };
   };
 
+  const note = (code: "allowed" | "declined", principal: string) =>
+    deps.log.write({
+      level: "info",
+      event: "connect",
+      outcome: "ok",
+      code,
+      principal,
+    });
+
   const answer = async (
     { request, session }: Visit & { readonly session: Session },
     id: string,
@@ -123,29 +132,23 @@ export function connectAppRoutes(
   ): Promise<Reply> => {
     const browser = cookieOf(request.headers, BROWSER_COOKIE);
     const { visitor } = session;
+    const [holder] = holderIds(visitor, deps);
     if (said !== "allow") {
       const back = await apps.server.refuse(id, browser);
       sessions.waitFor(session, null);
-      return back === null
-        ? refused("request-over")
-        : { kind: "go", to: back, keepsOpener };
+      if (back === null) return refused("request-over");
+      note("declined", holder);
+      return { kind: "go", to: back, keepsOpener };
     }
     const standing = standingToAllow(session, id);
     if (isReply(standing)) return standing;
-    const [holder] = holderIds(visitor, deps);
     const back = await apps.server.allow(id, browser, {
       id: holder,
       identity: identityKey(identityOf(visitor)),
     });
     sessions.waitFor(session, null);
     if (back === null) return refused("request-over");
-    deps.log.write({
-      level: "info",
-      event: "connect",
-      outcome: "ok",
-      code: "allowed",
-      principal: holder,
-    });
+    note("allowed", holder);
     return { kind: "go", to: back, keepsOpener };
   };
 

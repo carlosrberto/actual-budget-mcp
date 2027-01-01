@@ -16,7 +16,6 @@ const KEY_LINE = Buffer.alloc(32, 7).toString("base64url");
 const FILES: Record<string, string> = {
   "/keys/sealing": `${KEY_LINE}\n`,
   "/keys/signing": newSigningKey(),
-  "/keys/signing.json": '[{"label":"Key","valueFile":"signing"}]',
   "/data/signing": newSigningKey(),
   "/keys/bad": "a-short-key\n",
   "/keys/client-secret": "client secret\n",
@@ -367,18 +366,13 @@ describe("where there is no page", () => {
       [OAUTH_ENV.browserUrl, "https://x.example.com", "every request"],
       [OIDC_ENV.oidcAudience, "mcp-client", "only with oidc"],
       [OIDC_ENV.oidcScopes, "openid", "only with oidc"],
+      [ENROLL_ENV.detailsFile, "/keys/details.json", "only with oidc"],
       [OIDC_ENV.oidcIssuer, undefined, "is not set"],
       [ENROLL_ENV.database, undefined, "the oauth mode needs it"],
     ])("refuses to start with %s as %j", (name, value, why) => {
       const message = refusalOf({ ...OAUTH, [name]: value });
       expect(message).toMatch(new RegExp(`^${name} `));
       expect(message).toContain(why);
-    });
-
-    it("lets no details file show the signing key", () => {
-      expect(
-        refusalOf({ ...OAUTH, [ENROLL_ENV.detailsFile]: "/keys/signing.json" }),
-      ).toMatch(new RegExp(`^${ENROLL_ENV.detailsFile} is wrong`));
     });
   });
 

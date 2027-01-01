@@ -67,6 +67,6 @@ export const ENROLL_VARIABLES: readonly ModeVariable[] = [
   {
     name: ENROLL_ENV.detailsFile,
     required: false,
-    what: "The path of a file with what users must type in their AI app, such as a client ID, which the page shows to whoever is enrolled, in a box per app if it names them (see docs/enrolling.md).",
+    what: "Only with the `oidc` mode: the path of a file with what users must type in their AI app, such as a client ID, which the page shows to whoever is enrolled, in a box per app if it names them (see docs/enrolling.md).",
   },
 ];

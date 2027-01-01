@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { context } from "../e2e/helpers.js";
 import { envFor, startServer } from "../e2e/mcp.js";
+import { checkStartsWithOwnTokens } from "../e2e/own-tokens.js";
 import { checkServes } from "../package/serves.js";
 import { archivedFiles } from "./archive.js";
 
@@ -88,5 +89,9 @@ describe("unpacked", () => {
     const load = `await import(${JSON.stringify(join(folder, "dist/main.js"))})`;
     const { status, stderr } = node("--input-type=module", "--eval", load);
     expect([status, stderr]).toEqual([0, ""]);
+  });
+
+  it("has the library that makes this server's own tokens, and what it needs", async () => {
+    await checkStartsWithOwnTokens();
   });
 });

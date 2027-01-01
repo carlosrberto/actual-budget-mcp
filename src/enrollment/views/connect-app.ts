@@ -67,7 +67,7 @@ function may(budgets: AskView["budgets"]): Html {
   return html`<ul class="reach" role="list">
 ${budgets.map(
   ({ name, writes }) =>
-    html`<li>${name ?? "Your budget"} ${access(writes)}</li>\n`,
+    html`<li>${name ?? "No name yet"} ${access(writes)}</li>\n`,
 )}</ul>`;
 }
 

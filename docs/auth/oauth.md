@@ -44,6 +44,9 @@ since the provider's tokens stop working here.
    ```
 
    You should see `-----BEGIN PRIVATE KEY-----`, which isn't the secret part.
+   If the second command printed nothing, the server is a version without this
+   mode. Remove the empty file with `rm config/secrets/signing-key`, update the
+   server, and run both again.
 3. **In `compose.yaml`,** under `environment`, change the mode and add the key:
 
    ```yaml
@@ -51,9 +54,9 @@ since the provider's tokens stop working here.
          ACTUAL_OAUTH_SIGNING_KEY_FILE: /config/secrets/signing-key
    ```
 
-   Take out `ACTUAL_OIDC_SCOPES`, and `ACTUAL_OIDC_AUDIENCE` if you have it: the
-   server refuses to start with them in this mode. Take out
-   `ACTUAL_ENROLL_DETAILS_FILE` too, as it has the client IDs of the provider.
+   Take out `ACTUAL_OIDC_SCOPES`, and `ACTUAL_OIDC_AUDIENCE` and
+   `ACTUAL_ENROLL_DETAILS_FILE` if you have them: the server refuses to start
+   with any of them in this mode.
    The other `ACTUAL_OIDC_` and `ACTUAL_ENROLL_` settings stay as they are.
 4. **If your reverse proxy passes only some paths,** add [the new
    ones](#which-addresses-have-to-be-public). The guide's `Caddyfile` passes
@@ -193,8 +196,9 @@ addresses.
 
 - **A renewal doesn't ask the provider anything.** Apps go on working while the
   provider is down, or after the user signs out there.
-- **A restart disconnects nobody.** Someone in the middle of connecting an app
-  starts again from the app.
+- **A restart disconnects nobody,** unless an app was renewing just as the server
+  stopped, and it was away for over a minute. Someone in the middle of connecting
+  an app starts again from the app.
 - **When this server can't tell,** as with its database out of reach, it answers
   `503`, and the app keeps its tokens.
 - **A refresh token is replaced at each renewal.** The one before works for 60

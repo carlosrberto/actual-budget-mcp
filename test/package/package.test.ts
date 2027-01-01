@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ENV } from "../../src/config.js";
 import { context } from "../e2e/helpers.js";
 import { envFor, startServer } from "../e2e/mcp.js";
+import { checkStartsWithOwnTokens } from "../e2e/own-tokens.js";
 import { makeNpmPlace, NODE_DIR, type NpmPlace, PATH } from "./npm.js";
 import { type Manifest, type Registry, startRegistry } from "./registry.js";
 import { checkServes } from "./serves.js";
@@ -103,6 +104,10 @@ describe("installed with npm", () => {
       ),
       repository.version,
     );
+  });
+
+  it("has the library that makes this server's own tokens, and what it needs", async () => {
+    await checkStartsWithOwnTokens();
   });
 
   it("has the other commands: `health` says there is nothing to ask", () => {

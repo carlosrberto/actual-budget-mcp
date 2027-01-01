@@ -268,13 +268,17 @@ While an app connects or renews, they have `"event":"connect"` and
 | `return-address-refused` | the app asked to be sent back to an address that isn't its own. For one an admin added, compare the return address in **Apps** |
 | `request-malformed` | the app's request lacks something, such as PKCE with `S256`, or is too long |
 | `request-over` | the user took over 15 minutes, finished in another browser, connected several apps at once, or the server restarted: they start again from the app |
-| `connection-ended` | it was ended while the app renewed |
+| `connection-ended` | it was ended while the app connected or renewed |
 | `replaced-token-used` | [two went on with the same refresh token](auth/oauth.md#how-long-an-app-stays-connected), so the connection ended. It may have been stolen, or the app was restored from an old copy, or keeps two. The user connects it again |
 | `code-used-twice`, `code-expired`, `unknown-code` | the app used its code late, or twice: connect it again |
 | `refresh-token-expired`, `unknown-refresh-token` | the connection is over, or was ended: connect it again |
 | `app-refused` | the app's request for a token was wrong in another way, such as a mistyped client secret |
 | `connections-unavailable`, `unavailable` | the database can't be read or written. The app tries again, and stays connected |
+| `unexpected` | this server failed in a way it didn't foresee. The app tries again; if it goes on, [open an issue](https://github.com/carlosrberto/actual-budget-mcp/issues) |
 | `not-tidied` | connections that are over couldn't be removed from the database. They let nobody in |
+
+With `"outcome":"ok"`, `declined` means that the user pressed **Don't allow**: the
+app was told no, and nothing is wrong.
 
 ## The `Origin` check
 

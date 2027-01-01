@@ -146,6 +146,13 @@ describe("an app that asks", () => {
       "/authorize/",
     );
     expect(t.tokenMaker.refused).toEqual([ASKED.id]);
+    expect(t.logged).toContainEqual({
+      level: "info",
+      event: "connect",
+      outcome: "ok",
+      code: "declined",
+      principal: ID_A,
+    });
     expect(t.tokenMaker.allowed).toEqual([]);
   });
 

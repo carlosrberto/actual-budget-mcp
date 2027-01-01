@@ -660,6 +660,13 @@ function enrollmentFromEnv(
   }
   const provider = providerOf(auth);
   if (provider === null) throw new Error("the page needs a provider");
+  if (auth.mode === "oauth") {
+    refuseSet(
+      env,
+      [ENROLL_ENV.detailsFile],
+      `can't be used with the oauth mode, only with oidc: an app needs no client ID of the provider's here. Unset it.`,
+    );
+  }
   return enrollConfigFrom({
     env,
     auth: provider,
