@@ -18,7 +18,7 @@ export interface AskView {
     | readonly { readonly name: string | null; readonly writes: boolean }[]
     | null;
   readonly days: number;
-  /** To be someone else. */
+  /** To use another account. */
   readonly signInAgain: string;
 }
 
@@ -55,7 +55,7 @@ ${form(
 <div class="answers"><button name="answer" value="allow">Allow</button>
 <button class="quiet" name="answer" value="refuse">Don't allow</button></div>`,
 )}
-<p class="hint">Signed in${label === "" ? null : html` as <strong>${label}</strong>`}. <a href="${signInAgain}">Sign in again</a> to be someone else.</p>
+<p class="hint">Signed in${label === "" ? null : html` as <strong>${label}</strong>`}. <a href="${signInAgain}">Use another account</a></p>
 </main>`,
   );
 }

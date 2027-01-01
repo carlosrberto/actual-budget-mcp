@@ -243,7 +243,7 @@ describe("who it isn't for", () => {
     expect(home.status).toBe(403);
     expect(home.body).not.toContain("api_key");
     expect(textOf(home.body)).toContain(
-      "You can't enroll here with the account you signed in with. Ask the server admin to let you in, or sign out and sign in as someone else.",
+      "You can't enroll here with the account you signed in with. Ask the server admin to let you in, or sign out and sign in with another account.",
     );
     expect(await forge(visitor)).toEqual([403, 403]);
     expect(logged.map(({ code }) => code)).toEqual([

@@ -111,7 +111,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "sign-in-declined": {
     status: 403,
     title: "You weren't signed in",
-    text: "The sign-in service said no, or you cancelled. Start again, or sign in as someone else.",
+    text: "The sign-in service said no, or you cancelled. Start again, or sign in with another account.",
   },
   "too-many-sign-ins": {
     status: 503,
@@ -144,7 +144,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
   "not-allowed": {
     status: 403,
     title: "You can't enroll here",
-    text: "This server doesn't let you in with the account you signed in with. Ask the server admin to let you in, or sign out and sign in as someone else.",
+    text: "This server doesn't let you in with the account you signed in with. Ask the server admin to let you in, or sign out and sign in with another account.",
   },
   "in-the-file": {
     status: 403,

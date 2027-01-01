@@ -7,7 +7,7 @@ describe("who a refusal says to ask", () => {
   it.each([
     [
       "not-allowed",
-      "This server doesn't let you in with the account you signed in with. Ask the server admin to let you in, or sign out and sign in as someone else.",
+      "This server doesn't let you in with the account you signed in with. Ask the server admin to let you in, or sign out and sign in with another account.",
     ],
     [
       "in-the-file",

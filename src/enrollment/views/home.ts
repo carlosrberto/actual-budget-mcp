@@ -124,7 +124,7 @@ out of the server's configuration, then enroll.`
       return mayEnroll
         ? html`<p>You aren't connected yet. It takes a key from Actual, and a budget.</p>`
         : problem(
-            "You can't enroll here with the account you signed in with. Ask the server admin to let you in, or sign out and sign in as someone else.",
+            "You can't enroll here with the account you signed in with. Ask the server admin to let you in, or sign out and sign in with another account.",
           );
     case "disabled":
       return problem(
