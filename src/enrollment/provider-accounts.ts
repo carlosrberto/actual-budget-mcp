@@ -40,6 +40,8 @@ export type NotLinked =
   | "link-in-the-file"
   /** The account came from the provider set now, as somebody else there. */
   | "link-not-the-same"
+  /** The account came by a provider's rule, which refused it when last asked. */
+  | "link-not-allowed"
   | "link-damaged"
   | "link-of-another"
   | "link-disabled"
@@ -150,16 +152,20 @@ export function createProviderAccounts(
   };
 
   /**
-   * Whether an account is who somebody is at the provider set now. It links to
-   * that alone: by a colleague's, someone the rule stopped would be let in again
-   * under their own name.
+   * Why an account links to nobody else at the provider. By a colleague's,
+   * someone the rule stopped would be let in again under their own name: so one
+   * of the provider set now links only to who it is there, and one of a provider
+   * set before only if that one still allowed it.
    */
-  const isOfProvider = (id: string) => {
+  const whyNotAnother = (id: string) => {
     const account = accounts.byId(id);
-    return (
-      account === null ||
-      (account.issuer === provider.issuer && account.claim === provider.claim)
-    );
+    if (account === null) return "link-not-the-same";
+    const { issuer, claim } = account;
+    if (issuer === LOCAL_ISSUER) return null;
+    if (issuer === provider.issuer && claim === provider.claim) {
+      return "link-not-the-same";
+    }
+    return providerLinks.isAllowed(id) ? null : "link-not-allowed";
   };
 
   const whyNotToLink = (id: string, { visitor }: ProviderPerson) => {
@@ -167,7 +173,8 @@ export function createProviderAccounts(
     const own = personId(who);
     if (providerLinks.of(id, provider) !== null) return "already-linked";
     if (own !== id) {
-      if (isOfProvider(id)) return "link-not-the-same";
+      const why = whyNotAnother(id);
+      if (why !== null) return why;
       if (isInFile(deps.file, who)) return "link-in-the-file";
     }
     const link = providerLinks.by(who);

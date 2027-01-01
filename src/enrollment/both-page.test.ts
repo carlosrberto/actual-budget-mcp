@@ -586,12 +586,14 @@ describe("an account of the provider's", () => {
     });
   });
 
-  it("links to another's identity if it is of a provider set before", async () => {
+  /** Whose account came by a provider set before, with a passkey by a reset. */
+  const ofBefore = async (isAllowed: boolean | null) => {
     const t = setup();
     const old = t.accounts.addOf(
       { issuer: "https://old.example.test", claim: "sub", identity: "kim" },
       "Kim",
     );
+    if (isAllowed !== null) t.providerLinks.setAllowed(old.personId, isAllowed);
     const { secret } = t.links.make({
       kind: "reset",
       personId: old.personId,
@@ -600,10 +602,26 @@ describe("an account of the provider's", () => {
     const using = t.browser();
     await answerWith(using, await t.openLink(secret, using), t.device());
     await using.get("/enroll");
+    return { t, old, using };
+  };
+
+  it("links to another identity if it is of a provider set before", async () => {
+    const { t, old, using } = await ofBefore(true);
     await t.link(using, kim());
     expect(t.providerLinks.by(whoOf("kim"))).toMatchObject({
       personId: old.personId,
     });
+  });
+
+  it.each([
+    ["said no", false],
+    ["said nothing that can be read", null],
+  ])("links to none when that one last %s", async (_what, isAllowed) => {
+    const { t, using } = await ofBefore(isAllowed);
+    const answer = await t.toLink(using, kim());
+    expect(answer.status).toBe(409);
+    expect(answer.body).toContain("this account is no longer allowed");
+    expect(t.providerLinks.all()).toEqual([]);
   });
 });
 

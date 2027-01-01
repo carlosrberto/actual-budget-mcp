@@ -222,6 +222,11 @@ const REFUSALS: Readonly<Record<RefusalCode, Refusal>> = {
     title: CANNOT_LINK,
     text: "Your account here was made by signing in at the sign-in service, so it can be linked with only that same account. Nothing was changed.",
   },
+  "link-not-allowed": {
+    status: 409,
+    title: CANNOT_LINK,
+    text: "The sign-in service said that this account is no longer allowed, so nothing else can be linked to it. Ask an admin to let you in.",
+  },
   "link-of-another": {
     status: 409,
     title: CANNOT_LINK,

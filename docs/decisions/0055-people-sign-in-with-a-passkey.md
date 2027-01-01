@@ -174,8 +174,10 @@ provider once, before linking. It is removed, and its sessions end.
 
 **An account that came from the provider links only to who it is there.** Otherwise
 someone the rule stopped would sign in by a colleague's account, whom the rule allows,
-and be let in again under their own name. An account of an invitation, or of a provider
-set before, can link any that nobody else has.
+and be let in again under their own name. An account of an invitation can link any that
+nobody else has. So can one of a provider set before, unless that one refused it when
+last heard of, or no answer can be read: an admin lets such a person in again by
+removing them and inviting them.
 
 **An account at the provider that was unlinked opens nothing.** It isn't given a new
 account either: who it is there is a person here already, and the page says to sign in

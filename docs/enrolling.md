@@ -730,6 +730,7 @@ with a `code`, and the user's id once they are known:
 | `account-unlinked` | they signed in at the provider with an account that they unlinked, or that a reset disconnected: they use their passkey, and can link it again. If they created no passkey, [reset their sign-in again](#reset-someones-sign-in) |
 | `link-has-budgets`, `link-has-apps`, `link-in-use` | the account they were linking is already used here: [why](#link-your-account-at-the-provider) |
 | `link-of-another`, `link-disabled`, `link-in-the-file` | the account they were linking is linked to another user, was disabled, or is in the principals file |
+| `link-not-allowed` | they came from a provider you had before, whose rule no longer let them in when they last signed in there. To let them in again, remove them in **Users** and invite them |
 | `link-not-the-same` | they came from the provider, and were linking another account than the one they came with |
 | `already-linked`, `not-linked` | they changed it meanwhile, in another window |
 | `linked-and-in-the-file` | the account they signed in with is linked to one here and is in the principals file too: take it out of the file, or have them unlink it |
