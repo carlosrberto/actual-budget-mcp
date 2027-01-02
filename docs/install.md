@@ -84,8 +84,8 @@ surprises, name a version instead:
 | version | what you get |
 | --- | --- |
 | `@carlosrberto/actual-budget-mcp@latest` | the newest release, checked at each start |
-| `@carlosrberto/actual-budget-mcp@0.11` | the newest release of that minor version, with its latest fixes |
-| `@carlosrberto/actual-budget-mcp@0.11.0` | that release, always |
+| `@carlosrberto/actual-budget-mcp@0.12` | the newest release of that minor version, with its latest fixes |
+| `@carlosrberto/actual-budget-mcp@0.12.0` | that release, always |
 
 If you named a version, change it in your app's configuration to update it. In
 Claude Code or Codex, [remove it](setup/on-your-computer.md#uninstall) and add it
