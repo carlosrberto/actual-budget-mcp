@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.12.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.11.0...v0.12.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **config:** ACTUAL_OIDC_PUBLIC_URL is now ACTUAL_PUBLIC_URL. Rename it in the settings of a server that uses the oidc or oauth mode; its value stays the same. Without the new name the server doesn't start.
+
+### Features
+
+* **auth:** make tokens of this server's own, in an oauth mode ([ab3d997](https://github.com/carlosrberto/actual-budget-mcp/commit/ab3d9975d29c6aea83ee4717d713b7e54213fd2c))
+* **auth:** read when someone signed in at the provider ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([33aeb4c](https://github.com/carlosrberto/actual-budget-mcp/commit/33aeb4cd41546f4fc9843719da7d5d07334d7e56))
+* **cli:** print a link for the first admin, or a locked-out one ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([f98ecf6](https://github.com/carlosrberto/actual-budget-mcp/commit/f98ecf65d1072a12087f691b65903a47f24a970d))
+* **config:** call this server's address ACTUAL_PUBLIC_URL ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([6cd2100](https://github.com/carlosrberto/actual-budget-mcp/commit/6cd21000929a290fd276b17c4ec8773f33be1872))
+* **config:** let the page have passkeys and no provider ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([f0aaa18](https://github.com/carlosrberto/actual-budget-mcp/commit/f0aaa18e7731fd1c8a0b24c834081d773ba3c2c0))
+* **enrollment:** ask before an app is let in, and list those that are ([1ef3798](https://github.com/carlosrberto/actual-budget-mcp/commit/1ef37984309944c48a5d61cdcd59d688fa812b1d))
+* **enrollment:** call the page of passkeys Sign-in options ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([5bb1ed4](https://github.com/carlosrberto/actual-budget-mcp/commit/5bb1ed4a939df8013e525e82efe881e5489df3ba))
+* **enrollment:** create a new passkey with a recovery code ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([080908b](https://github.com/carlosrberto/actual-budget-mcp/commit/080908bd918125e28874f3ef98290efec3433173))
+* **enrollment:** make an admin by their group one here too ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([afd2409](https://github.com/carlosrberto/actual-budget-mcp/commit/afd24097c8bcd98eae66ba1719b7863d153b0c8c))
+* **enrollment:** manage passkeys, invite people and make admins ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([7ac4600](https://github.com/carlosrberto/actual-budget-mcp/commit/7ac460023f20059979ca052f90d7943306d0c15a))
+* **enrollment:** say at what time a passkey was added and used ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([20a64f4](https://github.com/carlosrberto/actual-budget-mcp/commit/20a64f4340efea6f7a3cf74f9ffed51c6215cc7a))
+* **enrollment:** say at what time an app was connected ([#61](https://github.com/carlosrberto/actual-budget-mcp/issues/61)) ([b09a51e](https://github.com/carlosrberto/actual-budget-mcp/commit/b09a51e344dec7b9d0b743070c3df37c1eef6a7d))
+* **enrollment:** show the server's version in the menu ([12d1864](https://github.com/carlosrberto/actual-budget-mcp/commit/12d1864f87cce329bc7e65c9d9c1a77bdd3fb17a))
+* **enrollment:** sign in with a passkey or at a provider ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([4070cd4](https://github.com/carlosrberto/actual-budget-mcp/commit/4070cd47a5dedd78815ec967888664c49b0a8596))
+* **enrollment:** sign in with a passkey, or from a link ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([5175e8b](https://github.com/carlosrberto/actual-budget-mcp/commit/5175e8b5c2d81ca5d2d1a18fda267c1c68c30eeb))
+* **enrollment:** tell who is in the file that they're connected ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([b17c7ae](https://github.com/carlosrberto/actual-budget-mcp/commit/b17c7ae933b0b86275236aafb36b276f6a1ee5cd))
+* **passkeys:** check passkeys behind one module ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([ff5a050](https://github.com/carlosrberto/actual-budget-mcp/commit/ff5a050f67f8ec20c0e22426d2e3ff9687b7edc9))
+* **passkeys:** keep accounts, passkeys, codes and links ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([b03cad7](https://github.com/carlosrberto/actual-budget-mcp/commit/b03cad752a944ddfa4e4b9219bd909826e8b912c))
+* **passkeys:** keep who an account is at a provider ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([a10a457](https://github.com/carlosrberto/actual-budget-mcp/commit/a10a457d8a972ccfd0543a824a9e7727b99fb1ed))
+* **storage:** let a command write beside a running server ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([4392d73](https://github.com/carlosrberto/actual-budget-mcp/commit/4392d73746620f9b86cb503e3a76e91464ceaf01))
+* **transport:** send the server's icon to apps ([5c585c4](https://github.com/carlosrberto/actual-budget-mcp/commit/5c585c48fdc2619a4a3e789753ff83cbef6ee1e8))
+
+
+### Bug Fixes
+
+* **auth:** end a connection that two hold, and let no stranger fill it ([c63f01f](https://github.com/carlosrberto/actual-budget-mcp/commit/c63f01f137ebd1701d253681cec98e85111b10a5))
+* **auth:** give a replaced token its 60 seconds once, restart or not ([560e123](https://github.com/carlosrberto/actual-budget-mcp/commit/560e12398fb2424c48066d3de882dc4267f3a430))
+* **auth:** log why an app can't connect, and smoke test the mode ([#61](https://github.com/carlosrberto/actual-budget-mcp/issues/61)) ([f73c9d3](https://github.com/carlosrberto/actual-budget-mcp/commit/f73c9d35faa14f1ea1af8a22155d5f3563597ebc))
+* **config:** take an empty principals file as none with passkeys ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([08b8e5e](https://github.com/carlosrberto/actual-budget-mcp/commit/08b8e5e20fd81b695b2ca4564c32ba409f8c0b77))
+* **deps:** update dependency @clack/prompts to v1.9.1 ([#58](https://github.com/carlosrberto/actual-budget-mcp/issues/58)) ([150730b](https://github.com/carlosrberto/actual-budget-mcp/commit/150730bc65a608f4b4e2076fb1440b144e383d51))
+* **enrollment:** end the session of someone stopped meanwhile ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([9f03e93](https://github.com/carlosrberto/actual-budget-mcp/commit/9f03e93cd09be1ce1dbd2669d2f2e2d2abfd42c9))
+* **enrollment:** have "Use another account" ask who they are ([#61](https://github.com/carlosrberto/actual-budget-mcp/issues/61)) ([f12e86f](https://github.com/carlosrberto/actual-budget-mcp/commit/f12e86f9e41daf5b2e91170824b4ed97e9470ebe))
+* **enrollment:** keep Cancel as wide as its text ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([960e126](https://github.com/carlosrberto/actual-budget-mcp/commit/960e126985ce572c15bc9f172abedd882d6e9a78))
+* **enrollment:** keep the theme's button off the card ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([e59381b](https://github.com/carlosrberto/actual-budget-mcp/commit/e59381b0d1f19ac4b2fd85cf0f61af334deef438))
+* **enrollment:** let a passkey page be left open or reloaded ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([84f5c67](https://github.com/carlosrberto/actual-budget-mcp/commit/84f5c673b66bd82f784239f026141558a5f1ae6a))
+* **enrollment:** link no one else to who a provider refused ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([948866e](https://github.com/carlosrberto/actual-budget-mcp/commit/948866e954f7d6d1838a76fefcd4bfacfd659a4e))
+* **enrollment:** name the page "Added apps", not "Apps" ([#61](https://github.com/carlosrberto/actual-budget-mcp/issues/61)) ([d6459af](https://github.com/carlosrberto/actual-budget-mcp/commit/d6459afd2ef5d2610fe01ff5f0804a56a0cf4b97))
+* **enrollment:** offer to generate a client secret, not "make one" ([#61](https://github.com/carlosrberto/actual-budget-mcp/issues/61)) ([efd1198](https://github.com/carlosrberto/actual-budget-mcp/commit/efd11980f9801c7894c9c0adf035e1f471066948))
+* **enrollment:** say "use another account", not "be someone else" ([#61](https://github.com/carlosrberto/actual-budget-mcp/issues/61)) ([ae5b81e](https://github.com/carlosrberto/actual-budget-mcp/commit/ae5b81e3dc9e2a9b27bcfa4d1d7615e9d42028b2))
+* **enrollment:** say more plainly what the apps pages are for ([#61](https://github.com/carlosrberto/actual-budget-mcp/issues/61)) ([25db766](https://github.com/carlosrberto/actual-budget-mcp/commit/25db766c7027f5f6abec479abf380c7caa23fd68))
+* **enrollment:** say when only a part of a link was opened ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([1c9879f](https://github.com/carlosrberto/actual-budget-mcp/commit/1c9879f2bd8c24019e4607e252d8d7210b2c929d))
+* **enrollment:** start after an admin link of another key file ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([fea5f32](https://github.com/carlosrberto/actual-budget-mcp/commit/fea5f3217811f6bacaa362dc6b5980cd8f59dd55))
+* **enrollment:** take the link to a provider away by a reset ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([d8a2004](https://github.com/carlosrberto/actual-budget-mcp/commit/d8a20047ebc9205f1043cb394e9db059314ab12c))
+* **enrollment:** turn off whoever the rule stopped, for passkeys ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([0206c78](https://github.com/carlosrberto/actual-budget-mcp/commit/0206c782a002ca2d0a6bfad96cc842282c67a560))
+* **passkeys:** let only statements with no certificate through ([#62](https://github.com/carlosrberto/actual-budget-mcp/issues/62)) ([394c190](https://github.com/carlosrberto/actual-budget-mcp/commit/394c190bab00a92aa0dc6fa1cc436d74d265c798))
+
 ## [0.11.0](https://github.com/carlosrberto/actual-budget-mcp/compare/v0.10.0...v0.11.0) (2026-12-31)
 
 
