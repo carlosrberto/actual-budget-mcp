@@ -1,5 +1,6 @@
 # Releases (docs/releasing.md, decision 0013). On every push to main,
-# release-please opens or updates the release PR; when the push is that
+# release-please opens or updates the release PR, and the docs in it get its
+# version (decision 0056); when the push is that
 # PR's merge, it makes the tag and the GitHub Release, and image.yml then
 # makes the image, and package.yml then publishes the npm package, and
 # website.yml publishes the website, and homebrew.yml gives the release to
@@ -40,6 +41,8 @@ jobs:
     outputs:
       created: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
+      # The release PR it wrote, as JSON; empty when there is none.
+      pr: ${{ steps.release.outputs.pr }}
     steps:
       # A token for this repository alone, revoked when the job ends, with
       # what release-please-action v5.0.4's README asks for. The client-id
@@ -58,6 +61,66 @@ jobs:
         id: release
         with:
           token: ${{ steps.bot.outputs.token }}
+
+  # Apart from the job above, so that failing here never stops a release.
+  # Every push writes the PR again (always-update), so this does too.
+  docs-version:
+    name: the version in the release PR's docs
+    needs: release-please
+    # Number 0 is release-please's for a PR it had nothing to write to
+    # (src/github.ts, at 17.13.1).
+    if: >-
+      needs.release-please.outputs.pr != '' &&
+      fromJSON(needs.release-please.outputs.pr).number != 0
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Where the app's key is; only main may use it (decision 0014).
+    environment:
+      name: bot
+      deployment: false # it deploys nothing
+    permissions:
+      contents: read # the script
+    steps:
+      # main's own script, and not the PR branch's, runs beside the token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: main/package.json
+      # The app's, so that the PR's CI starts for this commit too: GitHub
+      # starts none for a push with the workflow's own token.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: bot
+        with:
+          client-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-contents: write # the PR's branch
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+          path: release-pr
+          # The commit and its parent: git takes the last commit it has for one
+          # with no parent, and amending that would put every file in it.
+          fetch-depth: 2
+          token: ${{ steps.bot.outputs.token }}
+          persist-credentials: true # for the push below
+      # Into release-please's own commit, by its author, so the PR stays one
+      # commit. The lease refuses to replace anything pushed since.
+      - run: |
+          node main/scripts/docs-version.ts release-pr
+          cd release-pr
+          if git diff --quiet; then exit 0; fi
+          GIT_COMMITTER_NAME=$(git log -1 --format=%an)
+          GIT_COMMITTER_EMAIL=$(git log -1 --format=%ae)
+          export GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+          parent=$(git rev-parse HEAD^)
+          git commit --quiet --all --amend --no-edit
+          [ "$(git rev-parse HEAD^)" = "$parent" ]
+          git push --force-with-lease origin "HEAD:$BRANCH"
+        env:
+          BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
 
   image:
     name: image

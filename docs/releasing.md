@@ -16,7 +16,7 @@ full release
 ```mermaid
 flowchart TD
     P[push to main] --> R{release-please:<br/>is it the release PR's merge?}
-    R -- no --> U[opens or updates the release PR:<br/>version, CHANGELOG.md, package.json]
+    R -- no --> U[opens or updates the release PR:<br/>version, CHANGELOG.md, package.json,<br/>and the version in the docs]
     U -. a person merges it .-> P
     R -- yes --> T[tag and GitHub Release]
     T --> K{is it a commit of main, of that version,<br/>with no image yet?}
@@ -73,17 +73,20 @@ flowchart TD
    with the footer `Release-As: x.y.z`. A pre-release (`x.y.z-rc.1`)
    works too; it never moves the image's minor tag, nor changes the
    website.
-2. **For a new minor version, first change it in the docs that name it,** and
-   push that to `main`: `rg -l 'actual-budget-mcp[:@]0\.' docs` lists them, and
-   the table in `docs/install.md` has it too. The release publishes the website
-   with the docs as they are at its tag. Then wait for the PR's CI, which starts
-   by itself, as for anyone's PR.
+2. Wait for the PR's CI, which starts by itself, as for anyone's PR. A second
+   job of the `release` run has the docs in the PR name the new version
+   ([0056](decisions/0056-the-release-pr-names-its-version-in-the-docs.md)). If
+   that job failed, CI does too: re-run the job. CI starts twice, and the first
+   run is canceled or fails: wait for the second. In a page, name a version only
+   as `actual-budget-mcp:` or `actual-budget-mcp@` and the number, which is how
+   the job finds it, and never an older one that way. A pre-release leaves the
+   docs as they are.
 3. Merge it by squash or rebase (`main` is linear), with CI green. **This is
    the last step a person takes:** the image and the npm package are then
    published by themselves, and npm never takes the same version twice.
    The release workflow tests the image and the package, not the code again.
-   The PR's diff should touch the version, the manifest and the changelog,
-   nothing else.
+   The PR's diff should touch the version, the manifest, the changelog and the
+   version in the docs, nothing else.
    Before any squash, read the title and the description: they
    [become the commit](committing.md#merging-by-squash).
 4. Watch the `release` run. If a job after `release-please` fails for a
@@ -122,7 +125,7 @@ After the first one:
 - **The image:**
 
 ```sh
-gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.12.0 \
+gh attestation verify oci://ghcr.io/carlosrberto/actual-budget-mcp:0.11.0 \
   --repo carlosrberto/actual-budget-mcp \
   --signer-workflow carlosrberto/actual-budget-mcp/.github/workflows/image.yml \
   --source-ref refs/heads/main
@@ -136,7 +139,7 @@ to run is best named by the digest that passed.
   the provenance of everything installed:
 
 ```sh
-npm init -y && npm install @carlosrberto/actual-budget-mcp@0.12.0
+npm init -y && npm install @carlosrberto/actual-budget-mcp@0.11.0
 npm audit signatures
 ```
 

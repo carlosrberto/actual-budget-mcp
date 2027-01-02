@@ -30,8 +30,8 @@ Then restart your AI app. With Homebrew, do it right away: the upgrade removes
 the version that the app is still running, and it can't read your budget until
 it starts the new one.
 
-**Before 1.0, a new minor version, such as 0.13 after 0.12, can need a change to
-your configuration.** The
+**Before 1.0, a new minor version (the second number) can need a change to your
+configuration.** The
 [releases](https://github.com/carlosrberto/actual-budget-mcp/releases) say so.
 A plain `brew upgrade`, for everything you have, brings it too. You can stay on
 [the version you have](#stay-on-a-version), or [choose
@@ -83,9 +83,9 @@ surprises, name a version instead:
 
 | version | what you get |
 | --- | --- |
-| `@latest` | the newest release, checked at each start |
-| `@0.12` | the newest 0.12 release: fixes, but no new minor version |
-| `@0.12.0` | exactly that release |
+| `@carlosrberto/actual-budget-mcp@latest` | the newest release, checked at each start |
+| `@carlosrberto/actual-budget-mcp@0.11` | the newest release of that minor version, with its latest fixes |
+| `@carlosrberto/actual-budget-mcp@0.11.0` | that release, always |
 
 If you named a version, change it in your app's configuration to update it. In
 Claude Code or Codex, [remove it](setup/on-your-computer.md#uninstall) and add it

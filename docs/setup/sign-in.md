@@ -135,7 +135,7 @@ showing them:
 ```sh
 (
   umask 077; set -C
-  image=ghcr.io/carlosrberto/actual-budget-mcp:0.12
+  image=ghcr.io/carlosrberto/actual-budget-mcp:0.11
   docker run --rm "$image" enrollment new-key > config/secrets/sealing-key
   docker run --rm "$image" enrollment new-signing-key > config/secrets/signing-key
 )
@@ -218,7 +218,7 @@ Save this as `compose.yaml`, with your own values in it:
 ```yaml
 services:
   actual-budget-mcp:
-    image: ghcr.io/carlosrberto/actual-budget-mcp:0.12
+    image: ghcr.io/carlosrberto/actual-budget-mcp:0.11
     # You: what `id -u` and `id -g` print.
     user: "1000:1000"
     environment:

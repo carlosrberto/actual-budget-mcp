@@ -95,3 +95,4 @@ revisit it.
 | [0053](0053-payees-are-merged-by-how-many-transactions-move.md) | Payees are merged by saying how many transactions move; `merge` is a new verb (refines 0018) |
 | [0054](0054-the-server-gives-apps-its-own-tokens.md) | The server gives apps its own tokens, in the `oauth` mode; the provider only signs people in (supersedes part of 0016) |
 | [0055](0055-people-sign-in-with-a-passkey.md) | People can sign in to this server itself, with a passkey and no provider, in the `oauth` mode (supersedes part of 0026 and 0054) |
+| [0056](0056-the-release-pr-names-its-version-in-the-docs.md) | The release PR has the docs name the version it releases, in a job of its own (adds to 0014) |
