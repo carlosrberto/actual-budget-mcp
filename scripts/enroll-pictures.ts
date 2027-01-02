@@ -285,14 +285,23 @@ const PICTURES = {
     page: signInOptionsPage(PASSKEYS_ADMIN, {
       formToken,
       passkeys: [
-        passkey("Safari on Mac", "iCloud Keychain", "2026-12-01", "2026-12-31"),
-        passkey("Edge on Windows", "Windows Hello", "2026-12-14", "2026-12-30"),
+        passkey(
+          "Safari on Mac",
+          "iCloud Keychain",
+          "2026-12-01T10:12Z",
+          "2026-12-31T08:24Z",
+        ),
+        passkey(
+          "Edge on Windows",
+          "Windows Hello",
+          "2026-12-14T09:30Z",
+          "2026-12-30T19:46Z",
+        ),
       ],
       once: "invented",
       justDone: null,
       provider: null,
       codesLeft: 7,
-      now: new Date("2027-01-01T12:00:00Z"),
     }),
   },
   users: {

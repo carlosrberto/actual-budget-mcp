@@ -144,7 +144,6 @@ export function signInOptionsRoutes(
                     ? null
                     : { label: linkOf(personId)?.label ?? null },
                 codesLeft: codes.countOf(personId),
-                now: deps.now(),
               }),
             };
           },

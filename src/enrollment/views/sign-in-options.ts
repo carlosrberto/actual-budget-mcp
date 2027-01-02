@@ -9,7 +9,7 @@ import type { Ask } from "../passkey-asking.js";
 import type { RefusalCode } from "../refusals.js";
 import { form, type Layout, onceField, page } from "./layout.js";
 import { passkeyForm, problemNote } from "./passkeys.js";
-import { dayOf } from "./times.js";
+import { momentOf } from "./times.js";
 
 const TITLE = "Sign-in options";
 
@@ -29,7 +29,6 @@ export interface SignInOptions {
    */
   readonly provider: { readonly label: string | null } | null;
   readonly codesLeft: number;
-  readonly now: Date;
 }
 
 const DONE = {
@@ -40,15 +39,7 @@ const DONE = {
 
 export function signInOptionsPage(
   layout: Layout,
-  {
-    formToken,
-    once,
-    justDone,
-    passkeys,
-    provider,
-    codesLeft,
-    now,
-  }: SignInOptions,
+  { formToken, once, justDone, passkeys, provider, codesLeft }: SignInOptions,
 ): Html {
   const { links } = layout;
   const isLinked = provider !== null && provider.label !== null;
@@ -66,7 +57,6 @@ export function signInOptionsPage(
 ${passkeys.map((one, index) =>
   item(links, formToken, one, {
     id: `passkey-${index + 1}`,
-    today: dayOf(now),
     isOnly: passkeys.length === 1,
     isLinked,
   }),
@@ -138,21 +128,16 @@ function item(
   passkey: Passkey,
   at: {
     readonly id: string;
-    readonly today: string;
     readonly isOnly: boolean;
     /** Whether they could still sign in, at the provider, without it. */
     readonly isLinked: boolean;
   },
 ): Html {
   const { id, name, keptIn, createdAt, usedAt } = passkey;
-  const day = (seconds: number) => {
-    const text = dayOf(seconds);
-    return text === at.today ? "today" : text;
-  };
   const hidden = html`<input type="hidden" name="id" value="${id}">`;
   return html`<li class="budget" aria-labelledby="${at.id}"><div class="title"><h2 id="${at.id}">${name}</h2></div>
-<p class="hint">${keptIn === null ? null : `${keptIn}. `}Added ${day(createdAt)}${
-    usedAt === null ? null : `, last used ${day(usedAt)}`
+<p class="hint">${keptIn === null ? null : `${keptIn}. `}Added ${momentOf(createdAt)}${
+    usedAt === null ? null : `, last used ${momentOf(usedAt)}`
   }.</p>
 <div class="choices">
 <details name="${at.id}"><summary>Rename</summary>

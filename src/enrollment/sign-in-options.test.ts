@@ -34,12 +34,22 @@ describe("sign-in options", () => {
     const { browser } = await t.firstAdmin();
     const { body } = await browser.get(HOME);
     expect(body).toContain("<h1>Sign-in options</h1>");
-    expect(body).toContain("Added today.");
+    expect(body).toMatch(/Added \d{4}-\d\d-\d\d 12:00 UTC\.</);
     expect(body).toContain("You have 8 of 8 codes left.");
     // The only one can't be removed.
     expect(body).not.toContain("Remove this passkey");
     expect((await browser.get("/enroll")).body).toContain(`href="${HOME}"`);
     expect((await t.browser().get(HOME)).location).toBe("/enroll");
+  });
+
+  it("says at what time a passkey was added and last used", async () => {
+    const t = setup();
+    const alex = await t.firstAdmin();
+    t.wait(95 * MINUTE_MS);
+    const { browser } = await t.signIn(alex.device);
+    expect((await browser.get(HOME)).body).toMatch(
+      /Added (\d{4}-\d\d-\d\d) 12:00 UTC, last used \1 13:35 UTC\.</,
+    );
   });
 
   it("adds a passkey that signs in to the same account", async () => {
